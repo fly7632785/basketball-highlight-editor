@@ -157,8 +157,10 @@ jobs:
           - runner: macos-15
             arch: arm64
             python_target: aarch64-apple-darwin
-            ffmpeg_url: https://www.osxexperts.net/ffmpeg81arm.zip
-            ffprobe_url: https://www.osxexperts.net/ffprobe81arm.zip
+            ffmpeg_url: https://github.com/fly7632785/basketball-highlight-editor/releases/download/toolchain-ffmpeg-8.1-macos-arm64-r1/ffmpeg-8.1-macos-arm64.zip
+            ffprobe_url: https://github.com/fly7632785/basketball-highlight-editor/releases/download/toolchain-ffmpeg-8.1-macos-arm64-r1/ffprobe-8.1-macos-arm64.zip
+            ffmpeg_sha256: 9a08d61f9328e8164ba560ee7a79958e357307fcfeea6fe626b7d66cdc287028
+            ffprobe_sha256: aab17ac7379c1178aaf400c3ef36cdb67db0b75b1a23eeef2cb9f658be8844e6
     runs-on: ${{ matrix.runner }}
     env:
       TAG_NAME: ${{ needs.release-plan.outputs.tag }}
@@ -270,10 +272,8 @@ jobs:
           ffmpeg_path="$(find "$RUNNER_TEMP/bhe-ffmpeg" -type f -name ffmpeg -print -quit)"
           ffprobe_path="$(find "$RUNNER_TEMP/bhe-ffprobe" -type f -name ffprobe -print -quit)"
           test -n "$ffmpeg_path" && test -n "$ffprobe_path"
-          if [[ -n "$FFMPEG_SHA256" ]]; then
-            printf '%s  %s\n' "$FFMPEG_SHA256" "$ffmpeg_path" | shasum -a 256 --check
-            printf '%s  %s\n' "$FFPROBE_SHA256" "$ffprobe_path" | shasum -a 256 --check
-          fi
+          printf '%s  %s\n' "$FFMPEG_SHA256" "$ffmpeg_path" | shasum -a 256 --check
+          printf '%s  %s\n' "$FFPROBE_SHA256" "$ffprobe_path" | shasum -a 256 --check
           chmod +x "$ffmpeg_path" "$ffprobe_path"
           file "$ffmpeg_path" "$ffprobe_path"
           lipo "$ffmpeg_path" -verify_arch "$ARCH"
