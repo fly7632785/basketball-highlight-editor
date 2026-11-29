@@ -150,8 +150,8 @@ jobs:
           - runner: macos-15-intel
             arch: x86_64
             python_target: x86_64-apple-darwin
-            ffmpeg_url: https://www.osxexperts.net/ffmpeg80intel.zip
-            ffprobe_url: https://www.osxexperts.net/ffprobe80intel.zip
+            ffmpeg_url: https://github.com/fly7632785/basketball-highlight-editor/releases/download/toolchain-ffmpeg-8.0-macos-x86_64-r1/ffmpeg-8.0-macos-x86_64.zip
+            ffprobe_url: https://github.com/fly7632785/basketball-highlight-editor/releases/download/toolchain-ffmpeg-8.0-macos-x86_64-r1/ffprobe-8.0-macos-x86_64.zip
             ffmpeg_sha256: df3f1e3facdc1ae0ad0bd898cdfb072fbc9641bf47b11f172844525a05db8d11
             ffprobe_sha256: 5228e651e2bd67bb55819b27f6138351587b16d2b87446007bf35b7cf930d891
           - runner: macos-15
@@ -265,8 +265,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/bhe-ffmpeg" "$RUNNER_TEMP/bhe-ffprobe"
-          curl --fail --location --retry 3 --retry-delay 2 "$FFMPEG_URL" -o "$RUNNER_TEMP/ffmpeg.zip"
-          curl --fail --location --retry 3 --retry-delay 2 "$FFPROBE_URL" -o "$RUNNER_TEMP/ffprobe.zip"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "$FFMPEG_URL" -o "$RUNNER_TEMP/ffmpeg.zip"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 3 "$FFPROBE_URL" -o "$RUNNER_TEMP/ffprobe.zip"
           unzip -oq "$RUNNER_TEMP/ffmpeg.zip" -d "$RUNNER_TEMP/bhe-ffmpeg"
           unzip -oq "$RUNNER_TEMP/ffprobe.zip" -d "$RUNNER_TEMP/bhe-ffprobe"
           ffmpeg_path="$(find "$RUNNER_TEMP/bhe-ffmpeg" -type f -name ffmpeg -print -quit)"
