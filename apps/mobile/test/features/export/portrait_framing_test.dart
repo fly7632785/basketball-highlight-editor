@@ -377,6 +377,19 @@ void main() {
     _assertEnglish(tester);
     await _capture(tester, app.root, 'l525-6-failure');
     final previous = app.fixture.state.exportedPaths.single;
+    final resume = find.byKey(const ValueKey('export-continue'));
+    await _scrollTo(tester, resume);
+    await tester.runAsync(() => tester.tap(resume));
+    await _advance(tester);
+    await _finish(tester, app.fixture);
+    expect(find.textContaining('Clip 2 (0:04) failed'), findsOneWidget);
+    expect(
+      app.media.callsTo('exportPortraitClip').map(
+        (call) => (call.arguments as Map)['clipIndex'],
+      ),
+      [1, 2, 2],
+    );
+    expect(app.fixture.state.exportedPaths.single, previous);
     app.fixture.state.project = app.fixture.state.project.copyWith(
       candidates: [_clip],
     );

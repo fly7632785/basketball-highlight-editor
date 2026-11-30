@@ -199,6 +199,7 @@ class _ExportResultPageState extends State<_ExportResultPage> {
       return state.exportHistoryFilePath(historical);
     }
     final local = file.localPath!;
+    if (widget.live!.revision > 0) return state.completedExportFilePath(local);
     return await File(local).exists() ? local : null;
   }
 
@@ -297,6 +298,30 @@ class _ExportResultPageState extends State<_ExportResultPage> {
     }
   }
 
+  Future<void> _resumeExport(
+    String taskId,
+    int revision, {
+    bool skip = false,
+  }) async {
+    final started = await state.resumeExportTask(taskId, revision, skip: skip);
+    if (!mounted ||
+        widget.history == null ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    if (started) {
+      unawaited(
+        Navigator.of(context).pushReplacement<void, void>(
+          MaterialPageRoute(builder: (_) => _ExportTaskPage(state: state)),
+        ),
+      );
+    } else if (!state.exportInProgress) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_exportL10n(context).exportRecoveryUnavailable)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: state,
@@ -313,7 +338,12 @@ class _ExportResultPageState extends State<_ExportResultPage> {
     final planned = live?.request.outputCount ?? history!.plannedCount;
     final cancelled = live?.cancelled == true;
     final count = files.length;
-    final partial = count > 0 && count < planned;
+    final skipped = live?.skippedCount ?? history?.skippedCount ?? 0;
+    final failed = live != null
+        ? (live.failedIndex == null ? 0 : 1)
+        : history?.failedCount ?? 0;
+    final remaining = planned - count - skipped;
+    final partial = count > 0 && remaining > 0;
     final complete = count > 0 && !partial;
     final failure = live?.failure;
     final saveFailure = _didSave ? state.gallerySaveFailure : null;
@@ -321,6 +351,10 @@ class _ExportResultPageState extends State<_ExportResultPage> {
     final uncertain = live != null && state.hasUncertainExport;
     final error = !cancelled && count == 0;
     final canRun = state.exportStartBlockReason == null;
+    final revision = live?.revision ?? history?.recovery?['revision'];
+    final taskId = live?.taskId ?? history?.id;
+    final showRecovery =
+        count > 0 && remaining > 0 && taskId != null && revision is int;
     final available = [
       if (paths != null)
         for (var index = 0; index < paths.length; index++)
@@ -344,7 +378,7 @@ class _ExportResultPageState extends State<_ExportResultPage> {
         Theme.of(context).colorScheme.onSurfaceVariant,
       ),
       (_, true, _) => (
-        l10n.mobileExportPartial(count, planned - count),
+        l10n.mobileExportPartial(count, remaining),
         LucideIcons.circleAlert,
         BhePalette.gold,
       ),
@@ -354,6 +388,11 @@ class _ExportResultPageState extends State<_ExportResultPage> {
         uncertain
             ? Theme.of(context).colorScheme.onSurfaceVariant
             : Theme.of(context).colorScheme.error,
+      ),
+      _ when skipped > 0 => (
+        l10n.exportCompletedWithSkips,
+        LucideIcons.circleAlert,
+        BhePalette.gold,
       ),
       _ => (
         live?.request.framing == ExportFraming.portrait916
@@ -367,6 +406,13 @@ class _ExportResultPageState extends State<_ExportResultPage> {
       ),
     };
     final failedStep = live?.portraitProgress;
+    final failedIndex = live?.failedIndex ?? history?.recovery?['failed_index'];
+    final failedLabel =
+        live != null &&
+            live.failedIndex != null &&
+            live.request.mode == MobileOutputMode.labels
+        ? live.request.groups[live.failedIndex!].label
+        : history?.recovery?['failed_label'];
     final failedContext = switch (failedStep?.step) {
       PortraitExportStep.merge => l10n.mobileFailedMerge,
       PortraitExportStep.sample ||
@@ -380,7 +426,7 @@ class _ExportResultPageState extends State<_ExportResultPage> {
               ),
       null => l10n.mobileExportDidNotFinish,
     };
-    final showRetry = live != null && !complete;
+    final showRetry = live != null && (!complete || skipped > 0);
 
     return Scaffold(
       key: const ValueKey('export-result'),
@@ -410,6 +456,15 @@ class _ExportResultPageState extends State<_ExportResultPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    if (showRecovery || skipped > 0)
+                      Text(l10n.exportRecoveryCounts(count, failed, skipped)),
+                    if (failedIndex is int)
+                      Text(
+                        [
+                          l10n.exportRecoveryFailedItem(failedIndex + 1),
+                          if (failedLabel is String) failedLabel,
+                        ].join(' · '),
+                      ),
                     if (live?.request.framing == ExportFraming.portrait916 &&
                         count > 0)
                       const Text('1080 × 1920'),
@@ -486,6 +541,31 @@ class _ExportResultPageState extends State<_ExportResultPage> {
                             onPressed: () => Navigator.pop(context),
                             child: Text(l10n.mobileChangeExportSettings),
                           ),
+                        ],
+                      ),
+                    if (showRecovery)
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          OutlinedButton(
+                            key: const ValueKey('export-continue'),
+                            onPressed: canRun && !uncertain
+                                ? () => _resumeExport(taskId, revision)
+                                : null,
+                            child: Text(l10n.exportContinue),
+                          ),
+                          if (failed > 0)
+                            TextButton(
+                              key: const ValueKey('export-skip'),
+                              onPressed: canRun && !uncertain
+                                  ? () => _resumeExport(
+                                      taskId,
+                                      revision,
+                                      skip: true,
+                                    )
+                                  : null,
+                              child: Text(l10n.exportSkip),
+                            ),
                         ],
                       ),
                     if (count > 0)

@@ -5,23 +5,27 @@ class ExportHistoryFile {
     required this.relativePath,
     this.savedToGallery = false,
     this.untagged = false,
+    this.outputIndex,
   });
   final String name;
   final String relativePath;
   final bool savedToGallery;
   final bool untagged;
+  final int? outputIndex;
 
   ExportHistoryFile copyWith({bool? savedToGallery}) => ExportHistoryFile(
     name: name,
     relativePath: relativePath,
     savedToGallery: savedToGallery ?? this.savedToGallery,
     untagged: untagged,
+    outputIndex: outputIndex,
   );
   Map<String, dynamic> toJson() => {
     'name': name,
     'relative_path': relativePath,
     'saved_to_gallery': savedToGallery,
     if (untagged) 'untagged': true,
+    if (outputIndex != null) 'output_index': outputIndex,
   };
   static ExportHistoryFile? fromJson(Object? value) {
     if (value is! Map ||
@@ -37,6 +41,9 @@ class ExportHistoryFile {
       relativePath: path,
       savedToGallery: value['saved_to_gallery'] == true,
       untagged: value['untagged'] == true,
+      outputIndex: value['output_index'] is int
+          ? value['output_index'] as int
+          : null,
     );
   }
 }
@@ -49,6 +56,7 @@ class ExportHistoryEntry {
     required this.plannedCount,
     required this.durationMs,
     required this.files,
+    this.recovery,
   });
   final String id;
   final DateTime createdAt;
@@ -58,6 +66,15 @@ class ExportHistoryEntry {
   final int plannedCount;
   final int durationMs;
   final List<ExportHistoryFile> files;
+  final Map<String, dynamic>? recovery;
+  int get skippedCount {
+    final skipped = recovery?['skipped'];
+    return skipped is List
+        ? skipped.length.clamp(0, plannedCount - files.length)
+        : 0;
+  }
+
+  int get failedCount => recovery?['failed_index'] is int ? 1 : 0;
   bool get isPartial => files.length < plannedCount;
   ExportHistoryEntry copyWith({List<ExportHistoryFile>? files}) =>
       ExportHistoryEntry(
@@ -67,6 +84,7 @@ class ExportHistoryEntry {
         plannedCount: plannedCount,
         durationMs: durationMs,
         files: files ?? this.files,
+        recovery: recovery,
       );
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -75,6 +93,7 @@ class ExportHistoryEntry {
     'planned_count': plannedCount,
     'duration_ms': durationMs,
     'files': files.map((f) => f.toJson()).toList(),
+    if (recovery != null) 'recovery': recovery,
   };
   static ExportHistoryEntry? fromJson(Object? value) {
     if (value is! Map ||
@@ -117,6 +136,9 @@ class ExportHistoryEntry {
       plannedCount: planned,
       durationMs: duration,
       files: files,
+      recovery: value['recovery'] is Map<String, dynamic>
+          ? value['recovery'] as Map<String, dynamic>
+          : null,
     );
   }
 

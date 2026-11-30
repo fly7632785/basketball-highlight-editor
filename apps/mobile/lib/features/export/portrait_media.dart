@@ -40,6 +40,8 @@ extension NativePortraitExport on NativeMediaExportEngine {
     String projectName = 'Project',
     String? mergedPath,
     int? batchGroup,
+    List<int>? outputIndices,
+    int? plannedClipCount,
   }) async* {
     if (candidates.isEmpty) return;
     final batch = batchGroup == null ? null : _mergeBatch;
@@ -55,6 +57,7 @@ extension NativePortraitExport on NativeMediaExportEngine {
     final skippedAudio = <SkippedAudioTrack>[];
     final rendered = <String>[];
     final total = candidates.length;
+    final displayCount = plannedClipCount ?? total;
     final steps = 3 * total + (merging ? 1 : 0);
     Directory? staging;
     try {
@@ -72,14 +75,15 @@ extension NativePortraitExport on NativeMediaExportEngine {
       for (final (index, candidate) in candidates.indexed) {
         final clipStep = 3 * index;
         final exportId = '$runId-${index + 1}';
+        final clipNumber = (outputIndices?[index] ?? index) + 1;
         final path =
-            '$directory/${clipFileName(index + 1, candidate, projectName: projectName)}';
+            '$directory/${clipFileName(clipNumber, candidate, projectName: projectName)}';
         final range = {
           'inputPath': video.path,
           'startMs': candidate.startMs,
           'endMs': candidate.endMs,
           'exportId': exportId,
-          'clipIndex': index + 1,
+          'clipIndex': clipNumber,
           'eventMs': candidate.eventMs,
           'sourceDurationMs': video.durationMs,
         };
@@ -88,8 +92,8 @@ extension NativePortraitExport on NativeMediaExportEngine {
         yield PortraitExportProgress(
           progress: clipStep / steps,
           step: PortraitExportStep.sample,
-          clipIndex: index + 1,
-          clipCount: total,
+          clipIndex: clipNumber,
+          clipCount: displayCount,
           eventMs: candidate.eventMs,
         );
         _checkPortraitCancelled(run);
@@ -110,8 +114,8 @@ extension NativePortraitExport on NativeMediaExportEngine {
             yield PortraitExportProgress(
               progress: (clipStep + fraction) / steps,
               step: PortraitExportStep.sample,
-              clipIndex: index + 1,
-              clipCount: total,
+              clipIndex: clipNumber,
+              clipCount: displayCount,
               eventMs: candidate.eventMs,
             );
           } else {
@@ -121,8 +125,8 @@ extension NativePortraitExport on NativeMediaExportEngine {
         yield PortraitExportProgress(
           progress: (clipStep + 1) / steps,
           step: PortraitExportStep.plan,
-          clipIndex: index + 1,
-          clipCount: total,
+          clipIndex: clipNumber,
+          clipCount: displayCount,
           eventMs: candidate.eventMs,
         );
         _checkPortraitCancelled(run);
@@ -130,8 +134,8 @@ extension NativePortraitExport on NativeMediaExportEngine {
         yield PortraitExportProgress(
           progress: (clipStep + 2) / steps,
           step: PortraitExportStep.render,
-          clipIndex: index + 1,
-          clipCount: total,
+          clipIndex: clipNumber,
+          clipCount: displayCount,
           eventMs: candidate.eventMs,
         );
         _checkPortraitCancelled(run);
@@ -160,8 +164,8 @@ extension NativePortraitExport on NativeMediaExportEngine {
             yield PortraitExportProgress(
               progress: (clipStep + 2 + fraction) / steps,
               step: PortraitExportStep.render,
-              clipIndex: index + 1,
-              clipCount: total,
+              clipIndex: clipNumber,
+              clipCount: displayCount,
               eventMs: candidate.eventMs,
             );
           } else {
@@ -177,8 +181,8 @@ extension NativePortraitExport on NativeMediaExportEngine {
           yield PortraitExportProgress(
             progress: (clipStep + 3) / steps,
             step: PortraitExportStep.render,
-            clipIndex: index + 1,
-            clipCount: total,
+            clipIndex: clipNumber,
+            clipCount: displayCount,
             eventMs: candidate.eventMs,
             outputPath: result.path,
             skippedAudioTracks: result.skippedAudioTracks,

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bhe_core/bhe_core.dart';
+import 'package:bhe_mobile/mobile_app_state.dart';
 import 'package:bhe_mobile/mobile_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -52,13 +53,17 @@ class _Media extends FakePortraitMedia {
   int? failExportAtMs;
   final enteredClip = Completer<void>();
   final heldClip = Completer<void>();
+  final requestedClipStarts = <int>[];
   bool hold = false;
+  bool cancelHeldClip = false;
 
   @override
   Future<Object?> handle(MethodCall call) async {
     if (call.method == 'exportClip') {
+      requestedClipStarts.add((call.arguments as Map)['startMs'] as int);
       if (!enteredClip.isCompleted) enteredClip.complete();
       if (hold) await heldClip.future;
+      if (cancelHeldClip) throw PlatformException(code: 'EXPORT_CANCELLED');
       if ((call.arguments as Map)['startMs'] == failExportAtMs) {
         throw PlatformException(
           code: 'EXPORT_FAILED',
@@ -187,6 +192,110 @@ void main() {
       'MaterialIcons',
     )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   });
+  testWidgets(
+    'partial result continues the frozen task without replacing its first file',
+    (tester) async {
+      final app = await _open(tester, twoClips: true);
+      app.media.failExportAtMs = 4000;
+      await tester.runAsync(() => tester.tap(find.text('Start export')));
+      await _until(tester, find.text('1 exported, 1 to go'));
+      final state = app.fixture.state;
+      final original = state.project.exportHistory.single;
+      final delivered = state.exportedPaths.single;
+      state.project = state.project.copyWith(candidates: const []);
+      app.media.failExportAtMs = null;
+      final resume = find.byKey(const ValueKey('export-continue'));
+      await _until(tester, resume);
+      await tester.runAsync(() => tester.tap(resume));
+      await _until(tester, find.text('Save 2 to Photos'));
+      expect(state.project.exportHistory.single.id, original.id);
+      expect(state.exportedPaths.first, delivered);
+      expect(
+        File(state.exportedPaths.last).uri.pathSegments.last,
+        contains('002'),
+      );
+      _assertEnglish(tester);
+    },
+  );
+
+  testWidgets(
+    'history continues after restart and leaves a deleted delivery missing',
+    (tester) async {
+      final app = await _open(tester, twoClips: true);
+      app.media.failExportAtMs = 4000;
+      await tester.runAsync(() => tester.tap(find.text('Start export')));
+      await _until(tester, find.text('1 exported, 1 to go'));
+      await _until(tester, find.text('Save 1 to Photos'));
+      await tester.runAsync(() => tester.tap(find.byKey(_save)));
+      await _until(tester, find.text('Save selected again'));
+      final before = app.fixture.state.project.exportHistory.single;
+      expect(before.files.single.savedToGallery, isTrue);
+      final delivered = app.fixture.state.exportedPaths.single;
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() async {
+        await File(delivered).delete();
+        app.fixture.state.dispose();
+        app.fixture.state = MobileAppState(
+          videoProbe: MobileVideoFixture.inspect,
+        );
+        await app.fixture.state.ready;
+      });
+      await tester.pumpWidget(BheMobileApp(appState: app.fixture.state));
+      await _frame(tester);
+      await tester.tap(find.byTooltip('Export').first);
+      await _frame(tester);
+      await openExportControl(tester, 'export-history');
+      await tester.tap(find.byKey(ValueKey('history-entry-${before.id}')));
+      await _frame(tester);
+      app.media.failExportAtMs = null;
+      await tester.runAsync(
+        () => tester.tap(find.byKey(const ValueKey('export-continue'))),
+      );
+      await _until(tester, find.text('2 videos ready'));
+      await _until(tester, find.text('Save 1 to Photos'));
+      final after = app.fixture.state.project.exportHistory.single;
+      expect(after.id, before.id);
+      expect(after.files.first.relativePath, before.files.first.relativePath);
+      expect(after.files.first.savedToGallery, isTrue);
+      expect(await tester.runAsync(() => File(delivered).exists()), isFalse);
+      expect(app.media.requestedClipStarts, [1000, 4000, 4000]);
+    },
+  );
+
+  testWidgets(
+    'skip leaves a failed tag group out and continues at the original group number',
+    (tester) async {
+      final app = await _open(tester, twoClips: true);
+      final state = app.fixture.state;
+      final clips = state.project.candidates;
+      state.project = state.project.copyWith(
+        players: ['Alice', 'Bob', 'Cara'],
+        candidates: [
+          clips.first.copyWith(players: ['Alice', 'Bob']),
+          clips.last.copyWith(players: ['Cara']),
+        ],
+      );
+      await chooseExportMode(tester, 'One video per tag', 'Done');
+      app.media.failMergeGroup = '2';
+      await tester.runAsync(() => tester.tap(find.text('Start export')));
+      await _until(tester, find.text('1 succeeded · 1 failed · 0 skipped'));
+      final task = state.project.exportHistory.single;
+      expect(find.text('Item 2 failed to export · Bob'), findsOneWidget);
+      final skip = find.byKey(const ValueKey('export-skip'));
+      await tester.ensureVisible(skip);
+      await tester.runAsync(() => tester.tap(skip));
+      await _until(tester, find.text('2 succeeded · 0 failed · 1 skipped'));
+      expect(find.text('Export finished with skipped items'), findsOneWidget);
+      final entry = state.project.exportHistory.single;
+      expect(entry.id, task.id);
+      expect(entry.files.map((file) => file.name), ['Alice', 'Cara']);
+      expect(entry.files.last.relativePath, endsWith('/group_3.mp4'));
+      expect(await state.resumeExportTask(entry.id, 0, skip: true), isFalse);
+      expect(find.byKey(const ValueKey('export-skip')), findsNothing);
+      _assertEnglish(tester);
+    },
+  );
+
   testWidgets('settings opens scope and output sheets and separate history', (
     tester,
   ) async {
@@ -439,7 +548,7 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await _frame(tester);
       await openExportControl(tester, 'export-history');
-      expect(find.textContaining('中断的导出不会继续'), findsOneWidget);
+      expect(find.textContaining('继续支持恢复的导出任务'), findsOneWidget);
       await _capture(tester, app.root, '05-导出历史-中文竖屏');
       final id = app.fixture.state.project.exportHistory.single.id;
       await tester.tap(find.byKey(ValueKey('history-entry-$id')));
@@ -499,6 +608,7 @@ void main() {
       await _frame(tester);
       _assertEnglish(tester);
       await _capture(tester, app.root, '11-进行中-英文360大字浅色');
+      app.media.cancelHeldClip = true;
       await tester.tap(find.text('Cancel export'));
       app.media.heldClip.complete();
       await _until(tester, find.text('Cancelled, kept 0'));

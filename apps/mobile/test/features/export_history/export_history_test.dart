@@ -280,7 +280,9 @@ void main() {
       expect(f.state.exportedPaths.length, 1);
       expect(f.state.errorMessage, isNotNull);
       expect(f.state.exportHistoryWarning, '视频已导出，历史记录保存失败。');
-      expect(f.state.project.exportHistory, isEmpty);
+      final checkpoint = f.state.project.exportHistory.single;
+      expect(checkpoint.files.length, 1);
+      expect(checkpoint.isPartial, isTrue);
     },
   );
   test('renaming a non-current project retains its local history', () async {
@@ -417,7 +419,10 @@ void main() {
       expect(await f.state.checkUncertainExport(), TaskStopStatus.stopped);
       await pumpEventQueue();
       await f.state.mergeClips();
-      expect(f.state.project.exportHistory.single.mode, 'merged');
+      expect(f.state.project.exportHistory.map((entry) => entry.mode), [
+        'merged',
+        'clips',
+      ]);
       historyRelease.complete();
       await Future<void>.delayed(const Duration(milliseconds: 80));
       await f.state.pendingProjectWrites;

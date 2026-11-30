@@ -297,6 +297,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
   final gallerySavedPaths = <String>{};
   MobileExportRequest? exportRequest;
   MobileExportResult? exportResult;
+  _MobileExportTask? _exportTask;
   bool exportResultSeen = false;
   bool get exportInProgress => exporting && !savingToGallery;
   String? _historyActiveMode;
@@ -1878,6 +1879,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     portraitRequest = null;
     exportRequest = null;
     exportResult = null;
+    _exportTask = null;
     exportResultSeen = false;
     gallerySaveFailure = null;
     shareFailure = null;
@@ -2536,6 +2538,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     ExportScope scope,
     MobileOutputMode mode, {
     MobileExportRequest? request,
+    _MobileExportTask? task,
   }) {
     if (projectTransitioning || exportStartBlockReason != null) {
       notifyListeners();
@@ -2543,12 +2546,24 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     }
     _exportDrainTimer?.cancel();
     final run = ++_exportRun;
-    exportRequest = request ?? MobileExportRequest(
-      scope: scope,
-      mode: mode,
-      framing: framing,
-      candidates: scope.select(project.candidates, mode),
-    );
+    exportRequest =
+        request ??
+        MobileExportRequest(
+          scope: scope,
+          mode: mode,
+          framing: framing,
+          candidates: scope.select(project.candidates, mode),
+        );
+    final activeTask = _exportTask =
+        task ??
+        _MobileExportTask(
+          id: importedProjectId(null),
+          createdAt: DateTime.now().toUtc(),
+          request: exportRequest!,
+          source: project.video,
+          projectName: project.name,
+          rim: project.rimRoi,
+        );
     exportResult = null;
     exportResultSeen = false;
     gallerySaveFailure = null;
@@ -2566,9 +2581,11 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     _exportPreflight = true;
     _mergeCommitted = false;
     exportCancelled = false;
-    exportedPaths = const [];
+    exportedPaths = activeTask.files.map((file) => file.path).toList();
     exportBatchTotal = 0;
-    exportBatchFiles = const [];
+    exportBatchFiles = mode == MobileOutputMode.labels
+        ? activeTask.files
+        : const [];
     _batchExport = false;
     _batchStopRequested = false;
     exportAudioSkipped = false;
@@ -2576,23 +2593,35 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     diagnosticError = null;
     errorMessage = null;
     exportHistoryWarning = null;
-    _historyActiveMode = null;
-    _historyPlannedCount = 0;
+    _historyActiveMode = task == null ? null : mode.name;
+    _historyPlannedCount = task == null ? 0 : activeTask.request.outputCount;
     _historyExportStartedAt = DateTime.now();
     MobileDiagnostics.instance.event('export.start');
     notifyListeners();
     return run;
   }
 
-  Future<void> runExportRequest(MobileExportRequest request) => switch (request.mode) {
-    MobileOutputMode.clips => exportClipsInScope(
-      request.scope, framing: request.framing, request: request,
+  Future<void> runExportRequest(MobileExportRequest request) =>
+      _runExportRequest(request);
+
+  Future<void> _runExportRequest(
+    MobileExportRequest request, {
+    _MobileExportTask? task,
+  }) => switch (request.mode) {
+    MobileOutputMode.clips => _exportClipsInScope(
+      request.scope,
+      framing: request.framing,
+      request: request,
+      task: task,
     ),
     MobileOutputMode.merged => mergeClipsInScope(
       request.scope, framing: request.framing, request: request,
     ),
-    MobileOutputMode.labels => exportByLabels(
-      scope: request.scope, framing: request.framing, request: request,
+    MobileOutputMode.labels => _exportByLabels(
+      scope: request.scope,
+      framing: request.framing,
+      request: request,
+      task: task,
     ),
   };
 
@@ -2601,6 +2630,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     exporting = false;
     _exportPreflight = false;
     final snapshot = exportRequest!;
+    final task = _exportTask!;
     final diagnostic = diagnosticError;
     final message = errorMessage;
     if (portraitRequest != null) portraitExportError = message;
@@ -2611,17 +2641,29 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
             ? exportBatchFiles
             : exportedPaths.map((file) => LabelExportFile(null, file)),
       ),
-      cancelled: (exportCancelled || _batchStopRequested) && !hasUncertainExport &&
-          (exportedPaths.isEmpty || exportedPaths.length < snapshot.outputCount),
-      failure: message == null ? null : (
-        message: message,
-        diagnostic: diagnostic?.operation.startsWith('export.history') == true
-            ? null : diagnostic,
-      ),
+      cancelled:
+          (exportCancelled || _batchStopRequested) &&
+          !hasUncertainExport &&
+          (exportedPaths.isEmpty ||
+              exportedPaths.length + task.skipped.length <
+                  snapshot.outputCount),
+      failure: message == null
+          ? null
+          : (
+              message: message,
+              diagnostic:
+                  diagnostic?.operation.startsWith('export.history') == true
+                  ? null
+                  : diagnostic,
+            ),
       portraitProgress: portraitProgress,
       audioSkipped: exportAudioSkipped,
       mergedOverlapCount: exportMergedOverlapCount,
       noBallCount: portraitNoBallCount,
+      taskId: task.id,
+      revision: task.revision,
+      skippedCount: task.skipped.length,
+      failedIndex: task.failedIndex,
     );
     notifyListeners();
   }
@@ -2630,10 +2672,25 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     ExportScope scope, {
     ExportFraming framing = ExportFraming.original,
     MobileExportRequest? request,
+  }) => _exportClipsInScope(scope, framing: framing, request: request);
+
+  Future<void> _exportClipsInScope(
+    ExportScope scope, {
+    required ExportFraming framing,
+    MobileExportRequest? request,
+    _MobileExportTask? task,
   }) async {
-    final run = _beginExport(framing, scope, MobileOutputMode.clips, request: request);
+    final run = _beginExport(
+      framing,
+      scope,
+      MobileOutputMode.clips,
+      request: request,
+      task: task,
+    );
     if (run == null) return;
-    final frozen = exportRequest!;
+    final activeTask = _exportTask!;
+    final frozen = activeTask.request;
+    final pending = activeTask.pending;
     final stopwatch = Stopwatch()..start();
     final projectId = project.id, session = _projectSession;
     bool current() =>
@@ -2643,8 +2700,16 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
         _exportRun == run;
     bool eligible() => current() && !exportCancelled;
     var plannedCount = 0;
+    var delivered = 0;
+    var encoding = false;
     Directory? batchDirectory;
     try {
+      plannedCount = frozen.outputCount;
+      if (pending.isEmpty && plannedCount > 0) return;
+      if (task != null && !activeTask.matchesSource(project.video)) {
+        errorMessage = '请先重新选择原视频。';
+        return;
+      }
       if (!await _matchesProjectVideo(applyResult: eligible)) {
         if (!eligible()) return;
         errorMessage ??= '请先重新选择原视频。';
@@ -2652,34 +2717,47 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
         return;
       }
       if (!eligible()) return;
-      final candidates = frozen.candidates;
+      final candidates = [
+        for (final index in pending) frozen.candidates[index],
+      ];
       if (candidates.isEmpty) {
         errorMessage = '没有可导出的片段';
         notifyListeners();
         return;
       }
-      plannedCount = candidates.length;
       _historyActiveMode = 'clips';
       _historyPlannedCount = plannedCount;
       batchDirectory = await _newExportDirectory(projectId, 'clips_');
       final outputDirectory = batchDirectory.path;
       if (!eligible()) return;
       _exportPreflight = false;
+      encoding = true;
       var firstUpdate = true;
       final video = project.video!;
+      final engine = exportEngine;
       final updates = framing == ExportFraming.portrait916
           ? _portraitEngine.exportPortrait(
               video: video,
               candidates: candidates,
-              rim: project.rimRoi,
+              rim: activeTask.rim,
               outputDirectory: outputDirectory,
-              projectName: project.name,
+              projectName: activeTask.projectName,
+              outputIndices: pending,
+              plannedClipCount: plannedCount,
             )
-          : exportEngine.exportClips(
+          : engine is NativeMediaExportEngine
+          ? engine.exportClips(
               video: video,
               candidates: candidates,
               outputDirectory: outputDirectory,
-              projectName: project.name,
+              projectName: activeTask.projectName,
+              outputIndices: pending,
+            )
+          : engine.exportClips(
+              video: video,
+              candidates: candidates,
+              outputDirectory: outputDirectory,
+              projectName: activeTask.projectName,
             );
       await for (final update in updates) {
         if (!current()) return;
@@ -2690,8 +2768,19 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
         exportAudioSkipped |= update.skippedAudioTracks.isNotEmpty;
         progress = update.progress;
         progressMessage = update.message;
-        if (update.outputPath != null) {
-          exportedPaths = [...exportedPaths, update.outputPath!];
+        if (update.outputPath case final output?
+            when delivered < pending.length) {
+          activeTask.outputs[pending[delivered++]] = LabelExportFile(
+            null,
+            output,
+          );
+          exportedPaths = activeTask.files.map((file) => file.path).toList();
+          await _checkpointExportTask(
+            activeTask,
+            stopwatch.elapsedMilliseconds,
+            run,
+          );
+          if (!current()) return;
         }
         notifyListeners();
       }
@@ -2708,6 +2797,12 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     } on Object catch (error, stack) {
       if (error is ExportDrainTimeout) _markExportUncertain(error, stack);
       if (current()) {
+        if (encoding &&
+            !exportCancelled &&
+            delivered < pending.length &&
+            error is! ExportDrainTimeout) {
+          activeTask.failedIndex = pending[delivered];
+        }
         recordDiagnosticFailure(error, stack, operation: 'export');
         notifyListeners();
       } else {
@@ -2716,12 +2811,10 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     } finally {
       stopwatch.stop();
       if (current() && exportedPaths.isNotEmpty) {
-        await _recordExportHistory(
-          mode: 'clips',
-          plannedCount: plannedCount,
-          durationMs: stopwatch.elapsedMilliseconds,
-          paths: List.of(exportedPaths),
-          expectedRun: run,
+        await _checkpointExportTask(
+          activeTask,
+          stopwatch.elapsedMilliseconds,
+          run,
         );
       }
       await _removeEmptyExportDirectory(batchDirectory);
@@ -2871,6 +2964,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     if (_exportPreflight) {
       _exportRun++;
       progressMessage = '导出已取消';
+      _recordTimedOutPartialHistory(run);
       _finishExport();
       return;
     }

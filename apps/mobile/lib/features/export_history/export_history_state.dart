@@ -1,13 +1,25 @@
 part of '../../mobile_app_state.dart';
 
 extension MobileExportHistory on MobileAppState {
-  Future<String?> exportHistoryFilePath(ExportHistoryFile file) async {
-    if (path.isAbsolute(file.relativePath)) return null;
+  Future<String?> exportHistoryFilePath(ExportHistoryFile file) =>
+      _resolveExportFile(file.relativePath, relative: true);
+
+  Future<String?> completedExportFilePath(String output) =>
+      _resolveExportFile(output, relative: false);
+
+  Future<String?> _resolveExportFile(
+    String value, {
+    required bool relative,
+  }) async {
+    if (relative ? path.isAbsolute(value) : !path.isAbsolute(value))
+      return null;
     final id = project.id, session = _projectSession;
     try {
       final root = await _projectPath(id, area: 'exports');
-      final candidate = path.normalize(path.join(root, file.relativePath));
-      if (!path.isWithin(root, candidate)) return null;
+      final candidate = relative
+          ? path.normalize(path.join(root, value))
+          : value;
+      if (relative && !path.isWithin(root, candidate)) return null;
       final actual = File(candidate);
       if (!await actual.exists()) return null;
       final resolvedRoot = await Directory(root).resolveSymbolicLinks();
@@ -56,10 +68,16 @@ extension MobileExportHistory on MobileAppState {
     bool allowRunChange = false,
     Map<String, String>? names,
     Set<String> untaggedPaths = const {},
+    _MobileExportTask? task,
   }) async {
     if (plannedCount <= 0 || paths.isEmpty) return;
     final id = project.id, session = _projectSession;
-    final createdAt = DateTime.now().toUtc();
+    final createdAt = task?.createdAt ?? DateTime.now().toUtc();
+    final outputIndices = {
+      if (task != null)
+        for (final item in task.outputs.entries) item.value.path: item.key,
+    };
+    final recovery = task?.toJson();
     final previousError = errorMessage;
     final previousDiagnostic = diagnosticError;
     bool current() =>
@@ -67,6 +85,10 @@ extension MobileExportHistory on MobileAppState {
         project.id == id &&
         _projectSession == session &&
         (allowRunChange || _exportRun == expectedRun);
+    bool showStatus() =>
+        current() &&
+        (_exportRun == expectedRun ||
+            (allowRunChange && _exportRun == expectedRun + 1));
     try {
       final root = await _projectPath(id, area: 'exports');
       if (!current()) return;
@@ -81,29 +103,68 @@ extension MobileExportHistory on MobileAppState {
             name: names?[value] ?? path.basename(value),
             relativePath: path.relative(normalized, from: root),
             untagged: untaggedPaths.contains(value),
+            outputIndex: outputIndices[value],
           ),
         );
       }
       if (files.isEmpty) return;
-      final entry = ExportHistoryEntry(
-        id: '${createdAt.microsecondsSinceEpoch}_$expectedRun',
-        createdAt: createdAt,
-        mode: mode,
-        plannedCount: plannedCount,
-        durationMs: durationMs,
-        files: files,
-      );
+      final entryId =
+          task?.id ?? '${createdAt.microsecondsSinceEpoch}_$expectedRun';
       final saved = await _submitProjectChange(
         (value) {
-          final entries = [entry, ...value.exportHistory]
-            ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          final previous = value.exportHistory
+              .where((item) => item.id == entryId)
+              .firstOrNull;
+          final recordedRevision = previous?.recovery?['revision'];
+          if (recordedRevision is int &&
+              task != null &&
+              recordedRevision > task.revision)
+            return value;
+          final savedPaths = {
+            ...gallerySavedPaths,
+            if (previous != null)
+              for (final file in previous.files)
+                if (file.savedToGallery) file.relativePath,
+          };
+          final entry = ExportHistoryEntry(
+            id: entryId,
+            createdAt: createdAt,
+            mode: mode,
+            plannedCount: plannedCount,
+            durationMs: (durationMs + (task?.priorDurationMs ?? 0)).clamp(
+              previous?.durationMs ?? 0,
+              1000000000000000,
+            ),
+            files: [
+              for (final file in files)
+                file.copyWith(
+                  savedToGallery:
+                      savedPaths.contains(file.relativePath) ||
+                      savedPaths.contains(path.join(root, file.relativePath)),
+                ),
+            ],
+            recovery: files.length == outputIndices.length ? recovery : null,
+          );
+          final entries = [
+            entry,
+            ...value.exportHistory.where((item) => item.id != entryId),
+          ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
           return value.copyWith(exportHistory: entries.take(50).toList());
         },
         inverse: (before) =>
             (value) => value.copyWith(exportHistory: before.exportHistory),
         operation: 'export.history',
+        guard: current,
       );
-      if (!saved && current()) {
+      if (saved &&
+          showStatus() &&
+          exportHistoryDiagnostic?.operation == 'export.history') {
+        if (identical(diagnosticError, exportHistoryDiagnostic))
+          diagnosticError = null;
+        exportHistoryDiagnostic = null;
+        exportHistoryWarning = null;
+        _notifyHistory();
+      } else if (!saved && showStatus()) {
         exportHistoryDiagnostic = diagnosticError;
         diagnosticError = previousDiagnostic ?? exportHistoryDiagnostic;
         errorMessage = previousError;
@@ -111,7 +172,7 @@ extension MobileExportHistory on MobileAppState {
         _notifyHistory();
       }
     } on Object catch (error, stack) {
-      if (current()) {
+      if (showStatus()) {
         recordDiagnosticFailure(error, stack, operation: 'export.history');
         exportHistoryDiagnostic = diagnosticError;
         diagnosticError = previousDiagnostic ?? exportHistoryDiagnostic;
@@ -126,6 +187,32 @@ extension MobileExportHistory on MobileAppState {
         );
       }
     }
+  }
+
+  Future<void> _checkpointExportTask(
+    _MobileExportTask task,
+    int durationMs,
+    int run,
+  ) {
+    final groups = task.request.mode == MobileOutputMode.labels;
+    final files = task.files;
+    return _recordExportHistory(
+      mode: task.request.mode.name,
+      plannedCount: task.request.outputCount,
+      durationMs: durationMs,
+      paths: files.map((file) => file.path).toList(),
+      expectedRun: run,
+      task: task,
+      names: groups
+          ? {for (final file in files) file.path: file.label ?? '未标记'}
+          : null,
+      untaggedPaths: groups
+          ? {
+              for (final file in files)
+                if (file.label == null) file.path,
+            }
+          : const {},
+    );
   }
 
   void _recordTimedOutPartialHistory(int run) {
@@ -152,6 +239,7 @@ extension MobileExportHistory on MobileAppState {
         paths: paths,
         expectedRun: run,
         allowRunChange: true,
+        task: mode == 'merged' ? null : _exportTask,
         names: names,
         untaggedPaths: {
           for (final file in exportBatchFiles)

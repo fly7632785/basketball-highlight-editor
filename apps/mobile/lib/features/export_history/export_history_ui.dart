@@ -58,11 +58,17 @@ class _ExportHistoryPage extends StatelessWidget {
                   'labels' => MobileOutputMode.labels,
                   _ => MobileOutputMode.clips,
                 };
-                final status = context.bheText(
-                  entry.isPartial
-                      ? '部分完成 ${entry.files.length}/${entry.plannedCount}'
-                      : '全部完成 ${entry.files.length}',
-                );
+                final status = entry.recovery != null
+                    ? l10n.exportRecoveryCounts(
+                        entry.files.length,
+                        entry.failedCount,
+                        entry.skippedCount,
+                      )
+                    : context.bheText(
+                        entry.isPartial
+                            ? '部分完成 ${entry.files.length}/${entry.plannedCount}'
+                            : '全部完成 ${entry.files.length}',
+                      );
                 return Card(
                   child: ListTile(
                     key: ValueKey('history-entry-${entry.id}'),

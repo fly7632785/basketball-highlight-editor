@@ -127,6 +127,7 @@ class NativeMediaExportEngine implements MobileExportEngine {
     required List<Candidate> candidates,
     required String outputDirectory,
     String projectName = 'Project',
+    List<int>? outputIndices,
   }) async* {
     if (candidates.isEmpty) return;
     final run = _ExportRun();
@@ -146,8 +147,10 @@ class NativeMediaExportEngine implements MobileExportEngine {
 
       Future<void> exportOne(Candidate candidate) async {
         if (failed || run.cancelled) return;
-        final index = candidates.indexOf(candidate) + 1;
-        final outputPath = '$outputDirectory/${clipFileName(index, candidate, projectName: projectName)}';
+        final position = candidates.indexOf(candidate);
+        final index = (outputIndices?[position] ?? position) + 1;
+        final outputPath =
+            '$outputDirectory/${clipFileName(index, candidate, projectName: projectName)}';
         try {
           run.nativeId = candidate.id;
           run.nativeGeneration++;
@@ -161,7 +164,6 @@ class NativeMediaExportEngine implements MobileExportEngine {
             'eventMs': candidate.eventMs,
             'sourceDurationMs': video.durationMs,
           });
-          if (run.cancelled) return;
           outputs.add(outputPath);
           skipped[outputPath] = NativeExportResult.decode(
             raw,
@@ -185,18 +187,19 @@ class NativeMediaExportEngine implements MobileExportEngine {
           message:
               '正在导出 ${completed + 1}-${completed + batch.length}/${candidates.length}',
         );
+        final before = outputs.length;
         await Future.wait(batch.map(exportOne));
-        if (run.cancelled) {
-          throw const MobileExportException('导出已取消');
-        }
-        completed += batch.length;
-        for (final path in outputs.skip(outputs.length - batch.length)) {
+        completed += outputs.length - before;
+        for (final path in outputs.skip(before)) {
           yield ExportProgress(
             progress: completed / candidates.length,
             message: '已导出 $completed/${candidates.length}',
             outputPath: path,
             skippedAudioTracks: skipped[path] ?? const [],
           );
+        }
+        if (run.cancelled) {
+          throw const MobileExportException('导出已取消');
         }
       }
     } finally {

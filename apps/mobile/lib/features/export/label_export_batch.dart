@@ -5,15 +5,26 @@ extension MobileLabelExport on MobileAppState {
     ExportScope scope = ExportScope.all,
     ExportFraming framing = ExportFraming.original,
     MobileExportRequest? request,
+  }) => _exportByLabels(scope: scope, framing: framing, request: request);
+
+  Future<void> _exportByLabels({
+    required ExportScope scope,
+    required ExportFraming framing,
+    MobileExportRequest? request,
+    _MobileExportTask? task,
   }) async {
     final run = _beginExport(
       framing,
       scope,
       MobileOutputMode.labels,
       request: request,
+      task: task,
     );
     if (run == null) return;
-    final frozen = exportRequest!;
+    final activeTask = _exportTask!;
+    final groups = activeTask.request.groups;
+    final pending = activeTask.pending;
+    final initialCount = activeTask.outputs.length;
     _batchExport = true;
     final watch = Stopwatch()..start();
     final id = project.id, session = _projectSession;
@@ -25,8 +36,15 @@ extension MobileLabelExport on MobileAppState {
     bool eligible() => current() && !exportCancelled && !_batchStopRequested;
     var groupCommitted = false;
     var cleanupUncertain = false;
+    int? outputIndex;
     Directory? batchDirectory;
     try {
+      exportBatchTotal = groups.length;
+      if (pending.isEmpty && groups.isNotEmpty) return;
+      if (task != null && !activeTask.matchesSource(project.video)) {
+        errorMessage = '请先重新选择原视频。';
+        return;
+      }
       if (!await _matchesProjectVideo(applyResult: eligible)) {
         if (eligible()) {
           errorMessage ??= '请先重新选择原视频。';
@@ -37,13 +55,11 @@ extension MobileLabelExport on MobileAppState {
       if (!eligible()) return;
       await _mutations.drained;
       if (!eligible()) return;
-      final groups = frozen.groups;
       if (groups.isEmpty) {
         errorMessage = '没有可导出的片段';
         _notifyLabelExport();
         return;
       }
-      exportBatchTotal = groups.length;
       _historyActiveMode = 'labels';
       _historyPlannedCount = groups.length;
       final parent = Directory(await _projectPath(id, area: 'exports'));
@@ -56,8 +72,9 @@ extension MobileLabelExport on MobileAppState {
           ? _portraitEngine
           : exportEngine;
       Future<void> exportGroups() async {
-        for (var index = 0; index < groups.length; index++) {
+        for (final index in pending) {
           if (!eligible()) break;
+          outputIndex = index;
           final group = groups[index];
           final ordered = [...group.candidates]
             ..sort((a, b) => a.startMs.compareTo(b.startMs));
@@ -69,7 +86,7 @@ extension MobileLabelExport on MobileAppState {
               ? _portraitEngine.exportPortrait(
                   video: project.video!,
                   candidates: ordered,
-                  rim: project.rimRoi,
+                  rim: activeTask.rim,
                   outputDirectory: batch.path,
                   mergedPath: path,
                   batchGroup: index + 1,
@@ -109,11 +126,20 @@ extension MobileLabelExport on MobileAppState {
                 '正在合成标签 ${index + 1}/${groups.length}：${group.label}';
             if (update.outputPath != null &&
                 !exportedPaths.contains(update.outputPath)) {
-              exportedPaths = [...exportedPaths, update.outputPath!];
-              exportBatchFiles = [
-                ...exportBatchFiles,
-                LabelExportFile(group.label, update.outputPath!),
-              ];
+              activeTask.outputs[index] = LabelExportFile(
+                group.label,
+                update.outputPath!,
+              );
+              exportBatchFiles = activeTask.files;
+              exportedPaths = exportBatchFiles
+                  .map((file) => file.path)
+                  .toList();
+              await _checkpointExportTask(
+                activeTask,
+                watch.elapsedMilliseconds,
+                run,
+              );
+              if (!current()) return;
             }
             _notifyLabelExport();
           }
@@ -135,7 +161,7 @@ extension MobileLabelExport on MobileAppState {
         await exportGroups();
       }
       if (!current()) return;
-      if (exportedPaths.isNotEmpty) {
+      if (activeTask.outputs.length > initialCount) {
         final saved = await _submitProjectChange(
           (p) => p.copyWith(lastExportDurationMs: watch.elapsedMilliseconds),
           inverse: (before) => _restoreOperationFields(before, {'export'}),
@@ -163,6 +189,11 @@ extension MobileLabelExport on MobileAppState {
             MobileDiagnostics.instance.event('operation.completed');
           }
         } else if (!_batchStopRequested && !exportCancelled) {
+          if (error is! ExportDrainTimeout &&
+              outputIndex != null &&
+              !activeTask.outputs.containsKey(outputIndex)) {
+            activeTask.failedIndex = outputIndex;
+          }
           recordDiagnosticFailure(error, stack, operation: 'export');
         }
         _notifyLabelExport();
@@ -172,20 +203,7 @@ extension MobileLabelExport on MobileAppState {
     } finally {
       watch.stop();
       if (current() && exportedPaths.isNotEmpty) {
-        await _recordExportHistory(
-          mode: 'labels',
-          plannedCount: exportBatchTotal,
-          durationMs: watch.elapsedMilliseconds,
-          paths: List.of(exportedPaths),
-          expectedRun: run,
-          names: {
-            for (final file in exportBatchFiles) file.path: file.label ?? '未标记',
-          },
-          untaggedPaths: {
-            for (final file in exportBatchFiles)
-              if (file.label == null) file.path,
-          },
-        );
+        await _checkpointExportTask(activeTask, watch.elapsedMilliseconds, run);
       }
       if (batchDirectory != null && !cleanupUncertain) {
         try {
