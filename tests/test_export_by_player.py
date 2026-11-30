@@ -118,6 +118,49 @@ def test_untagged_clips_get_their_own_video_only_when_included(tmp_path: Path, t
     assert sorted(path.name for path in out.iterdir()) == ["张三.mp4", "未标记.mp4"]
 
 
+def test_skip_failed_group_keeps_delivered_path_reserved(tmp_path, tagged_project, monkeypatch):
+    from engine.python.basketball_engine import service as module
+    from tests.test_export_job_validation import wait_job
+
+    service, store, project_root, ffprobe, _ = tagged_project
+    collision = store.create_player("张三/")["id"]
+    store.set_candidate_player("c7000", collision)
+    encode = module.export_goal_clips
+    attempted = []
+
+    def fail_second(candidates, *args, **kwargs):
+        attempted.append(candidates[0]["id"])
+        if candidates[0]["id"] == "c3000":
+            raise OSError("group failed")
+        return encode(candidates, *args, **kwargs)
+
+    monkeypatch.setattr(module, "export_goal_clips", fail_second)
+    payload = {"project_root": str(project_root), "mode": "merge_by_player",
+               "output_dir": str(tmp_path / "out"), "resumable": True}
+    try:
+        job_id = service.handle("start_export", payload)["job"]["id"]
+        assert wait_job(store, job_id, timeout=30)["state"] == "failed"
+        partial, = store.list_exports(store.project()["id"])
+        first = Path(partial["output_path"])
+        assert first.name == "张三.mp4"
+        first.unlink()
+        recovery = {"project_root": str(project_root), "job_id": job_id, "revision": 0, "skip": True}
+        service.handle("resume_export", recovery)
+        assert wait_job(store, job_id, timeout=30)["state"] == "completed"
+        service.handle("resume_export", recovery)
+        final, = store.list_exports(store.project()["id"])
+        assert final["id"] == partial["id"]
+        metadata = final["metadata"]
+        assert (metadata["succeeded"], metadata["failed"], metadata["skipped"]) == (2, 0, 1)
+        assert metadata["files"][0] == str(first)
+        assert not first.exists()
+        assert Path(metadata["files"][1]).name == "张三_2.mp4"
+        assert _duration(ffprobe, Path(metadata["files"][1])) == pytest.approx(1, abs=.3)
+        assert attempted == ["c1000", "c3000", "c7000"]
+    finally:
+        service.shutdown()
+
+
 def test_overlap_is_merged_within_each_player_only(tmp_path, tagged_project):
     service, store, project_root, ffprobe, (zhang, li) = tagged_project
     store.update_clip_range('c1000', 0, 3000)

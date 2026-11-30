@@ -32,14 +32,71 @@ def setup_export(tmp_path, fingerprint=True):
     return service, store, source, payload
 
 
-def wait_job(store, job_id, state=None):
-    deadline = time.monotonic()+4
+def wait_job(store, job_id, state=None, *, timeout=4):
+    deadline = time.monotonic()+timeout
     while time.monotonic() < deadline:
         job = store.get_job(job_id)
         if job and (state is None and job['state'] in {'completed','failed','cancelled'} or job['stage'] == state):
             return job
         time.sleep(.01)
     raise AssertionError(f'job did not reach {state}: {store.get_job(job_id)}')
+
+
+@pytest.mark.parametrize('cancel', [False, True])
+def test_resume_export_keeps_original_job_and_delivered_output(tmp_path, monkeypatch, cancel):
+    from engine.python.basketball_engine import service as module
+    from engine.python.basketball_engine.adapters.analysis import PipelineCancelled
+
+    service, store, _, payload = setup_export(tmp_path)
+    video_id = payload['video_id']
+    first = store.list_candidates(video_id)[0]
+    store.replace_candidates(video_id, [first, {
+        **first, 'id': 'c2', 'event_time_ms': 1500,
+        'review_start_ms': 1000, 'review_end_ms': 2000,
+    }])
+    payload = {**payload, 'mode': 'separate', 'output_path': None, 'resumable': True}
+    monkeypatch.setattr(service, 'inspect_video', lambda _: {})
+    attempted = []
+    second_entered, release = threading.Event(), threading.Event()
+
+    def encode(candidates, directory, mode, output_path, **kwargs):
+        candidate = candidates[0]
+        attempted.append(candidate['id'])
+        if attempted == ['c1', 'c2']:
+            if cancel:
+                second_entered.set()
+                assert release.wait(4)
+                assert kwargs['cancel_check']()
+                raise PipelineCancelled('JOB_CANCELLED')
+            raise OSError('disk full')
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / f"{candidate['id']}.mp4"
+        path.write_bytes(b'delivered')
+        return {'files': [str(path)], 'clip_files': [str(path)], 'duration_ms': 1000,
+                'processing_ms': 1, 'merged_overlap_count': 0}
+
+    monkeypatch.setattr(module, 'export_goal_clips', encode)
+    try:
+        job_id = service.handle('start_export', payload)['job']['id']
+        if cancel:
+            assert second_entered.wait(4)
+            service.handle('cancel_job', {**payload, 'job_id': job_id})
+            release.set()
+        assert wait_job(store, job_id)['state'] == ('cancelled' if cancel else 'failed')
+        original = store.list_exports(store.project()['id'])[0]
+        store.replace_candidates(video_id, [])
+        recovery = {**payload, 'job_id': job_id, 'revision': 0}
+        assert service.handle('resume_export', recovery)['job']['id'] == job_id
+        assert service.handle('resume_export', {**recovery, 'skip': True})['job']['id'] == job_id
+        assert wait_job(store, job_id)['state'] == 'completed'
+        final, = store.list_exports(store.project()['id'])
+        assert final['id'] == original['id']
+        assert final['metadata']['files'][0] == original['output_path']
+        assert Path(original['output_path']).read_bytes() == b'delivered'
+        assert attempted == ['c1', 'c2', 'c2']
+    finally:
+        release.set()
+        service.shutdown()
 
 
 def test_start_returns_before_validation_and_cancel_keeps_worker_registered(tmp_path, monkeypatch):

@@ -14,7 +14,7 @@ from .service import EngineService
 from .request_control import set_cancel_event, set_commit_callback, check_cancelled
 
 
-WAIT_COMMANDS = {"start_export", "start_review", "start_analysis", "retry_analysis", "retry_export"}
+WAIT_COMMANDS = {"start_export", "start_review", "start_analysis", "retry_analysis", "retry_export", "resume_export"}
 BUSY_WAIT_SECONDS = 30.0
 PROJECT_BUSY_MESSAGE = "项目正在读取，请稍后重试"
 
@@ -86,7 +86,7 @@ def main() -> int:
         "reorder_videos", "set_analysis_queue", "set_analysis_range",
         "save_roi", "delete_player",
         "update_clip_range", "update_clip_ranges", "create_manual_candidate",
-        "retry_analysis", "retry_export", "update_project_settings",
+        "retry_analysis", "retry_export", "resume_export", "update_project_settings",
         "set_analysis_mode", "save_workflow_draft", "clear_workflow_draft",
         "set_telemetry_consent", "cleanup_artifacts",
     } | review_commands

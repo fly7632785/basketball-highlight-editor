@@ -574,6 +574,17 @@ class ProjectSession {
     return engine.retryExport(projectRoot: _requireProjectRoot(), jobId: jobId);
   }
 
+  Future<JsonMap> resumeExport({
+    required String jobId,
+    required int revision,
+    required bool skip,
+  }) => engine.resumeExport(
+    projectRoot: _requireProjectRoot(),
+    jobId: jobId,
+    revision: revision,
+    skip: skip,
+  );
+
   Stream<JsonMap> pollJob({
     required String jobId,
     Duration interval = const Duration(seconds: 1),

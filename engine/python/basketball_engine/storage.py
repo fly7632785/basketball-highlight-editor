@@ -1589,12 +1589,18 @@ class ProjectStore:
                 "export_file_size_bytes": exports["file_size_bytes"],
             }
 
-    def create_export(self, values: Dict[str, Any], *, connection=None) -> Dict[str, Any]:
+    def create_export(self, values: Dict[str, Any], *, connection=None, update_existing=False) -> Dict[str, Any]:
         if connection is None:
             with self.connect() as connection:
-                return self.create_export(values, connection=connection)
+                return self.create_export(values, connection=connection, update_existing=update_existing)
         export_id = values.get("id") or new_id("export")
         timestamp = now_iso()
+        update = """
+            ON CONFLICT(id) DO UPDATE SET output_path=excluded.output_path,
+                duration_ms=excluded.duration_ms, file_size_bytes=excluded.file_size_bytes,
+                processing_ms=excluded.processing_ms, export_ms=excluded.export_ms,
+                metadata_json=excluded.metadata_json
+        """ if update_existing else ""
         connection.execute(
             """
             INSERT INTO exports (
@@ -1603,7 +1609,7 @@ class ProjectStore:
                 audio_codec, processing_ms, export_ms, algorithm_version,
                 metadata_json, created_at
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
+            """ + update,
             (
                 export_id,
                 values["project_id"],
@@ -1625,6 +1631,27 @@ class ProjectStore:
             ),
         )
         return {"id": export_id, **values, "created_at": timestamp}
+
+    def save_export_checkpoint(
+        self, job_id: str, checkpoint: Dict[str, Any], values: Dict[str, Any] | None = None,
+        *, state="running", error_code=None, error_message=None,
+    ) -> None:
+        """Keep the task ledger and its single history row in step."""
+        stamp = now_iso()
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "UPDATE jobs SET checkpoint_json=?, state=?, updated_at=?, "
+                "stage=CASE WHEN ?='completed' THEN 'persist_export' WHEN ?='queued' THEN 'queued' ELSE stage END, "
+                "progress=CASE WHEN ?='completed' THEN 1.0 ELSE progress END, "
+                "finished_at=?, error_code=?, error_message=? WHERE id=?",
+                (json.dumps(checkpoint, ensure_ascii=False), state, stamp, state, state, state,
+                 stamp if state in {"completed", "failed", "cancelled"} else None,
+                 error_code, error_message, job_id),
+            )
+            if cursor.rowcount != 1:
+                raise LookupError("JOB_NOT_FOUND")
+            if values is not None:
+                self.create_export(values, connection=connection, update_existing=True)
 
     def complete_export_job(self, values: Dict[str, Any], job_id: str, checkpoint: Dict[str, Any]) -> Dict[str, Any]:
         """Publish history and completed state together in one database transaction."""

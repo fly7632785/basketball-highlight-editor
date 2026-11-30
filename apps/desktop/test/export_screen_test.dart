@@ -15,6 +15,33 @@ import 'package:desktop/providers/export_output_picker.dart';
 import 'package:desktop/theme/app_theme.dart';
 
 void main() {
+  testWidgets('partial export history continues or skips the original task', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = _RecoveryExportNotifier();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [projectProvider.overrideWith(() => notifier)],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+          supportedLocales: BheLocalizations.supportedLocales,
+          home: const Scaffold(body: ExportScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 succeeded · 1 failed · 0 skipped'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('export-continue-job-1')));
+    await tester.tap(find.byKey(const ValueKey('export-skip-job-1')));
+    expect(notifier.actions, [('job-1', 2, false), ('job-1', 2, true)]);
+      expect(find.text('Start a new export'), findsOneWidget);
+    expect(find.byKey(const ValueKey('export-start')), findsOneWidget);
+  });
+
   for (final locale in ['zh', 'en']) {
     for (final count in [0, 2]) {
       testWidgets('overlap export notice $locale count=$count', (tester) async {
@@ -736,6 +763,40 @@ class _ExportNotifier extends ProjectNotifier {
 
   @override
   ProjectState build() => initialState;
+}
+
+class _RecoveryExportNotifier extends _ExportNotifier {
+  _RecoveryExportNotifier()
+    : super(
+        const ProjectState(
+          exportHistory: [
+            {
+              'mode': 'separate',
+              'candidate_count': 2,
+              'output_path': '/tmp/first.mp4',
+              'metadata': {
+                'task_id': 'job-1',
+                'revision': 2,
+                'remaining': 1,
+                'succeeded': 1,
+                'failed': 1,
+                'skipped': 0,
+              },
+            },
+          ],
+        ),
+      );
+
+  final actions = <(String, int, bool)>[];
+
+  @override
+  Future<void> resumeExport(
+    String jobId,
+    int revision, {
+    bool skip = false,
+  }) async {
+    actions.add((jobId, revision, skip));
+  }
 }
 
 ProjectState _filterState() => const ProjectState(

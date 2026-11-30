@@ -165,12 +165,12 @@ def concat_manifest_entry(path: Path) -> str:
     return f"file '{normalized}'\n"
 
 
-def available_output_path(path: Path) -> Path:
-    if not path.exists():
+def available_output_path(path: Path, *, reserved: set[Path] | frozenset[Path] = frozenset()) -> Path:
+    if path not in reserved and not path.exists():
         return path
     for index in range(2, 10_000):
         candidate = path.with_name(f"{path.stem}_{index}{path.suffix}")
-        if not candidate.exists():
+        if candidate not in reserved and not candidate.exists():
             return candidate
     raise OSError(f"无法生成不冲突的导出文件名: {path}")
 
@@ -929,6 +929,8 @@ def export_goal_clips(
     process_callback=None,
     effect: str = "none",
     framing: str = "original",
+    clip_number: int = 1,
+    target_size: tuple | None = None,
 ) -> Dict[str, Any]:
     # Old export checkpoints may still carry the retired layout identifier.
     if framing == "portrait_blur":
@@ -971,11 +973,11 @@ def export_goal_clips(
     else:
         source_rates = {}
     first = candidates[0] if candidates else {}
-    target_size = (first.get("width"), first.get("height"))
+    target_size = target_size or (first.get("width"), first.get("height"))
     try:
         for index, candidate in enumerate(candidates, 1):
             candidate_size = (candidate.get("width"), candidate.get("height"))
-            path = available_output_path(output_dir / clip_file_name(index, candidate))
+            path = available_output_path(output_dir / clip_file_name(clip_number + index - 1, candidate))
             def tracking_progress(stage, fraction):
                 if progress_callback:
                     progress_callback(stage, ((index - 1) + fraction) / max(1, len(candidates)))

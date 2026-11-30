@@ -294,6 +294,20 @@ class EngineSession {
     });
   }
 
+  Future<JsonMap> resumeExport({
+    required String projectRoot,
+    required String jobId,
+    required int revision,
+    required bool skip,
+  }) {
+    return client.request('resume_export', <String, dynamic>{
+      'project_root': projectRoot,
+      'job_id': jobId,
+      'revision': revision,
+      if (skip) 'skip': true,
+    });
+  }
+
   Future<JsonMap> getJob({required String projectRoot, required String jobId}) {
     return client.request('get_job', <String, dynamic>{
       'project_root': projectRoot,
@@ -538,6 +552,7 @@ class EngineSession {
       'project_root': projectRoot,
       ...?_optionalEntry('video_id', videoId),
       'mode': mode,
+      if (mode == 'separate' || mode == 'merge_by_player') 'resumable': true,
       ...?_optionalEntry('tiers', tiers),
       if (tiers != null) 'tags': tags,
       ...?_optionalEntry('output_dir', outputDir),

@@ -140,6 +140,7 @@ class EngineService:
             "get_latest_job": self.get_latest_job,
             "retry_analysis": self.retry_analysis,
             "retry_export": self.retry_export,
+            "resume_export": self.resume_export,
             "list_candidates": self.list_candidates,
             "create_manual_candidate": self.create_manual_candidate,
             "list_players": self.list_players,
@@ -1499,6 +1500,8 @@ class EngineService:
         if job.get("state") not in {"failed", "cancelled", "running", "queued"}:
             raise ProtocolError("INVALID_REQUEST", "当前导出任务不可重试")
         checkpoint = self._decode_checkpoint(job)
+        if checkpoint.get("recovery", {}).get("outputs"):
+            raise ProtocolError("INVALID_REQUEST", "请继续原导出任务，或明确开始一次新导出")
         retry_payload = {
             "project_root": str(store.root),
             "video_id": job.get("video_id"),
@@ -1511,6 +1514,8 @@ class EngineService:
         for key in ("player_ids", "include_unassigned", "effect", "framing", "tiers", "tags", "tier_rule_version"):
             if key in checkpoint:
                 retry_payload[key] = checkpoint[key]
+        if "recovery" in checkpoint:
+            retry_payload["resumable"] = True
         # Check what start_export would reject before ending the old job, so a
         # failed retry leaves the interrupted job retryable.
         video_id = retry_payload["video_id"]
@@ -2601,6 +2606,9 @@ class EngineService:
         job_id=None,
         project_identity=None,
         job_checkpoint=None,
+        output_index=None,
+        publish_output=None,
+        prepared_videos=None,
     ) -> Dict[str, Any]:
         store = self._require_store(payload)
         project = store.project()
@@ -2619,20 +2627,22 @@ class EngineService:
             raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可导出的候选片段")
         if progress_callback:
             progress_callback("validate_source", 0.01)
-        videos = self._export_videos(store, candidates)
-        source_identities = {key: self._source_identity(video["source"]) for key, video in videos.items()}
+        videos = self._export_videos(store, candidates, payload.get("source_snapshot"), prepared_videos)
         source_unverified = any(not video.get("source_fingerprint") for video in videos.values())
         color_warnings = set()
         for video in videos.values():
-            try:
-                color_info = self.inspect_video({"video_path": str(video["source"])})
-                video["tonemap"], warning = color_plan(color_info)
-            except (ProtocolError, OSError) as exc:
-                video["tonemap"], warning = False, HDR_UNKNOWN
-                log_diagnostic(f"export HDR probe failed: {exc}")
+            if "tonemap" not in video:
+                try:
+                    color_info = self.inspect_video({"video_path": str(video["source"])})
+                    video["tonemap"], video["color_warning"] = color_plan(color_info)
+                except (ProtocolError, OSError) as exc:
+                    video["tonemap"], video["color_warning"] = False, HDR_UNKNOWN
+                    log_diagnostic(f"export HDR probe failed: {exc}")
+                if video["color_warning"]:
+                    log_diagnostic(f"export color warning: {video['color_warning']}")
+            warning = video["color_warning"]
             if warning:
                 color_warnings.add(warning)
-                log_diagnostic(f"export color warning: {warning}")
         for candidate in candidates:
             video = videos[candidate["video_id"]]
             candidate["source_path"] = str(video["source"])
@@ -2706,6 +2716,8 @@ class EngineService:
                     process_callback=process_callback,
                     effect=effect,
                     **({"framing": framing} if framing != "original" else {}),
+                    **({"clip_number": output_index + 1, "target_size": payload["target_size"]}
+                       if output_index is not None and mode == "separate" else {}),
                 )
         except (OSError, ValueError, subprocess.CalledProcessError) as exc:
             raise ProtocolError("EXPORT_FAILED", f"导出失败: {exc}") from exc
@@ -2720,9 +2732,10 @@ class EngineService:
             try:
                 if progress_callback:
                     progress_callback("verify_source", 0.99)
-                for key, video in videos.items():
-                    self._validated_source(video)
-                    self._check_source_identity(video["source"], source_identities[key])
+                for video in videos.values():
+                    if prepared_videos is None:
+                        self._validated_source(video)
+                    self._check_source_identity(video["source"], video["identity"])
                 if project_identity is not None:
                     self._check_project_identity(store, project_identity)
             except (ProtocolError, PipelineCancelled):
@@ -2768,15 +2781,24 @@ class EngineService:
                 published = False
                 try:
                     if final_output is not None and merged_output != final_output and mode == "merge":
-                        if final_output.exists() or final_output.is_symlink():
-                            backup = final_output.with_name(f".{final_output.name}.{new_id('backup')}")
-                            final_output.replace(backup)
-                        merged_output.replace(final_output)
+                        if publish_output is not None:
+                            # A batch group never replaces another output.
+                            if final_output.exists() or final_output.is_symlink():
+                                raise FileExistsError(final_output)
+                            merged_output.replace(final_output)
+                        else:
+                            if final_output.exists() or final_output.is_symlink():
+                                backup = final_output.with_name(f".{final_output.name}.{new_id('backup')}")
+                                final_output.replace(backup)
+                            merged_output.replace(final_output)
                         published = True
                         export_values["output_path"] = str(final_output)
                         export_values["metadata"]["files"] = [str(final_output)]
-                    export = (store.create_export(export_values) if job_id is None else
-                              store.complete_export_job(export_values, job_id, job_checkpoint or {}))
+                    if publish_output is not None:
+                        export = publish_output(export_values)
+                    else:
+                        export = (store.create_export(export_values) if job_id is None else
+                                  store.complete_export_job(export_values, job_id, job_checkpoint or {}))
                 except Exception:
                     if published:
                         final_output.unlink(missing_ok=True)
@@ -2800,8 +2822,8 @@ class EngineService:
                         if cancel_check and cancel_check():
                             raise PipelineCancelled("JOB_CANCELLED")
                         self._check_project_identity(store, project_identity)
-                        for key, video in videos.items():
-                            self._check_source_identity(video["source"], source_identities[key])
+                        for video in videos.values():
+                            self._check_source_identity(video["source"], video["identity"])
                         export = publish()
             except Exception:
                 for path in {*result.get("files", []), *result.get("clip_files", [])}:
@@ -2826,12 +2848,7 @@ class EngineService:
         framing: str = "original",
     ) -> Dict[str, Any]:
         """每个标签各合成一个视频，文件名用标签名；中间片段放在项目缓存里。"""
-        groups: Dict[str, list[Dict[str, Any]]] = {}
-        for candidate in candidates:
-            tags = candidate.get("export_tags", candidate.get("tags"))
-            names = list(dict.fromkeys(tag["name"] for tag in tags)) if tags is not None else [str(candidate.get("player_name") or "")]
-            for name in names or [""]:
-                groups.setdefault(name, []).append(candidate)
+        groups = self._export_player_groups(candidates)
         work_root = store.root / "artifacts" / "exports" / f"by_player_{int(time.time() * 1000)}"
         output_dir.mkdir(parents=True, exist_ok=True)
         files: list[str] = []
@@ -2885,19 +2902,48 @@ class EngineService:
             "processing_ms": processing_ms,
         }
 
+    @staticmethod
+    def _export_player_groups(candidates):
+        groups = {}
+        for candidate in candidates:
+            tags = candidate.get("export_tags", candidate.get("tags"))
+            names = list(dict.fromkeys(tag["name"] for tag in tags)) if tags is not None else [str(candidate.get("player_name") or "")]
+            for name in names or [""]:
+                groups.setdefault(name, []).append(candidate)
+        return groups
+
     def _export_videos(
         self,
         store: ProjectStore,
         candidates: list[Dict[str, Any]],
+        source_snapshot=None,
+        prepared=None,
     ) -> Dict[str, Dict[str, Any]]:
         videos: Dict[str, Dict[str, Any]] = {}
         for video_id in dict.fromkeys(candidate.get("video_id") for candidate in candidates):
+            if prepared is not None and video_id in prepared:
+                video = prepared[video_id]
+                self._check_source_identity(video["source"], video["identity"])
+                videos[video_id] = video
+                continue
             video = store.video(video_id) if isinstance(video_id, str) else None
             if not video:
                 raise ProtocolError("VIDEO_NOT_FOUND", "导出任务缺少有效视频")
+            if source_snapshot is not None:
+                frozen = source_snapshot[video_id]
+                fields = ("source_path", "source_size_bytes", "source_mtime_ns")
+                if frozen["source_fingerprint"]:
+                    fields = ("source_fingerprint",)
+                if any(video[key] != frozen[key] for key in fields):
+                    raise ProtocolError("VIDEO_SOURCE_CHANGED", "原导出任务的视频已变化")
+            source = Path(video["source_path"])
+            identity = self._source_identity(source) if source.is_file() else None
             source = self._validated_source(video)
+            self._check_source_identity(source, identity)
             self._ensure_disk_space(store.root, source)
-            videos[video_id] = {**video, "source": source}
+            videos[video_id] = {**video, "source": source, "identity": identity}
+            if prepared is not None:
+                prepared[video_id] = videos[video_id]
         return videos
 
     @staticmethod
@@ -3027,45 +3073,212 @@ class EngineService:
                 "candidate_snapshot": candidate_snapshot,
                 "candidate_count": len(candidate_snapshot),
             }
-            project_identity = self._project_identity(store)
-            ready = threading.Event()
-            aborted = threading.Event()
-            job_id = None
-            def run_after_commit(worker_payload, new_job_id):
-                ready.wait()
-                if not aborted.is_set():
-                    self._run_export(worker_payload, new_job_id)
-            try:
-                # The worker waits until this transaction commits; startup failure rolls back the job.
-                with store.connect() as connection:
-                    job = store.create_job(project["id"], video_id, "export", checkpoint, connection=connection)
-                    job_id = job["id"]
-                    worker_payload = {
-                        **payload,
-                        "candidate_snapshot": candidate_snapshot,
-                        "_project_identity": project_identity,
-                    }
-                    self._export_projects[str(store.root)] = job_id
-                    thread = threading.Thread(
-                        target=run_after_commit,
-                        args=(worker_payload, job_id),
-                        name=f"export-{job_id}",
-                        daemon=True,
-                    )
-                    self._job_threads[job_id] = thread
-                    self._job_cancel_events[job_id] = threading.Event()
-                    thread.start()
-            except Exception as exc:
-                aborted.set()
-                ready.set()
-                if job_id is not None:
-                    self._job_threads.pop(job_id, None)
-                    self._job_cancel_events.pop(job_id, None)
-                    if self._export_projects.get(str(store.root)) == job_id:
-                        self._export_projects.pop(str(store.root), None)
-                raise ProtocolError("EXPORT_FAILED", "无法启动导出任务") from exc
-            ready.set()
+            if payload.get("resumable") is True and checkpoint["mode"] != "merge":
+                source_ids = dict.fromkeys(candidate["video_id"] for candidate in candidate_snapshot)
+                fields = ("source_fingerprint", "source_path", "source_size_bytes", "source_mtime_ns", "width", "height")
+                checkpoint["source_snapshot"] = {
+                    key: {field: video[field] for field in fields}
+                    for key in source_ids if (video := store.video(key)) is not None
+                }
+                checkpoint["recovery"] = {
+                    "revision": 0, "outputs": {}, "skipped": [], "failed_index": None,
+                    "planned": len(self._batch_export_units(checkpoint)),
+                }
+            job = self._launch_export(store, project["id"], video_id, checkpoint)
         return {"job": job}
+
+    def _launch_export(self, store, project_id, video_id, checkpoint, job_id=None):
+        # Called under _job_lock. The worker starts reading only after persistence.
+        ready, aborted = threading.Event(), threading.Event()
+        project_identity = self._project_identity(store)
+
+        def run_after_commit(worker_payload, worker_id):
+            ready.wait()
+            if not aborted.is_set():
+                self._run_export(worker_payload, worker_id)
+
+        def start_worker(worker_id):
+            worker_payload = {
+                **checkpoint,
+                "project_root": str(store.root),
+                "video_id": video_id,
+                "_project_identity": project_identity,
+            }
+            thread = threading.Thread(
+                target=run_after_commit, args=(worker_payload, worker_id),
+                name=f"export-{worker_id}", daemon=True,
+            )
+            self._export_projects[str(store.root)] = worker_id
+            self._job_threads[worker_id] = thread
+            self._job_cancel_events[worker_id] = threading.Event()
+            thread.start()
+
+        try:
+            if job_id is None:
+                with store.connect() as connection:
+                    job = store.create_job(project_id, video_id, "export", checkpoint, connection=connection)
+                    job_id = job["id"]
+                    start_worker(job_id)
+            else:
+                start_worker(job_id)
+                store.save_export_checkpoint(job_id, checkpoint, self._batch_export_values(checkpoint, job_id), state="queued")
+                job = store.get_job(job_id)
+        except Exception as exc:
+            aborted.set()
+            self._job_threads.pop(job_id, None)
+            self._job_cancel_events.pop(job_id, None)
+            if self._export_projects.get(str(store.root)) == job_id:
+                self._export_projects.pop(str(store.root), None)
+            raise ProtocolError("EXPORT_FAILED", "无法启动导出任务") from exc
+        finally:
+            ready.set()
+        return job
+
+    def resume_export(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        store = self._require_store(payload)
+        job_id = payload.get("job_id")
+        if not isinstance(job_id, str) or not job_id:
+            raise ProtocolError("INVALID_REQUEST", "缺少 job_id")
+        with self._job_lock:
+            job = store.get_job(job_id)
+            if not job or job["type"] != "export":
+                raise ProtocolError("JOB_NOT_FOUND", "导出任务不存在")
+            checkpoint = self._decode_checkpoint(job)
+            recovery = checkpoint.get("recovery", {})
+            if not recovery.get("outputs"):
+                raise ProtocolError("INVALID_REQUEST", "没有可继续的部分导出")
+            revision = payload.get("revision")
+            if type(revision) is not int:
+                raise ProtocolError("INVALID_REQUEST", "缺少导出任务版本")
+            if revision < recovery["revision"]:
+                return {"job": job}  # A replay of an action already applied.
+            if revision != recovery["revision"] or job["state"] == "completed":
+                raise ProtocolError("INVALID_REQUEST", "导出任务已更新")
+            if self._job_threads:
+                raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
+            if any(item["id"] != job_id for item in self._unfinished_heavy_jobs(store, job["project_id"])):
+                raise ProtocolError("JOB_RECOVERY_REQUIRED", "项目存在其他未完成任务")
+            if payload.get("skip") is True:
+                failed = recovery["failed_index"]
+                if job["state"] != "failed" or failed is None:
+                    raise ProtocolError("INVALID_REQUEST", "当前没有可跳过的失败项")
+                recovery["skipped"].append(failed)
+            recovery["revision"] += 1
+            recovery["failed_index"] = None
+            job = self._launch_export(store, job["project_id"], job["video_id"], checkpoint, job_id)
+        return {"job": job}
+
+    def _batch_export_units(self, checkpoint):
+        candidates = checkpoint["candidate_snapshot"]
+        if checkpoint["mode"] == "separate":
+            return [(None, [candidate]) for candidate in candidates]
+        return list(self._export_player_groups(candidates).items())
+
+    def _batch_export_values(self, checkpoint, job_id):
+        recovery = checkpoint["recovery"]
+        planned = recovery["planned"]
+        outputs = [recovery["outputs"][str(index)] for index in range(planned)
+                   if str(index) in recovery["outputs"]]
+        if not outputs:
+            return None
+        files = [file for output in outputs for file in output["metadata"]["files"]]
+        skipped = len(recovery["skipped"])
+        failed = recovery["failed_index"]
+        metadata = {
+            "files": files,
+            "clip_files": [file for output in outputs for file in output["metadata"]["clip_files"]],
+            "merged_overlap_count": sum(output["metadata"]["merged_overlap_count"] for output in outputs),
+            "color_warnings": sorted({warning for output in outputs for warning in output["metadata"].get("color_warnings", [])}),
+            "task_id": job_id,
+            "revision": recovery["revision"],
+            "succeeded": len(outputs),
+            "failed": int(failed is not None),
+            **({"failed_number": failed + 1, "failed_label": recovery.get("failed_label")}
+               if failed is not None else {}),
+            "skipped": skipped,
+            "remaining": planned - len(outputs) - skipped,
+            **({"source_unverified": True} if any(o["metadata"].get("source_unverified") for o in outputs) else {}),
+        }
+        return {
+            **outputs[0], "id": job_id,
+            "output_path": files[0] if len(files) == 1 else checkpoint["output_dir"],
+            "mode": checkpoint["mode"], "candidate_count": checkpoint["candidate_count"],
+            **{key: sum(output[key] for output in outputs)
+               for key in ("duration_ms", "file_size_bytes", "processing_ms", "export_ms")},
+            "metadata": metadata,
+        }
+
+    def _run_export_batch(self, store, job_id, checkpoint, payload, on_progress, cancel_check, process_callback):
+        recovery = checkpoint["recovery"]
+        units = self._batch_export_units(checkpoint)
+        raw_dir = checkpoint["output_dir"]
+        output_dir = Path(raw_dir).expanduser() if isinstance(raw_dir, str) and raw_dir.strip() else (
+            store.root / "artifacts" / "exports" / job_id
+        )
+        output_dir = (store.root / output_dir).resolve()
+        checkpoint["output_dir"] = str(output_dir)
+        first = checkpoint["source_snapshot"][checkpoint["candidate_snapshot"][0]["video_id"]]
+        target_size = first["width"], first["height"]
+        prepared = {}
+        delivered_paths = {
+            Path(file) for output in recovery["outputs"].values() for file in output["metadata"]["files"]
+        }
+        failed_index = failed_label = None
+        try:
+            for index, (name, candidates) in enumerate(units):
+                if str(index) in recovery["outputs"] or index in recovery["skipped"]:
+                    continue
+                failed_index = index
+                failed_label = name
+                on_progress("validate_source", index / len(units))
+                if name is None:
+                    unit_dir, output_path, mode = output_dir, None, "separate"
+                else:
+                    work = store.root / "artifacts" / "exports" / f"{job_id}_groups" / f"group_{index + 1}"
+                    unit_dir = work / new_id("attempt")
+                    output_path = str(available_output_path(
+                        output_dir / f"{safe_file_stem(name) or '未标记'}.mp4",
+                        reserved=delivered_paths,
+                    ))
+                    mode = "merge"
+
+                def publish(values):
+                    recovery["outputs"][str(index)] = values
+                    try:
+                        export = self._batch_export_values(checkpoint, job_id)
+                        store.save_export_checkpoint(job_id, checkpoint, export)
+                    except Exception:
+                        del recovery["outputs"][str(index)]
+                        raise
+                    delivered_paths.update(map(Path, values["metadata"]["files"]))
+                    return export
+
+                self._execute_export(
+                    {**payload, "candidate_snapshot": candidates, "mode": mode, "target_size": target_size,
+                     "output_dir": str(unit_dir), "output_path": output_path},
+                    progress_callback=lambda stage, fraction: on_progress(stage, (index + fraction) / len(units)),
+                    cancel_check=cancel_check, process_callback=process_callback,
+                    job_id=job_id, project_identity=payload["_project_identity"],
+                    output_index=index, publish_output=publish, prepared_videos=prepared,
+                )
+                failed_index = None
+            with self._job_lock:
+                if self._project_identity(store) != payload["_project_identity"]:
+                    raise ProtocolError("PROJECT_CHANGED", "项目已被删除或替换")
+                store.save_export_checkpoint(job_id, checkpoint, self._batch_export_values(checkpoint, job_id), state="completed")
+        except Exception as exc:
+            cancelled = isinstance(exc, PipelineCancelled) or (isinstance(exc, ProtocolError) and exc.code == "REQUEST_CANCELLED")
+            state = "cancelled" if cancelled else "failed"
+            code = "JOB_CANCELLED" if cancelled else (exc.code if isinstance(exc, ProtocolError) else "EXPORT_FAILED")
+            message = "任务已取消" if cancelled else (exc.message if isinstance(exc, ProtocolError) else str(exc))
+            with self._job_lock:
+                if self._project_identity(store) != payload["_project_identity"]:
+                    raise ProtocolError("PROJECT_CHANGED", "项目已被删除或替换")
+                recovery["failed_index"] = None if cancelled else failed_index
+                recovery["failed_label"] = None if cancelled else failed_label
+                store.save_export_checkpoint(job_id, checkpoint, self._batch_export_values(checkpoint, job_id),
+                                             state=state, error_code=code, error_message=message)
+            log_diagnostic(f"export job={job_id} {state} code={code}: {message}")
 
     def _run_export(self, payload: Dict[str, Any], job_id: str) -> None:
         store = ProjectStore(payload["project_root"])
@@ -3112,6 +3325,13 @@ class EngineService:
             self._check_project_identity(store, payload["_project_identity"])
             initial_checkpoint = self._decode_checkpoint(store.get_job(job_id) or {})
             store.update_job(job_id, state="running", stage="validate_source", progress=0.0)
+            if "recovery" in initial_checkpoint:
+                self._run_export_batch(
+                    store, job_id, initial_checkpoint, payload, on_progress,
+                    cancel_event.is_set if cancel_event else None,
+                    lambda process: self._set_job_process(job_id, process),
+                )
+                return
             result = self._execute_export(
                 payload,
                 progress_callback=on_progress,

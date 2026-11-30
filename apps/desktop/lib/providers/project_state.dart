@@ -3487,6 +3487,49 @@ class ProjectNotifier extends Notifier<ProjectState> {
     }
   }
 
+  Future<void> resumeExport(
+    String jobId,
+    int revision, {
+    bool skip = false,
+  }) async {
+    if (state.busy ||
+        state.exportRunning ||
+        state.analysisRunning ||
+        state.exportStartUnconfirmed)
+      return;
+    final generation = _projectLoadGeneration;
+    final session = ref.read(projectSessionProvider);
+    final scope = _captureScope();
+    if (scope == null) return;
+    state = state.copyWith(busy: true);
+    try {
+      await ref.read(engineBootstrapProvider.notifier).ensure();
+      if (_disposed || generation != _projectLoadGeneration) return;
+      final result = await session.resumeExport(
+        jobId: jobId,
+        revision: revision,
+        skip: skip,
+      );
+      if (_disposed || generation != _projectLoadGeneration) return;
+      state = state.copyWith(
+        exportJob: (result['job'] as Map?)?.cast<String, dynamic>(),
+      );
+      if (state.exportRunning) {
+        unawaited(pollExportJob(jobId, scope: scope));
+      } else {
+        await refreshExportHistory(generation: generation, scope: scope);
+      }
+    } catch (error) {
+      if (!_disposed && generation == _projectLoadGeneration) {
+        _pushNotice(error.toString(), NoticeSeverity.error);
+      }
+    } finally {
+      if (!_disposed && generation == _projectLoadGeneration) {
+        state = state.copyWith(busy: false);
+      }
+    }
+  }
+
   /// 等价 app.dart:_refreshExportHistory(686)。
   Future<void> refreshExportHistory({
     int? generation,

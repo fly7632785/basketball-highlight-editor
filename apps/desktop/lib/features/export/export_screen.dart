@@ -132,8 +132,18 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       (total, item) => _effectDuration(total, item, _effect),
     );
     final exportRunning = state.exportRunning;
+    final hasPartialExport = state.exportHistory.any(
+      (item) => ((item['metadata'] as Map?)?['remaining'] as int? ?? 0) > 0,
+    );
+    final activeRecovery = state.exportHistory.any(
+      (item) =>
+          (item['metadata'] as Map?)?['task_id'] == state.exportJob?['id'] &&
+          (item['metadata'] as Map?)?['task_id'] != null,
+    );
     final exportRecoverable =
-        state.exportJob?['recoverable'] == true && !exportRunning;
+        state.exportJob?['recoverable'] == true &&
+        !exportRunning &&
+        !activeRecovery;
     final busy =
         _choosingOutput ||
         state.busy ||
@@ -465,8 +475,10 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               child: CsButton(
                 key: const Key('export-start'),
                 label: Text(
-                  l10n?.exportStartButton(includedCount) ??
-                      '导出 $includedCount 个片段',
+                  hasPartialExport
+                      ? l10n?.exportStartNew ?? '开始新的导出'
+                      : l10n?.exportStartButton(includedCount) ??
+                            '导出 $includedCount 个片段',
                 ),
                 icon: LucideIcons.download,
                 size: CsButtonSize.lg,
@@ -574,7 +586,12 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           for (final item in state.exportHistory)
             Padding(
               padding: const EdgeInsets.only(bottom: Spacing.sm),
-              child: _ExportHistoryCard(item: item),
+              child: _ExportHistoryCard(
+                item: item,
+                onRecovery: busy || state.exportStartUnconfirmed
+                    ? null
+                    : notifier.resumeExport,
+              ),
             )
         else if (!exportRunning)
           Padding(
@@ -1482,9 +1499,10 @@ class _RunningExportCardState extends State<_RunningExportCard> {
 }
 
 class _ExportHistoryCard extends StatelessWidget {
-  const _ExportHistoryCard({required this.item});
+  const _ExportHistoryCard({required this.item, this.onRecovery});
 
   final Map<String, dynamic> item;
+  final Future<void> Function(String, int, {bool skip})? onRecovery;
 
   @override
   Widget build(BuildContext context) {
@@ -1513,6 +1531,17 @@ class _ExportHistoryCard extends StatelessWidget {
     final height = (item['height'] as num?)?.toInt();
     final videoCodec = item['video_codec']?.toString();
     final audioCodec = item['audio_codec']?.toString();
+    final metadata = item['metadata'] as Map?;
+    final taskId = metadata?['task_id'];
+    final revision = metadata?['revision'];
+    final canRecover =
+        taskId is String &&
+        revision is int &&
+        (metadata?['remaining'] as int? ?? 0) > 0;
+    final failed = metadata?['failed'] as int? ?? 0;
+    final skipped = metadata?['skipped'] as int? ?? 0;
+    final failedNumber = metadata?['failed_number'];
+    final failedLabel = metadata?['failed_label'] as String?;
     final path = item['output_path']?.toString() ?? '';
     final directory = _exportDirectoryPath(item);
     final createdAt = DateTime.tryParse(
@@ -1543,7 +1572,13 @@ class _ExportHistoryCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Icon(Icons.check_rounded, size: 16, color: c.goal),
+                    Icon(
+                      canRecover || skipped > 0
+                          ? LucideIcons.circleAlert
+                          : Icons.check_rounded,
+                      size: 16,
+                      color: canRecover || skipped > 0 ? c.warning : c.goal,
+                    ),
                     const SizedBox(width: Spacing.xs),
                     Flexible(
                       child: Text(
@@ -1576,6 +1611,45 @@ class _ExportHistoryCard extends StatelessWidget {
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
+                if (taskId != null)
+                  Text(
+                    l10n?.exportRecoveryCounts(
+                          metadata?['succeeded'] as int? ?? 0,
+                          failed,
+                          skipped,
+                        ) ??
+                        '成功 ${metadata?['succeeded']} · 失败 $failed · 跳过 ${metadata?['skipped']}',
+                  ),
+                if (failedNumber is int)
+                  Text(
+                    [
+                      l10n?.exportRecoveryFailedItem(failedNumber) ??
+                          '第 $failedNumber 项导出失败',
+                      if (failedLabel != null && failedLabel.isNotEmpty)
+                        failedLabel,
+                    ].join(' · '),
+                  ),
+                if (canRecover)
+                  Wrap(
+                    spacing: Spacing.sm,
+                    children: [
+                      TextButton(
+                        key: ValueKey('export-continue-$taskId'),
+                        onPressed: onRecovery == null
+                            ? null
+                            : () => onRecovery!(taskId, revision),
+                        child: Text(l10n?.exportContinue ?? '继续导出'),
+                      ),
+                      if (failed > 0)
+                        TextButton(
+                          key: ValueKey('export-skip-$taskId'),
+                          onPressed: onRecovery == null
+                              ? null
+                              : () => onRecovery!(taskId, revision, skip: true),
+                          child: Text(l10n?.exportSkip ?? '跳过此项并继续'),
+                        ),
+                    ],
+                  ),
                 if (mergedOverlapCount > 0)
                   Text(
                     context.bheText('有 $mergedOverlapCount 个重叠片段已合并为一段'),
