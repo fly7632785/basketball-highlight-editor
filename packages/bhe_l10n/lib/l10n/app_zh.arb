@@ -397,7 +397,24 @@
   "mobileExportStopWaiting": "取消等待",
   "mobileExportStopUnconfirmed": "还没确认停下",
   "mobileExportCanQueue": "上一次还没确认停下。新导出会等它结束。",
-  "mobileExportRestartHistory": "重启后可在导出历史查看已记录的文件。中断的导出不会继续。",
+  "mobileExportRestartHistory": "重启后可查看已记录的文件，并继续支持恢复的导出任务。",
+  "exportContinue": "继续导出",
+  "exportStartNew": "开始新的导出",
+  "exportSkip": "跳过此项并继续",
+  "exportCompletedWithSkips": "导出结束，有项目已跳过",
+  "exportRecoveryUnavailable": "这次导出目前无法继续。请刷新导出历史后重试。",
+  "exportRecoveryFailedItem": "第 {number} 项导出失败",
+  "@exportRecoveryFailedItem": {
+    "placeholders": {"number": {"type": "int"}}
+  },
+  "exportRecoveryCounts": "成功 {succeeded} · 失败 {failed} · 跳过 {skipped}",
+  "@exportRecoveryCounts": {
+    "placeholders": {
+      "succeeded": {"type": "int"},
+      "failed": {"type": "int"},
+      "skipped": {"type": "int"}
+    }
+  },
   "mobileExportCancelling": "正在取消导出…",
   "mobileExportTrySaveRemaining": "继续保存 {count} 个",
   "@mobileExportTrySaveRemaining": {

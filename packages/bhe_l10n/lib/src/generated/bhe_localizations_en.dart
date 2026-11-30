@@ -1022,7 +1022,33 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get mobileExportRestartHistory =>
-      'After restarting, look in Export history for recorded files. Interrupted exports do not resume.';
+      'After restarting, open Export history to find recorded files and continue supported exports.';
+
+  @override
+  String get exportContinue => 'Continue export';
+
+  @override
+  String get exportStartNew => 'Start a new export';
+
+  @override
+  String get exportSkip => 'Skip this item and continue';
+
+  @override
+  String get exportCompletedWithSkips => 'Export finished with skipped items';
+
+  @override
+  String get exportRecoveryUnavailable =>
+      'This export cannot be continued right now. Refresh Export history and try again.';
+
+  @override
+  String exportRecoveryFailedItem(int number) {
+    return 'Item $number failed to export';
+  }
+
+  @override
+  String exportRecoveryCounts(int succeeded, int failed, int skipped) {
+    return '$succeeded succeeded · $failed failed · $skipped skipped';
+  }
 
   @override
   String get mobileExportCancelling => 'Cancelling export…';

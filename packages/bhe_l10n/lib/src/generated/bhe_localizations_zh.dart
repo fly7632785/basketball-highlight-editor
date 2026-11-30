@@ -969,7 +969,32 @@ class BheLocalizationsZh extends BheLocalizations {
   String get mobileExportCanQueue => '上一次还没确认停下。新导出会等它结束。';
 
   @override
-  String get mobileExportRestartHistory => '重启后可在导出历史查看已记录的文件。中断的导出不会继续。';
+  String get mobileExportRestartHistory => '重启后可查看已记录的文件，并继续支持恢复的导出任务。';
+
+  @override
+  String get exportContinue => '继续导出';
+
+  @override
+  String get exportStartNew => '开始新的导出';
+
+  @override
+  String get exportSkip => '跳过此项并继续';
+
+  @override
+  String get exportCompletedWithSkips => '导出结束，有项目已跳过';
+
+  @override
+  String get exportRecoveryUnavailable => '这次导出目前无法继续。请刷新导出历史后重试。';
+
+  @override
+  String exportRecoveryFailedItem(int number) {
+    return '第 $number 项导出失败';
+  }
+
+  @override
+  String exportRecoveryCounts(int succeeded, int failed, int skipped) {
+    return '成功 $succeeded · 失败 $failed · 跳过 $skipped';
+  }
 
   @override
   String get mobileExportCancelling => '正在取消导出…';

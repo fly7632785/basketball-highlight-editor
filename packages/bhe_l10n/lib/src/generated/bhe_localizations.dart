@@ -1853,8 +1853,50 @@ abstract class BheLocalizations {
   /// No description provided for @mobileExportRestartHistory.
   ///
   /// In zh, this message translates to:
-  /// **'重启后可在导出历史查看已记录的文件。中断的导出不会继续。'**
+  /// **'重启后可查看已记录的文件，并继续支持恢复的导出任务。'**
   String get mobileExportRestartHistory;
+
+  /// No description provided for @exportContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续导出'**
+  String get exportContinue;
+
+  /// No description provided for @exportStartNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始新的导出'**
+  String get exportStartNew;
+
+  /// No description provided for @exportSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过此项并继续'**
+  String get exportSkip;
+
+  /// No description provided for @exportCompletedWithSkips.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出结束，有项目已跳过'**
+  String get exportCompletedWithSkips;
+
+  /// No description provided for @exportRecoveryUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'这次导出目前无法继续。请刷新导出历史后重试。'**
+  String get exportRecoveryUnavailable;
+
+  /// No description provided for @exportRecoveryFailedItem.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {number} 项导出失败'**
+  String exportRecoveryFailedItem(int number);
+
+  /// No description provided for @exportRecoveryCounts.
+  ///
+  /// In zh, this message translates to:
+  /// **'成功 {succeeded} · 失败 {failed} · 跳过 {skipped}'**
+  String exportRecoveryCounts(int succeeded, int failed, int skipped);
 
   /// No description provided for @mobileExportCancelling.
   ///
