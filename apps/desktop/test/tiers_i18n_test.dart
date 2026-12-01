@@ -104,6 +104,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final (language, reason) in [
+    ('zh', '系统排除：没看到球到筐'),
+    ('en', 'Automatically excluded: the ball was not seen near the rim'),
+  ]) {
+    testWidgets('system exclusion reason and one-click restore ($language)', (
+      tester,
+    ) async {
+      final notifier = enProject();
+      notifier.initial = notifier.initial.copyWith(
+        candidates: [
+          for (final candidate in notifier.initial.candidates)
+            if (candidate['id'] == 'c6')
+              {
+                ...candidate,
+                'tier_reason': 'never_near_rim',
+                'review_status': 'pending',
+                'evidence_json':
+                    '{"rim_check":{"status":"unsure","reason":"no_crossing"}}',
+              }
+            else
+              candidate,
+        ],
+      );
+      await harness.pump(tester, notifier, locale: Locale(language));
+      await tester.tap(find.byKey(const ValueKey('review-status-excluded')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('candidate-row-c6')));
+      await tester.pumpAndSettle();
+      expect(find.text(reason), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('inspector-keep')));
+      await tester.pumpAndSettle();
+      final restored = notifier.current.candidates.firstWhere(
+        (candidate) => candidate['id'] == 'c6',
+      );
+      expect(restored['tier'], 'must');
+      expect(restored['review_status'], 'goal');
+      expect(restored['tier_source'], 'user');
+      await tester.tap(find.byKey(const ValueKey('review-status-must')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('candidate-row-c6')));
+      await tester.pumpAndSettle();
+      expect(find.text(reason), findsNothing);
+      expect(
+        find.text(language == 'zh' ? '人工确认：进' : 'Confirmed by you: goal'),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets('export page renders fully in English without CJK', (
     tester,
   ) async {

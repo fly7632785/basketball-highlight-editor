@@ -695,6 +695,10 @@ class BheLocalizationsEn extends BheLocalizations {
   String get reviewWillNotExport => 'Won\'t export';
 
   @override
+  String get reviewNeverNearRim =>
+      'Automatically excluded: the ball was not seen near the rim';
+
+  @override
   String get reviewUndoLast => 'Undo last';
 
   @override

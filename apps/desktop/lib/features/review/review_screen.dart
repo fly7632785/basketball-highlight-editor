@@ -3738,8 +3738,18 @@ String _identityTranslate(String source) => source;
 String _primaryTierReason(
   Map<String, dynamic> candidate,
   Map<String, dynamic> evidence, {
+  required String neverNearRimReason,
   String Function(String source) translate = _identityTranslate,
 }) {
+  if (candidate['tier_reason'] == 'never_near_rim') {
+    // The review can be applied locally before the engine returns a new reason.
+    if (candidate['tier_source'] == 'user') {
+      return translate(
+        candidateTier(candidate) == 'must' ? '人工确认：进' : '人工确认：排除',
+      );
+    }
+    return neverNearRimReason;
+  }
   if (candidateLikelyMiss(candidate)) {
     return translate('可能没进 · 没看到球穿过篮筐');
   }
@@ -4149,6 +4159,8 @@ class _CandidateInspector extends StatelessWidget {
                 _primaryTierReason(
                   candidate,
                   evidence,
+                  neverNearRimReason:
+                      l10n?.reviewNeverNearRim ?? '系统排除：没看到球到筐',
                   translate: context.bheText,
                 ),
                 maxLines: 1,
@@ -7836,8 +7848,10 @@ bool _isReviewed(Map<String, dynamic> candidate) {
 }
 
 bool _isAutoExcluded(Map<String, dynamic> candidate) =>
-    candidate['review_status']?.toString() == 'excluded' &&
-    candidate['review_reason']?.toString() == 'auto_rim_check';
+    (candidate['tier_source'] != 'user' &&
+        candidate['tier_reason'] == 'never_near_rim') ||
+    (candidate['review_status']?.toString() == 'excluded' &&
+        candidate['review_reason']?.toString() == 'auto_rim_check');
 
 String? _rimCheckStatus(Map<String, dynamic> candidate) {
   final check = _candidateEvidence(candidate)['rim_check'];

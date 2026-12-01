@@ -33,7 +33,7 @@ def seen_miss(evidence):
 
 
 def never_near_rim(evidence):
-    """A queue hint, not proof of a miss: stored tracks can omit real goals."""
+    """Check whether the saved track lacks any point near the rim."""
     evidence = evidence_dict(evidence)
     check = evidence_dict(evidence.get('rim_check'))
     if (check.get('status') not in {'unsure', 'rejected'}
@@ -79,6 +79,8 @@ def classify(evidence, mode='standard', rule_version=RULE_VERSION):
     miss = seen_miss(evidence)
     if miss and status == 'excluded' and evidence.get('review_reason') == 'auto_rim_check':
         return result('excluded', 'seen_miss')
+    if never_near_rim(evidence):
+        return result('excluded', 'never_near_rim')
     if evidence.get('analysis_source') != 'refined':
         return result('suspect', 'missing_refined_evidence')
     gates = evidence_dict(evidence.get('gates'))

@@ -216,6 +216,7 @@
   "reviewExcludeAction": "Exclude",
   "reviewWillExport": "Will export",
   "reviewWillNotExport": "Won't export",
+  "reviewNeverNearRim": "Automatically excluded: the ball was not seen near the rim",
   "reviewUndoLast": "Undo last",
   "reviewAdjustRange": "Adjust range",
   "reviewNote": "Note",
