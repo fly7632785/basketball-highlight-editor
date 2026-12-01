@@ -118,15 +118,20 @@ class _PlayerRosterPickerState extends ConsumerState<PlayerRosterPicker> {
       children: [
         Text(
           context.bheText('球员名单'),
-          style: Theme.of(context).textTheme.titleSmall,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontSize: 15,
+            height: 1.3,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.1,
+          ),
         ),
-        const SizedBox(height: Spacing.sm),
+        const SizedBox(height: 6),
         if (!_loaded)
           Text(context.bheText('正在读取球员分组…'))
         else if (groups.isEmpty)
           Text(
             context.bheText('还没有球员分组，可以在审核页把球员存为分组。'),
-            style: TextStyle(color: c.textSecondary),
+            style: TextStyle(fontSize: 12, color: c.textSecondary),
           )
         else ...[
           InputDecorator(
