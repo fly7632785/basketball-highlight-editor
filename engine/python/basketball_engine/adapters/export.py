@@ -442,6 +442,7 @@ def build_clip_command(
     frame_rate: str | None = None,
     portrait: str | None = None,
     merge: bool = False,
+    whole_source: bool = False,
 ) -> list[str]:
     if start_ms < 0 or end_ms <= start_ms:
         raise ValueError("INVALID_CLIP_RANGE")
@@ -453,18 +454,19 @@ def build_clip_command(
         return _with_frame_rate(command, frame_rate, merge)
     command = [
         resolve_media_tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error",
-        "-ss", f"{start_ms / 1000:.3f}", "-i", str(source_video),
-        "-t", f"{duration:.3f}",
+        *([] if whole_source else ["-ss", f"{start_ms / 1000:.3f}"]),
+        "-i", str(source_video),
+        *([] if whole_source else ["-t", f"{duration:.3f}"]),
         # Only the first audio track: iPhone spatial audio (APAC) and similar
         # tracks have no decoder here and would abort the whole export.
         # An optional map only skips absent streams; an existing track with
         # an unknown codec still fails. Honor the inspected audio metadata.
-        "-map", "0:v:0?",
+        "-map", "0:V:0" if whole_source else "0:v:0?",
         *(["-map", "0:a:0?"] if has_audio else ["-an"]),
         *(
             ["-vf", ",".join(filter(None, [
                 TONEMAP_FILTER if tonemap else None,
-                (portrait if merge else f"setpts=PTS-STARTPTS,{portrait}") if portrait else None,
+                (portrait if merge or whole_source else f"setpts=PTS-STARTPTS,{portrait}") if portrait else None,
                 (f"scale={frame_size[0]}:{frame_size[1]}:force_original_aspect_ratio=decrease,"
                  f"pad={frame_size[0]}:{frame_size[1]}:(ow-iw)/2:(oh-ih)/2,setsar=1") if frame_size else None,
             ]))] if tonemap or frame_size or portrait else []
@@ -474,6 +476,9 @@ def build_clip_command(
         *(["-c:a", "aac", "-b:a", "128k"] if has_audio else []),
         # 开了慢放时，带回放的片段音频是 48kHz 立体声；没有回放的片段也统一成这样才能直接拼接。
         *(["-ar", "48000", "-ac", "2"] if uniform_audio and has_audio else []),
+        # Full-file conversion keeps both streams on the input timeline.
+        *(["-fps_mode", "passthrough", "-enc_time_base:v", f"1:{MERGE_VIDEO_TIMESCALE}"]
+          if whole_source else []),
         "-movflags", "+faststart", str(output_path),
     ]
     return _with_frame_rate(command, frame_rate, merge)

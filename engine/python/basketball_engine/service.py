@@ -514,7 +514,8 @@ class EngineService:
             "error",
             "-show_entries",
             "format=duration,size:format_tags=creation_time:"
-            "stream=index,codec_type,codec_name,width,height,duration,r_frame_rate,pix_fmt,color_transfer,color_primaries,color_space:"
+            "stream=index,codec_type,codec_name,width,height,duration,r_frame_rate,pix_fmt,"
+            "sample_aspect_ratio,color_transfer,color_primaries,color_space:"
             "stream_side_data=side_data_type,rotation,dv_profile,dv_bl_signal_compatibility_id:stream_disposition=attached_pic:"
             "stream_tags=rotate",
             "-of",
@@ -573,8 +574,10 @@ class EngineService:
         # 编码方向和显示方向可能不同（手机、运动相机、屏幕录制常见），
         # 存显示方向的尺寸，才和播放器、代理视频、篮筐坐标一致。
         rotation = self._display_rotation(video_stream)
+        pixel_aspect = self._parse_ratio(str(video_stream.get("sample_aspect_ratio")).replace(":", "/")) or 1.
         if rotation % 180 == 90:
             width, height = height, width
+            pixel_aspect = 1 / pixel_aspect
         fps = self._parse_ratio(video_stream.get("r_frame_rate"))
         format_data = probe.get("format")
         if not isinstance(format_data, dict):
@@ -607,6 +610,7 @@ class EngineService:
             "video_duration_ms": video_duration_ms,
             "width": width,
             "height": height,
+            "pixel_aspect_ratio": pixel_aspect,
             # 播放器不会自动应用 MP4 的旋转矩阵（Windows 软渲染路径尤其如此），
             # 前端据此自己转画面。宽高已是显示方向，这里是逆时针的旋转角度。
             "rotation": rotation,

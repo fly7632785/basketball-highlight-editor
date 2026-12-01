@@ -153,7 +153,10 @@ class StandalonePortrait:
         original = source.stat()
         info = self._inspect_video({"video_path": str(source)})
         self._check(job)
-        if info["width"] <= info["height"]:
+        width, height = info["width"], info["height"]
+        pixel_aspect = info["pixel_aspect_ratio"]
+        display_width = width * pixel_aspect
+        if display_width <= height:
             raise ProtocolError("PORTRAIT_LANDSCAPE_REQUIRED", "请选择横屏视频")
         duration_ms = info.get("video_duration_ms") or info["duration_ms"]
         if duration_ms <= 0:
@@ -161,8 +164,16 @@ class StandalonePortrait:
 
         self._progress(job, "portrait_tracking", 0.)
         tracker = PortraitTracker(self._model_path())
+        candidate = {"source_path": str(source), "review_start_ms": 0,
+                     "review_end_ms": duration_ms, "manual": True, "whole_source": True}
+        if pixel_aspect != 1:
+            # Match tracking and encoding coordinates without unbounded expansion.
+            scale = min(1., max(width, height, 1920) / display_width)
+            candidate["square_pixel_size"] = tuple(
+                max(2, 2 * round(dimension * scale / 2)) for dimension in (display_width, height)
+            )
         portrait = tracker.track(
-            {"source_path": str(source), "review_start_ms": 0, "review_end_ms": duration_ms, "manual": True},
+            candidate,
             job.cancelled.is_set, lambda stage, value: self._progress(job, stage, value),
         )
         self._check(job)
@@ -177,9 +188,8 @@ class StandalonePortrait:
         def command(codec):
             args = build_clip_command(
                 source, 0, duration_ms, preview, codec,
-                tonemap=tonemap, has_audio=has_audio, portrait=portrait,
+                tonemap=tonemap, has_audio=has_audio, portrait=portrait, whole_source=True,
             )
-            args[args.index("0:v:0?")] = "0:V:0"
             index = args.index("-vf")
             # A full clip can exceed the OS command-line limit (especially on Windows).
             filter_file.write_text(args[index + 1], encoding="utf-8")

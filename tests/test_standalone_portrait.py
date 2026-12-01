@@ -1,4 +1,5 @@
 import hashlib
+import json
 import shutil
 import subprocess
 import threading
@@ -157,3 +158,92 @@ def test_cancel_tracking_and_retry_with_no_ball(engine, tmp_path, monkeypatch):
     job_id = engine.handle("start_portrait", {"video_path": str(source)})["id"]
     ready = _finished(engine, job_id)
     assert ready["state"] == "ready" and ready["no_tracking"]
+
+
+def _timed_media(path, video, audio_seconds, video_filter="null"):
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        pytest.skip("ffmpeg and ffprobe are required")
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", video,
+         "-f", "lavfi", "-i", f"sine=d={audio_seconds}", "-vf", video_filter,
+         "-c:v", "mpeg4", "-c:a", "aac", str(path)],
+        check=True,
+    )
+    return path
+
+
+def _packet_span(path, stream):
+    data = json.loads(subprocess.check_output(
+        ["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries",
+         "packet=pts_time,duration_time", "-of", "json", str(path)]
+    ))["packets"]
+    return (
+        min(float(packet["pts_time"]) for packet in data),
+        max(float(packet["pts_time"]) + float(packet.get("duration_time", 0)) for packet in data),
+        len(data),
+    )
+
+
+@pytest.fixture
+def no_detections(monkeypatch):
+    from types import SimpleNamespace
+
+    def init(self, model):
+        self.device = "cpu"
+        self.model = SimpleNamespace(predict=lambda *args, **kwargs: [SimpleNamespace(boxes=[])])
+
+    monkeypatch.setattr(PortraitTracker, "__init__", init)
+
+
+def _portrait_preview(engine, source):
+    job_id = engine.handle("start_portrait", {"video_path": str(source)})["id"]
+    job = _finished(engine, job_id)
+    assert job["state"] == "ready", job
+    return Path(job["preview_path"])
+
+
+def test_portrait_keeps_leading_audio_and_both_tracks_on_one_timeline(engine, tmp_path, no_detections):
+    source = _timed_media(
+        tmp_path / "audio-lead.mp4", "color=blue:s=320x180:r=30:d=2", 3, "setpts=PTS+1/TB"
+    )
+    output = _portrait_preview(engine, source)
+    for stream in ("v:0", "a:0"):
+        expected = _packet_span(source, stream)
+        actual = _packet_span(output, stream)
+        assert actual[:2] == pytest.approx(expected[:2], abs=.04)
+        assert actual[2] == expected[2]
+
+
+def test_portrait_mkv_tracks_video_to_eof_and_preserves_audio_tail(engine, tmp_path, no_detections):
+    source = _timed_media(tmp_path / "landscape-audio-tail.mkv", "color=blue:s=320x180:r=30:d=2", 4)
+    output = _portrait_preview(engine, source)
+    for stream in ("v:0", "a:0"):
+        expected = _packet_span(source, stream)
+        actual = _packet_span(output, stream)
+        assert actual[:2] == pytest.approx(expected[:2], abs=.04)
+        assert abs(actual[2] - expected[2]) <= 1
+    assert _packet_span(output, "a:0")[1] - _packet_span(output, "v:0")[1] > 1.9
+
+
+def test_portrait_rejects_display_portrait_with_wide_encoding(engine, tmp_path, no_detections):
+    source = _timed_media(tmp_path / "display-portrait.mp4", "color=blue:s=320x180:r=30:d=1", 1, "setsar=1/4")
+    job_id = engine.handle("start_portrait", {"video_path": str(source)})["id"]
+    assert _finished(engine, job_id).get("error_code") == "PORTRAIT_LANDSCAPE_REQUIRED"
+
+
+def test_portrait_accepts_display_landscape_and_preserves_object_shape(engine, tmp_path, no_detections):
+    import cv2
+
+    source = _timed_media(
+        tmp_path / "display-landscape.mp4", "color=black:s=180x320:r=30:d=1", 1,
+        "drawbox=x=84:y=136:w=12:h=48:color=white:t=fill,setsar=4/1",
+    )
+    output = _portrait_preview(engine, source)
+    capture = cv2.VideoCapture(str(output))
+    try:
+        ok, frame = capture.read()
+    finally:
+        capture.release()
+    assert ok and frame.shape[:2] == (1920, 1080)
+    _, _, width, height = cv2.boundingRect((frame[:, :, 0] > 128).astype("uint8"))
+    assert width / height == pytest.approx(1, abs=.05)

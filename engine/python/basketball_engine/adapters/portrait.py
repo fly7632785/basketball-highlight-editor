@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 import os
 from bisect import bisect_right
+from itertools import count as count_indices
 from pathlib import Path
 
 from .analysis import PipelineCancelled
@@ -88,11 +89,12 @@ def _crop_size(width: int, height: int) -> tuple[int, int]:
     return int(crop_height * 9 / 16) // 2 * 2, crop_height
 
 
-def portrait_filter(centers: list[float], width: int, height: int) -> str:
+def portrait_filter(centers: list[float], width: int, height: int, *, relative_time=False) -> str:
     crop_width, crop_height = _crop_size(width, height)
     if crop_width < 2 or crop_height < 2 or not centers:
         raise ValueError("INVALID_PORTRAIT_DIMENSIONS")
     xs = [min(width - crop_width, max(0, x - crop_width / 2)) for x in centers]
+    timestamp = "(t-ld(0))" if relative_time else "t"
     # Branch on time so FFmpeg evaluates one interpolation per frame and the
     # expression parser only descends logarithmically in the number of samples.
     def interpolate(start, end):
@@ -100,13 +102,16 @@ def portrait_filter(centers: list[float], width: int, height: int) -> str:
             left, right = xs[start], xs[end]
             if abs(right - left) <= .0001:
                 return f"{left:.4f}"
-            return f"{left:.4f}+({right - left:.4f})*clip((t-{start/SAMPLE_FPS:.3f})*{SAMPLE_FPS},0,1)"
+            return f"{left:.4f}+({right - left:.4f})*clip(({timestamp}-{start/SAMPLE_FPS:.3f})*{SAMPLE_FPS},0,1)"
         middle = (start + end) // 2
         left = interpolate(start, middle)
         right = interpolate(middle, end)
-        return left if left == right else f"if(lt(t,{middle/SAMPLE_FPS:.3f}),{left},{right})"
+        return left if left == right else f"if(lt({timestamp},{middle/SAMPLE_FPS:.3f}),{left},{right})"
 
     expression = interpolate(0, len(xs) - 1) if len(xs) > 1 else f"{xs[0]:.4f}"
+    if relative_time:
+        # The pan starts at the first video frame even when audio starts earlier.
+        expression = f"st(0,if(eq(n,0),t,ld(0)));{expression}"
     return f"crop={crop_width}:{crop_height}:x='{expression}':y=(ih-oh)/2,scale=1080:1920,setsar=1"
 
 
@@ -282,7 +287,7 @@ def _pan_path(target, ball, sources, width, crop_width, fallback, hoop_bounds):
 
 
 def compose_portrait(balls, hoops, width, height, goal_seconds, *, people=None, local_balls=None,
-                     ball_candidates=None, event_rims=None):
+                     ball_candidates=None, event_rims=None, relative_time=False):
     """Pick a local target, smooth the pan and constrain it near each shot."""
     import numpy as np
 
@@ -390,7 +395,7 @@ def compose_portrait(balls, hoops, width, height, goal_seconds, *, people=None, 
     if np.any(guarded):
         hoop_bounds = guarded, lower[guarded], upper[guarded]
     centers, fast = _pan_path(targets,clean,sources,width,crop_width,anchor,hoop_bounds)
-    return {"mode":"crop", "filter":portrait_filter(centers,width,height),
+    return {"mode":"crop", "filter":portrait_filter(centers, width, height, relative_time=relative_time),
             "crop_width":crop_width, "crop_height":crop_height, "crop_y":(height-crop_height)/2,
             "centers":centers, "rim":rim, "tracking_coverage":float(observed.mean()),
             "sources":sources, "fast":fast, "crossings":[i/SAMPLE_FPS for i in sorted(crossings)],
@@ -417,7 +422,8 @@ class PortraitTracker:
         frame_index = 0
         frame = None
         timestamp = None
-        for index in range(count):
+        whole_source = count is None
+        for index in count_indices() if whole_source else range(count):
             if cancel_check and cancel_check():
                 raise PipelineCancelled("JOB_CANCELLED")
             target_time = start + index / SAMPLE_FPS
@@ -429,6 +435,8 @@ class PortraitTracker:
                     if cancel_check and cancel_check():
                         raise PipelineCancelled("JOB_CANCELLED")
                     if not capture.grab():
+                        if whole_source:
+                            return
                         if target_time - timestamp <= .15:
                             break
                         raise OSError("竖屏跟球源视频提前结束")
@@ -451,6 +459,8 @@ class PortraitTracker:
                     if cancel_check and cancel_check():
                         raise PipelineCancelled("JOB_CANCELLED")
                     if not capture.grab():
+                        if whole_source:
+                            return
                         raise OSError("竖屏跟球源视频提前结束")
                     frame_index += 1
                 # Low frame rates and backends without usable PTS keep
@@ -459,11 +469,15 @@ class PortraitTracker:
                     ok, frame = capture.read()
                     frame_index += 1
                     if not ok:
+                        if whole_source and index > 0:
+                            return
                         raise OSError("竖屏跟球源视频读取失败")
                 if index == 0 and fps >= SAMPLE_FPS:
                     current = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000
-                    if math.isfinite(current) and abs(current - start) <= .25:
+                    if math.isfinite(current) and (whole_source or abs(current - start) <= .25):
                         timestamp = current
+                        if whole_source:
+                            start = current
             yield index, frame
 
     def track(self, candidate: dict, cancel_check=None, progress_callback=None) -> str:
@@ -481,9 +495,19 @@ class PortraitTracker:
             start = candidate["review_start_ms"] / 1000
             duration = (candidate["review_end_ms"] - candidate["review_start_ms"]) / 1000
             count = max(1, math.ceil(duration * SAMPLE_FPS))
+            whole_source = candidate.get("whole_source", False)
+            sample_count = None if whole_source else count
+            square_size = candidate.get("square_pixel_size")
+            if square_size:
+                width, height = square_size
+
+            def samples():
+                for index, frame in self._sample_frames(capture, start, sample_count, fps, cancel_check):
+                    yield index, cv2.resize(frame, square_size) if square_size else frame
+
             ball_frames, hoop_frames, people = [], [], []
             person_model = getattr(self, "person_model", None)
-            for index, frame in self._sample_frames(capture, start, count, fps, cancel_check):
+            for index, frame in samples():
                 result = self.model.predict(frame, device=self.device, conf=.15, imgsz=640,
                                             rect=False, verbose=False)[0]
                 balls = []
@@ -505,13 +529,13 @@ class PortraitTracker:
                                if detected.names[int(box.cls[0])] == "person"]
                 people.append(persons)
                 if progress_callback:
-                    progress_callback("portrait_tracking", .5 * (index + 1) / count)
+                    progress_callback("portrait_tracking", .5 * min(1., (index + 1) / count))
             crop_width, _ = _crop_size(width,height)
             regions = _rim_regions(_hoop_candidates(hoop_frames,width,crop_width), width, height)
             local_balls = None
             if regions:
                 local_balls = [[] for _ in ball_frames]
-                for index, frame in self._sample_frames(capture,start,count,fps,cancel_check):
+                for index, frame in samples():
                     local_hoops = []
                     for x1,y1,x2,y2 in regions:
                         result = self.model.predict(frame[y1:y2,x1:x2], device=self.device, conf=.35,
@@ -526,7 +550,7 @@ class PortraitTracker:
                                 local_balls[index].append(Ball.from_box(bounds, float(box.conf[0])))
                     hoop_frames[index] = local_hoops + hoop_frames[index]
                     if progress_callback:
-                        progress_callback("portrait_tracking", .5 + .5 * (index+1) / count)
+                        progress_callback("portrait_tracking", .5 + .5 * (index + 1) / len(ball_frames))
             elif progress_callback:
                 progress_callback("portrait_tracking", 1.)
             if cancel_check and cancel_check():
@@ -547,7 +571,9 @@ class PortraitTracker:
                                           rim_width, rim_height, 0.)
             self.last_composition = compose_portrait([], hoop_frames, width, height, goals,
                                                      people=people, local_balls=local_balls,
-                                                     ball_candidates=ball_frames, event_rims=rims)
-            return self.last_composition["filter"]
+                                                     ball_candidates=ball_frames, event_rims=rims,
+                                                     relative_time=whole_source)
+            portrait = self.last_composition["filter"]
+            return f"scale={width}:{height},setsar=1,{portrait}" if square_size else portrait
         finally:
             capture.release()
