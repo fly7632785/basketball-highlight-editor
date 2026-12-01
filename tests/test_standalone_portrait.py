@@ -247,3 +247,59 @@ def test_portrait_accepts_display_landscape_and_preserves_object_shape(engine, t
     assert ok and frame.shape[:2] == (1920, 1080)
     _, _, width, height = cv2.boundingRect((frame[:, :, 0] > 128).astype("uint8"))
     assert width / height == pytest.approx(1, abs=.05)
+
+
+@pytest.mark.parametrize("cadence", ["constant", "variable", "reordered"])
+def test_portrait_preserves_the_last_video_frame_duration(
+    engine, tmp_path, no_detections, monkeypatch, cadence,
+):
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        pytest.skip("ffmpeg and ffprobe are required")
+
+    source = tmp_path / "source.mp4"
+    encode = [
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=4",
+        "-c:v", "libx264", "-bf", "3" if cadence == "reordered" else "0",
+    ]
+    if cadence == "variable":
+        staged = tmp_path / "staged.mp4"
+        subprocess.run(
+            [*encode, "-vf", r"select=lt(n\,30)+not(mod(n\,15))", "-fps_mode", "vfr", str(staged)],
+            check=True,
+        )
+        subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(staged), "-c", "copy", "-bsf:v",
+             r"setts=duration=if(eq(N\,35)\,0.5/TB\,DURATION)", str(source)],
+            check=True,
+        )
+    elif cadence == "reordered":
+        subprocess.run(
+            [*encode, "-vf", r"select=lt(n\,30)+not(mod(n\,3))", "-fps_mode", "vfr", str(source)],
+            check=True,
+        )
+        # Exercise the software encoder as well as a source with decode-order B-frames.
+        monkeypatch.setattr("basketball_engine.adapters.standalone_portrait.video_codecs", lambda: ["libx264"])
+    else:
+        subprocess.run([*encode, str(source)], check=True)
+
+    def probe(path):
+        info = json.loads(subprocess.check_output(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+             "packet=pts_time,duration_time:format=duration", "-of", "json", str(path)]
+        ))
+        packets = [
+            (float(packet["pts_time"]), float(packet.get("duration_time", 0)))
+            for packet in info["packets"]
+        ]
+        return packets, float(info["format"]["duration"])
+
+    input_packets, _ = probe(source)
+    if cadence == "reordered":
+        assert input_packets != sorted(input_packets)
+    expected = sorted(input_packets)
+    assert expected[-1][1] > (.03 if cadence == "constant" else .05)
+    output_packets, duration = probe(_portrait_preview(engine, source))
+    actual = sorted(output_packets)
+    assert [pts for pts, _ in actual] == pytest.approx([pts for pts, _ in expected], abs=.0001)
+    assert actual[-1][1] == pytest.approx(expected[-1][1], abs=.0001)
+    assert duration == pytest.approx(sum(expected[-1]), abs=.001)

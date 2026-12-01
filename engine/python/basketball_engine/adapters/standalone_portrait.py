@@ -8,7 +8,7 @@ from threading import Event, Lock, Thread
 from uuid import uuid4
 
 from .analysis import PipelineCancelled
-from .export import build_clip_command, publish_unique_output, run_encoded_ffmpeg, safe_file_stem, video_codecs
+from .export import build_clip_command, publish_unique_output, run_whole_video_encode, safe_file_stem, video_codecs
 from .hdr import color_plan
 from .portrait import PortraitTracker
 from ..diagnostics import log_diagnostic
@@ -197,7 +197,7 @@ class StandalonePortrait:
             return args
 
         try:
-            run_encoded_ffmpeg(command, preview, video_codecs(), cancel_check=job.cancelled.is_set)
+            run_whole_video_encode(source, command, preview, video_codecs(), cancel_check=job.cancelled.is_set)
         finally:
             filter_file.unlink(missing_ok=True)
         current = source.stat()

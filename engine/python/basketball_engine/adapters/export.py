@@ -578,6 +578,7 @@ class MergeClip:
     end: Fraction
     audio: dict | None
     starts_with_keyframe: bool
+    declared_duration: Fraction | None = None
 
     @property
     def duration(self) -> Fraction:
@@ -597,9 +598,10 @@ class MergeTimingError(OSError):
         super().__init__("合并成品流或时长校验失败")
 
 
-def _probe_merge_clip(path: Path, **probe_options) -> MergeClip:
+def _probe_merge_clip(path: Path, *, video_only=False, **probe_options) -> MergeClip:
     result = _run_export_probe(
         [resolve_media_tool("ffprobe"), "-v", "error", "-show_data_hash", "sha256",
+         *(["-select_streams", "V:0"] if video_only else []),
          "-show_entries", "stream=index,codec_type,start_time,duration,start_pts,duration_ts,sample_rate,channel_layout,"
          + ",".join(_VIDEO_FORMAT_FIELDS) + ":packet=stream_index,pts,duration,flags",
          "-of", "json", str(path)],
@@ -632,6 +634,34 @@ def _probe_merge_clip(path: Path, **probe_options) -> MergeClip:
         path, {field: video.get(field) for field in _VIDEO_FORMAT_FIELDS},
         tuple(packet[0] * time_base for packet in packets),
         (last_pts + last_duration) * time_base, audio, "K" in packets[0][2],
+        int(video["duration_ts"]) * time_base if video_only and "duration_ts" in video else None,
+    )
+
+
+def run_whole_video_encode(source, command_builder, output, codecs, *, cancel_check=None):
+    probe_options = dict(video_only=True, cancel_check=cancel_check)
+    original = _probe_merge_clip(source, **probe_options)
+    last_index = len(original.pts) - 1
+    tail_ticks = max(1, round((original.end - original.pts[-1]) * MERGE_VIDEO_TIMESCALE))
+    tail_filter = rf"setts=duration=if(eq(N\,{last_index})\,{tail_ticks}\,DURATION)"
+
+    def timed_command(codec):
+        command = command_builder(codec)
+        # MP4 writes the tail on the last packet in decoding order. Encode
+        # in presentation order so that packet is also the final displayed frame.
+        return [*command[:-1], "-bf", "0", "-bsf:v", tail_filter, command[-1]]
+
+    def validate(path):
+        encoded = _probe_merge_clip(path, **probe_options)
+        tolerance = original.time_base + encoded.time_base
+        if (len(encoded.pts) != len(original.pts)
+                or abs(encoded.duration - original.duration) > tolerance
+                or encoded.declared_duration is None
+                or abs(encoded.declared_duration - original.duration) > tolerance):
+            raise OSError("整段视频的帧数或末帧时长校验失败")
+
+    return run_encoded_ffmpeg(
+        timed_command, output, codecs, validate_output=validate, cancel_check=cancel_check,
     )
 
 
