@@ -1,12 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 
-import '../../core/app_log.dart';
 import '../../core/contact_actions.dart' show feedbackEmail;
-import 'log_directory_action.dart';
 import '../../core/diagnostics.dart';
 import '../feedback/feedback_dialog.dart';
 import '../update/update_dialog.dart';
@@ -28,7 +24,6 @@ class _CourtsideAboutDialog extends StatelessWidget {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
-    final logDirectory = engineLogDirectory(Platform.environment);
     return Dialog(
       backgroundColor: c.surface,
       surfaceTintColor: Colors.transparent,
@@ -105,7 +100,6 @@ class _CourtsideAboutDialog extends StatelessWidget {
                 label: 'GitHub',
                 value: l10n?.githubComingSoon ?? '即将开放',
               ),
-              _InfoRow(label: context.bheText('运行日志'), value: logDirectory),
               const SizedBox(height: Spacing.lg),
               Material(
                   color: c.surface2,
@@ -157,16 +151,6 @@ class _CourtsideAboutDialog extends StatelessWidget {
                 spacing: Spacing.sm,
                 runSpacing: Spacing.xs,
                 children: [
-                  TextButton.icon(
-                    onPressed: () async {
-                      await openLogDirectoryWithFeedback(context);
-                    },
-                    style: TextButton.styleFrom(
-                      foregroundColor: c.textPrimary, minimumSize: const Size(44, 44),
-                    ),
-                    icon: const Icon(LucideIcons.folderOpen, size: 17),
-                    label: Text(context.bheText('打开日志目录')),
-                  ),
                   TextButton.icon(
                     onPressed: () {
                       final navigator = Navigator.of(context);

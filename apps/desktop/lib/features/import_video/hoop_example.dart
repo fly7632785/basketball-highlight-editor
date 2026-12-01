@@ -127,6 +127,7 @@ Future<void> showHoopExampleDialog(BuildContext context) {
     context: context,
     builder: (context) => AlertDialog(
       key: const Key('hoop-example-dialog'),
+      constraints: const BoxConstraints(minWidth: 280),
       title: Text(context.bheText('框选示例')),
       content: SizedBox(
         width: 720,

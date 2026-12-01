@@ -73,9 +73,9 @@ void main() {
           home: Scaffold(
             body: FeedbackGuideHost(
               child: Align(
-                alignment: Alignment.bottomLeft,
+                alignment: Alignment.topRight,
                 child: KeyedSubtree(
-                  key: feedbackSidebarKey,
+                  key: feedbackMenuKey,
                   child: const SizedBox(width: 120, height: 40),
                 ),
               ),

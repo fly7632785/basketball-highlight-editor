@@ -9,6 +9,7 @@ import '../features/export/standalone_portrait_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/import_video/import_video_screen.dart';
 import '../features/review/review_screen.dart';
+import '../providers/notice_provider.dart';
 import '../providers/project_state.dart';
 
 /// 全局 GoRouter。
@@ -19,7 +20,7 @@ import '../providers/project_state.dart';
 ///
 /// 四个 branch 均绑定真实 screen，页面数据统一来自 projectProvider。
 final Provider<GoRouter> appRouterProvider = Provider<GoRouter>((ref) {
-  final router = _buildRouter();
+  final router = _buildRouter(ref.read(dialogRouteObserverProvider));
   _logNavigation(ref, router);
   ref.onDispose(router.dispose);
   return router;
@@ -45,9 +46,10 @@ void _logNavigation(Ref ref, GoRouter router) {
   });
 }
 
-GoRouter _buildRouter() =>
+GoRouter _buildRouter(DialogRouteObserver dialogs) =>
   GoRouter(
     initialLocation: '/home',
+    observers: [dialogs],
     routes: <RouteBase>[
       GoRoute(
         path: '/portrait',

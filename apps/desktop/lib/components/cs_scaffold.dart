@@ -2,14 +2,19 @@
 import '../features/review/review_shortcuts.dart';
 import '../providers/onboarding_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 
 import '../core/app_log.dart';
-import '../features/about/log_directory_action.dart';
+import 'dart:async';
+
+import '../features/update/update_dialog.dart';
+import '../providers/update_provider.dart';
 import '../providers/session_provider.dart';
+import '../providers/notice_provider.dart';
 import '../providers/project_state.dart';
 import '../providers/locale_provider.dart';
 import '../providers/sidebar_provider.dart';
@@ -24,8 +29,7 @@ import 'cs_sidebar_shell.dart';
 
 /// 自适应 shell:宽窗(≥ md)侧栏 + 内容;窄窗内容 + 底栏。
 ///
-/// LayoutBuilder 切换两种布局。两种布局均在内容顶部保留 CsTopBar(标题 +
-/// Engine 状态胶囊 + 隐私徽章 + 主题切换)。侧栏状态会持久化，创建项目后默认收缩。
+/// LayoutBuilder 切换两种布局。两种布局均在内容顶部保留 CsTopBar。侧栏状态会持久化，创建项目后默认收缩。
 class CsScaffold extends ConsumerStatefulWidget {
   const CsScaffold({required this.shell, super.key});
 
@@ -83,11 +87,9 @@ class _CsScaffoldState extends ConsumerState<CsScaffold> {
   }
 }
 
-/// 顶部条:branch 标题 + Engine 胶囊 + 隐私徽章 + 主题切换 IconButton。
+/// 顶部条：页名 + 关闭项目 + Engine 状态；右侧最近报错、本地处理与「更多」。
 ///
-/// 放在 cs_scaffold.dart 内(与 Scaffold 同文件,无独立 spec 章节)。Engine
-/// 状态胶囊通过私有 _EngineStatusChip 渲染,使用 AppColors 的语义色表示
-/// Engine 的 loading/error/ready 三态。
+/// 语言、主题、引导、快捷键、反馈、检查更新和关于都收进「更多」三组菜单。
 class CsTopBar extends ConsumerWidget {
   const CsTopBar({required this.shell, this.compact = false, super.key});
 
@@ -105,11 +107,10 @@ class CsTopBar extends ConsumerWidget {
       _ => l10n?.navExport ?? '导出',
     };
     final engineAsync = ref.watch(engineBootstrapProvider);
-    final themeMode = ref.watch(themeModeProvider);
 
     return Container(
       height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
+      padding: const EdgeInsets.only(left: Spacing.md, right: Spacing.sm),
       decoration: BoxDecoration(
         color: c.surface,
         border: Border(bottom: BorderSide(color: c.border)),
@@ -123,15 +124,17 @@ class CsTopBar extends ConsumerWidget {
               fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(width: Spacing.md),
-          _EngineStatusChip(async: engineAsync),
-          const Spacer(),
           if (shell.currentIndex != 0)
             IconButton(
               tooltip: l10n?.confirmCloseProject ?? '关闭当前项目',
-              icon: Icon(LucideIcons.folderX, size: 17, color: c.textSecondary),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(LucideIcons.folderX, size: 16, color: c.textSecondary),
               onPressed: () => _confirmCloseProject(context, ref, shell),
             ),
+          const SizedBox(width: Spacing.sm),
+          _EngineStatusChip(async: engineAsync),
+          const Spacer(),
+          const _RecentErrorsButton(),
           if (!compact) ...<Widget>[
             Icon(LucideIcons.shield, size: 12, color: c.textSecondary),
             const SizedBox(width: Spacing.xs),
@@ -141,136 +144,471 @@ class CsTopBar extends ConsumerWidget {
                 context,
               ).textTheme.labelSmall?.copyWith(color: c.textSecondary),
             ),
-            const SizedBox(width: Spacing.md),
+            const SizedBox(width: Spacing.sm),
           ],
-          if (shell.currentIndex >= 1 && shell.currentIndex <= 3)
-            IconButton(
-              key: const Key('onboarding-help'),
-              tooltip: context.bheText('本页新手引导'),
-              icon: Icon(LucideIcons.helpCircle, size: 18, color: c.textSecondary),
-              onPressed: () => ref
-                  .read(onboardingProvider.notifier)
-                  .replay(
-                    switch (shell.currentIndex) {
-                      1 => onboardingImportPage,
-                      2 => onboardingReviewPage,
-                      _ => onboardingExportPage,
-                    },
-                  ),
-            ),
-          PopupMenuButton<String>(
-            key: feedbackMenuKey,
-            tooltip: l10n?.more ?? '更多',
-            icon: Icon(
-              LucideIcons.moreHorizontal,
-              size: 18,
-              color: c.textSecondary,
-            ),
-            onSelected: (value) => _handleUtilityAction(context, ref, value),
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'feedback',
-                child: Text(l10n?.feedback ?? '反馈'),
-              ),
-              PopupMenuItem(
-                value: 'logs',
-                child: Text(context.bheText('打开日志目录')),
-              ),
-              PopupMenuItem(
-                value: 'shortcuts',
-                child: Text(context.bheText('快捷键一览')),
-              ),
-              PopupMenuItem(
-                value: 'reset-onboarding',
-                child: Text(context.bheText('重置新手引导')),
-              ),
-              PopupMenuItem(
-                value: 'about',
-                child: Text(l10n?.about ?? '关于 BHE'),
-              ),
-            ],
+          _MoreMenu(pageIndex: shell.currentIndex),
+        ],
+      ),
+    );
+  }
+}
+
+MenuStyle _menuStyle(AppColors c) => MenuStyle(
+  backgroundColor: WidgetStatePropertyAll(c.surface),
+  surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+  elevation: const WidgetStatePropertyAll(8),
+  shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.24)),
+  padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
+  shape: WidgetStatePropertyAll(
+    RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(CsRadius.md),
+      side: BorderSide(color: c.borderStrong),
+    ),
+  ),
+);
+
+ButtonStyle _menuItemStyle(AppColors c, {bool weak = false}) =>
+    MenuItemButton.styleFrom(
+      foregroundColor: weak ? c.textTertiary : c.textPrimary,
+      iconColor: weak ? c.textTertiary : c.textSecondary,
+      disabledForegroundColor: c.textTertiary,
+      minimumSize: const Size(232, 34),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CsRadius.sm),
+      ),
+    );
+
+class _MenuGroupLabel extends StatelessWidget {
+  const _MenuGroupLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return ExcludeFocus(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+        child: Text(
+          context.bheText(label),
+          style: TextStyle(
+            color: c.textTertiary,
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
           ),
-          IconButton(
-            tooltip: l10n?.switchTheme ?? '切换主题',
-            icon: Icon(
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreMenu extends ConsumerStatefulWidget {
+  const _MoreMenu({required this.pageIndex});
+
+  final int pageIndex;
+
+  @override
+  ConsumerState<_MoreMenu> createState() => _MoreMenuState();
+}
+
+class _MoreMenuState extends ConsumerState<_MoreMenu> {
+  // 打开后焦点停在「更多」上：↓ / Tab 进入菜单，Esc 逐级收起。
+  final _controller = MenuController();
+  final _buttonFocus = FocusNode(debugLabel: 'more-menu-button');
+  final _firstItem = FocusNode(debugLabel: 'more-menu-first');
+
+  @override
+  void dispose() {
+    _buttonFocus.dispose();
+    _firstItem.dispose();
+    super.dispose();
+  }
+
+  void _run(Future<void> Function() action) {
+    unawaited(action());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final themeMode = ref.watch(themeModeProvider);
+    final updateStatus = ref.watch(updateProvider).status;
+    final updateActive = switch (updateStatus) {
+      UpdateStatus.downloading ||
+      UpdateStatus.ready ||
+      UpdateStatus.installing => true,
+      _ => false,
+    };
+    final english = l10n?.localeName.startsWith('en') == true;
+    final themeLabel = switch (themeMode) {
+      ThemeMode.system => '跟随系统',
+      ThemeMode.light => '浅色',
+      ThemeMode.dark => '深色',
+    };
+    final guidePage = switch (widget.pageIndex) {
+      1 => onboardingImportPage,
+      2 => onboardingReviewPage,
+      3 => onboardingExportPage,
+      _ => null,
+    };
+    final item = _menuItemStyle(c);
+    Widget value(String text) =>
+        Text(text, style: TextStyle(color: c.textSecondary, fontSize: 12));
+    Widget check(bool on) => Icon(
+      LucideIcons.check,
+      size: 15,
+      color: on ? c.orange : Colors.transparent,
+    );
+
+    return _MenuKeyboard(
+      controller: _controller,
+      trigger: _buttonFocus,
+      firstItem: _firstItem,
+      child: MenuAnchor(
+        controller: _controller,
+        childFocusNode: _buttonFocus,
+        onOpen: _buttonFocus.requestFocus,
+        style: _menuStyle(c),
+        alignmentOffset: const Offset(0, 6),
+        menuChildren: [
+          const _MenuGroupLabel('偏好设置'),
+          SubmenuButton(
+            focusNode: _firstItem,
+            style: item,
+            menuStyle: _menuStyle(c),
+            leadingIcon: const Icon(LucideIcons.languages, size: 15),
+            trailingIcon: value(
+              english
+                  ? (l10n?.languageEnglish ?? 'English')
+                  : (l10n?.languageChinese ?? '简体中文'),
+            ),
+            menuChildren: [
+              for (final (target, label) in [
+                (BheLocale.zh, l10n?.languageChinese ?? '简体中文'),
+                (BheLocale.en, l10n?.languageEnglish ?? 'English'),
+              ])
+                MenuItemButton(
+                  style: item,
+                  leadingIcon: check(
+                    english ==
+                        (target.languageCode == BheLocale.en.languageCode),
+                  ),
+                  onPressed: () =>
+                      ref.read(appLocaleProvider.notifier).set(target),
+                  child: Text(label),
+                ),
+            ],
+            child: Text(context.bheText('语言')),
+          ),
+          SubmenuButton(
+            style: item,
+            menuStyle: _menuStyle(c),
+            leadingIcon: Icon(
               themeMode == ThemeMode.dark
                   ? LucideIcons.moon
                   : themeMode == ThemeMode.light
                   ? LucideIcons.sun
                   : LucideIcons.monitor,
-              size: 18,
-              color: c.textSecondary,
+              size: 15,
             ),
-            onPressed: () {
-              ref.read(themeModeProvider.notifier).set(_nextThemeMode(themeMode));
-            },
-          ),
-          PopupMenuButton<Locale>(
-            tooltip: l10n?.switchLanguage ?? '切换语言',
-            icon: Icon(LucideIcons.languages, size: 18, color: c.textSecondary),
-            onSelected: (locale) {
-              ref.read(appLocaleProvider.notifier).set(locale);
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: BheLocale.zh,
-                child: Text(l10n?.languageChinese ?? '简体中文'),
-              ),
-              PopupMenuItem(
-                value: BheLocale.en,
-                child: Text(l10n?.languageEnglish ?? 'English'),
-              ),
+            trailingIcon: value(context.bheText(themeLabel)),
+            menuChildren: [
+              for (final (mode, label) in const [
+                (ThemeMode.system, '跟随系统'),
+                (ThemeMode.light, '浅色'),
+                (ThemeMode.dark, '深色'),
+              ])
+                MenuItemButton(
+                  style: item,
+                  leadingIcon: check(themeMode == mode),
+                  onPressed: () =>
+                      ref.read(themeModeProvider.notifier).set(mode),
+                  child: Text(context.bheText(label)),
+                ),
             ],
+            child: Text(context.bheText('主题')),
+          ),
+          const Divider(height: 9, indent: 12, endIndent: 12),
+          const _MenuGroupLabel('帮助'),
+          MenuItemButton(
+            key: const Key('onboarding-help'),
+            style: item,
+            leadingIcon: const Icon(LucideIcons.helpCircle, size: 15),
+            onPressed: guidePage == null
+                ? null
+                : () => ref.read(onboardingProvider.notifier).replay(guidePage),
+            child: guidePage == null
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(context.bheText('重播本页引导')),
+                      Text(
+                        context.bheText('在导入、审核或导出页可用'),
+                        style: TextStyle(
+                          color: c.textTertiary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(context.bheText('重播本页引导')),
+          ),
+          MenuItemButton(
+            style: item,
+            leadingIcon: const Icon(LucideIcons.keyboard, size: 15),
+            onPressed: () => _run(() async {
+              appLog('info', 'settings', '打开快捷键一览');
+              await showReviewShortcutsDialog(context);
+            }),
+            child: Text(context.bheText('快捷键一览')),
+          ),
+          MenuItemButton(
+            style: _menuItemStyle(c, weak: true),
+            leadingIcon: const Icon(LucideIcons.rotateCcw, size: 15),
+            onPressed: () => _run(() async {
+              appLog('info', 'settings', '重置新手引导');
+              await ref.read(onboardingProvider.notifier).reset();
+              ref
+                  .read(noticeProvider.notifier)
+                  .push(
+                    const NoticeMessage(
+                      id: 'onboarding-reset',
+                      severity: NoticeSeverity.success,
+                      title: '已重置，下次进入审核页和导出页会再次显示新手引导',
+                    ),
+                  );
+            }),
+            child: Text(context.bheText('重置新手引导')),
+          ),
+          const Divider(height: 9, indent: 12, endIndent: 12),
+          const _MenuGroupLabel('反馈与版本'),
+          MenuItemButton(
+            style: item,
+            leadingIcon: const Icon(LucideIcons.messageCircle, size: 15),
+            onPressed: () => _run(() async {
+              appLog('info', 'feedback', '打开反馈');
+              await showFeedbackDialog(context);
+            }),
+            child: Text(l10n?.feedback ?? '反馈'),
+          ),
+          MenuItemButton(
+            style: item,
+            leadingIcon: const Icon(LucideIcons.circleArrowUp, size: 15),
+            onPressed: () => _run(() => showUpdateDialog(context)),
+            child: Text(context.bheText(updateActive ? '查看更新状态' : '检查更新')),
+          ),
+          MenuItemButton(
+            style: item,
+            leadingIcon: const Icon(LucideIcons.info, size: 15),
+            onPressed: () => _run(() async {
+              appLog('info', 'settings', '打开关于');
+              await showCourtsideAboutDialog(context);
+            }),
+            child: Text(l10n?.about ?? '关于 BHE'),
           ),
         ],
+        // 按钮上的 ↓ 会先被 MenuAnchor 自己处理，所以触发按钮外再套一层。
+        builder: (context, controller, _) => _MenuKeyboard(
+          controller: controller,
+          trigger: _buttonFocus,
+          firstItem: _firstItem,
+          child: Tooltip(
+            message: l10n?.more ?? '更多',
+            child: TextButton.icon(
+              key: feedbackMenuKey,
+              focusNode: _buttonFocus,
+              onPressed: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              style: TextButton.styleFrom(
+                foregroundColor: controller.isOpen ? c.orange : c.textSecondary,
+                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                textStyle: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(CsRadius.sm),
+                  side: BorderSide(
+                    color: controller.isOpen ? c.orange : c.borderStrong,
+                  ),
+                ),
+              ),
+              icon: const Icon(LucideIcons.moreHorizontal, size: 16),
+              label: Text(l10n?.more ?? '更多'),
+            ),
+          ),
+        ),
       ),
     );
   }
+}
 
-  static ThemeMode _nextThemeMode(ThemeMode current) {
-    switch (current) {
-      case ThemeMode.system:
-        return ThemeMode.light;
-      case ThemeMode.light:
-        return ThemeMode.dark;
-      case ThemeMode.dark:
-        return ThemeMode.system;
-    }
+/// 报错短提示消失后的持久入口：列出最近的报错，可带着错误内容去反馈。
+class _RecentErrorsButton extends ConsumerStatefulWidget {
+  const _RecentErrorsButton();
+
+  @override
+  ConsumerState<_RecentErrorsButton> createState() =>
+      _RecentErrorsButtonState();
+}
+
+class _RecentErrorsButtonState extends ConsumerState<_RecentErrorsButton> {
+  final _controller = MenuController();
+  final _buttonFocus = FocusNode(debugLabel: 'recent-errors-button');
+  final _firstItem = FocusNode(debugLabel: 'recent-errors-first');
+
+  @override
+  void dispose() {
+    _buttonFocus.dispose();
+    _firstItem.dispose();
+    super.dispose();
   }
 
-  Future<void> _handleUtilityAction(
-    BuildContext context,
-    WidgetRef ref,
-    String value,
-  ) async {
-    if (value == 'logs') {
-      await openLogDirectoryWithFeedback(context);
-      return;
-    }
-    if (value == 'reset-onboarding') {
-      appLog('info', 'settings', '重置新手引导');
-      await ref.read(onboardingProvider.notifier).reset();
-      if (context.mounted) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
-            content: Text(context.bheText('已重置，下次进入审核页和导出页会再次显示新手引导')),
+  @override
+  Widget build(BuildContext context) {
+    final errors = ref.watch(recentErrorsProvider);
+    if (errors.isEmpty) return const SizedBox.shrink();
+    final c = AppColors.of(context);
+    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final item = _menuItemStyle(c);
+    return Padding(
+      padding: const EdgeInsets.only(right: Spacing.sm),
+      child: _MenuKeyboard(
+        controller: _controller,
+        trigger: _buttonFocus,
+        firstItem: _firstItem,
+        child: MenuAnchor(
+          controller: _controller,
+          childFocusNode: _buttonFocus,
+          onOpen: _buttonFocus.requestFocus,
+          style: _menuStyle(c),
+          alignmentOffset: const Offset(0, 6),
+          menuChildren: [
+            const _MenuGroupLabel('最近的报错'),
+            for (final (i, error) in errors.indexed)
+              MenuItemButton(
+                focusNode: i == 0 ? _firstItem : null,
+                style: item.copyWith(
+                  minimumSize: const WidgetStatePropertyAll(Size(280, 40)),
+                ),
+                leadingIcon: Icon(
+                  LucideIcons.circleX,
+                  size: 15,
+                  color: c.error,
+                ),
+                onPressed: () => showFeedbackDialog(
+                  context,
+                  error: [
+                    error.title,
+                    error.description,
+                  ].whereType<String>().join('\n'),
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: Text(
+                    [
+                      l10n?.text(error.title) ?? error.title,
+                      if (error.description != null)
+                        l10n?.text(error.description!) ?? error.description!,
+                    ].join('\n'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w400),
+                  ),
+                ),
+              ),
+            const Divider(height: 9, indent: 12, endIndent: 12),
+            MenuItemButton(
+              style: item,
+              leadingIcon: const Icon(LucideIcons.trash2, size: 15),
+              onPressed: () => ref.read(recentErrorsProvider.notifier).clear(),
+              child: Text(context.bheText('清除')),
+            ),
+          ],
+          builder: (context, controller, _) => _MenuKeyboard(
+            controller: controller,
+            trigger: _buttonFocus,
+            firstItem: _firstItem,
+            child: Tooltip(
+              message: context.bheText('最近的报错'),
+              child: TextButton.icon(
+                key: const Key('recent-errors'),
+                focusNode: _buttonFocus,
+                onPressed: () =>
+                    controller.isOpen ? controller.close() : controller.open(),
+                style: TextButton.styleFrom(
+                  foregroundColor: c.error,
+                  backgroundColor: c.error.withValues(alpha: 0.10),
+                  minimumSize: const Size(0, 26),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(CsRadius.full),
+                  ),
+                ),
+                icon: const Icon(LucideIcons.circleAlert, size: 14),
+                label: Text('${errors.length}'),
+              ),
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 键盘在菜单里：焦点在触发按钮上按 ↓ / Tab 进入第一项；菜单内 Tab / Shift+Tab
+/// 在菜单项间循环。默认的方向键和 Tab 会把焦点送到菜单背后的页面。
+class _MenuKeyboard extends StatelessWidget {
+  const _MenuKeyboard({
+    required this.controller,
+    required this.trigger,
+    required this.firstItem,
+    required this.child,
+  });
+
+  final MenuController controller;
+  final FocusNode trigger;
+  final FocusNode firstItem;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        if (event is KeyUpEvent || !controller.isOpen) {
+          return KeyEventResult.ignored;
+        }
+        final key = event.logicalKey;
+        if (trigger.hasPrimaryFocus) {
+          if (key == LogicalKeyboardKey.arrowDown ||
+              key == LogicalKeyboardKey.tab) {
+            firstItem.requestFocus();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        }
+        if (key != LogicalKeyboardKey.tab) return KeyEventResult.ignored;
+        FocusManager.instance.primaryFocus?.focusInDirection(
+          HardwareKeyboard.instance.isShiftPressed
+              ? TraversalDirection.up
+              : TraversalDirection.down,
         );
-      }
-      return;
-    }
-    if (value == 'shortcuts') {
-      appLog('info', 'settings', '打开快捷键一览');
-      await showReviewShortcutsDialog(context);
-      return;
-    }
-    if (value == 'about') {
-      appLog('info', 'settings', '打开关于');
-      await showCourtsideAboutDialog(context);
-      return;
-    }
-    appLog('info', 'feedback', '打开反馈');
-    await showFeedbackDialog(context);
+        return KeyEventResult.handled;
+      },
+      child: child,
+    );
   }
 }
 

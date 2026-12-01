@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +10,7 @@ import '../../core/contact_actions.dart';
 import '../../core/diagnostics.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
+import '../about/log_directory_action.dart';
 
 export '../../core/contact_actions.dart' show githubIssueUrl;
 
@@ -58,7 +61,12 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Padding(
-          padding: const EdgeInsets.all(Spacing.xl),
+          padding: const EdgeInsets.fromLTRB(
+            Spacing.xl,
+            Spacing.lg,
+            Spacing.xl,
+            Spacing.xl,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,81 +88,105 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
                   ),
                 ],
               ),
+              // 标题、日志和复制按钮固定，中间内容过长时滚动。
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(top: Spacing.sm),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        context.bheText('遇到问题或想提建议，两步就行：'),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: Spacing.md),
+                      _Step(
+                        index: 1,
+                        title: context.bheText('复制诊断信息'),
+                        detail: context.bheText(
+                          '会带上版本、系统和最近的运行日志，用户名会自动隐藏，不包含视频内容。',
+                        ),
+                      ),
+                      _Step(
+                        index: 2,
+                        title: context.bheText('发给我'),
+                        detail: context.bheText(
+                          '贴到交流群、小红书私信或邮件都可以，顺便说一下你做了什么操作。',
+                        ),
+                      ),
+                      if (error != null && error.isNotEmpty) ...[
+                        const SizedBox(height: Spacing.sm),
+                        Text(
+                          context.bheText('错误详情'),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: c.textTertiary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          key: const Key('feedback-error'),
+                          width: double.infinity,
+                          constraints: const BoxConstraints(maxHeight: 120),
+                          padding: const EdgeInsets.all(Spacing.sm),
+                          decoration: BoxDecoration(
+                            color: c.error.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(CsRadius.sm),
+                            border: Border.all(
+                              color: c.error.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: SingleChildScrollView(
+                            child: SelectableText(
+                              l10n?.text(error) ?? error,
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: Spacing.lg),
+                      Wrap(
+                        spacing: Spacing.xs,
+                        runSpacing: Spacing.xs,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () {
+                              appLog('info', 'feedback', '打开链接 交流群');
+                              openExternalUri(communityUrl);
+                            },
+                            icon: const Icon(LucideIcons.users, size: 16),
+                            label: Text(context.bheText('进交流群（官网扫码）')),
+                          ),
+                          TextButton.icon(
+                            onPressed: () {
+                              appLog('info', 'feedback', '打开链接 邮件');
+                              openExternalUri(
+                                feedbackMailto(
+                                  appVersion: appVersion,
+                                  english: english,
+                                ),
+                              );
+                            },
+                            icon: const Icon(LucideIcons.mail, size: 16),
+                            label: Text(context.bheText('发邮件')),
+                          ),
+                          TextButton.icon(
+                            onPressed: () {
+                              appLog('info', 'feedback', '打开链接 GitHub');
+                              openExternalUri(githubIssueUrl);
+                            },
+                            icon: const Icon(LucideIcons.bug, size: 16),
+                            label: Text(context.bheText('GitHub 提交')),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: Spacing.sm),
-              Text(
-                context.bheText('遇到问题或想提建议，两步就行：'),
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: Spacing.md),
-              _Step(
-                index: 1,
-                title: context.bheText('复制诊断信息'),
-                detail: context.bheText('会带上版本、系统和最近的运行日志，用户名会自动隐藏，不包含视频内容。'),
-              ),
-              _Step(
-                index: 2,
-                title: context.bheText('发给我'),
-                detail: context.bheText('贴到交流群、小红书私信或邮件都可以，顺便说一下你做了什么操作。'),
-              ),
-              if (error != null && error.isNotEmpty) ...[
-                const SizedBox(height: Spacing.sm),
-                Text(
-                  context.bheText('错误详情'),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: c.textTertiary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  key: const Key('feedback-error'),
-                  width: double.infinity,
-                  constraints: const BoxConstraints(maxHeight: 140),
-                  padding: const EdgeInsets.all(Spacing.sm),
-                  decoration: BoxDecoration(
-                    color: c.error.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(CsRadius.sm),
-                    border: Border.all(color: c.error.withValues(alpha: 0.3)),
-                  ),
-                  child: SingleChildScrollView(
-                    child: SelectableText(
-                      l10n?.text(error) ?? error,
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: Spacing.lg),
-              Wrap(
-                spacing: Spacing.xs,
-                runSpacing: Spacing.xs,
-                children: [
-                  TextButton.icon(
-                    onPressed: () {
-                      appLog('info', 'feedback', '打开链接 交流群');
-                      openExternalUri(communityUrl);
-                    },
-                    icon: const Icon(LucideIcons.users, size: 16),
-                    label: Text(context.bheText('进交流群（官网扫码）')),
-                  ),
-                  TextButton.icon(
-                    onPressed: () {
-                      appLog('info', 'feedback', '打开链接 邮件');
-                      openExternalUri(
-                        feedbackMailto(appVersion: appVersion, english: english),
-                      );
-                    },
-                    icon: const Icon(LucideIcons.mail, size: 16),
-                    label: Text(context.bheText('发邮件')),
-                  ),
-                  TextButton.icon(
-                    onPressed: () {
-                      appLog('info', 'feedback', '打开链接 GitHub');
-                      openExternalUri(githubIssueUrl);
-                    },
-                    icon: const Icon(LucideIcons.bug, size: 16),
-                    label: Text(context.bheText('GitHub 提交')),
-                  ),
-                ],
+              _LogFolderRow(
+                directory: engineLogDirectory(Platform.environment),
               ),
               const SizedBox(height: Spacing.sm),
               SizedBox(
@@ -176,6 +208,58 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _LogFolderRow extends StatelessWidget {
+  const _LogFolderRow({required this.directory});
+
+  final String directory;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(Spacing.sm + 4, 6, 4, 6),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(CsRadius.sm),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          Icon(LucideIcons.folder, size: 15, color: c.textSecondary),
+          const SizedBox(width: Spacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.bheText('日志目录'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: c.textTertiary,
+                  ),
+                ),
+                SelectableText(
+                  directory,
+                  maxLines: 2,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: c.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton.icon(
+            key: const Key('feedback-open-logs'),
+            onPressed: () => openLogDirectoryWithFeedback(context),
+            icon: const Icon(LucideIcons.folderOpen, size: 15),
+            label: Text(context.bheText('打开日志目录')),
+          ),
+        ],
       ),
     );
   }

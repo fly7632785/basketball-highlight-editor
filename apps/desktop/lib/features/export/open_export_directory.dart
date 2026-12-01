@@ -41,8 +41,11 @@ Future<void> openExportDirectory(
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(l10n?.text('无法打开目录') ?? '无法打开目录'),
-        content: Text('$directory\n\n${context.bheText(error.toString())}'),
+        content: SelectableText(
+          '$directory\n\n${context.bheText(error.toString())}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),

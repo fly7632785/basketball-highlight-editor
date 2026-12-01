@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 
 import '../../core/app_log.dart';
+import '../../components/cs_spinner.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import '../../providers/project_state.dart';
@@ -150,11 +151,7 @@ class _ProjectNameDialogState extends ConsumerState<_ProjectNameDialog> {
         FilledButton(
           onPressed: _saving ? null : _submit,
           child: _saving
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+              ? const CsSpinner()
               : Text(l10n?.save ?? '保存'),
         ),
       ],

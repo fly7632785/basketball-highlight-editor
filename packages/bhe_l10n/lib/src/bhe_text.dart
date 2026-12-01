@@ -1846,4 +1846,17 @@ const _englishText = <String, String>{
       'An analysis or export is running. Wait for it to finish; installing closes BHE.',
   '下载完成。安装时 BHE 会被关闭，项目会保留。第一次安装需要允许 BHE「安装未知应用」。':
       'Download complete. Installing closes BHE and keeps your projects. The first time, allow BHE to install unknown apps.',
+  '偏好设置': 'Preferences',
+  '帮助': 'Help',
+  '反馈与版本': 'Feedback & Version',
+  '主题': 'Theme',
+  '跟随系统': 'System',
+  '浅色': 'Light',
+  '深色': 'Dark',
+  '重播本页引导': 'Replay guide for this page',
+  '在导入、审核或导出页可用': 'Available on Import, Review or Export',
+  '查看更新状态': 'View update status',
+  '最近的报错': 'Recent errors',
+  '日志目录': 'Log folder',
+  '复制': 'Copy',
 };

@@ -1,6 +1,7 @@
 // lib/components/cs_button.dart
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import 'cs_spinner.dart';
 import '../theme/tokens.dart';
 
 enum CsButtonVariant { primary, secondary, ghost, danger }
@@ -45,11 +46,7 @@ class CsButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (isLoading)
-              SizedBox(
-                width: size == CsButtonSize.sm ? 14 : 16,
-                height: size == CsButtonSize.sm ? 14 : 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-              )
+              CsSpinner(size: size == CsButtonSize.sm ? 14 : 16, color: fg)
             else if (icon != null)
               Icon(icon, size: size == CsButtonSize.sm ? 15 : 17),
             if (isLoading || icon != null) const SizedBox(width: Spacing.sm),

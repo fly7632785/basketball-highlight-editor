@@ -6,13 +6,10 @@ import 'package:bhe_l10n/bhe_l10n.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/tokens.dart';
-import '../features/about/about_dialog.dart';
-import '../features/feedback/feedback_dialog.dart';
-import '../features/feedback/feedback_guide.dart';
 
 /// 桌面侧栏:`≥ md(900)` 时显示；展开/收缩由用户控制，宽度不足时自动使用折叠态。
 ///
-/// Logo(Courtside)+ 4 CsSidebarItem + 底部隐私徽章。导航通过
+/// Logo(Courtside)+ 4 CsSidebarItem，只放工作导航和展开控制。导航通过
 /// `shell.goBranch(index)` 切换 StatefulNavigationShell 的当前 branch。
 class CsSidebarShell extends StatelessWidget {
   const CsSidebarShell({
@@ -69,116 +66,9 @@ class CsSidebarShell extends StatelessWidget {
             icon: LucideIcons.download,
             extended: extended,
           ),
-          const Spacer(),
-          KeyedSubtree(
-            key: feedbackSidebarKey,
-            child: _UtilityItem(
-              label: l10n?.feedback ?? '反馈',
-              icon: LucideIcons.messageCircle,
-              extended: extended,
-              onTap: () => showFeedbackDialog(context),
-            ),
-          ),
-          _UtilityItem(
-            label: l10n?.about ?? '关于',
-            icon: LucideIcons.info,
-            extended: extended,
-            onTap: () => showCourtsideAboutDialog(context),
-          ),
-          if (extended)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Spacing.md,
-                0,
-                Spacing.md,
-                Spacing.lg,
-              ),
-              child: Row(
-                children: <Widget>[
-                  Icon(LucideIcons.shield, size: 12, color: c.textTertiary),
-                  const SizedBox(width: Spacing.xs),
-                  Text(
-                    l10n?.localProcessing ?? '本地处理',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelSmall?.copyWith(color: c.textTertiary),
-                  ),
-                ],
-              ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.only(bottom: Spacing.lg),
-              child: Center(
-                child: Icon(
-                  LucideIcons.shield,
-                  size: 12,
-                  color: c.textTertiary,
-                ),
-              ),
-            ),
         ],
       ),
     );
-  }
-}
-
-class _UtilityItem extends StatelessWidget {
-  const _UtilityItem({
-    required this.label,
-    required this.icon,
-    required this.extended,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool extended;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final child = Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: extended ? 10 : 12,
-        vertical: 1,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(CsRadius.sm),
-          onTap: onTap,
-          child: SizedBox(
-            height: 34,
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: extended ? 12 : 0,
-                right: extended ? 8 : 0,
-              ),
-              child: Row(
-                mainAxisAlignment: extended
-                    ? MainAxisAlignment.start
-                    : MainAxisAlignment.center,
-                children: [
-                  Icon(icon, size: 17, color: c.textTertiary),
-                  if (extended) ...[
-                    const SizedBox(width: Spacing.sm + 2),
-                    Text(
-                      label,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return extended ? child : Tooltip(message: label, child: child);
   }
 }
 

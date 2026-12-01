@@ -1,3 +1,4 @@
+import 'package:desktop/components/cs_notice_overlay.dart';
 import 'package:desktop/features/review/review_shortcuts.dart';
 import 'dart:convert';
 import 'package:desktop/components/cs_scaffold.dart';
@@ -247,6 +248,7 @@ Future<({GoRouter router, ProviderContainer container})> pump(
         locale: locale,
         localizationsDelegates: BheLocalizations.localizationsDelegates,
         supportedLocales: BheLocalizations.supportedLocales,
+        builder: (context, child) => CsNoticeOverlay(child: child!),
       ),
     ),
   );

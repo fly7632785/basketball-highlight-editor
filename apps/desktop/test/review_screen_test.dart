@@ -906,6 +906,27 @@ void main() {
     expect(find.text('用标准模式重新分析', skipOffstage: false), findsOneWidget);
   });
 
+  testWidgets('1180x720 英文空态的长按钮文字换行，不溢出', (tester) async {
+    await _pumpReview(
+      tester,
+      const ProjectState(
+        analysisMode: 'fast',
+        video: {'id': 'video-1', 'source_path': '/tmp/original.mp4'},
+        videoPath: '/tmp/original.mp4',
+        job: {'state': 'completed'},
+      ),
+      size: const Size(1104, 680),
+      locale: const Locale('en'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Analyze again in standard mode'), findsOneWidget);
+    final title = tester.renderObject<RenderParagraph>(
+      find.text('Fast analysis found no candidates · clips may have been missed'),
+    );
+    expect(title.didExceedMaxLines, isFalse, reason: '标题完整显示');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('审核页控制条里有静音按钮与音量滑块', (tester) async {
     await playerAudioSettings.load();
     await playerAudioSettings.reset();

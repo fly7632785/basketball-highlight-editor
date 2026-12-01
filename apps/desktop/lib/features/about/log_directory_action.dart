@@ -32,6 +32,7 @@ Future<void> openLogDirectoryWithFeedback(
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(context.bheText('无法打开日志目录')),
         content: Column(
           mainAxisSize: MainAxisSize.min,

@@ -10,8 +10,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import 'feedback_dialog.dart';
 
-/// 宽屏侧边栏「反馈」和窄屏顶栏「更多」按钮，引导时高亮它们。
-final feedbackSidebarKey = GlobalKey(debugLabel: 'feedback-sidebar');
+/// 顶栏「更多」按钮（反馈在其中），引导时高亮它。
 final feedbackMenuKey = GlobalKey(debugLabel: 'feedback-menu');
 
 const feedbackGuideShownKey = 'feedback_guide_shown';
@@ -72,15 +71,11 @@ class _FeedbackGuideHostState extends ConsumerState<FeedbackGuideHost> {
 
   Rect? _targetRect() {
     final host = _hostKey.currentContext?.findRenderObject() as RenderBox?;
-    for (final key in [feedbackSidebarKey, feedbackMenuKey]) {
-      final box = key.currentContext?.findRenderObject() as RenderBox?;
-      if (host == null || box == null || !box.attached || !box.hasSize) {
-        continue;
-      }
-      final topLeft = box.localToGlobal(Offset.zero, ancestor: host);
-      return topLeft & box.size;
+    final box = feedbackMenuKey.currentContext?.findRenderObject() as RenderBox?;
+    if (host == null || box == null || !box.attached || !box.hasSize) {
+      return null;
     }
-    return null;
+    return box.localToGlobal(Offset.zero, ancestor: host) & box.size;
   }
 
   @override
@@ -135,14 +130,12 @@ class _GuideOverlay extends StatelessWidget {
     final theme = Theme.of(context);
     final hole = target.inflate(6);
     const cardWidth = 300.0;
-    // 侧边栏在左边：卡片放右侧；顶栏按钮在右上：卡片放下方靠右。
-    final besideSidebar = hole.left < size.width / 3;
-    final left = besideSidebar
-        ? hole.right + Spacing.md
-        : (hole.right - cardWidth).clamp(Spacing.md, size.width - cardWidth);
-    final top = besideSidebar
-        ? (hole.center.dy - 90).clamp(Spacing.md, size.height - 200)
-        : hole.bottom + Spacing.md;
+    // 「更多」在右上：卡片放在它下方靠右。
+    final left = (hole.right - cardWidth).clamp(
+      Spacing.md,
+      size.width - cardWidth,
+    );
+    final top = hole.bottom + Spacing.md;
     return Stack(
       children: [
         Positioned.fill(
