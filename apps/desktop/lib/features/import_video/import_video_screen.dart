@@ -1193,18 +1193,47 @@ KeyedSubtree(
                         : const SizedBox.shrink(),
                   ),
                   const SizedBox(width: Spacing.md),
-                  if (state.multiVideo && _step == 0)
+                  if (state.multiVideo &&
+                      _step == 0 &&
+                      state.analysisQueue.isNotEmpty)
+                    // 队列进行中或暂停时，这里显示状态而不是一个灰掉的主按钮。
+                    Flexible(
+                      flex: 2,
+                      child: Row(
+                        key: const Key('import-queue-status'),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            state.queuePaused
+                                ? LucideIcons.pauseCircle
+                                : LucideIcons.loader,
+                            size: 16,
+                            color: state.queuePaused ? c.warning : c.orange,
+                          ),
+                          const SizedBox(width: Spacing.sm),
+                          Flexible(
+                            child: Text(
+                              context.bheText(
+                                state.queuePaused ? '队列已暂停' : '正在排队分析',
+                              ),
+                              maxLines: 2,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (state.multiVideo && _step == 0)
                     Flexible(
                       flex: 2,
                       child: CsButton(
                         key: const Key('import-analyze-all'),
                         label: Flexible(
                           child: Text(
-                            state.analysisQueue.isNotEmpty
-                                ? context.bheText(
-                                    state.queuePaused ? '队列已暂停' : '正在排队分析',
-                                  )
-                                : segmentsHeldBack && readySegments > 0
+                            segmentsHeldBack && readySegments > 0
                                 ? l10n?.importQueueAnalyzeReady(readySegments) ??
                                       '分析已就绪的 $readySegments 段'
                                 : '${context.bheText('分析全部')}（$readySegments）',
@@ -1215,7 +1244,7 @@ KeyedSubtree(
                         icon: LucideIcons.play,
                         onPressed:
                             busy ||
-                                state.analysisQueue.isNotEmpty ||
+                                state.analysisQueueSettling ||
                                 readySegments == 0
                             ? null
                             : _startQueue,
@@ -5125,7 +5154,10 @@ class _VideoSegmentList extends StatelessWidget {
     final queueActive = state.analysisQueue.isNotEmpty;
     final reorderLocked = busy || state.analysisRunning;
     // 分析或导出进行中，配置步骤的「下一步/返回」都不可用，先不让进入某一段的配置。
-    final configLocked = state.analysisRunning || state.exportRunning;
+    final configLocked =
+        state.analysisRunning ||
+        state.analysisQueueSettling ||
+        state.exportRunning;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -5301,7 +5333,8 @@ class _QueueReadinessNote extends StatelessWidget {
       if (needsHoopConfirmation(video)) needsHoop.add(entry);
       first ??= (entry.$1, entry.$2, sourceMissing);
     }
-    final queueActive = state.analysisQueue.isNotEmpty;
+    final queueActive =
+        state.analysisQueue.isNotEmpty || state.analysisQueueSettling;
     final heldBack = needsHoop.isNotEmpty || missing.isNotEmpty;
     if (!heldBack && (ready > 0 || queueActive)) return const SizedBox.shrink();
 
@@ -5328,7 +5361,7 @@ class _QueueReadinessNote extends StatelessWidget {
     // 分析或导出进行中，进入配置后「下一步/返回」都不可用；只说明什么时候能处理。
     final String? waitHint = first == null
         ? null
-        : state.analysisRunning
+        : state.analysisRunning || state.analysisQueueSettling
         ? relinkFirst
               ? l10n?.importQueueRelinkAfterAnalysis(firstSegment) ??
                     '本轮分析结束后可重新定位第 $firstSegment 段'

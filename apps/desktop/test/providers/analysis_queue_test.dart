@@ -334,6 +334,63 @@ void main() {
     expect(titles(), contains('全部视频段分析完成'));
   });
 
+  test('一段结束到下一段开始、以及最后刷新列表时都算这轮没结束，不能再排队', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', source: 'suggested');
+    engine.addVideo('v3', source: 'reused');
+    engine.addVideo('v4', source: 'reused');
+    engine.videos.first['analysis_job'] = {'id': 'job-earlier', 'state': 'completed'};
+    engine.hold = Completer<void>();
+    await notifier().openProject(directory.path);
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    await settle(() => state().analysisRunning && !state().busy);
+
+    final candidates = engine.candidatesGate = Completer<void>();
+    engine.hold!.complete();
+    await settle(() => state().job?['state'] == 'completed');
+    expect(state().analysisRunning, isFalse);
+    expect(state().analysisQueueSettling, isTrue);
+    expect(state().analysisQueue, ['v3', 'v4']);
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    expect(engine.started, ['v3']);
+
+    engine.candidatesGate = null;
+    engine.hold = Completer<void>();
+    candidates.complete();
+    await settle(() => state().analysisRunning && !state().analysisQueueSettling);
+    expect(engine.started, ['v3', 'v4']);
+
+    final refresh = engine.openGate = Completer<void>();
+    engine.hold!.complete();
+    await settle(() => state().analysisQueue.isEmpty);
+    expect(state().analysisQueueSettling, isTrue, reason: '队列已清空但列表还没刷新');
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    expect(engine.started, ['v3', 'v4']);
+
+    engine.openGate = null;
+    refresh.complete();
+    await settle(() => state().queueFinishedCount == 1 && !state().analysisQueueSettling);
+    expect(engine.started, ['v3', 'v4']);
+    expect(state().lastQueueAllCompleted, isTrue);
+  });
+
+  test('重新定位成功后段列表同步更新，篮筐仍待确认', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', source: 'suggested');
+    engine.videos[1]['source_exists'] = false;
+    await notifier().openProject(directory.path);
+    notifier().activateVideo('v2');
+    expect(segmentQueueStatus(state().videos[1]), SegmentQueueStatus.needsHoop);
+    expect(state().videos[1]['source_exists'], isFalse);
+
+    expect(await notifier().relinkCurrentVideo('${directory.path}/found.mp4'), isTrue);
+
+    expect(state().video?['id'], 'v2');
+    expect(state().videos[1]['source_exists'], isTrue);
+    expect(needsHoopConfirmation(state().videos[1]), isTrue);
+    expect(state().videos[0]['roi'], isNotNull, reason: '其它段不受影响');
+  });
+
   test('resuming after a restart replaces the interrupted job', () async {
     engine.addVideo('v1', roi: true);
     engine.addVideo('v2', roi: true);
@@ -411,6 +468,9 @@ class _GameEngine implements EngineTransport {
   JsonMap queue = {'video_ids': <String>[], 'before_seconds': 6, 'after_seconds': 3};
   Completer<void>? hold;
   final failing = <String>{};
+  /// 卡住读候选 / 刷新列表，模拟一段结束到下一段开始之间的空档。
+  Completer<void>? candidatesGate;
+  Completer<void>? openGate;
 
   String _path(String name) => '${directory.path}/$name';
 
@@ -484,7 +544,12 @@ class _GameEngine implements EngineTransport {
     commands.add(command);
     switch (command) {
       case 'open_project':
+        if (openGate != null) await openGate!.future;
         return _context();
+      case 'relink_video':
+        final index = videos.indexWhere((item) => item['id'] == payload['video_id']);
+        videos[index] = {...videos[index], 'source_exists': true};
+        return {'video': {...videos[index]}..remove('roi')};
       case 'set_analysis_queue':
         queue = {
           'video_ids': List<String>.from(payload['video_ids'] as List),
@@ -557,6 +622,7 @@ class _GameEngine implements EngineTransport {
         );
         return {'roi': payload};
       case 'list_candidates':
+        if (candidatesGate != null) await candidatesGate!.future;
         return {'candidates': <dynamic>[], 'players': <dynamic>[]};
       case 'get_statistics':
         return {'statistics': <String, dynamic>{}};

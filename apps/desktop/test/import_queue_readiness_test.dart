@@ -17,6 +17,7 @@ const _minContent = Size(1104, 688);
 const _note = Key('import-queue-readiness');
 const _action = Key('import-queue-readiness-action');
 const _analyzeAll = Key('import-analyze-all');
+const _queueStatus = Key('import-queue-status');
 
 JsonMap _part(
   String id, {
@@ -215,7 +216,11 @@ void main() {
     expect(find.text('未分析'), findsOneWidget);
     expect(find.text('正在排队分析'), findsOneWidget, reason: '页脚显示队列状态，不再写「分析已就绪的 2 段」');
     expect(find.text('分析已就绪的 2 段'), findsNothing);
-    expect(_enabled(tester, _analyzeAll), isFalse, reason: '队列在跑时不能再排一次');
+    expect(find.byKey(_analyzeAll), findsNothing, reason: '队列在跑时不能再排一次，页脚只显示状态');
+    expect(
+      find.descendant(of: find.byKey(_queueStatus), matching: find.text('正在排队分析')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const ValueKey('video-segment-edit-v2')));
     await tester.pumpAndSettle();
@@ -247,8 +252,11 @@ void main() {
       _PartsNotifier(_screenshotParts(), queue: const ['v4'], paused: true),
     );
     expect(_noteText(tester), '第 2 段待确认篮筐，本次暂不分析\n确认第 2 段篮筐');
-    expect(find.text('队列已暂停'), findsWidgets);
-    expect(_enabled(tester, _analyzeAll), isFalse);
+    expect(
+      find.descendant(of: find.byKey(_queueStatus), matching: find.text('队列已暂停')),
+      findsOneWidget,
+    );
+    expect(find.byKey(_analyzeAll), findsNothing);
     await tester.tap(find.byKey(_action));
     await tester.pumpAndSettle();
     expect(notifier.activated, ['v2']);
