@@ -8,6 +8,7 @@ import sqlite3
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -39,6 +40,7 @@ from .adapters.export import (
     export_goal_clips,
     merge_overlapping_candidates,
     normalize_output_path,
+    publish_unique_output,
     safe_file_stem,
     trajectory_points,
     validate_output_file,
@@ -1389,11 +1391,12 @@ class EngineService:
         store.set_analysis_mode(mode)
         return {"job": store.create_job(project["id"], video_id, "analysis", checkpoint)}
 
-    @staticmethod
     def _unfinished_heavy_jobs(
+        self,
         store: ProjectStore,
         project_id: str,
     ) -> list[Dict[str, Any]]:
+        self._reconcile_export_jobs(store, project_id)
         return [
             job
             for job in store.list_jobs(
@@ -1494,11 +1497,12 @@ class EngineService:
             thread = self._job_threads.get(job_id)
             if thread and thread.is_alive():
                 raise ProtocolError("JOB_ALREADY_RUNNING", "该导出任务仍在运行")
-        job = store.get_job(job_id)
-        if not job or job.get("type") != "export":
-            raise ProtocolError("JOB_NOT_FOUND", "导出任务不存在")
-        if job.get("state") not in {"failed", "cancelled", "running", "queued"}:
-            raise ProtocolError("INVALID_REQUEST", "当前导出任务不可重试")
+            job = store.get_job(job_id)
+            if not job or job.get("type") != "export":
+                raise ProtocolError("JOB_NOT_FOUND", "导出任务不存在")
+            job = self._reconcile_export_job(store, job)
+            if job.get("state") not in {"failed", "cancelled", "running", "queued"}:
+                raise ProtocolError("INVALID_REQUEST", "当前导出任务不可重试")
         checkpoint = self._decode_checkpoint(job)
         if checkpoint.get("recovery", {}).get("outputs"):
             raise ProtocolError("INVALID_REQUEST", "请继续原导出任务，或明确开始一次新导出")
@@ -2327,13 +2331,15 @@ class EngineService:
         if job_type not in {"analysis", "export"}:
             raise ProtocolError("INVALID_REQUEST", "job_type 只支持 analysis 或 export")
 
-        jobs = store.list_jobs(
-            project_id=project["id"],
-            job_type=job_type,
-            states=("queued", "running"),
-            video_id=video_id,
-        )
         with self._job_lock:
+            if job_type == "export":
+                self._reconcile_export_jobs(store, project["id"])
+            jobs = store.list_jobs(
+                project_id=project["id"],
+                job_type=job_type,
+                states=("queued", "running"),
+                video_id=video_id,
+            )
             live_job_ids = {
                 job_id
                 for job_id, thread in self._job_threads.items()
@@ -2781,16 +2787,11 @@ class EngineService:
                 published = False
                 try:
                     if final_output is not None and merged_output != final_output and mode == "merge":
-                        if publish_output is not None:
-                            # A batch group never replaces another output.
-                            if final_output.exists() or final_output.is_symlink():
-                                raise FileExistsError(final_output)
-                            merged_output.replace(final_output)
-                        else:
+                        if publish_output is None:
                             if final_output.exists() or final_output.is_symlink():
                                 backup = final_output.with_name(f".{final_output.name}.{new_id('backup')}")
                                 final_output.replace(backup)
-                            merged_output.replace(final_output)
+                        merged_output.replace(final_output)
                         published = True
                         export_values["output_path"] = str(final_output)
                         export_values["metadata"]["files"] = [str(final_output)]
@@ -2860,7 +2861,8 @@ class EngineService:
         done = 0
         try:
             for index, (name, group) in enumerate(groups.items()):
-                merged = available_output_path(output_dir / f"{safe_file_stem(name) or '未标记'}.mp4")
+                preferred = output_dir / f"{safe_file_stem(name) or '未标记'}.mp4"
+                merged = available_output_path(preferred)
                 if merged.resolve() in sources:
                     raise ProtocolError(
                         "EXPORT_SOURCE_CONFLICT",
@@ -2872,18 +2874,22 @@ class EngineService:
                     if progress_callback:
                         progress_callback(stage, (offset + fraction * size) / sum(sizes))
 
-                result = export_goal_clips(
-                    group,
-                    work_root / str(index),
-                    "merge",
-                    merged,
-                    progress_callback=on_progress,
-                    cancel_check=cancel_check,
-                    process_callback=process_callback,
-                    effect=effect,
-                    **({"framing": framing} if framing != "original" else {}),
-                )
-                files.extend(result["files"])
+                with tempfile.TemporaryDirectory(prefix=".bhe-export-", dir=output_dir) as staging:
+                    result = export_goal_clips(
+                        group,
+                        work_root / str(index),
+                        "merge",
+                        Path(staging) / "group.mp4",
+                        progress_callback=on_progress,
+                        cancel_check=cancel_check,
+                        process_callback=process_callback,
+                        effect=effect,
+                        **({"framing": framing} if framing != "original" else {}),
+                    )
+                    files.extend(
+                        str(publish_unique_output(Path(file), preferred))
+                        for file in result["files"]
+                    )
                 clip_files.extend(result["clip_files"])
                 duration_ms += result["duration_ms"]
                 processing_ms += result["processing_ms"]
@@ -3143,6 +3149,7 @@ class EngineService:
             job = store.get_job(job_id)
             if not job or job["type"] != "export":
                 raise ProtocolError("JOB_NOT_FOUND", "导出任务不存在")
+            job = self._reconcile_export_job(store, job)
             checkpoint = self._decode_checkpoint(job)
             recovery = checkpoint.get("recovery", {})
             if not recovery.get("outputs"):
@@ -3208,6 +3215,60 @@ class EngineService:
             "metadata": metadata,
         }
 
+    def _reconcile_export_jobs(self, store, project_id):
+        for job in store.list_jobs(project_id=project_id, job_type="export",
+                                   states=("queued", "running", "failed")):
+            self._reconcile_export_job(store, job)
+
+    def _reconcile_export_job(self, store, job):
+        # Call under _job_lock. A living worker owns its checkpoint.
+        if job["id"] in self._job_threads or job["state"] == "completed":
+            return job
+        checkpoint = self._decode_checkpoint(job)
+        recovery = checkpoint.get("recovery")
+        if not recovery:
+            return job
+        intent = recovery.get("pending_output")
+        staging = None
+        if intent:
+            staging = Path(intent["staged"])
+            dest = Path(intent["values"]["output_path"])
+            destination_dir = Path(checkpoint["output_dir"])
+            if (dest.parent != destination_dir or staging.parent.parent != destination_dir
+                    or not staging.parent.name.startswith(".bhe-export-")):
+                return job
+            try:
+                stat = dest.stat(follow_symlinks=False)
+                linked = staging.exists() and staging.samefile(dest)
+            except FileNotFoundError:
+                return job
+            if ((staging.exists() and not linked) or not dest.is_file() or dest.is_symlink() or
+                    [stat.st_size, stat.st_mtime_ns] != intent["signature"]):
+                return job
+            # The validated stage was atomically moved to this exact name.
+            recovery["outputs"][str(intent["index"])] = intent["values"]
+            recovery["failed_index"] = None
+            del recovery["pending_output"]
+        values = self._batch_export_values(checkpoint, job["id"])
+        completed = values is not None and values["metadata"]["remaining"] == 0
+        if intent or (completed and job["state"] in {"queued", "running"}):
+            store.save_export_checkpoint(job["id"], checkpoint, values,
+                                         state="completed" if completed else job["state"])
+            if staging is not None:
+                staging.unlink(missing_ok=True)
+                self._remove_export_stage(staging.parent)
+            return store.get_job(job["id"])
+        return job
+
+    @staticmethod
+    def _remove_export_stage(directory):
+        try:
+            directory.rmdir()
+        except OSError:
+            # The destination and ledger are already durable. Leave scratch
+            # files alone if the filesystem cannot remove them now.
+            pass
+
     def _run_export_batch(self, store, job_id, checkpoint, payload, on_progress, cancel_check, process_callback):
         recovery = checkpoint["recovery"]
         units = self._batch_export_units(checkpoint)
@@ -3225,47 +3286,79 @@ class EngineService:
         }
         failed_index = failed_label = None
         try:
+            output_dir.mkdir(parents=True, exist_ok=True)
             for index, (name, candidates) in enumerate(units):
                 if str(index) in recovery["outputs"] or index in recovery["skipped"]:
                     continue
                 failed_index = index
                 failed_label = name
                 on_progress("validate_source", index / len(units))
+                stage = Path(tempfile.mkdtemp(prefix=".bhe-export-", dir=output_dir))
                 if name is None:
-                    unit_dir, output_path, mode = output_dir, None, "separate"
+                    unit_dir, output_path, mode = stage, None, "separate"
                 else:
                     work = store.root / "artifacts" / "exports" / f"{job_id}_groups" / f"group_{index + 1}"
                     unit_dir = work / new_id("attempt")
-                    output_path = str(available_output_path(
-                        output_dir / f"{safe_file_stem(name) or '未标记'}.mp4",
-                        reserved=delivered_paths,
-                    ))
-                    mode = "merge"
+                    output_path, mode = str(stage / "group.mp4"), "merge"
 
                 def publish(values):
-                    recovery["outputs"][str(index)] = values
+                    source = Path(values["output_path"])
+                    preferred = output_dir / (source.name if name is None else f"{safe_file_stem(name) or '未标记'}.mp4")
+                    stat = source.stat()
+
+                    def record_intent(target):
+                        delivered = {
+                            **values, "output_path": str(target),
+                            "metadata": {
+                                **values["metadata"], "files": [str(target)],
+                                "clip_files": [str(target) if path == str(source) else path
+                                               for path in values["metadata"]["clip_files"]],
+                            },
+                        }
+                        recovery["pending_output"] = {
+                            "index": index, "staged": str(source), "values": delivered,
+                            "signature": [stat.st_size, stat.st_mtime_ns],
+                        }
+                        store.save_export_checkpoint(job_id, checkpoint)
+
+                    try:
+                        target = publish_unique_output(source, preferred, reserved=delivered_paths,
+                                                       before_publish=record_intent)
+                    except Exception:
+                        recovery.pop("pending_output", None)
+                        raise
+                    intent = recovery.pop("pending_output")
+                    recovery["outputs"][str(index)] = intent["values"]
                     try:
                         export = self._batch_export_values(checkpoint, job_id)
-                        store.save_export_checkpoint(job_id, checkpoint, export)
+                        if export["metadata"]["remaining"] == 0:
+                            store.save_export_checkpoint(job_id, checkpoint, export, state="completed")
+                        else:
+                            store.save_export_checkpoint(job_id, checkpoint, export)
                     except Exception:
                         del recovery["outputs"][str(index)]
+                        recovery["pending_output"] = intent
                         raise
-                    delivered_paths.update(map(Path, values["metadata"]["files"]))
+                    delivered_paths.add(target)
                     return export
 
-                self._execute_export(
-                    {**payload, "candidate_snapshot": candidates, "mode": mode, "target_size": target_size,
-                     "output_dir": str(unit_dir), "output_path": output_path},
-                    progress_callback=lambda stage, fraction: on_progress(stage, (index + fraction) / len(units)),
-                    cancel_check=cancel_check, process_callback=process_callback,
-                    job_id=job_id, project_identity=payload["_project_identity"],
-                    output_index=index, publish_output=publish, prepared_videos=prepared,
-                )
+                try:
+                    self._execute_export(
+                        {**payload, "candidate_snapshot": candidates, "mode": mode, "target_size": target_size,
+                         "output_dir": str(unit_dir), "output_path": output_path},
+                        progress_callback=lambda stage, fraction: on_progress(stage, (index + fraction) / len(units)),
+                        cancel_check=cancel_check, process_callback=process_callback,
+                        job_id=job_id, project_identity=payload["_project_identity"],
+                        output_index=index, publish_output=publish, prepared_videos=prepared,
+                    )
+                finally:
+                    self._remove_export_stage(stage)
                 failed_index = None
             with self._job_lock:
                 if self._project_identity(store) != payload["_project_identity"]:
                     raise ProtocolError("PROJECT_CHANGED", "项目已被删除或替换")
-                store.save_export_checkpoint(job_id, checkpoint, self._batch_export_values(checkpoint, job_id), state="completed")
+                if store.get_job(job_id)["state"] != "completed":
+                    store.save_export_checkpoint(job_id, checkpoint, self._batch_export_values(checkpoint, job_id), state="completed")
         except Exception as exc:
             cancelled = isinstance(exc, PipelineCancelled) or (isinstance(exc, ProtocolError) and exc.code == "REQUEST_CANCELLED")
             state = "cancelled" if cancelled else "failed"
@@ -3395,7 +3488,9 @@ class EngineService:
         except (TypeError, ValueError) as exc:
             raise ProtocolError("INVALID_REQUEST", "limit 必须是整数") from exc
         try:
-            exports = store.list_exports(project["id"], limit)
+            with self._job_lock:
+                self._reconcile_export_jobs(store, project["id"])
+                exports = store.list_exports(project["id"], limit, include_pending=payload.get("include_pending") is True)
         except ValueError as exc:
             raise ProtocolError("INVALID_REQUEST", str(exc)) from exc
         return {"exports": exports}

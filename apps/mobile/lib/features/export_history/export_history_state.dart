@@ -11,8 +11,9 @@ extension MobileExportHistory on MobileAppState {
     String value, {
     required bool relative,
   }) async {
-    if (relative ? path.isAbsolute(value) : !path.isAbsolute(value))
+    if (relative ? path.isAbsolute(value) : !path.isAbsolute(value)) {
       return null;
+    }
     final id = project.id, session = _projectSession;
     try {
       final root = await _projectPath(id, area: 'exports');
@@ -59,18 +60,19 @@ extension MobileExportHistory on MobileAppState {
     }
   }
 
-  Future<void> _recordExportHistory({
+  Future<bool> _recordExportHistory({
     required String mode,
     required int plannedCount,
     required int durationMs,
     required List<String> paths,
     required int expectedRun,
     bool allowRunChange = false,
+    bool recovering = false,
     Map<String, String>? names,
     Set<String> untaggedPaths = const {},
     _MobileExportTask? task,
   }) async {
-    if (plannedCount <= 0 || paths.isEmpty) return;
+    if (plannedCount <= 0 || paths.isEmpty) return false;
     final id = project.id, session = _projectSession;
     final createdAt = task?.createdAt ?? DateTime.now().toUtc();
     final outputIndices = {
@@ -91,7 +93,7 @@ extension MobileExportHistory on MobileAppState {
             (allowRunChange && _exportRun == expectedRun + 1));
     try {
       final root = await _projectPath(id, area: 'exports');
-      if (!current()) return;
+      if (!current()) return false;
       final files = <ExportHistoryFile>[];
       for (final value in paths) {
         final normalized = path.normalize(value);
@@ -107,7 +109,7 @@ extension MobileExportHistory on MobileAppState {
           ),
         );
       }
-      if (files.isEmpty) return;
+      if (files.isEmpty) return false;
       final entryId =
           task?.id ?? '${createdAt.microsecondsSinceEpoch}_$expectedRun';
       final saved = await _submitProjectChange(
@@ -118,8 +120,9 @@ extension MobileExportHistory on MobileAppState {
           final recordedRevision = previous?.recovery?['revision'];
           if (recordedRevision is int &&
               task != null &&
-              recordedRevision > task.revision)
+              recordedRevision > task.revision) {
             return value;
+          }
           final savedPaths = {
             ...gallerySavedPaths,
             if (previous != null)
@@ -155,12 +158,14 @@ extension MobileExportHistory on MobileAppState {
             (value) => value.copyWith(exportHistory: before.exportHistory),
         operation: 'export.history',
         guard: current,
+        allowDuringTransition: recovering,
       );
       if (saved &&
           showStatus() &&
           exportHistoryDiagnostic?.operation == 'export.history') {
-        if (identical(diagnosticError, exportHistoryDiagnostic))
+        if (identical(diagnosticError, exportHistoryDiagnostic)) {
           diagnosticError = null;
+        }
         exportHistoryDiagnostic = null;
         exportHistoryWarning = null;
         _notifyHistory();
@@ -171,6 +176,7 @@ extension MobileExportHistory on MobileAppState {
         exportHistoryWarning = '视频已导出，历史记录保存失败。';
         _notifyHistory();
       }
+      return saved;
     } on Object catch (error, stack) {
       if (showStatus()) {
         recordDiagnosticFailure(error, stack, operation: 'export.history');
@@ -186,14 +192,16 @@ extension MobileExportHistory on MobileAppState {
           operation: 'export.history',
         );
       }
+      return false;
     }
   }
 
-  Future<void> _checkpointExportTask(
+  Future<bool> _checkpointExportTask(
     _MobileExportTask task,
     int durationMs,
-    int run,
-  ) {
+    int run, {
+    bool recovering = false,
+  }) {
     final groups = task.request.mode == MobileOutputMode.labels;
     final files = task.files;
     return _recordExportHistory(
@@ -202,6 +210,7 @@ extension MobileExportHistory on MobileAppState {
       durationMs: durationMs,
       paths: files.map((file) => file.path).toList(),
       expectedRun: run,
+      recovering: recovering,
       task: task,
       names: groups
           ? {for (final file in files) file.path: file.label ?? '未标记'}

@@ -568,6 +568,7 @@ class EngineSession {
     return client.request('list_exports', <String, dynamic>{
       'project_root': projectRoot,
       'limit': limit,
+      'include_pending': true,
     });
   }
 

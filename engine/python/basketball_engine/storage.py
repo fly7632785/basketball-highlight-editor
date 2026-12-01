@@ -1668,18 +1668,24 @@ class ProjectStore:
                 raise ValueError("EXPORT_JOB_NOT_ACTIVE")
             return export
 
-    def list_exports(self, project_id: str, limit: int = 20) -> list[Dict[str, Any]]:
+    def list_exports(self, project_id: str, limit: int = 20, *, include_pending: bool = False) -> list[Dict[str, Any]]:
         if limit <= 0 or limit > 100:
             raise ValueError("INVALID_EXPORT_LIMIT")
         with self.connect() as connection:
             rows = connection.execute(
                 """
                 SELECT * FROM exports
-                WHERE project_id = ?
-                ORDER BY created_at DESC
-                LIMIT ?
+                WHERE project_id = ? AND (
+                    id IN (SELECT id FROM exports WHERE project_id = ?
+                           ORDER BY created_at DESC, rowid DESC LIMIT ?)
+                    OR (? AND json_extract(
+                        CASE WHEN json_valid(metadata_json) THEN metadata_json END,
+                        '$.remaining'
+                    ) > 0)
+                )
+                ORDER BY created_at DESC, rowid DESC
                 """,
-                (project_id, limit),
+                (project_id, project_id, limit, include_pending),
             ).fetchall()
         exports = []
         for row in rows:

@@ -789,14 +789,19 @@ class MainActivity : FlutterActivity() {
         }
         val worker = Thread {
             var completion: (() -> Unit)? = null
+            var transaction: MergeOutputTransaction? = null
             var extractor: MediaExtractor? = null
             var muxer: MediaMuxer? = null
             var muxerStarted = false
             var transcoded: File? = null
             var stage = "prepare_output"
             try {
-                File(outputPath).parentFile?.mkdirs()
-                File(outputPath).delete()
+                val destination = File(outputPath).absoluteFile
+                val output = MergeOutputTransaction(MergeOutputFiles.create(destination), destination, cancelled) { a, b ->
+                    android.system.Os.rename(a.absolutePath, b.absolutePath)
+                }
+                transaction = output
+                mergeTransactions[exportId] = output
                 stage = "prepare_source"
                 transcoded = DolbyExportSource.transcodeIfNeeded(applicationContext, inputPath, cancelled)
                 stage = "open_source"
@@ -804,7 +809,7 @@ class MainActivity : FlutterActivity() {
                 extractor = currentExtractor
                 VideoInput.open(currentExtractor, transcoded?.absolutePath ?: inputPath)
                 stage = "open_muxer"
-                val currentMuxer = MediaMuxer(outputPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                val currentMuxer = MediaMuxer(output.temporary.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
                 muxer = currentMuxer
                 stage = "select_tracks"
                 val selection = addExportableTracks(currentExtractor, currentMuxer)
@@ -854,14 +859,16 @@ class MainActivity : FlutterActivity() {
                     currentMuxer.stop()
                     muxerStarted = false
                 }
+                currentMuxer.release()
+                muxer = null
+                stage = "publish_output"
+                output.publish { /* The muxer finalized the file after verifying video samples. */ }
                 AppDiagnostics.event("export.completed")
                 completion = { result.success(exportResult(outputPath, selection)) }
             } catch (_: InterruptedException) {
-                File(outputPath).delete()
                 AppDiagnostics.event("export.cancelled")
                 completion = { result.error("EXPORT_CANCELLED", "导出已取消", null) }
             } catch (error: Exception) {
-                File(outputPath).delete()
                 completion = clipExportFailure(result, error, diagnosticFields + mapOf(
                     "stage" to stage, "was_transcoded" to (transcoded != null),
                 ))
@@ -875,6 +882,8 @@ class MainActivity : FlutterActivity() {
                 try { muxer?.release() } catch (error: Exception) { AppDiagnostics.event("export.cleanup.failed", error = error) }
                 try { extractor?.release() } catch (error: Exception) { AppDiagnostics.event("export.cleanup.failed", error = error) }
                 transcoded?.delete()
+                try { transaction?.cleanup() } catch (error: Exception) { AppDiagnostics.event("export.cleanup.failed", error = error) }
+                transaction?.let { mergeTransactions.remove(exportId, it) }
                 exportCancelled.remove(exportId, cancelled)
                 ExportPathRegistry.finish(exportId)
                 mainHandler.post { completion?.invoke() }

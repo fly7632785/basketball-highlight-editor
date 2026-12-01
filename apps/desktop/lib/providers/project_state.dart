@@ -3495,8 +3495,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
     if (state.busy ||
         state.exportRunning ||
         state.analysisRunning ||
-        state.exportStartUnconfirmed)
+        state.exportStartUnconfirmed) {
       return;
+    }
     final generation = _projectLoadGeneration;
     final session = ref.read(projectSessionProvider);
     final scope = _captureScope();

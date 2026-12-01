@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ctypes
 import json
 import math
 import os
@@ -166,13 +167,42 @@ def concat_manifest_entry(path: Path) -> str:
 
 
 def available_output_path(path: Path, *, reserved: set[Path] | frozenset[Path] = frozenset()) -> Path:
-    if path not in reserved and not path.exists():
+    if path not in reserved and not os.path.lexists(path):
         return path
     for index in range(2, 10_000):
         candidate = path.with_name(f"{path.stem}_{index}{path.suffix}")
-        if candidate not in reserved and not candidate.exists():
+        if candidate not in reserved and not os.path.lexists(candidate):
             return candidate
     raise OSError(f"无法生成不冲突的导出文件名: {path}")
+
+
+def rename_without_overwrite(source: Path, target: Path) -> None:
+    """Publish on the same filesystem without a check-then-replace race."""
+    if os.name == "nt":
+        source.rename(target)
+    elif platform.system() == "Darwin":
+        rename = ctypes.CDLL(None, use_errno=True).renamex_np
+        rename.argtypes = (ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint)
+        if rename(os.fsencode(source), os.fsencode(target), 0x04):  # RENAME_EXCL
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error), str(target))
+    else:
+        os.link(source, target)
+        source.unlink()
+
+
+def publish_unique_output(source, preferred, *, reserved=frozenset(), before_publish=None):
+    occupied = set(reserved)
+    while True:
+        target = available_output_path(preferred, reserved=occupied)
+        if before_publish:
+            before_publish(target)
+        try:
+            rename_without_overwrite(source, target)
+        except FileExistsError:
+            occupied.add(target)
+        else:
+            return target
 
 
 def safe_file_stem(name: object) -> str:
@@ -675,9 +705,10 @@ def _merge_command(
 
 def _merge_encoded_clips(
     files: list[Path], output: Path, codecs: list[str], normalize_color: bool,
-    cancel_check, process_callback,
+    cancel_check, process_callback, *, publish_output=None,
 ) -> Fraction:
     probe_options = dict(cancel_check=cancel_check, process_callback=process_callback)
+    publication = {"publish_output": publish_output} if publish_output else {}
     clips = [_probe_merge_clip(path, **probe_options) for path in files]
     offsets = []
     end = Fraction(0)
@@ -735,7 +766,7 @@ def _merge_encoded_clips(
             )
             run_atomic_ffmpeg(
                 _merge_command(clips, offsets, output, manifest, audio, False, None), output,
-                validate_output=lambda path: validate(path, copied=True), **probe_options,
+                validate_output=lambda path: validate(path, copied=True), **probe_options, **publication,
             )
         except MergeTimingError as exc:
             log_diagnostic(f"merge copy failed timing validation, re-encoding: {exc}")
@@ -745,7 +776,7 @@ def _merge_encoded_clips(
             manifest.unlink(missing_ok=True)
     run_encoded_ffmpeg(
         lambda codec: _merge_command(clips, offsets, output, None, audio, normalize_color, codec),
-        output, codecs, validate_output=validate, **probe_options,
+        output, codecs, validate_output=validate, **probe_options, **publication,
     )
     return end
 
@@ -780,6 +811,7 @@ def run_atomic_ffmpeg(
     cancel_check=None,
     process_callback=None,
     validate_output=None,
+    publish_output=None,
 ) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     # 后缀不可信：漏写扩展名、"BHE.highlights-261003" 这类带点的名字都会让临时
@@ -844,7 +876,10 @@ def run_atomic_ffmpeg(
         if validate_output:
             validate_output(temporary)
         _check_export_cancelled(cancel_check)
-        temporary.replace(output_path)
+        if publish_output:
+            publish_output(temporary)
+        else:
+            temporary.replace(output_path)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         log_failed_command("media command failed", atomic_command, getattr(exc, "returncode", None))
         raise
@@ -977,7 +1012,8 @@ def export_goal_clips(
     try:
         for index, candidate in enumerate(candidates, 1):
             candidate_size = (candidate.get("width"), candidate.get("height"))
-            path = available_output_path(output_dir / clip_file_name(clip_number + index - 1, candidate))
+            preferred = output_dir / clip_file_name(clip_number + index - 1, candidate)
+            path = available_output_path(preferred)
             def tracking_progress(stage, fraction):
                 if progress_callback:
                     progress_callback(stage, ((index - 1) + fraction) / max(1, len(candidates)))
@@ -985,6 +1021,12 @@ def export_goal_clips(
             portrait = tracker.track(candidate, cancel_check, tracking_progress) if tracker else None
             spec = effect_spec(candidate, effect)
             total_ms += output_duration_ms(candidate, spec)
+            published = path
+
+            def publish_clip(temporary):
+                nonlocal published
+                published = publish_unique_output(temporary, preferred)
+
             codec = run_encoded_ffmpeg(
                 lambda codec: build_clip_command(
                     Path(candidate["source_path"]),
@@ -1005,7 +1047,9 @@ def export_goal_clips(
                 codecs,
                 cancel_check=cancel_check,
                 process_callback=process_callback,
+                publish_output=publish_clip,
             )
+            path = published
             # Later clips start with the encoder that worked, so they skip the
             # failed hardware attempts and share one codec for the merge copy.
             codecs = [codec, *(other for other in codecs if other != codec)]
@@ -1015,18 +1059,26 @@ def export_goal_clips(
                 progress_callback("export_clips", index / max(1, len(candidates)))
         merged_path = None
         if mode == "merge" and files:
+            preferred_merge = output_dir / "highlights.mp4"
             merged_path = (
                 validate_output_file(output_path) if output_path
-                else available_output_path(output_dir / "highlights.mp4")
+                else available_output_path(preferred_merge)
             )
             merged_existed = merged_path.exists()
             mixed_color = any(c.get("tonemap") for c in candidates) and any(
                 not c.get("tonemap") for c in candidates
             )
             normalize_color = mixed_color and not _compatible_color_streams(files, **probe_options)
-            duration = _merge_encoded_clips(files, merged_path, codecs, normalize_color, cancel_check, process_callback)
+            def publish_merge(temporary):
+                nonlocal merged_path
+                merged_path = publish_unique_output(temporary, preferred_merge)
+
+            duration = _merge_encoded_clips(
+                files, merged_path, codecs, normalize_color, cancel_check, process_callback,
+                **({"publish_output": publish_merge} if output_path is None else {}),
+            )
             total_ms = round(duration * 1000)
-            if not merged_existed:
+            if output_path is None or not merged_existed:
                 created_files.append(merged_path)
             if progress_callback:
                 progress_callback("merge_clips", 0.98)

@@ -75,6 +75,115 @@ class MobileExportRequest {
 }
 
 extension MobileExportRecovery on MobileAppState {
+  static const _exportIntentName = '.bhe-export.json';
+
+  // Native encoders publish the final filename atomically. Save the task
+  // before calling them so that a lost response can be recovered from disk.
+  Future<File> _writeExportIntent(Directory directory, _MobileExportTask task) =>
+      File(path.join(directory.path, _exportIntentName)).writeAsString(
+        jsonEncode(
+          ExportHistoryEntry(
+            id: task.id,
+            createdAt: task.createdAt,
+            mode: task.request.mode.name,
+            plannedCount: task.request.outputCount,
+            durationMs: task.priorDurationMs,
+            files: const [],
+            recovery: task.toJson(),
+          ).toJson(),
+        ),
+        flush: true,
+      );
+
+  Future<void> _clearExportIntent(
+    File? intent,
+    _MobileExportTask task, {
+    required bool saved,
+  }) async {
+    if (intent == null || !saved || hasUncertainExport) return;
+    try {
+      final known = task.files.map((file) => file.path).toSet();
+      final unrecorded = await intent.parent.list(followLinks: false).any(
+        (file) => file is File &&
+            path.extension(file.path) == '.mp4' &&
+            !path.basename(file.path).startsWith('.') &&
+            !known.contains(file.path),
+      );
+      if (unrecorded) return;
+      await intent.delete();
+    } on FileSystemException catch (error, stack) {
+      MobileDiagnostics.instance.error(
+        error, stack, operation: 'export.history.recovery',
+      );
+    }
+  }
+
+  Future<void> _recoverPublishedExports() async {
+    final id = project.id, session = _projectSession, run = _exportRun;
+    bool current() =>
+        !_disposed &&
+        project.id == id &&
+        _projectSession == session &&
+        _exportRun == run;
+    final root = Directory(await _projectPath(id, area: 'exports'));
+    if (!current() || !await root.exists()) return;
+    await for (final dir in root.list(followLinks: false)) {
+      if (!current()) return;
+      if (dir is! Directory) continue;
+      final intent = File(path.join(dir.path, _exportIntentName));
+      if (!await intent.exists()) continue;
+      try {
+        final saved = ExportHistoryEntry.fromJson(
+          jsonDecode(await intent.readAsString()), allowEmpty: true,
+        );
+        final revision = saved?.recovery?['revision'];
+        if (saved == null || revision is! int) continue;
+        final previous = project.exportHistory
+            .where((entry) => entry.id == saved.id)
+            .firstOrNull;
+        final recordedRevision = previous?.recovery?['revision'];
+        if (previous != null && recordedRevision is int &&
+            (recordedRevision > revision ||
+              previous.files.length + previous.skippedCount == previous.plannedCount)) {
+          await intent.delete();
+          continue;
+        }
+        final entry = recordedRevision == revision
+            ? previous!
+            : saved.copyWith(files: previous?.files);
+        final task = await _restoreExportTask(entry, id);
+        if (task == null || !current()) continue;
+        final originalCount = task.outputs.length;
+        for (final index in task.pending) {
+          final request = task.request;
+          final labels = request.mode == MobileOutputMode.labels;
+          final name = labels
+              ? 'group_${index + 1}.mp4'
+              : clipFileName(index + 1, request.candidates[index],
+                  projectName: task.projectName);
+          final output = path.join(dir.path, name);
+          if (await FileSystemEntity.type(output, followLinks: false) !=
+                  FileSystemEntityType.file ||
+              await File(output).length() <= 0) {
+            continue;
+          }
+          task.outputs[index] = LabelExportFile(
+            labels ? request.groups[index].label : null, output,
+          );
+          if (task.failedIndex == index) task.failedIndex = null;
+        }
+        if (!current() || task.outputs.length == originalCount) continue;
+        if (await _checkpointExportTask(task, 0, run, recovering: true)) {
+          if (task.pending.isEmpty) await intent.delete();
+        }
+      } on Object catch (error, stack) {
+        MobileDiagnostics.instance.error(
+          error, stack, operation: 'export.history.recovery',
+        );
+      }
+    }
+  }
+
   Future<bool> resumeExportTask(
     String taskId,
     int revision, {
@@ -154,8 +263,9 @@ extension MobileExportRecovery on MobileAppState {
             path.isAbsolute(file.relativePath) ||
             !path.isWithin(root, output) ||
             outputs.containsKey(index) ||
-            skipped.contains(index))
+            skipped.contains(index)) {
           return null;
+        }
         outputs[index] = LabelExportFile(
           request.mode == MobileOutputMode.labels
               ? request.groups[index].label
@@ -181,6 +291,7 @@ extension MobileExportRecovery on MobileAppState {
         projectName: recovery['project_name'] as String,
         rim: rim == null ? null : Roi.fromJson(rim),
         revision: recovery['revision'] as int,
+        priorDurationMs: entry.durationMs,
         outputs: outputs,
         skipped: skipped,
         failedIndex: failedIndex,

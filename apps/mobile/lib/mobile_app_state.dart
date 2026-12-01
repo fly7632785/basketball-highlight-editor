@@ -1144,6 +1144,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
           await _persistProjects();
         }
       });
+      await _recoverPublishedExports();
       if (project.video != null) await _validateImportedVideoIfPresent();
       if (project.lastAnalysisStatus == 'running') {
         unawaited(_recoverRunningAnalysis());
@@ -1539,6 +1540,8 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
         return true;
       });
       if (!opened || !_isProjectIntent(intent)) return;
+      await _recoverPublishedExports();
+      if (!_isProjectIntent(intent)) return;
       await _validateImportedVideoIfPresent(projectIntent: intent);
       if (!_isProjectIntent(intent)) return;
       MobileDiagnostics.instance.event(
@@ -2703,6 +2706,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     var delivered = 0;
     var encoding = false;
     Directory? batchDirectory;
+    File? exportIntent;
     try {
       plannedCount = frozen.outputCount;
       if (pending.isEmpty && plannedCount > 0) return;
@@ -2730,11 +2734,15 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
       batchDirectory = await _newExportDirectory(projectId, 'clips_');
       final outputDirectory = batchDirectory.path;
       if (!eligible()) return;
+      final engine = exportEngine;
+      if (engine is NativeMediaExportEngine) {
+        exportIntent = await _writeExportIntent(batchDirectory, activeTask);
+        if (!eligible()) return;
+      }
       _exportPreflight = false;
       encoding = true;
       var firstUpdate = true;
       final video = project.video!;
-      final engine = exportEngine;
       final updates = framing == ExportFraming.portrait916
           ? _portraitEngine.exportPortrait(
               video: video,
@@ -2810,11 +2818,11 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
       }
     } finally {
       stopwatch.stop();
-      if (current() && exportedPaths.isNotEmpty) {
-        await _checkpointExportTask(
-          activeTask,
-          stopwatch.elapsedMilliseconds,
-          run,
+      if (current()) {
+        final saved = exportedPaths.isEmpty ||
+            await _checkpointExportTask(activeTask, stopwatch.elapsedMilliseconds, run);
+        await _clearExportIntent(
+          exportIntent, activeTask, saved: saved && current(),
         );
       }
       await _removeEmptyExportDirectory(batchDirectory);

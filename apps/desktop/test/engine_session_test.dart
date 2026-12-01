@@ -322,7 +322,7 @@ void main() {
     expect(exports['exports'], isA<List<dynamic>>());
     expect(transport.payloads, [
       {'project_root': '/tmp/project', 'video_id': 'video-1'},
-      {'project_root': '/tmp/project', 'limit': 5},
+      {'project_root': '/tmp/project', 'limit': 5, 'include_pending': true},
     ]);
   });
 

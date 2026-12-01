@@ -1342,11 +1342,12 @@ import ImageIO
 
     let inputURL = URL(fileURLWithPath: inputPath)
     let outputURL = URL(fileURLWithPath: outputPath)
+    let temporary = outputURL.deletingLastPathComponent()
+      .appendingPathComponent(".clip-\(UUID().uuidString).mp4")
     try? FileManager.default.createDirectory(
       at: outputURL.deletingLastPathComponent(),
       withIntermediateDirectories: true
     )
-    try? FileManager.default.removeItem(at: outputURL)
 
     let asset = AVAsset(url: inputURL)
     guard let exporter = AVAssetExportSession(
@@ -1356,7 +1357,7 @@ import ImageIO
       result(FlutterError(code: "EXPORT_UNAVAILABLE", message: "当前视频无法导出", details: nil))
       return
     }
-    exporter.outputURL = outputURL
+    exporter.outputURL = temporary
     exporter.outputFileType = .mp4
     exporter.timeRange = CMTimeRange(
       start: CMTime(value: CMTimeValue(startMs), timescale: 1000),
@@ -1370,17 +1371,30 @@ import ImageIO
         self.exportLock.lock()
         self.activeExporters.removeValue(forKey: exportId)
         self.exportLock.unlock()
+        defer { try? FileManager.default.removeItem(at: temporary) }
         switch exporter.status {
         case .completed:
-          result(outputPath)
+          self.publishExport(temporary, to: outputURL, result: result)
         case .cancelled:
-          try? FileManager.default.removeItem(at: outputURL)
           result(FlutterError(code: "EXPORT_CANCELLED", message: "导出已取消", details: nil))
         default:
-          try? FileManager.default.removeItem(at: outputURL)
           result(FlutterError(code: "EXPORT_FAILED", message: exporter.error?.localizedDescription ?? "导出失败", details: nil))
         }
       }
+    }
+  }
+
+  private func publishExport(_ temporary: URL, to output: URL, result: FlutterResult) {
+    do {
+      let files = FileManager.default
+      if files.fileExists(atPath: output.path) {
+        _ = try files.replaceItemAt(output, withItemAt: temporary)
+      } else {
+        try files.moveItem(at: temporary, to: output)
+      }
+      result(output.path)
+    } catch {
+      result(FlutterError(code: "EXPORT_FAILED", message: error.localizedDescription, details: nil))
     }
   }
 
@@ -1433,11 +1447,12 @@ import ImageIO
       do {
         let inputURL = URL(fileURLWithPath: inputPath)
         let outputURL = URL(fileURLWithPath: outputPath)
+        let temporary = outputURL.deletingLastPathComponent()
+          .appendingPathComponent(".merge-\(UUID().uuidString).mp4")
         try FileManager.default.createDirectory(
           at: outputURL.deletingLastPathComponent(),
           withIntermediateDirectories: true
         )
-        try? FileManager.default.removeItem(at: outputURL)
         let asset = AVAsset(url: inputURL)
         guard let sourceVideo = asset.tracks(withMediaType: .video).first else {
           throw NSError(domain: "BHE", code: 1, userInfo: [NSLocalizedDescriptionKey: "视频没有视频轨道"])
@@ -1475,7 +1490,7 @@ import ImageIO
         ) else {
           throw NSError(domain: "BHE", code: 3, userInfo: [NSLocalizedDescriptionKey: "当前视频无法合并导出"])
         }
-        exporter.outputURL = outputURL
+        exporter.outputURL = temporary
         exporter.outputFileType = .mp4
         exporter.shouldOptimizeForNetworkUse = false
         self.exportLock.lock()
@@ -1486,14 +1501,13 @@ import ImageIO
             self.exportLock.lock()
             self.activeExporters.removeValue(forKey: exportId)
             self.exportLock.unlock()
+            defer { try? FileManager.default.removeItem(at: temporary) }
             switch exporter.status {
             case .completed:
-              result(outputPath)
+              self.publishExport(temporary, to: outputURL, result: result)
             case .cancelled:
-              try? FileManager.default.removeItem(at: outputURL)
               result(FlutterError(code: "EXPORT_CANCELLED", message: "合并导出已取消", details: nil))
             default:
-              try? FileManager.default.removeItem(at: outputURL)
               result(FlutterError(code: "EXPORT_FAILED", message: exporter.error?.localizedDescription ?? "合并导出失败", details: nil))
             }
           }

@@ -228,6 +228,12 @@ void main() {
       await _until(tester, find.text('Save 1 to Photos'));
       await tester.runAsync(() => tester.tap(find.byKey(_save)));
       await _until(tester, find.text('Save selected again'));
+      for (var i = 0; i < 60 && app.fixture.state.exporting; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 15)),
+        );
+      }
+      expect(app.fixture.state.exporting, isFalse);
       final before = app.fixture.state.project.exportHistory.single;
       expect(before.files.single.savedToGallery, isTrue);
       final delivered = app.fixture.state.exportedPaths.single;

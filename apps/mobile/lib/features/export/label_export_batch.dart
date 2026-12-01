@@ -38,6 +38,7 @@ extension MobileLabelExport on MobileAppState {
     var cleanupUncertain = false;
     int? outputIndex;
     Directory? batchDirectory;
+    File? exportIntent;
     try {
       exportBatchTotal = groups.length;
       if (pending.isEmpty && groups.isNotEmpty) return;
@@ -67,10 +68,14 @@ extension MobileLabelExport on MobileAppState {
       final batch = await parent.createTemp('labels_');
       batchDirectory = batch;
       if (!eligible()) return;
-      _exportPreflight = false;
       final engine = framing == ExportFraming.portrait916
           ? _portraitEngine
           : exportEngine;
+      if (engine is NativeMediaExportEngine) {
+        exportIntent = await _writeExportIntent(batch, activeTask);
+        if (!eligible()) return;
+      }
+      _exportPreflight = false;
       Future<void> exportGroups() async {
         for (final index in pending) {
           if (!eligible()) break;
@@ -202,8 +207,12 @@ extension MobileLabelExport on MobileAppState {
       }
     } finally {
       watch.stop();
-      if (current() && exportedPaths.isNotEmpty) {
-        await _checkpointExportTask(activeTask, watch.elapsedMilliseconds, run);
+      if (current()) {
+        final saved = exportedPaths.isEmpty ||
+            await _checkpointExportTask(activeTask, watch.elapsedMilliseconds, run);
+        await _clearExportIntent(
+          exportIntent, activeTask, saved: saved && current(),
+        );
       }
       if (batchDirectory != null && !cleanupUncertain) {
         try {

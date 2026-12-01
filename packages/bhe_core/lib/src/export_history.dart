@@ -95,7 +95,7 @@ class ExportHistoryEntry {
     'files': files.map((f) => f.toJson()).toList(),
     if (recovery != null) 'recovery': recovery,
   };
-  static ExportHistoryEntry? fromJson(Object? value) {
+  static ExportHistoryEntry? fromJson(Object? value, {bool allowEmpty = false}) {
     if (value is! Map ||
         value['id'] is! String ||
         value['created_at'] is! String ||
@@ -128,7 +128,7 @@ class ExportHistoryEntry {
         .map(ExportHistoryFile.fromJson)
         .whereType<ExportHistoryFile>()
         .toList();
-    if (files.isEmpty || files.length > planned) return null;
+    if ((!allowEmpty && files.isEmpty) || files.length > planned) return null;
     return ExportHistoryEntry(
       id: id,
       createdAt: created,
