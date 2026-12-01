@@ -213,6 +213,8 @@ class Candidate {
     this.gates,
     this.verification,
     this.rimCheck,
+    this.trajectoryRim,
+    this.analysisMode,
   }) : _player = player;
 
   final String id;
@@ -275,6 +277,10 @@ class Candidate {
   /// Frame-by-frame rim check verdict: `status` is made, unsure, rejected or
   /// skipped.
   final Map<String, dynamic>? rimCheck;
+
+  /// The trajectory's rim and frame dimensions in display pixels.
+  final Map<String, dynamic>? trajectoryRim;
+  final String? analysisMode;
 
   String? get rimCheckStatus => rimCheck?['status'] as String?;
 
@@ -346,6 +352,8 @@ class Candidate {
     gates: gates,
     verification: verification,
     rimCheck: rimCheck,
+    trajectoryRim: trajectoryRim,
+    analysisMode: analysisMode,
   );
 
   Duration get duration => Duration(milliseconds: endMs - startMs);
@@ -424,6 +432,8 @@ class Candidate {
     if (gates != null) 'gates': gates,
     if (verification != null) 'verification': verification,
     if (rimCheck != null) 'rim_check': rimCheck,
+    if (trajectoryRim != null) 'trajectory_rim': trajectoryRim,
+    if (analysisMode != null) 'analysis_mode': analysisMode,
   };
 
   factory Candidate.fromJson(Map<String, dynamic> json) {
@@ -435,9 +445,20 @@ class Candidate {
         : evidence['overlay'] is Map
         ? (evidence['overlay'] as Map).cast<String, dynamic>()
         : const <String, dynamic>{};
-    final trajectoryValue = json['trajectory'] is List
-        ? json['trajectory']
+    final rawTrack = json['trajectory'];
+    final trajectoryValue = rawTrack is List
+        ? rawTrack
         : overlay['trajectory'] ?? evidence['trajectory'];
+    final trajectoryRim = _dynamicMap(json['trajectory_rim']);
+    // The display decoder accepts incomplete points. They cannot establish
+    // that an entire track stayed away from the rim.
+    final validTrack =
+        trajectoryRim != null &&
+        rawTrack is List &&
+        rawTrack.every(
+          (point) => point is Map && point['x'] is num && point['y'] is num,
+        );
+    final analysisMode = json['analysis_mode'];
     final crossingValue =
         json['crossing'] ?? overlay['crossing'] ?? evidence['crossing'];
     final rawPrediction = json['prediction'];
@@ -597,6 +618,8 @@ class Candidate {
       gates: _dynamicMap(json['gates']),
       verification: _dynamicMap(json['verification']),
       rimCheck: _dynamicMap(json['rim_check']),
+      trajectoryRim: validTrack ? trajectoryRim : null,
+      analysisMode: analysisMode is String ? analysisMode : null,
     );
   }
 }
@@ -637,6 +660,11 @@ List<EvidencePoint> _pointList(Object? value) {
   if (value is! List) return const [];
   return value
       .whereType<Map>()
+      .where(
+        (item) =>
+            (item['x'] == null || item['x'] is num) &&
+            (item['y'] == null || item['y'] is num),
+      )
       .map((item) => EvidencePoint.fromJson(item.cast<String, dynamic>()))
       .toList();
 }

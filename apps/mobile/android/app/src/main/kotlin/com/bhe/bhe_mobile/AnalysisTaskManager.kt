@@ -637,7 +637,8 @@ object AnalysisTaskManager {
                 val eventMs = candidate.getLong("event_ms")
                 // Like desktop, judge each candidate against the rim its
                 // refine window saw, so a camera that drifted keeps its crop.
-                val candidateRim = candidate.optJSONObject("rim") ?: rimRoi
+                val trackRim = candidate.optJSONObject("rim")
+                val candidateRim = trackRim ?: rimRoi
                 val left = candidateRim.getDouble("left") * width
                 val right = candidateRim.getDouble("right") * width
                 rimWidth = right - left
@@ -645,6 +646,16 @@ object AnalysisTaskManager {
                     .put("center_x", (left + right) / 2.0)
                     .put("rim_y", (candidateRim.getDouble("top") + candidateRim.getDouble("bottom")) / 2.0 * height)
                     .put("width", rimWidth)
+                if (trackRim != null) {
+                    // The stored track is in frame fractions. Keep the
+                    // display dimensions so its axes can be compared in pixels.
+                    candidate.put("trajectory_rim", JSONObject()
+                        .put("center_x", rim.getDouble("center_x"))
+                        .put("rim_y", rim.getDouble("rim_y"))
+                        .put("width", rimWidth)
+                        .put("frame_width", width)
+                        .put("frame_height", height))
+                }
                 val side = max(RIM_CHECK_MIN_CROP_PX, RIM_CHECK_CROP_RIM_WIDTHS * rimWidth).coerceAtMost(min(width, height))
                 val cropX = round((rim.getDouble("center_x") - side / 2.0).coerceIn(0.0, width - side))
                 val cropY = round((rim.getDouble("rim_y") + 0.75 * rimWidth - side / 2.0).coerceIn(0.0, height - side))

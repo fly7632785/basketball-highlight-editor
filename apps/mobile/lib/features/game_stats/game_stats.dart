@@ -1,5 +1,7 @@
 import 'package:bhe_core/bhe_core.dart';
 
+import '../review_tiers/mobile_tiers.dart';
+
 /// 导出页「比赛数据」的统计。只读审核结果，不写盘，不进修改管道。
 class GameStats {
   const GameStats({
@@ -23,7 +25,7 @@ class GameStats {
   final int unreviewedCount;
   final int manuallyExcludedCount;
 
-  /// 篮筐复核判断没进、且没被人工改过的片段。
+  /// 根据篮筐复核自动排除的片段。
   final int rimRejectedCount;
   final List<({String name, int count})> playerCounts;
   final int unassignedCount;
@@ -41,11 +43,6 @@ class GameStats {
 const _defaultBucketMinutes = 10;
 const _maxBuckets = 12;
 
-/// 手机的 [Candidate] 不保存分析时写入的 review_reason，所以用「被排除、
-/// 没人工审核过、篮筐复核判定为没进」近似桌面端的「篮筐复核排除」。
-bool _isAutoRimRejected(Candidate candidate) =>
-    !candidate.reviewed && candidate.rimCheckStatus == 'rejected';
-
 GameStats computeGameStats(
   List<Candidate> candidates,
   List<String> roster, {
@@ -59,8 +56,10 @@ GameStats computeGameStats(
   final perPlayer = <String, int>{};
   final eventTimes = <int>[];
   for (final candidate in candidates) {
-    if (candidate.selection == CandidateSelection.excluded) {
-      if (_isAutoRimRejected(candidate)) {
+    if (mobileTier(candidate) == MobileTier.excluded) {
+      if (!candidate.reviewed &&
+          (candidate.rimCheckStatus == 'rejected' ||
+              isNeverNearRimExcluded(candidate))) {
         rim++;
       } else {
         manual++;
