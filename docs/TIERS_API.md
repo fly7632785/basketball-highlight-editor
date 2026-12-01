@@ -6,9 +6,9 @@
 
 纯函数 `classify(evidence, mode, rule_version)` 返回 `{tier, reason, source}`；列表映射为 `tier/tier_reason/tier_source`。人工判断通过 evidence 的 `review_status/review_reason` 输入：人工 goal→must、非 auto_rim_check 的人工 excluded→excluded；pending/deferred/second_review 撤销覆盖并按算法重算。auto_rim_check 不是人工。
 
-标准分析中，复核为 unsure/rejected 且原因为 no_crossing/no_entry/no_exit 时，若已存非空有效 overlay.trajectory 在同一 overlay.rim 的筐宽归一化区域（左右 0.6，上 0.6 下 1.2）内没有点，则读取为 excluded，原因为 `never_near_rim`。缺失或异常几何不满足该判据。轨迹可能漏掉真进球，排除页的「保留 · 进」可将片段恢复到进球档。
+标准分析中，复核为 unsure/rejected 且原因为 no_crossing/no_entry/no_exit 时，若已存非空有效 overlay.trajectory 在同一 overlay.rim 的筐宽归一化区域（左右 0.6，上 0.6 下 1.2）内没有点，且原复核没有靠筐证据，则读取为 excluded，原因为 `never_near_rim`。原复核的 `ball_approached=true` 或有效的非负整数 `cross_frame` 搭配 `abs(x_cross) <= 0.7`（复核使用的筐面横向范围）保留候选供审核。缺失或不可安全归一化的几何也不触发该排除。排除页的「保留 · 进」可将片段恢复到进球档。
 
-列表另返回只读布尔值 `likely_miss`（可能没进，仅供审核队列折叠）。仍属疑似且复核为 unsure/no_crossing 时标记，不要求轨迹几何。快速分析保留原有折叠判据，也可由上述几何判据命中。人工✓/✕后不再标记。桌面疑似及全部队列将其沉底、默认折叠，展开后才加入快捷键审核顺序。该标记不写库，也不影响导出筛选。
+列表另返回只读布尔值 `likely_miss`（可能没进，仅供审核队列折叠）。仍属疑似且复核为 unsure/no_crossing 时标记，不要求轨迹几何。复核原因符合上述几何判据且已存有效轨迹没有靠筐点的疑似也照旧折叠，这包括因原复核有靠筐证据而保留的候选。快速分析沿用同一折叠口径。人工✓/✕后不再标记。桌面疑似及全部队列将其沉底、默认折叠，展开后才加入快捷键审核顺序。该标记不写库，也不影响导出筛选。
 
 算法按顺序计算。未知规则或 fast→suspect。标准分析中，已证实反弹或侧出且原先自动排除→excluded，随后命中 `never_near_rim`→excluded。未命中排除且来源非 refined 或正负证据冲突→suspect。进球（must）要求复核 made、明确无反弹和侧出反证、网动为有限数值、校准样本≥8且中位数>0，并且网动≥中位数×0.30。其余为 suspect。理由使用稳定的英文标识，source 为 algorithm 或 user。
 

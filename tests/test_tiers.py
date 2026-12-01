@@ -453,6 +453,65 @@ def test_never_near_rim_read_projection_preserves_review_and_database(project):
     assert store.list_candidates()[0]['tier_reason']=='never_near_rim'
 
 
+def test_near_rim_verifier_evidence_keeps_baseline_review_and_export_scope(project):
+    service, store, video, _, _ = project
+    approach = far_unseen()
+    approach['rim_check']['ball_approached'] = True
+    crossing = far_unseen()
+    crossing['rim_check'].update(reason='no_entry', cross_frame=26, x_cross=.003)
+    off_center = far_unseen()
+    off_center['rim_check'].update(reason='no_entry', cross_frame=26, x_cross=.71)
+    missing_frame = far_unseen()
+    missing_frame['rim_check'].update(reason='no_entry', x_cross=0)
+    store.replace_candidates(video['id'], [
+        row('goal', 500, evidence()),
+        row('approach', 1000, approach),
+        row('crossing', 1500, crossing),
+        row('off-center', 2000, off_center),
+        row('missing-frame', 2500, missing_frame),
+    ])
+    store.review_candidate('goal', 'goal')
+
+    listed = service.list_candidates({'project_root': str(store.root)})['candidates']
+    assert [(c['id'], c['tier'], c['likely_miss']) for c in listed] == [
+        ('goal', 'must', False),
+        ('approach', 'suspect', True),
+        ('crossing', 'suspect', True),
+        ('off-center', 'excluded', False),
+        ('missing-frame', 'excluded', False),
+    ]
+    for payload in ({}, {'tiers': ['must', 'suspect']}):
+        assert [c['id'] for c in service._export_candidate_snapshot(store, None, payload)[2]] == [
+            'goal', 'approach', 'crossing',
+        ]
+    assert [c['id'] for c in service._export_candidate_snapshot(store, None, {'tiers': ['must']})[2]] == ['goal']
+
+
+@pytest.mark.parametrize('rim_change,point_change', [
+    ({}, {'x': 10**309}),
+    ({'width': 10**309}, {}),
+    ({'center_x': -1.7e308}, {'x': 1.7e308}),
+    ({'center_x': -10**308, 'width': 1}, {'x': 10**308}),
+    ({'width': 1e-309}, {}),
+])
+def test_invalid_rim_geometry_does_not_break_candidate_listing(project, rim_change, point_change):
+    service, store, video, _, _ = project
+    invalid = far_unseen()
+    invalid['overlay']['rim'].update(rim_change)
+    invalid['overlay']['trajectory'][0].update(point_change)
+    store.replace_candidates(video['id'], [
+        row('invalid', 500, invalid),
+        row('normal', 1500),
+    ])
+    store.review_candidate('normal', 'goal')
+
+    request = {'project_root': str(store.root)}
+    listed = service.handle('list_candidates', request)['candidates']
+    assert [(c['id'], c['tier'], c['likely_miss']) for c in listed] == [
+        ('invalid', 'suspect', True), ('normal', 'must', False),
+    ]
+
+
 @pytest.mark.parametrize('overlay', [None, {}, {'rim': {'width': 0}},
     {'rim': {'center_x': 100, 'rim_y': 200, 'width': 20},
      'trajectory': [{'x': 100, 'y': 200}]}])
