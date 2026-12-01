@@ -20,6 +20,7 @@ from uuid import uuid4
 from .analysis import PipelineCancelled, terminate_process
 from ..diagnostics import log_diagnostic, log_failed_command
 from ..media_tools import resolve_media_tool
+from ..protocol import ProtocolError
 from .hdr import TONEMAP_FILTER, SDR_TAGS
 
 
@@ -166,6 +167,27 @@ def concat_manifest_entry(path: Path) -> str:
     return f"file '{normalized}'\n"
 
 
+def validate_windows_export_paths(paths) -> None:
+    if os.name != "nt":
+        return
+    # MAX_PATH includes the terminating NUL, and Windows counts UTF-16 units.
+    violations = []
+    for path in paths:
+        units = len(str(path).encode("utf-16-le", errors="surrogatepass")) // 2
+        if units > 259:
+            violations.append(f"「{path.name}」的完整路径长 {units} 个 UTF-16 单元")
+    if violations:
+        raise ProtocolError(
+            "EXPORT_PATH_INVALID",
+            f"{violations[0]}，超过 Windows 路径上限，请选择更浅的目录或缩短名称",
+            {"violations": violations},
+        )
+
+
+def _atomic_output_path(output: Path, suffix: str) -> Path:
+    return output.with_name(f".bhe-{uuid4().hex}.part{suffix}")
+
+
 def available_output_path(path: Path, *, reserved: set[Path] | frozenset[Path] = frozenset()) -> Path:
     if path not in reserved and not os.path.lexists(path):
         return path
@@ -195,6 +217,7 @@ def publish_unique_output(source, preferred, *, reserved=frozenset(), before_pub
     occupied = set(reserved)
     while True:
         target = available_output_path(preferred, reserved=occupied)
+        validate_windows_export_paths((target,))
         if before_publish:
             before_publish(target)
         try:
@@ -854,9 +877,8 @@ def run_atomic_ffmpeg(
     suffix = output_path.suffix.lower()
     if suffix not in CONTAINER_BY_SUFFIX:
         suffix = DEFAULT_CONTAINER_SUFFIX
-    temporary = output_path.with_name(
-        f".{output_path.stem}.{uuid4().hex}.part{suffix}"
-    )
+    temporary = _atomic_output_path(output_path, suffix)
+    validate_windows_export_paths((output_path, temporary))
     # 临时文件名之外再显式指定封装格式，双保险。
     atomic_command = [*command[:-1], "-f", CONTAINER_BY_SUFFIX[suffix], str(temporary)]
     try:
@@ -1014,6 +1036,17 @@ def export_goal_clips(
         merged = merge_overlapping_candidates(candidates, keep_portrait_events=framing == "portrait_916")
         merged_overlap_count = len(candidates) - len(merged)
         candidates = merged
+    if mode == "merge" and candidates and os.name == "nt":
+        clips = [
+            available_output_path(output_dir / clip_file_name(index, candidate))
+            for index, candidate in enumerate(candidates, clip_number)
+        ]
+        target = output_path or available_output_path(output_dir / "highlights.mp4")
+        validate_windows_export_paths([
+            *clips, _atomic_output_path(clips[0], ".mp4"), target,
+            _atomic_output_path(target, target.suffix),
+            target.with_name(f".bhe-concat-{uuid4().hex}.txt"),
+        ])
     started = time.perf_counter()
     probe_options = dict(cancel_check=cancel_check, process_callback=process_callback)
     output_dir.mkdir(parents=True, exist_ok=True)

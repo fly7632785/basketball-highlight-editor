@@ -45,6 +45,7 @@ from .adapters.export import (
     safe_file_stem,
     trajectory_points,
     validate_output_file,
+    validate_windows_export_paths,
 )
 from .adapters.hdr import color_plan, hdr_filter_available, HDR_UNKNOWN, TONEMAP_FILTER
 from .adapters.runtime_preflight import DetectorPreflight, runtime_error
@@ -2709,6 +2710,12 @@ class EngineService:
                     "导出目标不能覆盖原始视频",
                     {"source_path": str(video["source"].resolve())},
                 )
+        staged_output = None
+        backup_path = None
+        if merged_output is not None and mode == "merge":
+            staged_output = merged_output.with_name(f".bhe-{new_id('stage')}.mp4")
+            backup_path = merged_output.with_name(f".bhe-{new_id('backup')}{merged_output.suffix}")
+            validate_windows_export_paths((merged_output, staged_output, backup_path))
         # 导出前自检：路径写错、目录没权限、漏写扩展名，都在编码开始前说清楚，
         # 不要让用户等编码跑起来再从 FFmpeg 的 muxer 报错里猜（issue #8）。
         try:
@@ -2718,8 +2725,8 @@ class EngineService:
         except OSError as exc:
             raise ProtocolError("EXPORT_PATH_INVALID", str(exc)) from exc
         final_output = merged_output
-        if merged_output is not None and mode == "merge":
-            merged_output = merged_output.with_name(f".{merged_output.stem}.{new_id('stage')}.mp4")
+        if staged_output is not None:
+            merged_output = staged_output
         try:
             if mode == "merge_by_player":
                 result = self._export_merged_per_player(
@@ -2811,8 +2818,8 @@ class EngineService:
                     if final_output is not None and merged_output != final_output and mode == "merge":
                         if publish_output is None:
                             if final_output.exists() or final_output.is_symlink():
-                                backup = final_output.with_name(f".{final_output.name}.{new_id('backup')}")
-                                final_output.replace(backup)
+                                final_output.replace(backup_path)
+                                backup = backup_path
                         merged_output.replace(final_output)
                         published = True
                         export_values["output_path"] = str(final_output)

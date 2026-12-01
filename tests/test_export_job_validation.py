@@ -165,7 +165,7 @@ def test_verify_interruption_keeps_old_output_and_no_export_record(tmp_path, mon
     assert job['error_code'] == ('JOB_CANCELLED' if cancel else 'VIDEO_SOURCE_CHANGED')
     assert target.read_bytes() == b'old product'
     assert store.list_exports(store.project()['id']) == []
-    assert not list(target.parent.glob('.result.stage_*.mp4'))
+    assert not list(target.parent.glob('.bhe-stage_*.mp4'))
     service.shutdown()
 
 

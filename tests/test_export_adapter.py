@@ -1,6 +1,7 @@
 import io
 from fractions import Fraction
 from pathlib import Path
+from unittest.mock import Mock
 import shutil
 import subprocess
 
@@ -9,6 +10,7 @@ import pytest
 from engine.python.basketball_engine.adapters.analysis import PipelineCancelled
 from engine.python.basketball_engine.adapters.export import build_clip_command, run_atomic_ffmpeg
 from engine.python.basketball_engine.adapters import export
+from engine.python.basketball_engine.protocol import ProtocolError
 
 
 def test_libx264_clip_command_contains_one_video_codec():
@@ -23,6 +25,23 @@ def test_clip_file_name_appends_a_filesystem_safe_player_name():
     assert export.clip_file_name(2, {**candidate, "player_name": "科比"}) == "goal_002_12.35s_科比.mp4"
     assert export.clip_file_name(3, {**candidate, "player_name": ' A/B:C*? '}) == "goal_003_12.35s_A_B_C.mp4"
     assert export.clip_file_name(4, {**candidate, "player_name": "..."}) == "goal_004_12.35s.mp4"
+
+
+def test_windows_merge_rejects_long_clip_path_before_encoding(tmp_path, monkeypatch):
+    windows = Mock(wraps=export.os)
+    windows.name = "nt"
+    monkeypatch.setattr(export, "os", windows)
+    prefix_units = len(str(tmp_path).encode("utf-16-le")) // 2
+    output_dir = tmp_path / ("d" * (170 - prefix_units - 1))
+    candidates = [{"event_time_ms": 1000, "player_name": "🏀" * 40}]
+
+    # The directory and manifest fit. The clip name exceeds the limit only
+    # when the supplementary characters are counted in UTF-16.
+    with pytest.raises(ProtocolError) as failure:
+        export.export_goal_clips(candidates, output_dir, "merge", effect="approach")
+    assert failure.value.code == "EXPORT_PATH_INVALID"
+    assert "goal_001" in str(failure.value)
+    assert not output_dir.exists()
 
 
 def test_clip_command_maps_only_the_first_audio_stream():
@@ -362,7 +381,7 @@ def test_merge_across_sources_scales_to_the_first_clip_and_names_segments(tmp_pa
 
 
 def test_atomic_ffmpeg_keeps_media_extension_and_declares_container(tmp_path: Path, monkeypatch):
-    output = tmp_path / "clip.mp4"
+    output = tmp_path / ("clip" * 35 + ".mp4")
     commands = []
 
     class FakeProcess:
@@ -382,7 +401,9 @@ def test_atomic_ffmpeg_keeps_media_extension_and_declares_container(tmp_path: Pa
     )
     run_atomic_ffmpeg(["ffmpeg", "-y", "-i", "source.mp4", str(output)], output)
     temporary = Path(commands[0][-1])
+    assert temporary.name.startswith(".bhe-")
     assert temporary.name.endswith(".part.mp4")
+    assert len(temporary.name) < len(output.name)
     assert commands[0][-3:-1] == ["-f", "mp4"]
     assert output.read_bytes() == b"video"
 
