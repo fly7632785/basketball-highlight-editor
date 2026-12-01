@@ -142,7 +142,7 @@ def test_invalid_copy_is_encoded_with_the_same_timeline(tmp_path, monkeypatch):
 
     def corrupt_copy_metadata(path, **kwargs):
         clip = probe(path, **kwargs)
-        if path.name.startswith('.merged.') and attempts[-1] == 'copy':
+        if path != part and attempts and attempts[-1] == 'copy':
             return replace(clip, pts=clip.pts[:-1])
         return clip
 
