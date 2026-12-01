@@ -202,6 +202,27 @@ def _portrait_preview(engine, source):
     return Path(job["preview_path"])
 
 
+def _project_portrait_export(engine, source, start_ms, end_ms):
+    scope = {"project_root": str(source.parent / "project")}
+    engine.handle("create_project", {"root_path": scope["project_root"], "name": "Portrait export"})
+    scope["video_id"] = engine.handle("link_video", {**scope, "video_path": str(source)})["video"]["id"]
+    engine.handle("create_manual_candidate", {
+        **scope, "start_ms": start_ms, "end_ms": end_ms, "event_time_ms": (start_ms + end_ms) // 2,
+    })
+    job = engine.handle("start_export", {
+        **scope, "mode": "separate", "framing": "portrait_916", "resumable": True,
+        "output_dir": str(source.parent / "export"),
+    })["job"]
+    deadline = time.monotonic() + 15
+    while job["state"] in {"queued", "running"} and time.monotonic() < deadline:
+        time.sleep(.02)
+        job = engine.handle("get_job", {**scope, "job_id": job["id"]})["job"]
+    assert job["state"] == "completed", job
+    export, = engine.handle("list_exports", scope)["exports"]
+    output, = export["metadata"]["files"]
+    return Path(output)
+
+
 def test_portrait_keeps_leading_audio_and_both_tracks_on_one_timeline(engine, tmp_path, no_detections):
     source = _timed_media(
         tmp_path / "audio-lead.mp4", "color=blue:s=320x180:r=30:d=2", 3, "setpts=PTS+1/TB"
@@ -214,9 +235,29 @@ def test_portrait_keeps_leading_audio_and_both_tracks_on_one_timeline(engine, tm
         assert actual[2] == expected[2]
 
 
-def test_portrait_mkv_tracks_video_to_eof_and_preserves_audio_tail(engine, tmp_path, no_detections):
+@pytest.mark.parametrize("start_ms", [0, 500])
+def test_project_portrait_keeps_leading_audio_within_the_selection(engine, tmp_path, no_detections, start_ms):
+    source = _timed_media(
+        tmp_path / "audio-lead.mp4", "color=blue:s=320x180:r=30:d=2", 3, "setpts=PTS+1/TB"
+    )
+    output = _project_portrait_export(engine, source, start_ms, 2000)
+    video_start, video_end, video_packets = _packet_span(output, "v:0")
+    audio_start, audio_end, _ = _packet_span(output, "a:0")
+    assert video_packets == 30
+    assert video_start == pytest.approx(1 - start_ms / 1000, abs=.01)
+    assert video_end == pytest.approx(2 - start_ms / 1000, abs=.01)
+    assert audio_start == pytest.approx(0, abs=.025)
+    assert audio_end == pytest.approx(video_end, abs=.025)
+
+
+@pytest.mark.parametrize("project", [False, True], ids=["standalone", "project"])
+def test_portrait_mkv_tracks_video_to_eof_and_preserves_audio_tail(engine, tmp_path, no_detections, project):
     source = _timed_media(tmp_path / "landscape-audio-tail.mkv", "color=blue:s=320x180:r=30:d=2", 4)
-    output = _portrait_preview(engine, source)
+    if project:
+        end_ms = engine.inspect_video({"video_path": str(source)})["duration_ms"]
+        output = _project_portrait_export(engine, source, 0, end_ms)
+    else:
+        output = _portrait_preview(engine, source)
     for stream in ("v:0", "a:0"):
         expected = _packet_span(source, stream)
         actual = _packet_span(output, stream)
@@ -231,14 +272,15 @@ def test_portrait_rejects_display_portrait_with_wide_encoding(engine, tmp_path, 
     assert _finished(engine, job_id).get("error_code") == "PORTRAIT_LANDSCAPE_REQUIRED"
 
 
-def test_portrait_accepts_display_landscape_and_preserves_object_shape(engine, tmp_path, no_detections):
+@pytest.mark.parametrize("project", [False, True], ids=["standalone", "project"])
+def test_portrait_accepts_display_landscape_and_preserves_object_shape(engine, tmp_path, no_detections, project):
     import cv2
 
     source = _timed_media(
         tmp_path / "display-landscape.mp4", "color=black:s=180x320:r=30:d=1", 1,
         "drawbox=x=84:y=136:w=12:h=48:color=white:t=fill,setsar=4/1",
     )
-    output = _portrait_preview(engine, source)
+    output = _project_portrait_export(engine, source, 0, 1000) if project else _portrait_preview(engine, source)
     capture = cv2.VideoCapture(str(output))
     try:
         ok, frame = capture.read()

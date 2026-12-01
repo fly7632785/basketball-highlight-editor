@@ -514,8 +514,8 @@ class EngineService:
             "-v",
             "error",
             "-show_entries",
-            "format=duration,size:format_tags=creation_time:"
-            "stream=index,codec_type,codec_name,width,height,duration,r_frame_rate,pix_fmt,"
+            "format=duration,size,start_time:format_tags=creation_time:"
+            "stream=index,codec_type,codec_name,width,height,duration,start_time,r_frame_rate,pix_fmt,"
             "sample_aspect_ratio,color_transfer,color_primaries,color_space:"
             "stream_side_data=side_data_type,rotation,dv_profile,dv_bl_signal_compatibility_id:stream_disposition=attached_pic:"
             "stream_tags=rotate",
@@ -583,6 +583,8 @@ class EngineService:
         format_data = probe.get("format")
         if not isinstance(format_data, dict):
             raise ProtocolError("VIDEO_OPEN_FAILED", "视频格式信息无效")
+        format_start = float(format_data.get("start_time", 0))
+        video_start = float(video_stream.get("start_time", format_start))
         try:
             duration = float(format_data.get("duration"))
         except (TypeError, ValueError):
@@ -609,6 +611,7 @@ class EngineService:
             "source_mtime_ns": path.stat().st_mtime_ns,
             "duration_ms": duration_ms,
             "video_duration_ms": video_duration_ms,
+            "video_start_ms": max(0, round((video_start - format_start) * 1000)),
             "width": width,
             "height": height,
             "pixel_aspect_ratio": pixel_aspect,
@@ -2662,8 +2665,10 @@ class EngineService:
         for video in videos.values():
             if "tonemap" not in video:
                 try:
-                    color_info = self.inspect_video({"video_path": str(video["source"])})
-                    video["tonemap"], video["color_warning"] = color_plan(color_info)
+                    source_info = self.inspect_video({"video_path": str(video["source"])})
+                    video["tonemap"], video["color_warning"] = color_plan(source_info)
+                    video["video_start_ms"] = source_info.get("video_start_ms", 0)
+                    video["pixel_aspect_ratio"] = source_info.get("pixel_aspect_ratio", 1.)
                 except (ProtocolError, OSError) as exc:
                     video["tonemap"], video["color_warning"] = False, HDR_UNKNOWN
                     log_diagnostic(f"export HDR probe failed: {exc}")
@@ -2680,6 +2685,8 @@ class EngineService:
             candidate["fps"] = video.get("fps")
             candidate["has_audio"] = bool(video.get("audio_codec"))
             candidate["tonemap"] = video.get("tonemap", False)
+            candidate["video_start_ms"] = video.get("video_start_ms", 0)
+            candidate["pixel_aspect_ratio"] = video.get("pixel_aspect_ratio", 1.)
         framing = payload.get("framing", "original")
         if framing not in {"original", "portrait_916", "portrait_blur"}:
             raise ProtocolError("INVALID_REQUEST", "画面格式无效")

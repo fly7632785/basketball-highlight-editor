@@ -165,13 +165,8 @@ class StandalonePortrait:
         self._progress(job, "portrait_tracking", 0.)
         tracker = PortraitTracker(self._model_path())
         candidate = {"source_path": str(source), "review_start_ms": 0,
-                     "review_end_ms": duration_ms, "manual": True, "whole_source": True}
-        if pixel_aspect != 1:
-            # Match tracking and encoding coordinates without unbounded expansion.
-            scale = min(1., max(width, height, 1920) / display_width)
-            candidate["square_pixel_size"] = tuple(
-                max(2, 2 * round(dimension * scale / 2)) for dimension in (display_width, height)
-            )
+                     "review_end_ms": duration_ms, "manual": True, "whole_source": True,
+                     "pixel_aspect_ratio": pixel_aspect}
         portrait = tracker.track(
             candidate,
             job.cancelled.is_set, lambda stage, value: self._progress(job, stage, value),
