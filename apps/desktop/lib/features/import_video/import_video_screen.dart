@@ -2451,12 +2451,90 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
     return _InfoPanel(
       title: context.bheText('检测区域'),
       icon: LucideIcons.target,
-      subtitle: context.bheText(
-        '系统会先自动识别篮筐。橙色区域用于球轨迹，白色区域只覆盖篮网摆动范围；拖动或缩放后会自动保存到草稿。',
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          KeyedSubtree(
+            key: _importGuideRegionKey,
+            child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: _fill(context, strong: true),
+                  borderRadius: BorderRadius.circular(CsRadius.md),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _CalibrationTargetButton(
+                      key: const ValueKey('region-target-shot'),
+                      index: '1',
+                      label: context.bheText('投篮分析区'),
+                      color: c.orange,
+                      selected: !widget.editingNet,
+                      onPressed: widget.enabled
+                          ? () => widget.onEditNetChanged(false)
+                          : null,
+                    ),
+                    const SizedBox(width: 2),
+                    _CalibrationTargetButton(
+                      key: const ValueKey('region-target-net'),
+                      index: '2',
+                      label: context.bheText('篮网检测区'),
+                      color: Colors.white,
+                      selected: widget.editingNet,
+                      onPressed: widget.enabled
+                          ? () => widget.onEditNetChanged(true)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Spacing.sm),
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  children: [
+                    TextButton.icon(
+                      key: const Key('hoop-example-open'),
+                      onPressed: () => showHoopExampleDialog(context),
+                      style: _compactTextButtonStyle(context),
+                      icon: const Icon(Icons.image_outlined, size: 15),
+                      label: Text(context.bheText('看示例')),
+                    ),
+                    TextButton.icon(
+                      onPressed: widget.enabled ? widget.onResetCurrent : null,
+                      style: _compactTextButtonStyle(context),
+                      icon: const Icon(Icons.restart_alt_rounded, size: 15),
+                      label: Text(
+                        context.bheText(
+                          widget.editingNet ? '恢复篮网区' : '恢复投篮区',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            widget.editingNet
+                ? context.bheText(
+                    '当前编辑白色篮网区域：覆盖篮圈下方到网底，尽量不要包含篮板、球员或地面。',
+                  )
+                : context.bheText(
+                    '当前编辑橙色投篮分析区域：覆盖来球轨迹、篮圈和篮网下方的落球范围。',
+                  ),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 12,
+              color: c.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 12),
           if (state.roiSource == 'auto') ...[
             Text(
               context.bheText(
@@ -2543,78 +2621,10 @@ KeyedSubtree(
             ),
           ],
           const SizedBox(height: 10),
-          KeyedSubtree(
-            key: _importGuideRegionKey,
-            child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: _fill(context, strong: true),
-                  borderRadius: BorderRadius.circular(CsRadius.md),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _CalibrationTargetButton(
-                      index: '1',
-                      label: context.bheText('投篮分析区'),
-                      color: c.orange,
-                      selected: !widget.editingNet,
-                      onPressed: widget.enabled
-                          ? () => widget.onEditNetChanged(false)
-                          : null,
-                    ),
-                    const SizedBox(width: 2),
-                    _CalibrationTargetButton(
-                      index: '2',
-                      label: context.bheText('篮网检测区'),
-                      color: Colors.white,
-                      selected: widget.editingNet,
-                      onPressed: widget.enabled
-                          ? () => widget.onEditNetChanged(true)
-                          : null,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: Spacing.sm),
-              Expanded(
-                child: Wrap(
-                  alignment: WrapAlignment.end,
-                  children: [
-                    TextButton.icon(
-                      key: const Key('hoop-example-open'),
-                      onPressed: () => showHoopExampleDialog(context),
-                      style: _compactTextButtonStyle(context),
-                      icon: const Icon(Icons.image_outlined, size: 15),
-                      label: Text(context.bheText('看示例')),
-                    ),
-                    TextButton.icon(
-                      onPressed: widget.enabled ? widget.onResetCurrent : null,
-                      style: _compactTextButtonStyle(context),
-                      icon: const Icon(Icons.restart_alt_rounded, size: 15),
-                      label: Text(
-                        context.bheText(
-                          widget.editingNet ? '恢复篮网区' : '恢复投篮区',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          ),
-          const SizedBox(height: 6),
           Text(
-            widget.editingNet
-                ? context.bheText(
-                    '当前编辑白色篮网区域：覆盖篮圈下方到网底，尽量不要包含篮板、球员或地面。',
-                  )
-                : context.bheText(
-                    '当前编辑橙色投篮分析区域：覆盖来球轨迹、篮圈和篮网下方的落球范围。',
-                  ),
+            context.bheText(
+              '系统会先自动识别篮筐。橙色区域用于球轨迹，白色区域只覆盖篮网摆动范围；拖动或缩放后会自动保存到草稿。',
+            ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 12,
               color: c.textSecondary,
@@ -4385,6 +4395,7 @@ class _CalibrationTargetButton extends StatelessWidget {
     required this.color,
     required this.selected,
     required this.onPressed,
+    super.key,
   });
 
   final String index;
@@ -4397,7 +4408,10 @@ class _CalibrationTargetButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return OutlinedButton(
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: selected ? c.textPrimary : c.textSecondary,
@@ -4449,6 +4463,7 @@ class _CalibrationTargetButton extends StatelessWidget {
           const SizedBox(width: 6),
           Text(label),
         ],
+      ),
       ),
     );
   }
@@ -4746,6 +4761,7 @@ class _RoiCanvasState extends State<_RoiCanvas> {
                                     color: widget.secondaryColor,
                                     label: widget.secondaryLabel,
                                     viewportScale: _zoom,
+                                    active: false,
                                   ),
                                 ),
                               ),
@@ -4756,6 +4772,7 @@ class _RoiCanvasState extends State<_RoiCanvas> {
                                     color: widget.activeColor,
                                     label: widget.activeLabel,
                                     viewportScale: _zoom,
+                                    active: true,
                                   ),
                                 ),
                               ),
@@ -4956,19 +4973,21 @@ class _RoiCanvasState extends State<_RoiCanvas> {
 
 enum _RoiDragMode { create, move, topLeft, topRight, bottomLeft, bottomRight }
 
-/// ROI 选区绘制:18% 填充 + 2px 描边 + 四角手柄。
+/// ROI 选区绘制：正在编辑的区域实色描边 + 四角手柄；另一个区域淡显、无手柄。
 class _RoiPainter extends CustomPainter {
   const _RoiPainter({
     required this.roi,
     required this.color,
     required this.label,
     required this.viewportScale,
+    required this.active,
   });
 
   final Rect? roi;
   final Color color;
   final String label;
   final double viewportScale;
+  final bool active;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -4980,22 +4999,27 @@ class _RoiPainter extends CustomPainter {
       value.right * size.width,
       value.bottom * size.height,
     );
-    canvas.drawRect(rect, Paint()..color = color.withValues(alpha: 0.18));
     final inverseScale = 1 / viewportScale;
+    final stroke = active ? color : color.withValues(alpha: .55);
+    canvas.drawRect(
+      rect,
+      Paint()..color = color.withValues(alpha: active ? .18 : .06),
+    );
     canvas.drawRect(
       rect,
       Paint()
-        ..color = color
+        ..color = stroke
         ..style = PaintingStyle.stroke
-        ..strokeWidth = inverseScale,
+        ..strokeWidth = (active ? 2 : 1) * inverseScale,
     );
     final textPainter = TextPainter(
       text: TextSpan(
         text: label,
         style: TextStyle(
-          color: color == Colors.white ? Colors.black : Colors.white,
+          color: (color == Colors.white ? Colors.black : Colors.white)
+              .withValues(alpha: active ? 1 : .8),
           fontSize: 11 * inverseScale,
-          fontWeight: FontWeight.w500,
+          fontWeight: active ? FontWeight.w600 : FontWeight.w500,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -5014,22 +5038,26 @@ class _RoiPainter extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(labelRect, const Radius.circular(3)),
-      Paint()..color = color,
+      Paint()..color = active ? color : color.withValues(alpha: .6),
     );
     textPainter.paint(canvas, labelRect.topLeft + Offset(padding, padding / 2));
-    // 四角手柄
-    final handle = 6 * inverseScale;
-    final paint = Paint()..color = color;
+    if (!active) return;
+    // 只有正在编辑的区域显示四角手柄。
+    final handle = 8 * inverseScale;
+    final fill = Paint()..color = color;
+    final outline = Paint()
+      ..color = Colors.black.withValues(alpha: .45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = inverseScale;
     for (final corner in [
       rect.topLeft,
       rect.topRight,
       rect.bottomLeft,
       rect.bottomRight,
     ]) {
-      canvas.drawRect(
-        Rect.fromCenter(center: corner, width: handle, height: handle),
-        paint,
-      );
+      final box = Rect.fromCenter(center: corner, width: handle, height: handle);
+      canvas.drawRect(box, fill);
+      canvas.drawRect(box, outline);
     }
   }
 
@@ -5038,7 +5066,8 @@ class _RoiPainter extends CustomPainter {
       oldDelegate.roi != roi ||
       oldDelegate.color != color ||
       oldDelegate.label != label ||
-      oldDelegate.viewportScale != viewportScale;
+      oldDelegate.viewportScale != viewportScale ||
+      oldDelegate.active != active;
 }
 
 /// 一个项目里多段视频的列表：逐段确认篮筐、调整顺序、看排队分析进度。
