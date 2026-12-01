@@ -159,7 +159,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text(language == 'zh' ? '再框篮网检测区（白色）' : 'Next: net detection area (white)'), findsOneWidget);
-      expect(find.textContaining(language == 'zh' ? '点下面的「篮网检测区」按钮' : 'Click the Net detection area button'), findsOneWidget);
+      expect(find.textContaining(language == 'zh' ? '点「篮网检测区」切换到白色框' : 'Click Net detection area to switch to the white box'), findsOneWidget);
       for (final example in netExamples) {
         expect(find.byKey(ValueKey('hoop-example-${example.name}')), findsOneWidget);
       }

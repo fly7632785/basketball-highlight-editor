@@ -1332,7 +1332,7 @@ KeyedSubtree(
         id: 'calibrate.netzone',
         title: '再框篮网检测区（白色）',
         body:
-            '点下面的「篮网检测区」按钮切换白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动自动保存。',
+            '点「篮网检测区」切换到白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动自动保存。',
         target: _importGuideRegionKey,
         extra: (context) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
