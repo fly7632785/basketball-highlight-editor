@@ -89,6 +89,16 @@ def _crop_size(width: int, height: int) -> tuple[int, int]:
     return int(crop_height * 9 / 16) // 2 * 2, crop_height
 
 
+def _square_pixel_size(width: int, height: int, pixel_aspect: float) -> tuple[int, int] | None:
+    if pixel_aspect == 1:
+        return None
+    # Match tracking and encoding coordinates without unbounded expansion.
+    display_width = width * pixel_aspect
+    scale = min(1., max(width, height, 1920) / display_width)
+    return (max(2, 2 * round(display_width * scale / 2)),
+            max(2, 2 * round(height * scale / 2)))
+
+
 def portrait_filter(centers: list[float], width: int, height: int, *, relative_time=False) -> str:
     crop_width, crop_height = _crop_size(width, height)
     if crop_width < 2 or crop_height < 2 or not centers:
@@ -435,11 +445,12 @@ class PortraitTracker:
                     if cancel_check and cancel_check():
                         raise PipelineCancelled("JOB_CANCELLED")
                     if not capture.grab():
+                        # A project selection can continue into an audio-only tail.
                         if whole_source:
                             return
                         if target_time - timestamp <= .15:
                             break
-                        raise OSError("竖屏跟球源视频提前结束")
+                        return
                     grabbed = True
                     frame_index += 1
                     current = capture.get(cv2.CAP_PROP_POS_MSEC) / 1000
@@ -459,9 +470,7 @@ class PortraitTracker:
                     if cancel_check and cancel_check():
                         raise PipelineCancelled("JOB_CANCELLED")
                     if not capture.grab():
-                        if whole_source:
-                            return
-                        raise OSError("竖屏跟球源视频提前结束")
+                        return
                     frame_index += 1
                 # Low frame rates and backends without usable PTS keep
                 # frame-index sampling, reusing frames when necessary.
@@ -469,7 +478,7 @@ class PortraitTracker:
                     ok, frame = capture.read()
                     frame_index += 1
                     if not ok:
-                        if whole_source and index > 0:
+                        if index > 0:
                             return
                         raise OSError("竖屏跟球源视频读取失败")
                 if index == 0 and fps >= SAMPLE_FPS:
@@ -492,13 +501,19 @@ class PortraitTracker:
             fps = capture.get(cv2.CAP_PROP_FPS)
             if width <= 0 or height <= 0 or fps <= 0:
                 raise ValueError("INVALID_PORTRAIT_DIMENSIONS")
-            start = candidate["review_start_ms"] / 1000
-            duration = (candidate["review_end_ms"] - candidate["review_start_ms"]) / 1000
+            video_start_ms = candidate.get("video_start_ms", 0)
+            clip_start_ms = max(candidate["review_start_ms"], video_start_ms)
+            start = (clip_start_ms - video_start_ms) / 1000
+            duration = (candidate["review_end_ms"] - clip_start_ms) / 1000
+            if duration <= 0:
+                raise OSError("竖屏跟球选区没有视频画面")
             count = max(1, math.ceil(duration * SAMPLE_FPS))
             whole_source = candidate.get("whole_source", False)
             sample_count = None if whole_source else count
-            square_size = candidate.get("square_pixel_size")
+            square_size = _square_pixel_size(width, height, candidate.get("pixel_aspect_ratio", 1.))
+            x_scale = y_scale = 1.
             if square_size:
+                x_scale, y_scale = square_size[0] / width, square_size[1] / height
                 width, height = square_size
 
             def samples():
@@ -560,19 +575,21 @@ class PortraitTracker:
             stored_rims = candidate.get("portrait_event_rims", {single_event: candidate.get("rim")})
             goals, rims = [], {}
             for event in events:
-                if event is None or not candidate["review_start_ms"] <= event <= candidate["review_end_ms"]:
+                if event is None or not clip_start_ms <= event <= candidate["review_end_ms"]:
                     continue
-                relative = event - candidate["review_start_ms"]
+                relative = event - clip_start_ms
                 goals.append(relative / 1000)
                 if stored := stored_rims.get(event):
                     rim_width = float(stored["width"])
                     rim_height = float(stored.get("height", rim_width * .6))
-                    rims[relative] = Ball(float(stored["x"]), float(stored["y"]) + .2 * rim_height,
-                                          rim_width, rim_height, 0.)
-            self.last_composition = compose_portrait([], hoop_frames, width, height, goals,
-                                                     people=people, local_balls=local_balls,
-                                                     ball_candidates=ball_frames, event_rims=rims,
-                                                     relative_time=whole_source)
+                    rims[relative] = Ball(float(stored["x"]) * x_scale,
+                                          (float(stored["y"]) + .2 * rim_height) * y_scale,
+                                          rim_width * x_scale, rim_height * y_scale, 0.)
+            self.last_composition = compose_portrait(
+                [], hoop_frames, width, height, goals, people=people, local_balls=local_balls,
+                ball_candidates=ball_frames, event_rims=rims,
+                relative_time=whole_source or clip_start_ms > candidate["review_start_ms"],
+            )
             portrait = self.last_composition["filter"]
             return f"scale={width}:{height},setsar=1,{portrait}" if square_size else portrait
         finally:

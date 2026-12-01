@@ -466,6 +466,7 @@ def build_clip_command(
     portrait: str | None = None,
     merge: bool = False,
     whole_source: bool = False,
+    seek_after_input: bool = False,
 ) -> list[str]:
     if start_ms < 0 or end_ms <= start_ms:
         raise ValueError("INVALID_CLIP_RANGE")
@@ -475,10 +476,14 @@ def build_clip_command(
     if effect:
         command = _effect_command(source_video, start_ms, end_ms, output_path, codec_options, frame_size, effect, tonemap, portrait)
         return _with_frame_rate(command, frame_rate, merge)
+    # Before the first video frame, input seeking can discard audio while
+    # locating the first keyframe. Trim on output for that short interval.
+    seek = ["-ss", f"{start_ms / 1000:.3f}"]
     command = [
         resolve_media_tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error",
-        *([] if whole_source else ["-ss", f"{start_ms / 1000:.3f}"]),
+        *([] if whole_source or seek_after_input else seek),
         "-i", str(source_video),
+        *(seek if seek_after_input and start_ms else []),
         *([] if whole_source else ["-t", f"{duration:.3f}"]),
         # Only the first audio track: iPhone spatial audio (APAC) and similar
         # tracks have no decoder here and would abort the whole export.
@@ -489,7 +494,7 @@ def build_clip_command(
         *(
             ["-vf", ",".join(filter(None, [
                 TONEMAP_FILTER if tonemap else None,
-                (portrait if merge or whole_source else f"setpts=PTS-STARTPTS,{portrait}") if portrait else None,
+                portrait,
                 (f"scale={frame_size[0]}:{frame_size[1]}:force_original_aspect_ratio=decrease,"
                  f"pad={frame_size[0]}:{frame_size[1]}:(ow-iw)/2:(oh-ih)/2,setsar=1") if frame_size else None,
             ]))] if tonemap or frame_size or portrait else []
@@ -1086,8 +1091,15 @@ def export_goal_clips(
                 if progress_callback:
                     progress_callback(stage, ((index - 1) + fraction) / max(1, len(candidates)))
 
-            portrait = tracker.track(candidate, cancel_check, tracking_progress) if tracker else None
             spec = effect_spec(candidate, effect)
+            start_ms = int(candidate["review_start_ms"])
+            video_start_ms = candidate.get("video_start_ms", 0)
+            portrait = None
+            if tracker:
+                portrait = tracker.track({
+                    **candidate,
+                    "video_start_ms": 0 if spec else video_start_ms,
+                }, cancel_check, tracking_progress)
             total_ms += output_duration_ms(candidate, spec)
             published = path
 
@@ -1098,7 +1110,7 @@ def export_goal_clips(
             codec = run_encoded_ffmpeg(
                 lambda codec: build_clip_command(
                     Path(candidate["source_path"]),
-                    int(candidate["review_start_ms"]),
+                    start_ms,
                     int(candidate["review_end_ms"]),
                     path,
                     codec,
@@ -1109,6 +1121,7 @@ def export_goal_clips(
                     tonemap=bool(candidate.get("tonemap")),
                     frame_rate=_merge_frame_rate(candidates, candidate) if source_rates else None,
                     merge=mode == "merge",
+                    seek_after_input=not spec and start_ms < video_start_ms,
                     **({"portrait": portrait} if portrait else {}),
                 ),
                 path,
