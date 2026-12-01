@@ -11,6 +11,7 @@ from engine.python.basketball_engine import service as module
 from engine.python.basketball_engine.adapters import export as adapter
 from engine.python.basketball_engine.adapters.analysis import PipelineCancelled
 from engine.python.basketball_engine.adapters.export import clip_file_name
+from engine.python.basketball_engine.protocol import ProtocolError
 from engine.python.basketball_engine.service import EngineService
 from engine.python.basketball_engine.storage import ProjectStore
 from tests.test_export_job_validation import setup_export
@@ -59,29 +60,34 @@ def child_crash(payload, crash_point):
     os._exit(74)
 
 
-@pytest.mark.parametrize("crash_point", ["first_before_checkpoint", "second_before_checkpoint", "terminal_after_checkpoint"])
-def test_restart_uses_delivered_files_and_unblocks(crash_point, tmp_path):
+def real_export_project(tmp_path, frame_size=64):
     service, store, source, payload = setup_export(tmp_path)
     # Link a real movie so a child uses the production encoder and publication.
     movie = source.with_name("real.mp4")
     generated = subprocess.run([
-        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=blue:s=64x64:r=20",
+        "ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"color=blue:s={frame_size}x{frame_size}:r=20",
         "-t", "2", "-c:v", "mpeg4", str(movie),
     ], check=True)
     stat = movie.stat()
     video = store.link_video({
         "source_path": str(movie), "source_size_bytes": stat.st_size, "source_mtime_ns": stat.st_mtime_ns,
-        "duration_ms": 2000, "width": 64, "height": 64, "fps": 20, "video_codec": "mpeg4",
+        "duration_ms": 2000, "width": frame_size, "height": frame_size, "fps": 20, "video_codec": "mpeg4",
     })
     original = store.list_candidates(payload["video_id"])[0]
     store.replace_candidates(video["id"], [{**original, "id": "c-real", "video_id": video["id"]}])
     payload = two_clips(service, store, {**payload, "video_id": video["id"]})
+    assert generated.returncode == 0
+    return service, store, payload
+
+
+@pytest.mark.parametrize("crash_point", ["first_before_checkpoint", "second_before_checkpoint", "terminal_after_checkpoint"])
+def test_restart_uses_delivered_files_and_unblocks(crash_point, tmp_path):
+    service, store, payload = real_export_project(tmp_path)
     child = multiprocessing.get_context("spawn").Process(target=child_crash, args=(payload, crash_point))
     child.start()
     child.join(34)
     assert child.exitcode == 73, child.exitcode
-    assert generated.returncode == 0
-    print(f"{crash_point}: FFmpeg generation={generated.returncode} child={child.exitcode}")
+    print(f"{crash_point}: child={child.exitcode}")
     initial_disk = {file.name: file.read_bytes() for file in Path(payload["output_dir"]).glob("*.mp4")}
     assert len(initial_disk) == (1 if crash_point == "first_before_checkpoint" else 2)
     recovering = EngineService()
@@ -109,6 +115,61 @@ def test_restart_uses_delivered_files_and_unblocks(crash_point, tmp_path):
             assert wait_job(store, next_job["id"], timeout=30)["state"] == "completed"
     finally:
         recovering.shutdown()
+
+
+@pytest.mark.parametrize("action", ["cancel", "resume"])
+def test_broken_destination_is_isolated_to_one_export(tmp_path, monkeypatch, action):
+    service, store, payload = real_export_project(tmp_path, frame_size=128)
+    healthy = {**payload, "output_dir": str(tmp_path / "healthy")}
+    first_job = service.start_export(healthy)["job"]["id"]
+    assert wait_job(store, first_job, timeout=30)["state"] == "completed"
+    service.shutdown()
+    child = multiprocessing.get_context("spawn").Process(
+        target=child_crash, args=(payload, "first_before_checkpoint"),
+    )
+    child.start()
+    child.join(34)
+    assert child.exitcode == 73
+    destination = Path(payload["output_dir"])
+    moved = destination.rename(tmp_path / "moved")
+    published, = moved.glob("*.mp4")
+    original = published.read_bytes()
+    destination.write_text("directory replaced with a file", encoding="utf-8")
+    analysis = {**payload, "mode": "fast"}
+    store.save_roi(payload["video_id"], {"x1": 8, "y1": 8, "x2": 112, "y2": 112})
+    reopened = EngineService()
+    try:
+        [historic] = reopened.list_exports(payload)["exports"]
+        assert historic["id"] == first_job
+        [job] = reopened.get_active_jobs({**payload, "job_type": "export"})["jobs"]
+        assert job["recoverable"]
+        for call, request in [(reopened.start_export, healthy), (reopened.start_analysis, analysis)]:
+            with pytest.raises(ProtocolError) as error:
+                call(request)
+            assert error.value.code == "JOB_RECOVERY_REQUIRED"
+
+        recovery = {**payload, "job_id": job["id"], "revision": 0}
+        if action == "resume":
+            destination.unlink()
+            moved.rename(destination)
+            assert reopened.resume_export(recovery)["job"]["id"] == job["id"]
+            assert wait_job(store, job["id"], timeout=30)["state"] == "completed"
+            assert (destination / published.name).read_bytes() == original
+            reopened.shutdown()
+        else:
+            assert reopened.cancel_job(recovery)["job"]["state"] == "cancelled"
+            assert published.read_bytes() == original
+
+        next_job = reopened.start_export(healthy)["job"]["id"]
+        assert wait_job(store, next_job, timeout=30)["state"] == "completed"
+        reopened.shutdown()
+        # Exercise admission and durable job creation without launching the detector.
+        monkeypatch.setattr(reopened, "_run_analysis", lambda _, job_id:
+                            store.update_job(job_id, state="completed"))
+        analysis_job = reopened.start_analysis(analysis)["job"]["id"]
+        assert wait_job(store, analysis_job, timeout=30)["state"] == "completed"
+    finally:
+        reopened.shutdown()
 
 
 def test_cancel_reply_does_not_revive_terminal_job(tmp_path, monkeypatch):

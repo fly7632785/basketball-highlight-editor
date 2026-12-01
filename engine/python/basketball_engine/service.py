@@ -15,6 +15,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
+from stat import S_ISREG
 from typing import Any, Dict
 
 from . import __version__, ANALYSIS_ALGORITHM_VERSION
@@ -3238,12 +3239,22 @@ class EngineService:
                     or not staging.parent.name.startswith(".bhe-export-")):
                 return job
             try:
-                stat = dest.stat(follow_symlinks=False)
-                linked = staging.exists() and staging.samefile(dest)
+                delivered_stat = dest.stat(follow_symlinks=False)
+                try:
+                    staged_stat = staging.stat(follow_symlinks=False)
+                except FileNotFoundError:
+                    staged_stat = None
             except FileNotFoundError:
                 return job
-            if ((staging.exists() and not linked) or not dest.is_file() or dest.is_symlink() or
-                    [stat.st_size, stat.st_mtime_ns] != intent["signature"]):
+            except OSError as error:
+                # The user may move or replace an export directory while the
+                # engine is stopped. Keep this job available for retry or cancel.
+                log_diagnostic(f"export job={job['id']} recovery path unavailable: {error}")
+                return job
+            if (not S_ISREG(delivered_stat.st_mode)
+                    or [delivered_stat.st_size, delivered_stat.st_mtime_ns] != intent["signature"]
+                    or (staged_stat is not None
+                        and not os.path.samestat(staged_stat, delivered_stat))):
                 return job
             # The validated stage was atomically moved to this exact name.
             recovery["outputs"][str(intent["index"])] = intent["values"]
@@ -3255,7 +3266,10 @@ class EngineService:
             store.save_export_checkpoint(job["id"], checkpoint, values,
                                          state="completed" if completed else job["state"])
             if staging is not None:
-                staging.unlink(missing_ok=True)
+                try:
+                    staging.unlink(missing_ok=True)
+                except OSError as error:
+                    log_diagnostic(f"export job={job['id']} recovery stage cleanup failed: {error}")
                 self._remove_export_stage(staging.parent)
             return store.get_job(job["id"])
         return job
