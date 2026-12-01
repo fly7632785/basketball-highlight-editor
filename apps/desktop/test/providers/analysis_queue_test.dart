@@ -391,6 +391,28 @@ void main() {
     expect(state().videos[0]['roi'], isNotNull, reason: '其它段不受影响');
   });
 
+  test('重新定位成功但随后刷新列表失败时，这一段也不再显示缺原视频', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', source: 'suggested');
+    engine.videos[1]['source_exists'] = false;
+    await notifier().openProject(directory.path);
+    notifier().activateVideo('v2');
+    engine.openFails = true;
+
+    expect(await notifier().relinkCurrentVideo('${directory.path}/found.mp4'), isTrue);
+
+    expect(
+      container.read(noticeProvider).where((item) => item.severity == NoticeSeverity.error),
+      isNotEmpty,
+      reason: '刷新失败照常报错',
+    );
+    expect(container.read(noticeProvider).map((item) => item.title), isNot(contains('视频已重新定位')));
+    expect(state().videos[1]['source_exists'], isTrue);
+    expect(needsHoopConfirmation(state().videos[1]), isTrue, reason: '篮筐仍待确认');
+    expect(state().videos[0]['roi'], isNotNull);
+    expect(state().videos[0]['source_exists'], isTrue);
+  });
+
   test('resuming after a restart replaces the interrupted job', () async {
     engine.addVideo('v1', roi: true);
     engine.addVideo('v2', roi: true);
@@ -471,6 +493,7 @@ class _GameEngine implements EngineTransport {
   /// 卡住读候选 / 刷新列表，模拟一段结束到下一段开始之间的空档。
   Completer<void>? candidatesGate;
   Completer<void>? openGate;
+  bool openFails = false;
 
   String _path(String name) => '${directory.path}/$name';
 
@@ -545,6 +568,7 @@ class _GameEngine implements EngineTransport {
     switch (command) {
       case 'open_project':
         if (openGate != null) await openGate!.future;
+        if (openFails) throw StateError('ENGINE_TIMEOUT');
         return _context();
       case 'relink_video':
         final index = videos.indexWhere((item) => item['id'] == payload['video_id']);

@@ -1195,8 +1195,9 @@ KeyedSubtree(
                   const SizedBox(width: Spacing.md),
                   if (state.multiVideo &&
                       _step == 0 &&
-                      state.analysisQueue.isNotEmpty)
-                    // 队列进行中或暂停时，这里显示状态而不是一个灰掉的主按钮。
+                      (state.analysisQueue.isNotEmpty ||
+                          state.analysisQueueSettling))
+                    // 队列进行中、暂停或这一轮正在收尾时，这里显示状态而不是一个灰掉的主按钮。
                     Flexible(
                       flex: 2,
                       child: Row(
@@ -1214,7 +1215,11 @@ KeyedSubtree(
                           Flexible(
                             child: Text(
                               context.bheText(
-                                state.queuePaused ? '队列已暂停' : '正在排队分析',
+                                state.queuePaused
+                                    ? '队列已暂停'
+                                    : state.analysisQueue.isEmpty
+                                    ? '分析中'
+                                    : '正在排队分析',
                               ),
                               maxLines: 2,
                               style: theme.textTheme.bodyMedium?.copyWith(

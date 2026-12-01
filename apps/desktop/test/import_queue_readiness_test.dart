@@ -60,12 +60,14 @@ class _PartsNotifier extends ProjectNotifier {
     this.job,
     this.paused = false,
     this.exportJob,
+    this.settling = false,
   });
 
   final List<JsonMap> parts;
   final List<String> queue;
   final JsonMap? job;
   final bool paused;
+  final bool settling;
   final JsonMap? exportJob;
   final queued = <(double, double)>[];
   final activated = <String>[];
@@ -81,6 +83,7 @@ class _PartsNotifier extends ProjectNotifier {
     videos: parts,
     analysisQueue: queue,
     queuePaused: paused,
+    analysisQueueSettling: settling,
     job: job,
     exportJob: exportJob,
   );
@@ -260,6 +263,24 @@ void main() {
     await tester.tap(find.byKey(_action));
     await tester.pumpAndSettle();
     expect(notifier.activated, ['v2']);
+  });
+
+  testWidgets('最后一段刚结束、列表还没刷新：页脚只显示分析中，不给就绪数和按钮', (tester) async {
+    await _pump(
+      tester,
+      _PartsNotifier(
+        _screenshotParts(),
+        settling: true,
+        job: const {'id': 'job-4', 'video_id': 'v4', 'state': 'completed'},
+      ),
+    );
+    expect(
+      find.descendant(of: find.byKey(_queueStatus), matching: find.text('分析中')),
+      findsOneWidget,
+    );
+    expect(find.byKey(_analyzeAll), findsNothing);
+    expect(find.textContaining('已就绪'), findsNothing);
+    expect(_noteText(tester), '第 2 段待确认篮筐，本次暂不分析\n本轮分析结束后可确认第 2 段');
   });
 
   testWidgets('导出进行中只说明导出结束后可确认', (tester) async {

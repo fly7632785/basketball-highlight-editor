@@ -845,6 +845,18 @@ class ProjectNotifier extends Notifier<ProjectState> {
       if (_disposed || generation != _projectLoadGeneration) return;
       final invalidated = nextVideo['analysis_invalidated'] == true;
       state = state.copyWith(
+        // 段列表里这一行同步引擎返回的原视频信息；篮筐和候选被清掉时也一起清。
+        videos: [
+          for (final row in state.videos)
+            row['id'] == nextVideo['id']
+                ? {
+                    ...row,
+                    ...nextVideo,
+                    if (invalidated) 'roi': null,
+                    if (invalidated) 'candidate_count': 0,
+                  }
+                : row,
+        ],
         video: nextVideo,
         videoPath: _playbackVideoPath(nextVideo) ?? path,
         reviewVideoPath: null,
@@ -879,7 +891,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
         }
       }
       relinked = true;
-      // 段列表里这一段的原视频状态、篮筐等也要跟着更新，回到列表时不再显示缺失。
+      // 再从引擎刷新整个段列表，同步其它元数据。
       await refreshVideos();
     }, successMessage: '视频已重新定位');
     return relinked;
