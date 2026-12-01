@@ -1604,6 +1604,30 @@ abstract class BheLocalizations {
   /// **'重新定位第 {segment} 段'**
   String importQueueRelink(int segment);
 
+  /// No description provided for @importQueueConfirmAfterAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'本轮分析结束后可确认第 {segment} 段'**
+  String importQueueConfirmAfterAnalysis(int segment);
+
+  /// No description provided for @importQueueRelinkAfterAnalysis.
+  ///
+  /// In zh, this message translates to:
+  /// **'本轮分析结束后可重新定位第 {segment} 段'**
+  String importQueueRelinkAfterAnalysis(int segment);
+
+  /// No description provided for @importQueueConfirmAfterExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出结束后可确认第 {segment} 段'**
+  String importQueueConfirmAfterExport(int segment);
+
+  /// No description provided for @importQueueRelinkAfterExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出结束后可重新定位第 {segment} 段'**
+  String importQueueRelinkAfterExport(int segment);
+
   /// No description provided for @importSegmentSeparator.
   ///
   /// In zh, this message translates to:

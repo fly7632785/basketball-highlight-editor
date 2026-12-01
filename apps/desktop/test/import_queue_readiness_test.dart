@@ -4,6 +4,7 @@ import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/features/import_video/import_video_screen.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/project_state.dart';
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,13 +53,22 @@ List<JsonMap> _screenshotParts() => [
 ];
 
 class _PartsNotifier extends ProjectNotifier {
-  _PartsNotifier(this.parts, {this.queue = const [], this.job});
+  _PartsNotifier(
+    this.parts, {
+    this.queue = const [],
+    this.job,
+    this.paused = false,
+    this.exportJob,
+  });
 
   final List<JsonMap> parts;
   final List<String> queue;
   final JsonMap? job;
+  final bool paused;
+  final JsonMap? exportJob;
   final queued = <(double, double)>[];
   final activated = <String>[];
+  final relinked = <String>[];
 
   @override
   ProjectState build() => ProjectState(
@@ -69,8 +79,26 @@ class _PartsNotifier extends ProjectNotifier {
     videoPath: '/v/v1.mp4',
     videos: parts,
     analysisQueue: queue,
+    queuePaused: paused,
     job: job,
+    exportJob: exportJob,
   );
+
+  /// 模拟重新定位成功：原视频找回来了，篮筐仍待确认。
+  @override
+  Future<bool> relinkCurrentVideo(String path) async {
+    relinked.add(path);
+    state = state.copyWith(
+      // 空路径：测试里不打开真实播放器。
+      video: {...?state.video, 'source_path': ''},
+      videoPath: '',
+      videos: [
+        for (final video in state.videos)
+          video['source_exists'] == false ? {...video, 'source_exists': true} : video,
+      ],
+    );
+    return true;
+  }
 
   @override
   Future<Map<String, dynamic>?> loadWorkflowDraft() async => null;
@@ -84,6 +112,31 @@ class _PartsNotifier extends ProjectNotifier {
   @override
   void activateVideo(String videoId) => activated.add(videoId);
 }
+
+class _Picker extends FileSelectorPlatform {
+  int picks = 0;
+
+  @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async {
+    picks++;
+    return XFile('/v/found/v2.mp4');
+  }
+}
+
+_Picker _usePicker() {
+  final picker = _Picker();
+  final previous = FileSelectorPlatform.instance;
+  FileSelectorPlatform.instance = picker;
+  addTearDown(() => FileSelectorPlatform.instance = previous);
+  return picker;
+}
+
+bool _rowEditEnabled(WidgetTester tester, String id) =>
+    tester.widget<CsButton>(find.byKey(ValueKey('video-segment-edit-$id'))).onPressed != null;
 
 Future<_PartsNotifier> _pump(
   WidgetTester tester,
@@ -154,16 +207,119 @@ void main() {
       ),
     );
 
-    expect(_noteText(tester), '第 2 段待确认篮筐，本次暂不分析\n确认第 2 段篮筐');
+    expect(_noteText(tester), '第 2 段待确认篮筐，本次暂不分析\n本轮分析结束后可确认第 2 段');
+    expect(find.byKey(_action), findsNothing, reason: '分析中进入配置会卡在下一步/返回都灰掉的页面');
+    expect(_rowEditEnabled(tester, 'v2'), isFalse, reason: '行内「确认篮筐」同样不能进入');
     expect(find.text('分析中 40%'), findsOneWidget);
     expect(find.text('排队中'), findsOneWidget);
     expect(find.text('未分析'), findsOneWidget);
+    expect(find.text('正在排队分析'), findsOneWidget, reason: '页脚显示队列状态，不再写「分析已就绪的 2 段」');
+    expect(find.text('分析已就绪的 2 段'), findsNothing);
     expect(_enabled(tester, _analyzeAll), isFalse, reason: '队列在跑时不能再排一次');
 
+    await tester.tap(find.byKey(const ValueKey('video-segment-edit-v2')));
+    await tester.pumpAndSettle();
+    expect(notifier.activated, isEmpty);
+
+    // 这一轮跑完（队列清空、没有任务在跑），确认入口恢复。
+    notifier.state = notifier.state.copyWith(
+      analysisQueue: const [],
+      job: const {'id': 'job-4', 'video_id': 'v4', 'state': 'completed'},
+      videos: [
+        for (final video in notifier.state.videos)
+          video['id'] == 'v3' || video['id'] == 'v4'
+              ? {...video, 'analysis_job': {'state': 'completed'}}
+              : video,
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(_noteText(tester), '暂时没有可分析的段\n第 2 段待确认篮筐，本次暂不分析\n确认第 2 段篮筐');
+    expect(_rowEditEnabled(tester, 'v2'), isTrue);
     await tester.tap(find.byKey(_action));
     await tester.pumpAndSettle();
-    expect(notifier.activated, ['v2'], reason: '队列在跑也能先去确认第 2 段');
+    expect(notifier.activated, ['v2']);
     expect(notifier.queued, isEmpty);
+  });
+
+  testWidgets('队列暂停、没有任务在跑时可以去确认第 2 段，页脚显示已暂停', (tester) async {
+    final notifier = await _pump(
+      tester,
+      _PartsNotifier(_screenshotParts(), queue: const ['v4'], paused: true),
+    );
+    expect(_noteText(tester), '第 2 段待确认篮筐，本次暂不分析\n确认第 2 段篮筐');
+    expect(find.text('队列已暂停'), findsWidgets);
+    expect(_enabled(tester, _analyzeAll), isFalse);
+    await tester.tap(find.byKey(_action));
+    await tester.pumpAndSettle();
+    expect(notifier.activated, ['v2']);
+  });
+
+  testWidgets('导出进行中只说明导出结束后可确认', (tester) async {
+    await _pump(
+      tester,
+      _PartsNotifier(
+        _screenshotParts(),
+        exportJob: const {'id': 'export-1', 'state': 'running'},
+      ),
+    );
+    expect(_noteText(tester), '2 段已就绪\n第 2 段待确认篮筐，本次暂不分析\n导出结束后可确认第 2 段');
+    expect(find.byKey(_action), findsNothing);
+    expect(_rowEditEnabled(tester, 'v2'), isFalse);
+  });
+
+  testWidgets('同一段缺原视频又待确认：两条原因都写，入口先重新定位，找回后进入这一段的配置', (tester) async {
+    final picker = _usePicker();
+    final notifier = await _pump(
+      tester,
+      _PartsNotifier([
+        _part('v1', hoop: 'manual', job: 'completed', candidates: 102),
+        _part('v2', hoop: 'suggested', exists: false),
+        _part('v3', hoop: 'manual'),
+      ]),
+    );
+    expect(
+      _noteText(tester),
+      '1 段已就绪\n第 2 段待确认篮筐，本次暂不分析\n第 2 段原视频找不到，本次暂不分析\n重新定位第 2 段',
+    );
+    await tester.tap(find.byKey(_action));
+    // 配置页有持续的加载动画，不能 pumpAndSettle。
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(picker.picks, 1);
+    expect(notifier.activated, ['v2']);
+    expect(notifier.relinked, ['/v/found/v2.mp4']);
+    expect(find.byKey(_note), findsNothing, reason: '找回后直接进入这一段的配置流程去确认篮筐');
+    final next = find.widgetWithText(CsButton, '下一步：检测区域');
+    expect(next, findsOneWidget);
+    expect(tester.widget<CsButton>(next).onPressed, isNotNull);
+  });
+
+  testWidgets('同一段缺原视频又待确认、分析进行中：只说明本轮结束后可重新定位', (tester) async {
+    await _pump(
+      tester,
+      _PartsNotifier(
+        [
+          _part('v1', hoop: 'manual', job: 'completed', candidates: 102),
+          _part('v2', hoop: 'suggested', exists: false),
+          _part('v3', hoop: 'manual'),
+        ],
+        queue: const ['v3'],
+        job: const {'id': 'job-3', 'video_id': 'v3', 'state': 'running', 'progress': .1},
+      ),
+    );
+    expect(
+      _noteText(tester),
+      '第 2 段待确认篮筐，本次暂不分析\n第 2 段原视频找不到，本次暂不分析\n本轮分析结束后可重新定位第 2 段',
+    );
+    expect(find.byKey(_action), findsNothing);
+    expect(find.byKey(const ValueKey('video-segment-relink-v2')), findsNothing);
+  });
+
+  testWidgets('列表说明不再要求每段都设好篮筐才能分析', (tester) async {
+    await _pump(tester, _PartsNotifier(_screenshotParts()));
+    expect(find.text('篮筐已设置的段会按顺序逐段分析，分析完的段可以先去审核。'), findsOneWidget);
+    expect(find.textContaining('每段都设置好篮筐后'), findsNothing);
   });
 
   testWidgets('全部剩余段都就绪时保持原按钮文字，不显示提示', (tester) async {

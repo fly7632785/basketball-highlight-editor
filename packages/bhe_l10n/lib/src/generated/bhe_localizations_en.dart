@@ -887,6 +887,26 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
+  String importQueueConfirmAfterAnalysis(int segment) {
+    return 'You can confirm part $segment once this round of analysis finishes';
+  }
+
+  @override
+  String importQueueRelinkAfterAnalysis(int segment) {
+    return 'You can relink part $segment once this round of analysis finishes';
+  }
+
+  @override
+  String importQueueConfirmAfterExport(int segment) {
+    return 'You can confirm part $segment once the export finishes';
+  }
+
+  @override
+  String importQueueRelinkAfterExport(int segment) {
+    return 'You can relink part $segment once the export finishes';
+  }
+
+  @override
   String get importSegmentSeparator => ', ';
 
   @override

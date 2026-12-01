@@ -1200,7 +1200,11 @@ KeyedSubtree(
                         key: const Key('import-analyze-all'),
                         label: Flexible(
                           child: Text(
-                            segmentsHeldBack && readySegments > 0
+                            state.analysisQueue.isNotEmpty
+                                ? context.bheText(
+                                    state.queuePaused ? '队列已暂停' : '正在排队分析',
+                                  )
+                                : segmentsHeldBack && readySegments > 0
                                 ? l10n?.importQueueAnalyzeReady(readySegments) ??
                                       '分析已就绪的 $readySegments 段'
                                 : '${context.bheText('分析全部')}（$readySegments）',
@@ -5120,6 +5124,8 @@ class _VideoSegmentList extends StatelessWidget {
     );
     final queueActive = state.analysisQueue.isNotEmpty;
     final reorderLocked = busy || state.analysisRunning;
+    // 分析或导出进行中，配置步骤的「下一步/返回」都不可用，先不让进入某一段的配置。
+    final configLocked = state.analysisRunning || state.exportRunning;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -5128,7 +5134,7 @@ class _VideoSegmentList extends StatelessWidget {
               '${context.bheText('这场比赛的视频')} · ${videos.length} · ${_formatDuration(totalMs)}',
           icon: LucideIcons.listVideo,
           subtitle: context.bheText(
-            '每段都设置好篮筐后，点「分析全部」会按顺序逐段分析，分析完的段可以先去审核。',
+            '篮筐已设置的段会按顺序逐段分析，分析完的段可以先去审核。',
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5142,8 +5148,11 @@ class _VideoSegmentList extends StatelessWidget {
                   video: video,
                   state: state,
                   active: video['id'] == state.video?['id'],
-                  onEdit: busy ? null : () => onEdit(video['id'].toString()),
-                  onRelink: (video['source_exists'] == false) && !busy
+                  onEdit: busy || configLocked
+                      ? null
+                      : () => onEdit(video['id'].toString()),
+                  onRelink:
+                      (video['source_exists'] == false) && !busy && !configLocked
                       ? onRelink
                       : null,
                   onMoveUp: reorderLocked || index == 0
@@ -5276,19 +5285,21 @@ class _QueueReadinessNote extends StatelessWidget {
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final needsHoop = <(int, String)>[];
     final missing = <(int, String)>[];
+    (int, String, bool)? first;
     var ready = 0;
     for (final (index, video) in state.videos.indexed) {
       final entry = (index + 1, video['id'].toString());
-      switch (segmentQueueStatus(video)) {
-        case SegmentQueueStatus.needsHoop:
-          needsHoop.add(entry);
-        case SegmentQueueStatus.sourceMissing:
-          missing.add(entry);
-        case SegmentQueueStatus.ready:
-          ready++;
-        case SegmentQueueStatus.completed:
-          break;
+      final status = segmentQueueStatus(video);
+      if (status == SegmentQueueStatus.ready) ready++;
+      if (status == SegmentQueueStatus.completed ||
+          status == SegmentQueueStatus.ready) {
+        continue;
       }
+      // 同一段既缺原视频又待确认篮筐时两条原因都列出，入口先去重新定位。
+      final sourceMissing = video['source_exists'] == false;
+      if (sourceMissing) missing.add(entry);
+      if (needsHoopConfirmation(video)) needsHoop.add(entry);
+      first ??= (entry.$1, entry.$2, sourceMissing);
     }
     final queueActive = state.analysisQueue.isNotEmpty;
     final heldBack = needsHoop.isNotEmpty || missing.isNotEmpty;
@@ -5312,19 +5323,36 @@ class _QueueReadinessNote extends StatelessWidget {
         l10n?.importQueueSourceMissing(missing.length, numbers(missing)) ??
             '第 ${numbers(missing)} 段原视频找不到，本次暂不分析',
     ];
-    final (String, VoidCallback?)? action = needsHoop.isNotEmpty
-        ? (
-            l10n?.importQueueConfirmHoop(needsHoop.first.$1) ??
-                '确认第 ${needsHoop.first.$1} 段篮筐',
-            onEdit == null ? null : () => onEdit!(needsHoop.first.$2),
-          )
-        : missing.isNotEmpty
-        ? (
-            l10n?.importQueueRelink(missing.first.$1) ??
-                '重新定位第 ${missing.first.$1} 段',
-            onRelink == null ? null : () => onRelink!(missing.first.$2),
-          )
+    final firstSegment = first?.$1 ?? 0;
+    final relinkFirst = first?.$3 ?? false;
+    // 分析或导出进行中，进入配置后「下一步/返回」都不可用；只说明什么时候能处理。
+    final String? waitHint = first == null
+        ? null
+        : state.analysisRunning
+        ? relinkFirst
+              ? l10n?.importQueueRelinkAfterAnalysis(firstSegment) ??
+                    '本轮分析结束后可重新定位第 $firstSegment 段'
+              : l10n?.importQueueConfirmAfterAnalysis(firstSegment) ??
+                    '本轮分析结束后可确认第 $firstSegment 段'
+        : state.exportRunning
+        ? relinkFirst
+              ? l10n?.importQueueRelinkAfterExport(firstSegment) ??
+                    '导出结束后可重新定位第 $firstSegment 段'
+              : l10n?.importQueueConfirmAfterExport(firstSegment) ??
+                    '导出结束后可确认第 $firstSegment 段'
         : null;
+    final (String, VoidCallback?)? action = first == null || waitHint != null
+        ? null
+        : relinkFirst
+        ? (
+            l10n?.importQueueRelink(firstSegment) ?? '重新定位第 $firstSegment 段',
+            onRelink == null ? null : () => onRelink!(first!.$2),
+          )
+        : (
+            l10n?.importQueueConfirmHoop(firstSegment) ??
+                '确认第 $firstSegment 段篮筐',
+            onEdit == null ? null : () => onEdit!(first!.$2),
+          );
     final textStyle = theme.textTheme.bodySmall?.copyWith(
       fontSize: 12,
       height: 1.45,
@@ -5364,6 +5392,15 @@ class _QueueReadinessNote extends StatelessWidget {
                       ),
                     ),
                   for (final reason in reasons) Text(reason, style: textStyle),
+                  if (waitHint != null)
+                    Text(
+                      waitHint,
+                      key: const Key('import-queue-readiness-wait'),
+                      style: textStyle?.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: c.textPrimary,
+                      ),
+                    ),
                 ],
               ),
             ),

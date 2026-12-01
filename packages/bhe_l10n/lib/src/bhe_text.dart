@@ -1315,8 +1315,8 @@ const _englishText = <String, String>{
   '新建球员': 'New player',
   '球员分组': 'Player groups',
   '这场比赛的视频': 'Videos of this game',
-  '每段都设置好篮筐后，点「分析全部」会按顺序逐段分析，分析完的段可以先去审核。':
-      'Once every part has its hoop set, “Analyse all” runs the parts one after another. You can review a part as soon as it finishes.',
+  '篮筐已设置的段会按顺序逐段分析，分析完的段可以先去审核。':
+      'Parts with a hoop set are analysed one after another. You can review a part as soon as it finishes.',
   '添加视频': 'Add videos',
   '分析设置': 'Analysis settings',
   '队列已暂停': 'Queue paused',
@@ -1355,6 +1355,7 @@ const _englishText = <String, String>{
   '正在调整视频顺序…': 'Reordering videos…',
   '没有需要分析的视频段': 'No parts need analysis',
   '全部视频段分析完成': 'All parts analysed',
+  '本轮分析完成，列表里还有没分析的段': 'This round is done. Some parts in the list are not analysed yet.',
   '导出会在当前这段分析完成后开始，之后继续排队':
       'The export starts after the current part, then the queue continues',
   '视频段': 'Parts',

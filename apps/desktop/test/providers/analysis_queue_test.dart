@@ -94,7 +94,12 @@ void main() {
     expect(engine.queue['video_ids'], isEmpty);
     expect(
       container.read(noticeProvider).map((item) => item.title),
-      containsAll(['第 1 段分析完成', '第 2 段分析完成', '全部视频段分析完成']),
+      containsAll(['第 1 段分析完成', '第 2 段分析完成', '本轮分析完成，列表里还有没分析的段']),
+    );
+    expect(
+      container.read(noticeProvider).map((item) => item.title),
+      isNot(contains('全部视频段分析完成')),
+      reason: '第 3 段还没设篮筐，不能说全部完成',
     );
   });
 
@@ -311,6 +316,12 @@ void main() {
     await settle(() => state().analysisQueue.isEmpty && !state().busy);
     expect(engine.started, ['v3', 'v4']);
     expect(segmentQueueStatus(state().videos[1]), SegmentQueueStatus.needsHoop);
+    List<String> titles() => [
+      for (final item in container.read(noticeProvider)) item.title,
+    ];
+    expect(titles(), contains('本轮分析完成，列表里还有没分析的段'));
+    expect(titles(), isNot(contains('全部视频段分析完成')));
+    expect(state().lastQueueAllCompleted, isTrue, reason: '自动去审核的规则不变');
 
     notifier().activateVideo('v2');
     expect(await notifier().saveRoi(const Rect.fromLTRB(.3, .2, .6, .7)), isTrue);
@@ -320,6 +331,7 @@ void main() {
     await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
     await settle(() => state().analysisQueue.isEmpty && !state().busy);
     expect(engine.started, ['v3', 'v4', 'v2']);
+    expect(titles(), contains('全部视频段分析完成'));
   });
 
   test('resuming after a restart replaces the interrupted job', () async {

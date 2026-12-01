@@ -1873,8 +1873,14 @@ class ProjectNotifier extends Notifier<ProjectState> {
           _queueOutcomes.isNotEmpty &&
           _queueOutcomes.values.every((outcome) => outcome == 'completed');
       _queueOutcomes.clear();
-      if (allCompleted) {
+      if (allCompleted &&
+          state.videos.every(
+            (video) =>
+                (video['analysis_job'] as Map?)?['state'] == 'completed',
+          )) {
         _pushNotice('全部视频段分析完成', NoticeSeverity.success);
+      } else if (allCompleted) {
+        _pushNotice('本轮分析完成，列表里还有没分析的段', NoticeSeverity.success);
       } else {
         _pushNotice('分析队列已结束，有视频段没有分析成功，请在列表里查看', NoticeSeverity.warning);
       }

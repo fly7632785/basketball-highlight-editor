@@ -830,6 +830,26 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
+  String importQueueConfirmAfterAnalysis(int segment) {
+    return '本轮分析结束后可确认第 $segment 段';
+  }
+
+  @override
+  String importQueueRelinkAfterAnalysis(int segment) {
+    return '本轮分析结束后可重新定位第 $segment 段';
+  }
+
+  @override
+  String importQueueConfirmAfterExport(int segment) {
+    return '导出结束后可确认第 $segment 段';
+  }
+
+  @override
+  String importQueueRelinkAfterExport(int segment) {
+    return '导出结束后可重新定位第 $segment 段';
+  }
+
+  @override
   String get importSegmentSeparator => '、';
 
   @override
