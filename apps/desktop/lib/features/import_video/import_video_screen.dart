@@ -17,7 +17,6 @@ import '../../components/cs_button.dart';
 import '../../components/onboarding_guide.dart';
 import 'hoop_example.dart';
 import '../../providers/onboarding_provider.dart';
-import '../../components/cs_card.dart';
 import '../../components/cs_empty_state.dart';
 import '../../core/engine_session.dart';
 import '../../core/project_session.dart';
@@ -1014,7 +1013,10 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
                             Text(
                               l10n?.configureProject ?? '配置分析项目',
                               style: theme.textTheme.titleLarge?.copyWith(
+                                fontSize: 17,
+                                height: 1.3,
                                 fontWeight: FontWeight.w700,
+                                letterSpacing: -0.2,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -1025,6 +1027,8 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
                                   : (l10n?.chooseVideoLastStep ??
                                         '先选择一段固定机位视频，系统会在最后一步统一应用配置。'),
                               style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 12,
+                                height: 1.45,
                                 color: c.textSecondary,
                               ),
                             ),
@@ -1056,7 +1060,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: Spacing.md),
+                  const SizedBox(height: 20),
 KeyedSubtree(
             key: _importGuideStepperKey,
             child:                   _ImportStepper(
@@ -1068,7 +1072,7 @@ KeyedSubtree(
                   ),
           ),
                   if (_showExistingDraft) ...[
-                    const SizedBox(height: Spacing.sm),
+                    const SizedBox(height: 12),
                     _DraftBanner(
                       onContinue: () {
                         appLog('info', 'import', '草稿 继续编辑');
@@ -1107,7 +1111,9 @@ KeyedSubtree(
                 child: KeyedSubtree(
                   key: _importGuideBodyKey,
                   child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
                   child: _buildStep(context, state, busy),
                 ),
                 ),
@@ -1120,12 +1126,12 @@ KeyedSubtree(
           child: Container(
           key: const Key('import-footer'),
           decoration: BoxDecoration(
-            color: c.surface,
-            border: Border(top: BorderSide(color: c.border)),
+            color: c.background,
+            border: Border(top: _hairline(c)),
           ),
           padding: const EdgeInsets.symmetric(
             horizontal: Spacing.xl,
-            vertical: Spacing.sm,
+            vertical: 10,
           ),
           child: Center(
             child: ConstrainedBox(
@@ -1326,7 +1332,7 @@ KeyedSubtree(
         id: 'calibrate.netzone',
         title: '再框篮网检测区（白色）',
         body:
-            '点下面的「篮网检测区」按钮切换白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动自动保存。',
+            '点「篮网检测区」切换到白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动自动保存。',
         target: _importGuideRegionKey,
         extra: (context) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1592,10 +1598,11 @@ class _ImportStepper extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
+    final light = theme.brightness == Brightness.light;
     return Row(
       children: [
         for (var index = 0; index < steps.length; index++) ...[
-          if (index > 0) const SizedBox(width: Spacing.xs),
+          if (index > 0) const SizedBox(width: Spacing.sm),
           Expanded(
             child: Builder(
               builder: (context) {
@@ -1606,28 +1613,28 @@ class _ImportStepper extends StatelessWidget {
                 return Semantics(
                   button: tappable,
                   selected: active,
-                  child: Material(
+                  child: _ImportTile(
                     key: ValueKey('import-step-$index'),
-                    color: active ? c.surface2 : Colors.transparent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(CsRadius.md),
-                      side: BorderSide(
-                        color: active ? c.borderStrong : Colors.transparent,
-                      ),
-                    ),
-                    child: InkWell(
-                      onTap: tappable ? () => onStepTap!(index) : null,
-                      borderRadius: BorderRadius.circular(CsRadius.md),
+                    color: active ? c.surface : Colors.transparent,
+                    hoverColor: _fill(context),
+                    side: active
+                        ? _hairline(c)
+                        : const BorderSide(color: Colors.transparent, width: .5),
+                    radius: 10,
+                    shadows: active && light ? _softShadow : null,
+                    onTap: tappable ? () => onStepTap!(index) : null,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: Spacing.sm,
+                          horizontal: 10,
                           vertical: Spacing.xs,
                         ),
                         child: Row(
                           children: [
                             Container(
-                              width: 24,
-                              height: 24,
+                              width: 22,
+                              height: 22,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
@@ -1643,7 +1650,7 @@ class _ImportStepper extends StatelessWidget {
                               child: done
                                   ? Icon(
                                       Icons.check_rounded,
-                                      size: 14,
+                                      size: 13,
                                       color: c.goal,
                                     )
                                   : Text(
@@ -1651,13 +1658,16 @@ class _ImportStepper extends StatelessWidget {
                                       style: TextStyle(
                                         color: active
                                             ? c.onOrange
-                                            : c.textTertiary,
-                                        fontSize: 12,
+                                            : c.textSecondary,
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
                                       ),
                                     ),
                             ),
-                            const SizedBox(width: Spacing.sm),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1668,10 +1678,11 @@ class _ImportStepper extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.labelLarge?.copyWith(
-                                      color: active || done
+                                      color: active || done || tappable
                                           ? c.textPrimary
                                           : c.textSecondary,
                                       fontWeight: FontWeight.w600,
+                                      height: 1.25,
                                     ),
                                   ),
                                   if (summaries[index] != null)
@@ -1681,7 +1692,9 @@ class _ImportStepper extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.labelSmall
                                           ?.copyWith(
-                                            color: c.textTertiary,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w400,
+                                            color: c.textSecondary,
                                             fontFeatures: const [
                                               FontFeature.tabularFigures(),
                                             ],
@@ -1714,25 +1727,44 @@ class _DraftBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Spacing.md,
-        vertical: Spacing.sm,
-      ),
+      padding: const EdgeInsets.fromLTRB(Spacing.md, 6, 12, 6),
       decoration: BoxDecoration(
-        color: c.orange.withValues(alpha: .10),
-        border: Border.all(color: c.orange.withValues(alpha: .35)),
+        color: Color.alphaBlend(c.orangeFill.withValues(alpha: .08), c.surface),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: c.orangeFill.withValues(alpha: .28),
+          width: .5,
+        ),
       ),
       child: Row(
         children: [
-          Icon(Icons.restore_rounded, size: 17, color: c.orange),
-          const SizedBox(width: Spacing.sm),
-          Expanded(child: Text(context.bheText('检测到上次未完成的配置。'))),
+          Icon(Icons.restore_rounded, size: 16, color: c.orange),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              context.bheText('检测到上次未完成的配置。'),
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
           TextButton(
             onPressed: onDiscard,
+            style: _compactTextButtonStyle(context),
             child: Text(context.bheText('放弃草稿')),
           ),
+          const SizedBox(width: Spacing.xs),
           FilledButton(
             onPressed: onContinue,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 32),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(CsRadius.md),
+              ),
+            ).copyWith(side: _focusRingSide(c, null)),
             child: Text(context.bheText('继续配置')),
           ),
         ],
@@ -1756,27 +1788,41 @@ class _VideoStep extends StatelessWidget {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
     if (video == null) {
-      return CsCard(
+      return _ImportCard(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Spacing.lg,
+          vertical: 40,
+        ),
         child: Column(
           children: [
-            const SizedBox(height: Spacing.lg),
-            Icon(LucideIcons.fileVideo, size: 42, color: c.orange),
+            Icon(LucideIcons.fileVideo, size: 34, color: c.orange),
             const SizedBox(height: Spacing.md),
-            Text(context.bheText('选择原始视频'), style: theme.textTheme.titleLarge),
-            const SizedBox(height: Spacing.xs),
+            Text(
+              context.bheText('选择原始视频'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontSize: 17,
+                height: 1.3,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.2,
+              ),
+            ),
+            const SizedBox(height: 6),
             Text(
               context.bheText('支持 MP4、MOV、M4V、AVI、MKV。同一场比赛的多段视频可以一起选，会建成一个项目。原始视频不会被修改或上传。'),
+              textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 12,
+                height: 1.45,
                 color: c.textSecondary,
               ),
             ),
-            const SizedBox(height: Spacing.lg),
+            const SizedBox(height: Spacing.md + 2),
             CsButton(
               label: Text(context.bheText('选择视频')),
               icon: LucideIcons.folderOpen,
               onPressed: onSelect,
             ),
-            const SizedBox(height: Spacing.lg),
           ],
         ),
       );
@@ -1819,24 +1865,27 @@ class _VideoProcessingHint extends StatelessWidget {
     final background = advice.heavy
         ? c.warning.withValues(alpha: .09)
         : c.surface2;
-    final border = advice.heavy ? c.warning.withValues(alpha: .35) : c.border;
+    final border = advice.heavy
+        ? c.warning.withValues(alpha: .35)
+        : c.borderStrong;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
         horizontal: Spacing.md,
-        vertical: Spacing.sm,
+        vertical: 10,
       ),
       decoration: BoxDecoration(
         color: background,
-        border: Border.all(color: border),
+        borderRadius: BorderRadius.circular(CsRadius.md),
+        border: Border.all(color: border, width: .5),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(
             advice.heavy ? Icons.schedule_rounded : Icons.info_outline_rounded,
-            size: 17,
+            size: 16,
             color: color,
           ),
           const SizedBox(width: Spacing.sm),
@@ -1853,7 +1902,7 @@ class _VideoProcessingHint extends StatelessWidget {
                   ),
                   TextSpan(
                     text: '\n${context.bheText(advice.importDetail)}',
-                    style: TextStyle(color: color, height: 1.4),
+                    style: TextStyle(color: color, fontSize: 12, height: 1.45),
                   ),
                 ],
               ),
@@ -2023,7 +2072,7 @@ class _AnalysisStep extends StatelessWidget {
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final analyzed = (endMs - startMs).clamp(0, durationMs).toInt();
     final percent = durationMs <= 0 ? 0 : (analyzed * 100 / durationMs).round();
-    final editor = CsCard(
+    final editor = _ImportCard(
       child: _AnalysisRangeEditor(
         videoPath: videoPath,
         durationMs: durationMs,
@@ -2039,20 +2088,19 @@ class _AnalysisStep extends StatelessWidget {
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CsCard(
+        _ImportCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 context.bheText('分析范围'),
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+                style: _sectionTitleStyle(context),
               ),
               const SizedBox(height: Spacing.sm),
               Text(
                 context.bheText('默认分析全片。拖动范围手柄排除热身、暂停或比赛结束部分，修改会自动保存在当前草稿。'),
                 style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 12,
                   color: c.textSecondary,
                   height: 1.5,
                 ),
@@ -2061,7 +2109,7 @@ class _AnalysisStep extends StatelessWidget {
           ),
         ),
         const SizedBox(height: Spacing.md),
-        CsCard(
+        _ImportCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2082,14 +2130,14 @@ class _AnalysisStep extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: Spacing.md),
+              const SizedBox(height: 14),
               ClipRRect(
                 borderRadius: BorderRadius.circular(3),
                 child: LinearProgressIndicator(
                   value: durationMs <= 0 ? 0 : analyzed / durationMs,
-                  minHeight: 6,
+                  minHeight: 5,
                   backgroundColor: c.surface3,
-                  color: c.orange,
+                  color: c.orangeFill,
                 ),
               ),
               const SizedBox(height: Spacing.sm),
@@ -2100,7 +2148,9 @@ class _AnalysisStep extends StatelessWidget {
                     ) ??
                     '全片 ${_formatDuration(durationMs)} · 分析其中 $percent%',
                 style: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w400,
                   color: c.textTertiary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -2149,14 +2199,20 @@ class _RangeStat extends StatelessWidget {
       children: [
         Text(
           label,
-          style: theme.textTheme.labelSmall?.copyWith(color: c.textTertiary),
+          style: theme.textTheme.labelSmall?.copyWith(
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+            color: c.textSecondary,
+          ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 2),
         Text(
           value,
           style: theme.textTheme.titleLarge?.copyWith(
+            fontSize: 20,
             color: muted ? c.textSecondary : c.textPrimary,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -2395,12 +2451,90 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
     return _InfoPanel(
       title: context.bheText('检测区域'),
       icon: LucideIcons.target,
-      subtitle: context.bheText(
-        '系统会先自动识别篮筐。橙色区域用于球轨迹，白色区域只覆盖篮网摆动范围；拖动或缩放后会自动保存到草稿。',
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          KeyedSubtree(
+            key: _importGuideRegionKey,
+            child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: _fill(context, strong: true),
+                  borderRadius: BorderRadius.circular(CsRadius.md),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _CalibrationTargetButton(
+                      key: const ValueKey('region-target-shot'),
+                      index: '1',
+                      label: context.bheText('投篮分析区'),
+                      color: c.orange,
+                      selected: !widget.editingNet,
+                      onPressed: widget.enabled
+                          ? () => widget.onEditNetChanged(false)
+                          : null,
+                    ),
+                    const SizedBox(width: 2),
+                    _CalibrationTargetButton(
+                      key: const ValueKey('region-target-net'),
+                      index: '2',
+                      label: context.bheText('篮网检测区'),
+                      color: Colors.white,
+                      selected: widget.editingNet,
+                      onPressed: widget.enabled
+                          ? () => widget.onEditNetChanged(true)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: Spacing.sm),
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  children: [
+                    TextButton.icon(
+                      key: const Key('hoop-example-open'),
+                      onPressed: () => showHoopExampleDialog(context),
+                      style: _compactTextButtonStyle(context),
+                      icon: const Icon(Icons.image_outlined, size: 15),
+                      label: Text(context.bheText('看示例')),
+                    ),
+                    TextButton.icon(
+                      onPressed: widget.enabled ? widget.onResetCurrent : null,
+                      style: _compactTextButtonStyle(context),
+                      icon: const Icon(Icons.restart_alt_rounded, size: 15),
+                      label: Text(
+                        context.bheText(
+                          widget.editingNet ? '恢复篮网区' : '恢复投篮区',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            widget.editingNet
+                ? context.bheText(
+                    '当前编辑白色篮网区域：覆盖篮圈下方到网底，尽量不要包含篮板、球员或地面。',
+                  )
+                : context.bheText(
+                    '当前编辑橙色投篮分析区域：覆盖来球轨迹、篮圈和篮网下方的落球范围。',
+                  ),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 12,
+              color: c.textSecondary,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 12),
           if (state.roiSource == 'auto') ...[
             Text(
               context.bheText(
@@ -2448,7 +2582,7 @@ KeyedSubtree(
               ),
             ),
           ),
-          const SizedBox(height: Spacing.sm),
+          const SizedBox(height: 12),
           _PreviewTimeControls(
             timeMs: state.previewTimeMs,
             durationMs: (state.video?['duration_ms'] as num?)?.toInt() ?? 0,
@@ -2486,59 +2620,15 @@ KeyedSubtree(
               ],
             ),
           ],
-          const SizedBox(height: Spacing.sm),
-          KeyedSubtree(
-            key: _importGuideRegionKey,
-            child: Row(
-            children: [
-              _CalibrationTargetButton(
-                index: '1',
-                label: context.bheText('投篮分析区'),
-                color: c.orange,
-                selected: !widget.editingNet,
-                onPressed: widget.enabled
-                    ? () => widget.onEditNetChanged(false)
-                    : null,
-              ),
-              const SizedBox(width: Spacing.sm),
-              _CalibrationTargetButton(
-                index: '2',
-                label: context.bheText('篮网检测区'),
-                color: Colors.white,
-                selected: widget.editingNet,
-                onPressed: widget.enabled
-                    ? () => widget.onEditNetChanged(true)
-                    : null,
-              ),
-              const Spacer(),
-              TextButton.icon(
-                key: const Key('hoop-example-open'),
-                onPressed: () => showHoopExampleDialog(context),
-                icon: const Icon(Icons.image_outlined, size: 16),
-                label: Text(context.bheText('看示例')),
-              ),
-              TextButton.icon(
-                onPressed: widget.enabled ? widget.onResetCurrent : null,
-                icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                label: Text(
-                  context.bheText(widget.editingNet ? '恢复篮网区' : '恢复投篮区'),
-                ),
-              ),
-            ],
-          ),
-          ),
-          const SizedBox(height: Spacing.xs),
+          const SizedBox(height: 10),
           Text(
-            widget.editingNet
-                ? context.bheText(
-                    '当前编辑白色篮网区域：覆盖篮圈下方到网底，尽量不要包含篮板、球员或地面。',
-                  )
-                : context.bheText(
-                    '当前编辑橙色投篮分析区域：覆盖来球轨迹、篮圈和篮网下方的落球范围。',
-                  ),
+            context.bheText(
+              '系统会先自动识别篮筐。橙色区域用于球轨迹，白色区域只覆盖篮网摆动范围；拖动或缩放后会自动保存到草稿。',
+            ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontSize: 12,
               color: c.textSecondary,
-              height: 1.4,
+              height: 1.45,
             ),
           ),
           if (state.roiDetecting) ...[
@@ -2577,7 +2667,13 @@ class _ClipWindowSelector extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final totalSeconds = beforeSeconds + afterSeconds;
-    return CsCard(
+    final dark = theme.brightness == Brightness.dark;
+    final segmentText = theme.textTheme.labelSmall?.copyWith(
+      fontWeight: FontWeight.w600,
+      color: c.orange,
+    );
+    return _ImportCard(
+      transparent: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2587,17 +2683,21 @@ class _ClipWindowSelector extends StatelessWidget {
             children: [
               Text(
                 context.bheText('候选片段长度'),
-                style: theme.textTheme.titleSmall,
+                style: _sectionTitleStyle(context),
               ),
-              Text(
-                l10n?.importClipLengthHint ?? '审核时仍可单独调整每个片段',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: c.textTertiary,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 1),
+                child: Text(
+                  l10n?.importClipLengthHint ?? '审核时仍可单独调整每个片段',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w400,
+                    color: c.textTertiary,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: Spacing.md),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -2621,43 +2721,39 @@ class _ClipWindowSelector extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: Spacing.md),
+          const SizedBox(height: 14),
           ClipRRect(
             borderRadius: BorderRadius.circular(CsRadius.sm),
             child: SizedBox(
-              height: 26,
+              height: 22,
               child: Row(
                 children: [
                   if (beforeSeconds > 0)
                     Expanded(
                       flex: beforeSeconds,
                       child: ColoredBox(
-                        color: c.orange.withValues(alpha: 0.22),
+                        color: c.orangeFill.withValues(alpha: dark ? .14 : .12),
                         child: Center(
                           child: Text(
                             '${context.bheText('进球前')} $beforeSeconds ${context.bheText('秒')}',
                             maxLines: 1,
                             overflow: TextOverflow.clip,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: c.orange,
-                            ),
+                            style: segmentText,
                           ),
                         ),
                       ),
                     ),
-                  Container(width: 2, color: c.warning),
+                  Container(width: 2, color: c.orangeFill),
                   Expanded(
                     flex: afterSeconds,
                     child: ColoredBox(
-                      color: c.orange.withValues(alpha: 0.12),
+                      color: c.orangeFill.withValues(alpha: .06),
                       child: Center(
                         child: Text(
                           '${context.bheText('进球后')} $afterSeconds ${context.bheText('秒')}',
                           maxLines: 1,
                           overflow: TextOverflow.clip,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: c.orange,
-                          ),
+                          style: segmentText,
                         ),
                       ),
                     ),
@@ -2666,12 +2762,13 @@ class _ClipWindowSelector extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: Spacing.xs),
+          const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerRight,
             child: Text(
               l10n?.importClipTotal(totalSeconds) ?? '每段 $totalSeconds 秒',
               style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -2702,20 +2799,26 @@ class _SecondSelector extends StatelessWidget {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
     final index = options.indexOf(value);
+    final dark = theme.brightness == Brightness.dark;
+    const buttonSize = BoxConstraints.tightFor(width: 40, height: 36);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: theme.textTheme.labelSmall?.copyWith(color: c.textTertiary),
+          style: theme.textTheme.labelSmall?.copyWith(
+            fontSize: 12,
+            fontWeight: FontWeight.w400,
+            color: c.textSecondary,
+          ),
         ),
-        const SizedBox(height: Spacing.xs),
+        const SizedBox(height: 6),
         Container(
-          height: 40,
+          height: 36,
           decoration: BoxDecoration(
-            color: c.surface2,
+            color: dark ? _fill(context) : c.surface,
             borderRadius: BorderRadius.circular(CsRadius.md),
-            border: Border.all(color: c.border),
+            border: Border.fromBorderSide(_hairline(c)),
           ),
           child: Row(
             children: [
@@ -2723,13 +2826,18 @@ class _SecondSelector extends StatelessWidget {
                 key: const ValueKey('decrease'),
                 tooltip: '−',
                 onPressed: index > 0 ? () => onChanged(options[index - 1]) : null,
-                icon: const Icon(Icons.remove, size: 18),
+                icon: const Icon(Icons.remove, size: 16),
+                color: c.textSecondary,
+                constraints: buttonSize,
+                padding: EdgeInsets.zero,
               ),
               Expanded(
                 child: Text(
                   '$value ${context.bheText('秒')}',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -2740,7 +2848,10 @@ class _SecondSelector extends StatelessWidget {
                 onPressed: index >= 0 && index < options.length - 1
                     ? () => onChanged(options[index + 1])
                     : null,
-                icon: const Icon(Icons.add, size: 18),
+                icon: const Icon(Icons.add, size: 16),
+                color: c.textSecondary,
+                constraints: buttonSize,
+                padding: EdgeInsets.zero,
               ),
             ],
           ),
@@ -2811,26 +2922,27 @@ class _SummaryStep extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 11,
-                height: 11,
+                width: 10,
+                height: 10,
                 decoration: BoxDecoration(
                   border: Border.all(color: border, width: 1.5),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const SizedBox(width: Spacing.xs),
+              const SizedBox(width: 6),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall,
+                  style: theme.textTheme.bodySmall?.copyWith(fontSize: 13),
                 ),
               ),
               const SizedBox(width: Spacing.xs),
               Text(
                 value,
                 style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13,
                   color: ok ? c.goal : c.warning,
                   fontWeight: FontWeight.w600,
                 ),
@@ -2839,17 +2951,15 @@ class _SummaryStep extends StatelessWidget {
           ),
         );
 
-    final summary = CsCard(
+    final summary = _ImportCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
             l10n?.importSummaryTitle ?? '配置摘要',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: _sectionTitleStyle(context),
           ),
-          const SizedBox(height: Spacing.sm),
+          const SizedBox(height: Spacing.xs),
           _SummaryRow(
             label: context.bheText('视频'),
             onEdit: onEditStep == null ? null : () => onEditStep!(0),
@@ -2862,7 +2972,10 @@ class _SummaryStep extends StatelessWidget {
                           .split(RegExp(r'[/\\]'))
                           .last ??
                       '-',
-                  style: theme.textTheme.titleSmall,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 if (state.video != null)
                   Text(
@@ -2871,7 +2984,8 @@ class _SummaryStep extends StatelessWidget {
                       noAudio: context.bheText('无音频'),
                     ),
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: c.textSecondary,
+                      fontWeight: FontWeight.w400,
+                      color: c.textTertiary,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -2887,6 +3001,8 @@ class _SummaryStep extends StatelessWidget {
                 Text(
                   '${_formatDuration(startMs)} – ${_formatDuration(endMs)}',
                   style: theme.textTheme.titleSmall?.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -2894,7 +3010,8 @@ class _SummaryStep extends StatelessWidget {
                   '${l10n?.importRangeAnalyzed ?? '分析时长'} ${_formatDuration(analyzed)} · '
                   '${l10n?.importRangeExcluded ?? '已排除'} ${_formatDuration(durationMs - analyzed)}',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: c.textSecondary,
+                    fontWeight: FontWeight.w400,
+                    color: c.textTertiary,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -2937,9 +3054,9 @@ class _SummaryStep extends StatelessWidget {
         if (fastModeEnabled) ...[
           Text(
             l10n?.importAnalysisMode ?? '分析模式',
-            style: theme.textTheme.titleSmall,
+            style: _sectionTitleStyle(context),
           ),
-          const SizedBox(height: Spacing.sm),
+          const SizedBox(height: 10),
           KeyedSubtree(
             key: _importGuideModeKey,
             child: Row(
@@ -2955,7 +3072,7 @@ class _SummaryStep extends StatelessWidget {
                   onTap: () => onAnalysisModeChanged('standard'),
                 ),
               ),
-              const SizedBox(width: Spacing.sm),
+              const SizedBox(width: 10),
               Expanded(
                 child: _AnalysisModeOption(
                   key: const Key('analysis-mode-fast'),
@@ -2985,22 +3102,23 @@ KeyedSubtree(
         Container(
           padding: const EdgeInsets.symmetric(
             horizontal: Spacing.md,
-            vertical: Spacing.sm,
+            vertical: 10,
           ),
           decoration: BoxDecoration(
-            color: c.surface2,
+            color: _fill(context),
             borderRadius: BorderRadius.circular(CsRadius.md),
-            border: Border.all(color: c.border),
+            border: Border.fromBorderSide(_hairline(c)),
           ),
           child: Row(
             children: [
-              Icon(Icons.schedule_outlined, size: 16, color: c.textSecondary),
+              Icon(Icons.schedule_outlined, size: 15, color: c.textSecondary),
               const SizedBox(width: Spacing.sm),
               Expanded(
                 child: Text(
                   l10n?.importEstimate(context.bheText(estimate.label)) ??
                       '预计耗时 ${estimate.label} · 实际受视频编码、磁盘和设备负载影响',
                   style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 12,
                     color: c.textSecondary,
                   ),
                 ),
@@ -3050,9 +3168,9 @@ class _SummaryRow extends StatelessWidget {
     final c = AppColors.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: Spacing.sm),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       decoration: BoxDecoration(
-        border: last ? null : Border(bottom: BorderSide(color: c.border)),
+        border: last ? null : Border(bottom: _softHairline(c)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3060,19 +3178,21 @@ class _SummaryRow extends StatelessWidget {
           SizedBox(
             width: 84,
             child: Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 2, right: Spacing.sm),
               child: Text(
                 label,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelSmall?.copyWith(color: c.textTertiary),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                  color: c.textSecondary,
+                ),
               ),
             ),
           ),
           Expanded(child: child),
           TextButton(
             onPressed: onEdit,
-            style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+            style: _compactTextButtonStyle(context),
             child: Text(l10n?.importEdit ?? '修改'),
           ),
         ],
@@ -3101,76 +3221,104 @@ class _AnalysisModeOption extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? c.orange.withValues(alpha: 0.08) : c.surface2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(CsRadius.md),
-          side: BorderSide(
-            color: selected ? c.orange : c.border,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(CsRadius.md),
-          child: Padding(
-            padding: const EdgeInsets.all(Spacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      selected
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_unchecked,
-                      size: 18,
-                      color: selected ? c.orange : c.textTertiary,
-                    ),
-                    const SizedBox(width: Spacing.sm),
-                    Flexible(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                    ),
-                    if (badge != null) ...[
-                      const SizedBox(width: Spacing.xs),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: c.orange.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(CsRadius.xs),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
-                          ),
-                          child: Text(
-                            badge!,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: c.orange,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: Spacing.xs),
-                Text(
-                  description,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.textSecondary,
+      child: _ImportTile(
+        color: selected
+            ? Color.alphaBlend(c.orangeFill.withValues(alpha: .07), c.surface)
+            : dark
+            ? _fill(context)
+            : c.surface,
+        side: selected
+            ? BorderSide(color: c.orangeFill)
+            : _hairline(c),
+        radius: 10,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 16,
+                height: 16,
+                margin: const EdgeInsets.only(top: 1),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: selected ? c.orangeFill : c.textTertiary,
+                    width: 1.5,
                   ),
                 ),
-              ],
-            ),
+                child: selected
+                    ? Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: c.orangeFill,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (badge != null)
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: c.orangeFill.withValues(
+                                alpha: dark ? .14 : .12,
+                              ),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1,
+                              ),
+                              child: Text(
+                                badge!,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.orange,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      description,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                        height: 1.45,
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -3254,7 +3402,7 @@ class _InfoPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
-    return CsCard(
+    return _ImportCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3262,12 +3410,7 @@ class _InfoPanel extends StatelessWidget {
             children: [
               Icon(icon, size: 17, color: c.textSecondary),
               const SizedBox(width: Spacing.sm),
-              Text(
-                title,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Flexible(child: Text(title, style: _sectionTitleStyle(context))),
             ],
           ),
           if (subtitle != null) ...[
@@ -3275,12 +3418,13 @@ class _InfoPanel extends StatelessWidget {
             Text(
               subtitle!,
               style: theme.textTheme.bodySmall?.copyWith(
+                fontSize: 12,
                 color: c.textSecondary,
-                height: 1.4,
+                height: 1.45,
               ),
             ),
           ],
-          const SizedBox(height: Spacing.md),
+          const SizedBox(height: 14),
           child,
         ],
       ),
@@ -3575,11 +3719,13 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                     '仅扫描 ${_formatDuration(start)} - ${_formatDuration(end)}。',
                   ),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
               color: c.textSecondary,
-              height: 1.4,
+              height: 1.45,
             ),
           ),
-          const SizedBox(height: Spacing.sm),
+          const SizedBox(height: 12),
           ConstrainedBox(
             // Keep the timeline and footer on screen for tall sources.
             constraints: const BoxConstraints(maxHeight: 440),
@@ -3588,8 +3734,13 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                 key: const Key('analysis-range-video-frame'),
             aspectRatio: widget.aspectRatio,
             child: DecoratedBox(
-              decoration: const BoxDecoration(color: Colors.black),
-              child: _error != null
+              decoration: BoxDecoration(
+                color: Colors.black,
+                borderRadius: BorderRadius.circular(CsRadius.md),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(CsRadius.md),
+                child: _error != null
                   ? Center(
                       child: Text(
                         context.bheText('视频加载失败，请重新进入此步骤。'),
@@ -3665,14 +3816,19 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.64),
-                              borderRadius: BorderRadius.circular(CsRadius.xs),
+                              color: const Color(0xD912141A),
+                              borderRadius: BorderRadius.circular(CsRadius.sm),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: .12),
+                                width: .5,
+                              ),
                             ),
                             child: Text(
                               _formatDuration(_positionMs),
                               style: const TextStyle(
-                                color: Colors.white,
+                                color: Color(0xFFEEF0F4),
                                 fontSize: 11,
+                                fontWeight: FontWeight.w500,
                                 fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
@@ -3680,11 +3836,12 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                         ),
                       ],
                     ),
+              ),
             ),
           ),
             ),
           ),
-          const SizedBox(height: Spacing.xs),
+          const SizedBox(height: Spacing.sm),
           Row(
             children: [
               IconButton(
@@ -3698,9 +3855,11 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
               Expanded(
                 child: Text(
                   context.bheText('拖动下方两个手柄，视频会跳到正在调整的位置。'),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: c.textSecondary),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: c.textSecondary,
+                  ),
                 ),
               ),
             ],
@@ -3726,7 +3885,7 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
           const SizedBox(height: Spacing.sm),
           Wrap(
             spacing: Spacing.lg,
-            runSpacing: Spacing.sm,
+            runSpacing: 12,
             crossAxisAlignment: WrapCrossAlignment.end,
             children: [
               _RangeHandleControls(
@@ -3764,7 +3923,8 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                 onPressed: widget.enabled && !fullRange
                     ? () => _applyRange(0, widget.durationMs, 0)
                     : null,
-                icon: const Icon(Icons.unfold_more_rounded, size: 16),
+                style: _compactTextButtonStyle(context),
+                icon: const Icon(Icons.unfold_more_rounded, size: 15),
                 label: Text(context.bheText('使用全片')),
               ),
             ],
@@ -3808,12 +3968,7 @@ class _RangeHandleControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final compact = OutlinedButton.styleFrom(
-      foregroundColor: c.textSecondary,
-      side: BorderSide(color: c.border),
-      visualDensity: VisualDensity.compact,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-    );
+    final compact = _compactButtonStyle(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -3822,10 +3977,11 @@ class _RangeHandleControls extends StatelessWidget {
           label,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
             color: c.textPrimary,
+            fontWeight: FontWeight.w600,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(height: Spacing.xs),
+        const SizedBox(height: 6),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -3835,21 +3991,19 @@ class _RangeHandleControls extends StatelessWidget {
               onPressed: enabled ? () => onNudge(-5000) : null,
               child: Text(context.bheText('−5 秒')),
             ),
-            const SizedBox(width: Spacing.xs),
+            const SizedBox(width: 6),
             OutlinedButton(
               key: ValueKey('$keyPrefix-plus'),
               style: compact,
               onPressed: enabled ? () => onNudge(5000) : null,
               child: Text(context.bheText('+5 秒')),
             ),
-            const SizedBox(width: Spacing.xs),
+            const SizedBox(width: 6),
             OutlinedButton.icon(
               key: ValueKey('$keyPrefix-set'),
-              style: compact.copyWith(
-                foregroundColor: WidgetStatePropertyAll(c.textPrimary),
-              ),
+              style: _compactButtonStyle(context, strong: true),
               onPressed: enabled ? onSetHere : null,
-              icon: const Icon(Icons.my_location_rounded, size: 15),
+              icon: const Icon(Icons.my_location_rounded, size: 14),
               label: Text(setLabel),
             ),
           ],
@@ -3908,11 +4062,11 @@ class _AnalysisTimelineState extends State<_AnalysisTimeline> {
               (value / widget.durationMs * width).clamp(0.0, width).toDouble();
           final positionX = xFor(widget.positionMs);
           final common = _AnalysisTimelineStyle(
-            rangeColor: c.orange,
+            rangeColor: c.orangeFill,
             trackColor: c.surface3,
             outsideColor: c.background.withValues(alpha: .58),
-            handleColor: c.textPrimary,
-            playheadColor: c.orange,
+            handleColor: Colors.white,
+            playheadColor: c.textPrimary,
           );
           return Column(
             children: [
@@ -3920,12 +4074,15 @@ class _AnalysisTimelineState extends State<_AnalysisTimeline> {
                 children: [
                   Text(
                     context.bheText('播放进度'),
-                    style: Theme.of(context).textTheme.labelSmall,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const Spacer(),
                   Text(
                     _formatDuration(widget.positionMs),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w400,
                       color: c.textSecondary,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -3936,12 +4093,15 @@ class _AnalysisTimelineState extends State<_AnalysisTimeline> {
                 children: [
                   Text(
                     context.bheText('分析范围'),
-                    style: Theme.of(context).textTheme.labelSmall,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const Spacer(),
                   Text(
                     '${_formatDuration(widget.startMs)} - ${_formatDuration(widget.endMs)}',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w400,
                       color: c.textSecondary,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -4090,46 +4250,59 @@ class _UnifiedTimelinePainter extends CustomPainter {
     final end = trackLeft + (endX / size.width * trackWidth);
     final position = trackLeft + (positionX / size.width * trackWidth);
     final track = RRect.fromRectAndRadius(
-      Rect.fromLTWH(trackLeft, y - 4, trackWidth, 8),
-      const Radius.circular(3),
+      Rect.fromLTWH(trackLeft, y - 2, trackWidth, 4),
+      const Radius.circular(2),
     );
     canvas.drawRRect(track, Paint()..color = style.trackColor);
     canvas.drawRect(
-      Rect.fromLTRB(trackLeft, y - 4, start, y + 4),
+      Rect.fromLTRB(trackLeft, y - 2, start, y + 2),
       Paint()..color = style.outsideColor,
     );
     canvas.drawRect(
-      Rect.fromLTRB(end, y - 4, trackRight, y + 4),
+      Rect.fromLTRB(end, y - 2, trackRight, y + 2),
       Paint()..color = style.outsideColor,
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTRB(start, y - 4, end, y + 4),
-        const Radius.circular(3),
+        Rect.fromLTRB(start, y - 2, end, y + 2),
+        const Radius.circular(2),
       ),
       Paint()..color = style.rangeColor,
     );
     final playhead = Paint()
       ..color = style.playheadColor
-      ..strokeWidth = 2;
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
     canvas.drawLine(
-      Offset(position, y - 18),
-      Offset(position, y + 18),
+      Offset(position, y - 16),
+      Offset(position, y + 16),
       playhead,
     );
-    canvas.drawCircle(Offset(position, y - 18), 4, playhead);
     for (final x in [start, end]) {
       final handle = RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(x, y), width: 14, height: 28),
-        const Radius.circular(5),
+        Rect.fromCenter(center: Offset(x, y), width: 12, height: 24),
+        const Radius.circular(4),
+      );
+      canvas.drawRRect(
+        handle.shift(const Offset(0, 1)),
+        Paint()
+          ..color = const Color(0x59000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5),
       );
       canvas.drawRRect(handle, Paint()..color = style.handleColor);
+      canvas.drawRRect(
+        handle,
+        Paint()
+          ..color = const Color(0x4D000000)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .5,
+      );
       canvas.drawLine(
-        Offset(x, y - 7),
-        Offset(x, y + 7),
+        Offset(x, y - 6),
+        Offset(x, y + 6),
         Paint()
           ..color = style.rangeColor
-          ..strokeWidth = 2,
+          ..strokeWidth = 1.5,
       );
     }
   }
@@ -4139,7 +4312,9 @@ class _UnifiedTimelinePainter extends CustomPainter {
       oldDelegate.positionX != positionX ||
       oldDelegate.startX != startX ||
       oldDelegate.endX != endX ||
-      oldDelegate.style.rangeColor != style.rangeColor;
+      oldDelegate.style.rangeColor != style.rangeColor ||
+      oldDelegate.style.trackColor != style.trackColor ||
+      oldDelegate.style.playheadColor != style.playheadColor;
 }
 
 class _PreviewTimeControls extends StatelessWidget {
@@ -4164,38 +4339,47 @@ class _PreviewTimeControls extends StatelessWidget {
     final c = AppColors.of(context);
     final step = (timeMs + 5000).clamp(0, durationMs).toInt();
     final back = (timeMs - 5000).clamp(0, durationMs).toInt();
+    final compact = _compactButtonStyle(context);
     return Row(
       children: [
         Text(
           context.bheText('标记画面'),
-          style: Theme.of(context).textTheme.labelLarge,
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(width: Spacing.sm),
         Text(
           _formatPreviewTime(timeMs),
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
             color: c.orange,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         const Spacer(),
         OutlinedButton(
+          style: compact,
           onPressed: enabled && timeMs > 0 ? () => onStep(back) : null,
           child: Text(context.bheText('−5 秒')),
         ),
-        const SizedBox(width: Spacing.xs),
+        const SizedBox(width: 6),
         OutlinedButton.icon(
+          style: _compactButtonStyle(context, strong: true),
           onPressed: enabled && (playing || timeMs < durationMs)
               ? onTogglePlayback
               : null,
           icon: Icon(
             playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-            size: 16,
+            size: 15,
           ),
           label: Text(context.bheText(playing ? '暂停' : '播放')),
         ),
-        const SizedBox(width: Spacing.xs),
+        const SizedBox(width: 6),
         OutlinedButton(
+          style: compact,
           onPressed: enabled && timeMs < durationMs ? () => onStep(step) : null,
           child: Text(context.bheText('+5 秒')),
         ),
@@ -4211,6 +4395,7 @@ class _CalibrationTargetButton extends StatelessWidget {
     required this.color,
     required this.selected,
     required this.onPressed,
+    super.key,
   });
 
   final String index;
@@ -4222,21 +4407,37 @@ class _CalibrationTargetButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final selectedColor = color == Colors.white ? c.orange : color;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: selected ? c.textPrimary : c.textSecondary,
         backgroundColor: selected
-            ? selectedColor.withValues(alpha: 0.14)
+            ? (dark ? c.surface3 : c.surface)
             : Colors.transparent,
-        side: BorderSide(
-          color: selected ? selectedColor : c.borderStrong,
-          width: selected ? 1.5 : 1,
+        elevation: 0,
+        minimumSize: const Size(0, 30),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        visualDensity: VisualDensity.compact,
+        textStyle: TextStyle(
+          fontSize: 12.5,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CsRadius.sm),
+        ),
+      ).copyWith(
+        side: _focusRingSide(
+          c,
+          selected
+              ? _hairline(c)
+              : const BorderSide(color: Colors.transparent, width: .5),
+        ),
       ),
-      child: Row(
+      child: Semantics(
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
@@ -4244,20 +4445,25 @@ class _CalibrationTargetButton extends StatelessWidget {
             height: 16,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? selectedColor : color,
-              borderRadius: BorderRadius.circular(3),
+              color: color == Colors.white ? Colors.white : c.orangeFill,
+              borderRadius: BorderRadius.circular(4),
+              border: color == Colors.white
+                  ? Border.all(color: c.borderStrong, width: .5)
+                  : null,
             ),
             child: Text(
               index,
               style: TextStyle(
                 fontSize: 11,
-                color: color == Colors.white ? Colors.black : Colors.white,
+                fontWeight: FontWeight.w700,
+                color: color == Colors.white ? Colors.black : c.onOrange,
               ),
             ),
           ),
           const SizedBox(width: 6),
           Text(label),
         ],
+      ),
       ),
     );
   }
@@ -4400,7 +4606,7 @@ class _RoiCanvasState extends State<_RoiCanvas> {
         return DecoratedBox(
             decoration: BoxDecoration(
               color: widget.enabled ? c.surface2 : c.surface3,
-              borderRadius: BorderRadius.circular(CsRadius.lg),
+              borderRadius: BorderRadius.circular(CsRadius.md),
               border: Border.all(
                 color: widget.enabled ? c.orange : c.border,
                 width: widget.enabled ? 1.5 : 1,
@@ -4555,6 +4761,7 @@ class _RoiCanvasState extends State<_RoiCanvas> {
                                     color: widget.secondaryColor,
                                     label: widget.secondaryLabel,
                                     viewportScale: _zoom,
+                                    active: false,
                                   ),
                                 ),
                               ),
@@ -4565,6 +4772,7 @@ class _RoiCanvasState extends State<_RoiCanvas> {
                                     color: widget.activeColor,
                                     label: widget.activeLabel,
                                     viewportScale: _zoom,
+                                    active: true,
                                   ),
                                 ),
                               ),
@@ -4576,49 +4784,83 @@ class _RoiCanvasState extends State<_RoiCanvas> {
                   ),
                 ),
                 Positioned(
-                  top: Spacing.xs,
-                  left: Spacing.xs,
+                  top: Spacing.sm,
+                  left: Spacing.sm,
                   child: Material(
-                    color: c.background.withValues(alpha: 0.76),
-                    borderRadius: BorderRadius.circular(CsRadius.sm),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: context.bheText('缩小'),
-                          onPressed: _zoom > 1 ? () => _changeZoom(-0.5) : null,
-                          icon: const Icon(Icons.remove_rounded, size: 16),
-                          constraints: const BoxConstraints.tightFor(
-                            width: 30,
-                            height: 30,
-                          ),
-                          padding: EdgeInsets.zero,
+                    color: const Color(0xE012141A),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(CsRadius.md),
+                      side: BorderSide(
+                        color: Colors.white.withValues(alpha: .12),
+                        width: .5,
+                      ),
+                    ),
+                    child: IconTheme.merge(
+                      data: const IconThemeData(color: Color(0xFFEEF0F4)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: context.bheText('缩小'),
+                              onPressed: _zoom > 1
+                                  ? () => _changeZoom(-0.5)
+                                  : null,
+                              icon: const Icon(Icons.remove_rounded, size: 16),
+                              color: const Color(0xFFEEF0F4),
+                              disabledColor: Colors.white38,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 30,
+                                height: 30,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minWidth: 36),
+                              child: Text(
+                                '${(_zoom * 100).round()}%',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFFEEF0F4),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: context.bheText('放大'),
+                              onPressed: _zoom < 4
+                                  ? () => _changeZoom(0.5)
+                                  : null,
+                              icon: const Icon(Icons.add_rounded, size: 16),
+                              color: const Color(0xFFEEF0F4),
+                              disabledColor: Colors.white38,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 30,
+                                height: 30,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
+                            IconButton(
+                              tooltip: context.bheText('适应画面'),
+                              onPressed: _zoom > 1 ? _resetZoom : null,
+                              icon: const Icon(
+                                Icons.fit_screen_outlined,
+                                size: 15,
+                              ),
+                              color: const Color(0xFFEEF0F4),
+                              disabledColor: Colors.white38,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 30,
+                                height: 30,
+                              ),
+                              padding: EdgeInsets.zero,
+                            ),
+                          ],
                         ),
-                        Text(
-                          '${(_zoom * 100).round()}%',
-                          style: TextStyle(color: c.textPrimary, fontSize: 11),
-                        ),
-                        IconButton(
-                          tooltip: context.bheText('放大'),
-                          onPressed: _zoom < 4 ? () => _changeZoom(0.5) : null,
-                          icon: const Icon(Icons.add_rounded, size: 16),
-                          constraints: const BoxConstraints.tightFor(
-                            width: 30,
-                            height: 30,
-                          ),
-                          padding: EdgeInsets.zero,
-                        ),
-                        IconButton(
-                          tooltip: context.bheText('适应画面'),
-                          onPressed: _zoom > 1 ? _resetZoom : null,
-                          icon: const Icon(Icons.fit_screen_outlined, size: 15),
-                          constraints: const BoxConstraints.tightFor(
-                            width: 30,
-                            height: 30,
-                          ),
-                          padding: EdgeInsets.zero,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -4731,19 +4973,21 @@ class _RoiCanvasState extends State<_RoiCanvas> {
 
 enum _RoiDragMode { create, move, topLeft, topRight, bottomLeft, bottomRight }
 
-/// ROI 选区绘制:18% 填充 + 2px 描边 + 四角手柄。
+/// ROI 选区绘制：正在编辑的区域实色描边 + 四角手柄；另一个区域淡显、无手柄。
 class _RoiPainter extends CustomPainter {
   const _RoiPainter({
     required this.roi,
     required this.color,
     required this.label,
     required this.viewportScale,
+    required this.active,
   });
 
   final Rect? roi;
   final Color color;
   final String label;
   final double viewportScale;
+  final bool active;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -4755,22 +4999,27 @@ class _RoiPainter extends CustomPainter {
       value.right * size.width,
       value.bottom * size.height,
     );
-    canvas.drawRect(rect, Paint()..color = color.withValues(alpha: 0.18));
     final inverseScale = 1 / viewportScale;
+    final stroke = active ? color : color.withValues(alpha: .55);
+    canvas.drawRect(
+      rect,
+      Paint()..color = color.withValues(alpha: active ? .18 : .06),
+    );
     canvas.drawRect(
       rect,
       Paint()
-        ..color = color
+        ..color = stroke
         ..style = PaintingStyle.stroke
-        ..strokeWidth = inverseScale,
+        ..strokeWidth = (active ? 2 : 1) * inverseScale,
     );
     final textPainter = TextPainter(
       text: TextSpan(
         text: label,
         style: TextStyle(
-          color: color == Colors.white ? Colors.black : Colors.white,
+          color: (color == Colors.white ? Colors.black : Colors.white)
+              .withValues(alpha: active ? 1 : .8),
           fontSize: 11 * inverseScale,
-          fontWeight: FontWeight.w500,
+          fontWeight: active ? FontWeight.w600 : FontWeight.w500,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -4789,22 +5038,26 @@ class _RoiPainter extends CustomPainter {
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(labelRect, const Radius.circular(3)),
-      Paint()..color = color,
+      Paint()..color = active ? color : color.withValues(alpha: .6),
     );
     textPainter.paint(canvas, labelRect.topLeft + Offset(padding, padding / 2));
-    // 四角手柄
-    final handle = 6 * inverseScale;
-    final paint = Paint()..color = color;
+    if (!active) return;
+    // 只有正在编辑的区域显示四角手柄。
+    final handle = 8 * inverseScale;
+    final fill = Paint()..color = color;
+    final outline = Paint()
+      ..color = Colors.black.withValues(alpha: .45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = inverseScale;
     for (final corner in [
       rect.topLeft,
       rect.topRight,
       rect.bottomLeft,
       rect.bottomRight,
     ]) {
-      canvas.drawRect(
-        Rect.fromCenter(center: corner, width: handle, height: handle),
-        paint,
-      );
+      final box = Rect.fromCenter(center: corner, width: handle, height: handle);
+      canvas.drawRect(box, fill);
+      canvas.drawRect(box, outline);
     }
   }
 
@@ -4813,7 +5066,8 @@ class _RoiPainter extends CustomPainter {
       oldDelegate.roi != roi ||
       oldDelegate.color != color ||
       oldDelegate.label != label ||
-      oldDelegate.viewportScale != viewportScale;
+      oldDelegate.viewportScale != viewportScale ||
+      oldDelegate.active != active;
 }
 
 /// 一个项目里多段视频的列表：逐段确认篮筐、调整顺序、看排队分析进度。
@@ -4873,7 +5127,8 @@ class _VideoSegmentList extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final (index, video) in videos.indexed) ...[
-                if (index > 0) Divider(height: 1, color: c.border),
+                if (index > 0)
+                  Divider(height: 1, thickness: .5, color: c.border),
                 _VideoSegmentRow(
                   key: ValueKey('video-segment-${video['id']}'),
                   segment: index + 1,
@@ -4894,7 +5149,7 @@ class _VideoSegmentList extends StatelessWidget {
                       onRemoveFromQueue(video['id'].toString()),
                 ),
               ],
-              const SizedBox(height: Spacing.sm),
+              const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,
                 child: CsButton(
@@ -4938,6 +5193,7 @@ class _VideoSegmentList extends StatelessWidget {
                             ? '${context.bheText('队列已暂停')} · ${context.bheText('还有')} ${state.analysisQueue.length} ${context.bheText('段待分析')}'
                             : '${context.bheText('正在排队分析')} · ${context.bheText('还有')} ${state.analysisQueue.length} ${context.bheText('段待分析')}',
                         style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
                           color: c.textSecondary,
                         ),
                       ),
@@ -4948,6 +5204,7 @@ class _VideoSegmentList extends StatelessWidget {
                         child: Text(
                           context.bheText('导出排在这段之后'),
                           style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
                             color: c.textSecondary,
                           ),
                         ),
@@ -4974,6 +5231,7 @@ class _VideoSegmentList extends StatelessWidget {
                     child: Text(
                       context.bheText('暂停后，正在分析的这段会继续完成，之后不再开始新的一段。'),
                       style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w400,
                         color: c.textTertiary,
                       ),
                     ),
@@ -5062,30 +5320,36 @@ class _VideoSegmentRow extends StatelessWidget {
       analysisColor = c.textTertiary;
     }
     final missing = video['source_exists'] == false;
+    final meta = theme.textTheme.labelSmall?.copyWith(
+      fontSize: 11.5,
+      fontWeight: FontWeight.w400,
+    );
     return Container(
-      color: active ? c.surface2 : Colors.transparent,
-      padding: const EdgeInsets.symmetric(
-        horizontal: Spacing.sm,
-        vertical: Spacing.sm,
+      decoration: BoxDecoration(
+        color: active ? _fill(context) : Colors.transparent,
+        borderRadius: BorderRadius.circular(CsRadius.md),
       ),
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.sm, vertical: 10),
       child: Row(
         children: [
           Container(
-            width: 28,
-            height: 28,
+            width: 24,
+            height: 24,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: c.surface3,
+              color: _fill(context, strong: true),
               borderRadius: BorderRadius.circular(CsRadius.sm),
             ),
             child: Text(
               '$segment',
               style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
+                color: c.textSecondary,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
-          const SizedBox(width: Spacing.md),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -5095,29 +5359,30 @@ class _VideoSegmentRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(
+                    fontSize: 13.5,
+                    height: 1.35,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Wrap(
-                  spacing: Spacing.md,
+                  spacing: 14,
                   runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       _formatDuration(
                         (video['duration_ms'] as num?)?.toInt() ?? 0,
                       ),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: c.textTertiary,
+                      style: meta?.copyWith(
+                        color: c.textSecondary,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     if (missing)
                       Text(
                         context.bheText('原视频已移动'),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: c.error,
-                        ),
+                        style: meta?.copyWith(color: c.error),
                       ),
                     if (onRelink != null)
                       TextButton.icon(
@@ -5130,18 +5395,24 @@ class _VideoSegmentRow extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           minimumSize: const Size(0, 28),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
+                          textStyle: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(CsRadius.md),
+                          ),
+                        ).copyWith(side: _focusRingSide(c, null)),
                       ),
                     Text(
                       context.bheText(roiLabel),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: roiColor,
-                      ),
+                      style: meta?.copyWith(color: roiColor),
                     ),
                     Text(
                       analysisLabel,
-                      style: theme.textTheme.labelSmall?.copyWith(
+                      style: meta?.copyWith(
                         color: analysisColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
@@ -5153,17 +5424,18 @@ class _VideoSegmentRow extends StatelessWidget {
                     context.bheText(liveJob!['error_message'].toString()),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: c.textSecondary,
-                    ),
+                    style: meta?.copyWith(color: c.textSecondary),
                   ),
                 if (running) ...[
-                  const SizedBox(height: 4),
-                  LinearProgressIndicator(
-                    value: progress.toDouble(),
-                    minHeight: 3,
-                    color: c.orange,
-                    backgroundColor: c.surface3,
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: progress.toDouble(),
+                      minHeight: 4,
+                      color: c.orangeFill,
+                      backgroundColor: c.surface3,
+                    ),
                   ),
                 ],
               ],
@@ -5174,19 +5446,22 @@ class _VideoSegmentRow extends StatelessWidget {
             IconButton(
               tooltip: context.bheText('移出队列'),
               onPressed: onRemoveFromQueue,
-              icon: const Icon(LucideIcons.x, size: 16),
+              icon: const Icon(LucideIcons.x, size: 15),
+              color: c.textSecondary,
               visualDensity: VisualDensity.compact,
             ),
           IconButton(
             tooltip: context.bheText('上移'),
             onPressed: onMoveUp,
-            icon: const Icon(LucideIcons.arrowUp, size: 16),
+            icon: const Icon(LucideIcons.arrowUp, size: 15),
+            color: c.textSecondary,
             visualDensity: VisualDensity.compact,
           ),
           IconButton(
             tooltip: context.bheText('下移'),
             onPressed: onMoveDown,
-            icon: const Icon(LucideIcons.arrowDown, size: 16),
+            icon: const Icon(LucideIcons.arrowDown, size: 15),
+            color: c.textSecondary,
             visualDensity: VisualDensity.compact,
           ),
           const SizedBox(width: Spacing.xs),
@@ -5209,3 +5484,164 @@ class _VideoSegmentRow extends StatelessWidget {
     );
   }
 }
+
+// 导入页本地的表面与交互样式（#121 精修稿：发丝线、表面层次、焦点环、按下反馈），
+// 只用于导入页，不改共享组件和全局主题。
+
+BorderSide _hairline(AppColors c) => BorderSide(color: c.borderStrong, width: .5);
+
+BorderSide _softHairline(AppColors c) => BorderSide(color: c.border, width: .5);
+
+Color _fill(BuildContext context, {bool strong = false}) =>
+    Theme.of(context).brightness == Brightness.dark
+    ? Colors.white.withValues(alpha: strong ? .09 : .055)
+    : const Color(0xFF141820).withValues(alpha: strong ? .07 : .04);
+
+const _softShadow = [
+  BoxShadow(color: Color(0x0F141820), blurRadius: 2, offset: Offset(0, 1)),
+];
+
+WidgetStateProperty<BorderSide?> _focusRingSide(AppColors c, BorderSide? side) =>
+    WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.focused)
+          ? BorderSide(color: c.orangeFill, width: 2)
+          : side,
+    );
+
+ButtonStyle _compactButtonStyle(BuildContext context, {bool strong = false}) {
+  final c = AppColors.of(context);
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return OutlinedButton.styleFrom(
+    foregroundColor: strong ? c.textPrimary : c.textSecondary,
+    backgroundColor: dark ? _fill(context) : c.surface,
+    minimumSize: const Size(0, 28),
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    visualDensity: VisualDensity.compact,
+    textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(CsRadius.md),
+    ),
+  ).copyWith(side: _focusRingSide(c, _hairline(c)));
+}
+
+ButtonStyle _compactTextButtonStyle(BuildContext context) {
+  final c = AppColors.of(context);
+  return TextButton.styleFrom(
+    minimumSize: const Size(0, 28),
+    padding: const EdgeInsets.symmetric(horizontal: 10),
+    visualDensity: VisualDensity.compact,
+    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(CsRadius.md),
+    ),
+  ).copyWith(side: _focusRingSide(c, null));
+}
+
+/// 实色卡片：12 圆角、0.5 发丝边，浅色主题加一层很轻的阴影。
+class _ImportCard extends StatelessWidget {
+  const _ImportCard({
+    required this.child,
+    this.padding = const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+    this.transparent = false,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final bool transparent;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final light = Theme.of(context).brightness == Brightness.light;
+    return SizedBox(
+      width: double.infinity,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: transparent ? Colors.transparent : c.surface,
+          borderRadius: BorderRadius.circular(CsRadius.lg),
+          border: Border.fromBorderSide(_hairline(c)),
+          boxShadow: light && !transparent ? _softShadow : null,
+        ),
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// 可点的选项块：键盘聚焦时 2 px 橙色焦点环，按下时缩到 98%；减少动态效果时不缩放。
+class _ImportTile extends StatefulWidget {
+  const _ImportTile({
+    required this.child,
+    required this.onTap,
+    required this.color,
+    required this.side,
+    this.hoverColor,
+    this.radius = 10,
+    this.shadows,
+    super.key,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final Color color;
+  final Color? hoverColor;
+  final BorderSide side;
+  final double radius;
+  final List<BoxShadow>? shadows;
+
+  @override
+  State<_ImportTile> createState() => _ImportTileState();
+}
+
+class _ImportTileState extends State<_ImportTile> {
+  bool _focused = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final radius = BorderRadius.circular(widget.radius);
+    return AnimatedScale(
+      scale: _pressed && !reduceMotion ? .98 : 1,
+      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 80),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: widget.shadows,
+        ),
+        child: Material(
+          color: widget.color,
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: _focused
+                ? BorderSide(color: c.orangeFill, width: 2)
+                : widget.side,
+          ),
+          child: InkWell(
+            onTap: widget.onTap,
+            borderRadius: radius,
+            hoverColor: widget.hoverColor,
+            onFocusChange: (focused) => setState(
+              () => _focused =
+                  focused &&
+                  FocusManager.instance.highlightMode ==
+                      FocusHighlightMode.traditional,
+            ),
+            onHighlightChanged: (pressed) =>
+                setState(() => _pressed = pressed),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+TextStyle? _sectionTitleStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleMedium?.copyWith(
+      fontSize: 15,
+      height: 1.3,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.1,
+    );

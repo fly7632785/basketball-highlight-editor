@@ -1650,8 +1650,8 @@ const _englishText = <String, String>{
   "再框篮网检测区（白色）": "Next: net detection area (white)",
   "橙色框覆盖球靠近篮圈上方、穿过篮圈到落出网下的整段路线。区域要明显大于篮圈，宽约占画面的四分之一以上，太小系统会提示；别框进整块篮板、球员或地面。系统会先自动识别，不准就拖动或缩放；篮筐被挡住先换画面时间。":
       "The orange box covers the ball path from above the rim, through it and below the net. Make it much larger than the rim, at least about one quarter of the frame width; the app warns if it is too small. Exclude the whole backboard, players and floor. The app detects it first; drag or resize if needed. If the hoop is blocked, pick another frame.",
-  "点下面的「篮网检测区」按钮切换白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动自动保存。":
-      "Click the Net detection area button below to select the white box. Cover only the net swing from the bottom of the rim to the bottom of the net to detect whether the ball went through. Exclude the backboard, players and floor. Changes save automatically.",
+  "点「篮网检测区」切换到白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动自动保存。":
+      "Click Net detection area to switch to the white box. Cover only the net swing from the bottom of the rim to the bottom of the net to detect whether the ball went through. Exclude the backboard, players and floor. Changes save automatically.",
   "正确：白色框只覆盖篮网摆动范围": "Right: the white box covers only the net swing",
   "太大：别把篮板、球员或地面框进去": "Too big: exclude the backboard, players and floor",
   "太小：只框网口，漏掉网底的摆动":
