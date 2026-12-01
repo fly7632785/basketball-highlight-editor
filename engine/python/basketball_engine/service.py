@@ -2715,7 +2715,10 @@ class EngineService:
         if merged_output is not None and mode == "merge":
             staged_output = merged_output.with_name(f".bhe-{new_id('stage')}.mp4")
             backup_path = merged_output.with_name(f".bhe-{new_id('backup')}{merged_output.suffix}")
-            validate_windows_export_paths((merged_output, staged_output, backup_path))
+            paths = [merged_output, staged_output]
+            if publish_output is None and os.path.lexists(merged_output):
+                paths.append(backup_path)
+            validate_windows_export_paths(paths)
         # 导出前自检：路径写错、目录没权限、漏写扩展名，都在编码开始前说清楚，
         # 不要让用户等编码跑起来再从 FFmpeg 的 muxer 报错里猜（issue #8）。
         try:

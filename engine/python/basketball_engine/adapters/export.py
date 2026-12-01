@@ -815,6 +815,7 @@ def _merge_encoded_clips(
 
     if copy_video:
         manifest = output.parent / f".bhe-concat-{uuid4().hex}.txt"
+        validate_windows_export_paths((manifest,))
         try:
             # Use video PTS at both ends. The demuxer's automatic file duration
             # otherwise includes audio padding and leaves a hole at the seam.
@@ -1045,7 +1046,6 @@ def export_goal_clips(
         validate_windows_export_paths([
             *clips, _atomic_output_path(clips[0], ".mp4"), target,
             _atomic_output_path(target, target.suffix),
-            target.with_name(f".bhe-concat-{uuid4().hex}.txt"),
         ])
     started = time.perf_counter()
     probe_options = dict(cancel_check=cancel_check, process_callback=process_callback)

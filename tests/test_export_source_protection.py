@@ -3,6 +3,7 @@
 import shutil
 import subprocess
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -89,3 +90,53 @@ def test_export_never_overwrites_the_source_video(tmp_path: Path, monkeypatch, c
         service.shutdown()
 
     assert source.read_bytes() == original
+
+
+def test_windows_first_merge_save_ignores_unused_backup_and_manifest(tmp_path, monkeypatch):
+    ffmpeg = _ffmpeg_or_skip()
+    windows = Mock(wraps=export.os)
+    windows.name = "nt"
+    monkeypatch.setattr(export, "os", windows)
+    monkeypatch.setattr(export, "video_codecs", lambda: ["mpeg4"])
+    commands = []
+    run_atomic = export.run_atomic_ffmpeg
+
+    def record(command, output_path, **kwargs):
+        commands.append(command)
+        return run_atomic(command, output_path, **kwargs)
+
+    monkeypatch.setattr(export, "run_atomic_ffmpeg", record)
+    # At 211 units, the staged output is 259 and both unused paths are 260.
+    prefix_units = len(str(tmp_path).encode("utf-16-le")) // 2
+    output = tmp_path / ("d" * (211 - prefix_units - 1)) / "a.mp4"
+    service = EngineService()
+    project = tmp_path / "project"
+    service.create_project({"name": "first merge save", "root_path": str(project)})
+    store = ProjectStore(project)
+    candidates = []
+    try:
+        for index, ratio in enumerate(("1/1", "4/3")):
+            source = tmp_path / f"source{index}.mp4"
+            subprocess.run(
+                [ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x120:r=25:d=1",
+                 "-vf", f"setsar={ratio}", "-c:v", "mpeg4", str(source)],
+                check=True,
+            )
+            video = store.link_video({**service.inspect_video({"video_path": str(source)}),
+                                      "source_path": str(source)})
+            candidates.append({"id": f"c{index}", "video_id": video["id"], "event_time_ms": 500,
+                               "review_start_ms": 0, "review_end_ms": 1000})
+        request = {"project_root": str(project), "video_id": candidates[0]["video_id"], "mode": "merge",
+                   "output_path": str(output), "candidate_snapshot": candidates}
+        assert service._execute_export(request)["files"] == [str(output)]
+        original = output.read_bytes()
+        assert original and len(commands) == 3
+        assert "-filter_complex" in commands[-1]
+
+        with pytest.raises(ProtocolError, match=r"\.bhe-backup_") as failure:
+            service._execute_export(request)
+        assert failure.value.code == "EXPORT_PATH_INVALID"
+        assert len(commands) == 3
+        assert output.read_bytes() == original
+    finally:
+        service.shutdown()
