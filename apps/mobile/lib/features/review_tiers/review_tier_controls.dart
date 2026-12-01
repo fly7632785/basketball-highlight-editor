@@ -405,7 +405,8 @@ class _ReviewTierCandidateTile extends StatelessWidget {
       MobileTier.excluded => (
         candidate.reviewed
             ? '你排除的'
-            : candidate.rimCheckStatus == 'rejected'
+            : candidate.rimCheckStatus == 'rejected' ||
+                  isNeverNearRimExcluded(candidate)
             ? '自动排除'
             : '已排除',
         null,

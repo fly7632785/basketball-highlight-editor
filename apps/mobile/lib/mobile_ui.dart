@@ -3409,7 +3409,12 @@ class _EvidenceSheet extends StatelessWidget {
             label: context.bheText('算法结论'),
             value: _verdictLabel(candidate.verdict!),
           ),
-        if (candidate.reason != null)
+        if (isNeverNearRimExcluded(candidate))
+          Text(
+            BheLocalizations.of(context).reviewNeverNearRim,
+            style: Theme.of(context).textTheme.bodyMedium,
+          )
+        else if (candidate.reason != null)
           _EvidenceRow(
             label: context.bheText('审核提示'),
             value: _reasonLabel(candidate.reason!),

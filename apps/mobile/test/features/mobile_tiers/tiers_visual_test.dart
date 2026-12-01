@@ -409,6 +409,47 @@ void main() {
         expect(lines, hasLength(1));
       },
     );
+
+    testWidgets('never-near-rim reason and restore in ${locale.languageCode}', (
+      tester,
+    ) async {
+      final candidate = Candidate.fromJson({
+        ...clips[1].toJson(),
+        'trajectory': [
+          {'x': .2, 'y': .3},
+        ],
+        'trajectory_rim': {
+          'center_x': 960,
+          'rim_y': 540,
+          'width': 96,
+          'frame_width': 1920,
+          'frame_height': 1080,
+        },
+        'rim_check': {'status': 'unsure', 'reason': 'no_crossing'},
+      });
+      await openCandidateRow(tester, fixture, candidate, locale: locale);
+      await tester.tap(find.byKey(const Key('review-filter-excluded')));
+      await settleVideo(tester);
+      expect(find.text(label), findsOneWidget);
+      final l10n = BheLocalizations.of(
+        tester.element(find.byType(Scaffold).first),
+      );
+      await tester.tap(find.byTooltip(l10n.moreReviewActions));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.viewEvidence));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.reviewNeverNearRim), findsOneWidget);
+      if (locale.languageCode == 'en') assertEnglishWidgets(tester);
+      expect(tester.takeException(), isNull);
+      Navigator.of(tester.element(find.text(l10n.reviewNeverNearRim))).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
+      await tester.tap(find.byKey(const Key('review-filter-included')));
+      await settleVideo(tester);
+      expect(fixture.state.project.candidates.single.reviewed, isTrue);
+      expect(find.text('#1  0:03'), findsOneWidget);
+    });
   }
 
   testWidgets('portrait list fits complete rows above the video', (
