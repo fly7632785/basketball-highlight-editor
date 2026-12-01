@@ -18,6 +18,7 @@ class CsNoticeOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notices = ref.watch(noticeProvider);
+    final dialogs = ref.watch(dialogRouteObserverProvider).openDialogs;
     return Stack(
       children: [
         child,
@@ -25,30 +26,42 @@ class CsNoticeOverlay extends ConsumerWidget {
           top: noticeTopOffset,
           left: Spacing.md,
           right: Spacing.md,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: noticeMaxWidth),
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: notices
-                      .map(
-                        (m) => Padding(
-                          padding: const EdgeInsets.only(bottom: Spacing.sm),
-                          child: CsNotice(
-                            key: ValueKey(
-                              '${m.severity.name}|${m.title}|${m.description}',
+          // 对话框开着时提示先藏起来（计时照常），关掉对话框再露出。
+          child: ValueListenableBuilder<int>(
+            valueListenable: dialogs,
+            builder: (context, open, layer) => IgnorePointer(
+              ignoring: open > 0,
+              child: Opacity(opacity: open > 0 ? 0 : 1, child: layer),
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: noticeMaxWidth),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: notices
+                        .map(
+                          (m) => Padding(
+                            padding: const EdgeInsets.only(bottom: Spacing.sm),
+                            child: CsNotice(
+                              key: ValueKey(
+                                '${m.severity.name}|${m.title}|${m.description}',
+                              ),
+                              message: _withFeedback(ref, m),
+                              pushCount: ref
+                                  .read(noticeProvider.notifier)
+                                  .pushCount(m.id),
+                              onDismiss: () => ref
+                                  .read(noticeProvider.notifier)
+                                  .dismiss(m.id),
                             ),
-                            message: _withFeedback(ref, m),
-                            onDismiss: () =>
-                                ref.read(noticeProvider.notifier).dismiss(m.id),
                           ),
-                        ),
-                      )
-                      .toList(),
+                        )
+                        .toList(),
+                  ),
                 ),
               ),
             ),

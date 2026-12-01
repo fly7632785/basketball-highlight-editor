@@ -125,6 +125,46 @@ void timingTests() {
     expect(dismissed, ['h']);
   });
 
+  testWidgets('同一提示再次推送原位重新计时；后台时新建的提示先不计时', (tester) async {
+    final dismissed = <String>[];
+    Widget notice(int pushCount) => MaterialApp(
+      theme: appTheme(Brightness.dark),
+      home: Center(
+        child: CsNotice(
+          message: const NoticeMessage(
+            id: 'e',
+            severity: NoticeSeverity.error,
+            title: '选择输出位置失败',
+          ),
+          pushCount: pushCount,
+          onDismiss: () => dismissed.add('e'),
+        ),
+      ),
+    );
+    await tester.pumpWidget(notice(1));
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pumpWidget(notice(2));
+    await tester.pump(const Duration(seconds: 9));
+    expect(dismissed, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    expect(dismissed, ['e']);
+    await tester.pumpWidget(const SizedBox());
+
+    dismissed.clear();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    addTearDown(
+      () => tester.binding.handleAppLifecycleStateChanged(
+        AppLifecycleState.resumed,
+      ),
+    );
+    await tester.pumpWidget(notice(1));
+    await tester.pump(const Duration(seconds: 20));
+    expect(dismissed, isEmpty);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 10, milliseconds: 100));
+    expect(dismissed, ['e']);
+  });
+
   testWidgets('减少动态效果时第一帧就完全显示', (tester) async {
     await _pumpNotice(
       tester,

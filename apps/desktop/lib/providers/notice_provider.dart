@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum NoticeSeverity { success, error, warning, info }
@@ -42,16 +43,23 @@ class NoticeNotifier extends Notifier<List<NoticeMessage>> {
   @override
   List<NoticeMessage> build() => const [];
 
+  final _pushCounts = <String, int>{};
+
+  /// 同一 id 被推送的次数；提示条据此在原位重新计时。
+  int pushCount(String id) => _pushCounts[id] ?? 0;
+
   /// 同一事件（同 id 或同内容）只保留一条：原位替换并重新计时，不再重弹。
   /// 提示条按内容取 key，同内容替换时界面上是同一条，不会重播入场动画。
   void push(NoticeMessage msg) {
     if (msg.severity == NoticeSeverity.error) {
       ref.read(recentErrorsProvider.notifier).add(msg);
     }
+    _pushCounts[msg.id] = pushCount(msg.id) + 1;
     final index = state.indexWhere(
       (item) => item.id == msg.id || item.sameContent(msg),
     );
     if (index >= 0) {
+      if (state[index].id != msg.id) _pushCounts.remove(state[index].id);
       state = [...state]..[index] = msg;
       return;
     }
@@ -61,6 +69,7 @@ class NoticeNotifier extends Notifier<List<NoticeMessage>> {
   }
 
   void dismiss(String id) {
+    _pushCounts.remove(id);
     state = state.where((m) => m.id != id).toList();
   }
 }
@@ -86,3 +95,29 @@ final recentErrorsProvider =
     NotifierProvider<RecentErrorsNotifier, List<NoticeMessage>>(
       RecentErrorsNotifier.new,
     );
+
+/// 记录根导航上开着的对话框数；有对话框时全局提示让位，不挡弹窗里的按钮。
+class DialogRouteObserver extends NavigatorObserver {
+  final openDialogs = ValueNotifier<int>(0);
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is RawDialogRoute) openDialogs.value++;
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is RawDialogRoute) openDialogs.value--;
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is RawDialogRoute) openDialogs.value--;
+  }
+}
+
+final dialogRouteObserverProvider = Provider<DialogRouteObserver>((ref) {
+  final observer = DialogRouteObserver();
+  ref.onDispose(observer.openDialogs.dispose);
+  return observer;
+});

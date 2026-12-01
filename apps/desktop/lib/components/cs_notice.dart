@@ -11,9 +11,17 @@ import '../theme/tokens.dart';
 /// 全局短提示：最多三行，超出可就地展开（可选中复制）；悬停、聚焦、展开或
 /// 应用在后台时暂停计时；不抢焦点；系统减少动态效果时不做入场动画。
 class CsNotice extends StatefulWidget {
-  const CsNotice({required this.message, required this.onDismiss, super.key});
+  const CsNotice({
+    required this.message,
+    required this.onDismiss,
+    this.pushCount = 0,
+    super.key,
+  });
   final NoticeMessage message;
   final VoidCallback onDismiss;
+
+  /// 同一提示再次推送时递增，用来原位重新计时。
+  final int pushCount;
 
   static const maxLines = 3;
 
@@ -35,6 +43,8 @@ class _CsNoticeState extends State<CsNotice>
   @override
   void initState() {
     super.initState();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _background = lifecycle != null && lifecycle != AppLifecycleState.resumed;
     _anim = AnimationController(vsync: this, duration: DurationD.fast);
     _lifecycle = AppLifecycleListener(
       onStateChange: (state) {
@@ -60,7 +70,8 @@ class _CsNoticeState extends State<CsNotice>
   @override
   void didUpdateWidget(CsNotice oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.message.id != widget.message.id) {
+    if (oldWidget.message.id != widget.message.id ||
+        oldWidget.pushCount != widget.pushCount) {
       _timer?.cancel();
       _timer = null;
       _syncTimer();

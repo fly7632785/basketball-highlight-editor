@@ -88,7 +88,7 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
                   ),
                 ],
               ),
-              // 标题和复制按钮固定，中间内容过长时滚动。
+              // 标题、日志和复制按钮固定，中间内容过长时滚动。
               Flexible(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: Spacing.sm),
@@ -180,15 +180,15 @@ class _FeedbackDialogState extends State<FeedbackDialog> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: Spacing.sm),
-                      _LogFolderRow(
-                        directory: engineLogDirectory(Platform.environment),
-                      ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: Spacing.md),
+              const SizedBox(height: Spacing.sm),
+              _LogFolderRow(
+                directory: engineLogDirectory(Platform.environment),
+              ),
+              const SizedBox(height: Spacing.sm),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
