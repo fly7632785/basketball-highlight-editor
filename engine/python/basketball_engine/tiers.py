@@ -5,6 +5,8 @@ import json
 import math
 from statistics import median
 
+from basketball_highlight.rim_check import MAX_CROSS_OFFSET
+
 RULE_VERSION = 'r2-v1'
 TIERS = {'must', 'suspect', 'excluded'}
 
@@ -18,7 +20,12 @@ def evidence_dict(value):
 
 
 def finite(value):
-    return type(value) in (int, float) and math.isfinite(value)
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
 
 
 def seen_miss(evidence):
@@ -33,7 +40,7 @@ def seen_miss(evidence):
 
 
 def never_near_rim(evidence):
-    """A queue hint, not proof of a miss: stored tracks can omit real goals."""
+    """Check whether the saved track lacks any point near the rim."""
     evidence = evidence_dict(evidence)
     check = evidence_dict(evidence.get('rim_check'))
     if (check.get('status') not in {'unsure', 'rejected'}
@@ -43,15 +50,30 @@ def never_near_rim(evidence):
     rim = evidence_dict(overlay.get('rim'))
     points = overlay.get('trajectory')
     # The overlay rim and its points share coordinates; the coarse rim may not.
-    if (not all(finite(rim.get(key)) for key in ('center_x', 'rim_y', 'width'))
-            or rim['width'] <= 0 or not isinstance(points, list) or not points):
+    center_x, rim_y, width = rim.get('center_x'), rim.get('rim_y'), rim.get('width')
+    if (not all(map(finite, (center_x, rim_y, width)))
+            or width <= 0 or not isinstance(points, list) or not points):
         return False
-    if any(not isinstance(point, dict) or not finite(point.get('x'))
-           or not finite(point.get('y')) for point in points):
-        return False
-    return not any(abs((point['x'] - rim['center_x']) / rim['width']) <= .6
-                   and -.6 <= (point['y'] - rim['rim_y']) / rim['width'] <= 1.2
-                   for point in points)
+    near = False
+    for point in points:
+        if not isinstance(point, dict) or not finite(point.get('x')) or not finite(point.get('y')):
+            return False
+        try:
+            x = (point['x'] - center_x) / width
+            y = (point['y'] - rim_y) / width
+        except OverflowError:
+            return False
+        if not math.isfinite(x) or not math.isfinite(y):
+            return False
+        near = near or (abs(x) <= .6 and -.6 <= y <= 1.2)
+    return not near
+
+
+def _rim_check_saw_ball_near(check):
+    frame, offset = check.get('cross_frame'), check.get('x_cross')
+    return (check.get('ball_approached') is True
+            or (type(frame) is int and frame >= 0
+                and finite(offset) and abs(offset) <= MAX_CROSS_OFFSET))
 
 
 def likely_miss(evidence):
@@ -79,13 +101,16 @@ def classify(evidence, mode='standard', rule_version=RULE_VERSION):
     miss = seen_miss(evidence)
     if miss and status == 'excluded' and evidence.get('review_reason') == 'auto_rim_check':
         return result('excluded', 'seen_miss')
+    check = evidence_dict(evidence.get('rim_check'))
+    # A gap in the saved overlay cannot override evidence from the rim check.
+    if not _rim_check_saw_ball_near(check) and never_near_rim(evidence):
+        return result('excluded', 'never_near_rim')
     if evidence.get('analysis_source') != 'refined':
         return result('suspect', 'missing_refined_evidence')
     gates = evidence_dict(evidence.get('gates'))
     if any(value is True or str(value).lower() == "true" for value in (evidence.get('conflict'), evidence.get('evidence_conflict'),
                                        gates.get('evidence_conflict'), gates.get('signal_conflict'))):
         return result('suspect', 'conflicting_evidence')
-    check = evidence_dict(evidence.get('rim_check'))
     if miss or check.get('reason') in {'rebound', 'off_center', 'exit_off_center'}:
         return result('suspect', 'contrary_evidence')
     if check.get('status') != 'made' or check.get('rebound') is not False:

@@ -387,13 +387,14 @@ def far_unseen(**changes):
 
 
 @pytest.mark.parametrize('reason', ['no_crossing', 'no_entry', 'no_exit'])
-def test_likely_miss_is_only_a_hint_for_unseen_stored_tracks(reason):
+def test_never_near_rim_excludes_only_in_standard_review(reason):
     from engine.python.basketball_engine.tiers import never_near_rim
     e=far_unseen();e['rim_check']['reason']=reason
     original=json.dumps(e,sort_keys=True)
-    before=classify(e)
     assert never_near_rim(e) is True
-    assert classify(e)==before==dict(tier='suspect',reason='missing_refined_evidence',source='algorithm')
+    assert classify(e)==dict(tier='excluded',reason='never_near_rim',source='algorithm')
+    assert classify(e, mode='fast')['reason']=='fast_analysis'
+    assert classify(e, rule_version='future')['reason']=='unsupported_rule_version'
     assert json.dumps(e,sort_keys=True)==original
     # A coarse-scale rim must never replace the overlay's source-scale rim.
     e['rim']=dict(center_x=140,rim_y=200,width=20)
@@ -423,27 +424,92 @@ def test_likely_miss_near_points_including_boundary_are_preserved(x,y):
     assert never_near_rim(e) is False
 
 
-def test_likely_miss_read_projection_preserves_tiers_review_and_database(project):
+def test_never_near_rim_read_projection_preserves_review_and_database(project):
     import hashlib
-    _,store,v,_,_=project
+    service,store,v,_,_=project
     store.replace_candidates(v['id'],[row('far',500,far_unseen()),row('near',5000,far_unseen())])
     with store.connect() as db:
         e=far_unseen();e['rim_check']['reason']='no_exit';e['overlay']['trajectory']=[dict(x=100,y=200)]
         db.execute('UPDATE candidates SET evidence_json=? WHERE id=?',(json.dumps(e),'near'))
     before=(store.db_path.stat().st_mtime_ns,hashlib.sha256(store.db_path.read_bytes()).hexdigest())
     listed=store.list_candidates()
-    assert [(c['tier'],c['likely_miss'],c['tier_source']) for c in listed]==[
-        ('suspect',True,'algorithm'),('suspect',False,'algorithm')]
+    assert [(c['tier'],c['likely_miss'],c['tier_source'],c['review_status']) for c in listed]==[
+        ('excluded',False,'algorithm','pending'),('suspect',False,'algorithm','pending')]
     assert (store.db_path.stat().st_mtime_ns,hashlib.sha256(store.db_path.read_bytes()).hexdigest())==before
     assert 'likely_miss' not in json.loads(listed[0]['evidence_json'])
+    for payload in ({}, {'tiers':['must','suspect']}):
+        assert [c['id'] for c in service._export_candidate_snapshot(store,None,payload)[2]]==['near']
+    scope = dict(tiers=['excluded'])
+    assert [c['id'] for c in service.list_candidates(dict(project_root=str(store.root),**scope))['candidates']]==['far']
+    assert [c['id'] for c in service._export_candidate_snapshot(store,None,scope)[2]]==['far']
     store.review_candidate('far','goal')
     goal=store.list_candidates()[0]
     assert (goal['tier'],goal['tier_source'],goal['likely_miss'])==('must','user',False)
+    assert [c['id'] for c in service._export_candidate_snapshot(store,None,dict(tiers=['must']))[2]]==['far']
     store.review_candidate('far','excluded')
     excluded=store.list_candidates()[0]
     assert (excluded['tier'],excluded['tier_source'],excluded['likely_miss'])==('excluded','user',False)
     store.review_candidate('far','pending')
-    assert store.list_candidates()[0]['likely_miss'] is True
+    assert store.list_candidates()[0]['tier_reason']=='never_near_rim'
+
+
+def test_near_rim_verifier_evidence_keeps_baseline_review_and_export_scope(project):
+    service, store, video, _, _ = project
+    approach = far_unseen()
+    approach['rim_check']['ball_approached'] = True
+    crossing = far_unseen()
+    crossing['rim_check'].update(reason='no_entry', cross_frame=26, x_cross=.003)
+    off_center = far_unseen()
+    off_center['rim_check'].update(reason='no_entry', cross_frame=26, x_cross=.71)
+    missing_frame = far_unseen()
+    missing_frame['rim_check'].update(reason='no_entry', x_cross=0)
+    store.replace_candidates(video['id'], [
+        row('goal', 500, evidence()),
+        row('approach', 1000, approach),
+        row('crossing', 1500, crossing),
+        row('off-center', 2000, off_center),
+        row('missing-frame', 2500, missing_frame),
+    ])
+    store.review_candidate('goal', 'goal')
+
+    listed = service.list_candidates({'project_root': str(store.root)})['candidates']
+    assert [(c['id'], c['tier'], c['likely_miss']) for c in listed] == [
+        ('goal', 'must', False),
+        ('approach', 'suspect', True),
+        ('crossing', 'suspect', True),
+        ('off-center', 'excluded', False),
+        ('missing-frame', 'excluded', False),
+    ]
+    for payload in ({}, {'tiers': ['must', 'suspect']}):
+        assert [c['id'] for c in service._export_candidate_snapshot(store, None, payload)[2]] == [
+            'goal', 'approach', 'crossing',
+        ]
+    assert [c['id'] for c in service._export_candidate_snapshot(store, None, {'tiers': ['must']})[2]] == ['goal']
+
+
+@pytest.mark.parametrize('rim_change,point_change', [
+    ({}, {'x': 10**309}),
+    ({'width': 10**309}, {}),
+    ({'center_x': -1.7e308}, {'x': 1.7e308}),
+    ({'center_x': -10**308, 'width': 1}, {'x': 10**308}),
+    ({'width': 1e-309}, {}),
+])
+def test_invalid_rim_geometry_does_not_break_candidate_listing(project, rim_change, point_change):
+    service, store, video, _, _ = project
+    invalid = far_unseen()
+    invalid['overlay']['rim'].update(rim_change)
+    invalid['overlay']['trajectory'][0].update(point_change)
+    store.replace_candidates(video['id'], [
+        row('invalid', 500, invalid),
+        row('normal', 1500),
+    ])
+    store.review_candidate('normal', 'goal')
+
+    request = {'project_root': str(store.root)}
+    listed = service.handle('list_candidates', request)['candidates']
+    assert [(c['id'], c['tier'], c['likely_miss']) for c in listed] == [
+        ('invalid', 'suspect', True), ('normal', 'must', False),
+    ]
 
 
 @pytest.mark.parametrize('overlay', [None, {}, {'rim': {'width': 0}},
@@ -452,9 +518,9 @@ def test_likely_miss_read_projection_preserves_tiers_review_and_database(project
 def test_unsure_no_crossing_is_folded_even_near_rim_or_without_geometry(overlay):
     from engine.python.basketball_engine.tiers import likely_miss
     e=far_unseen();e['overlay']=overlay
-    before=json.dumps(e,sort_keys=True);tier=classify(e)
+    before=json.dumps(e,sort_keys=True)
     assert likely_miss(e) is True
-    assert classify(e)==tier
+    assert classify(e)['tier']=='suspect'
     assert json.dumps(e,sort_keys=True)==before
 
 

@@ -217,6 +217,7 @@
   "reviewExcludeAction": "排除",
   "reviewWillExport": "会导出",
   "reviewWillNotExport": "不会导出",
+  "reviewNeverNearRim": "系统排除：没看到球到筐",
   "reviewUndoLast": "撤销上一步",
   "reviewAdjustRange": "调整范围",
   "reviewNote": "备注",

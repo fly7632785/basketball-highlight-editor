@@ -671,6 +671,9 @@ class BheLocalizationsZh extends BheLocalizations {
   String get reviewWillNotExport => '不会导出';
 
   @override
+  String get reviewNeverNearRim => '系统排除：没看到球到筐';
+
+  @override
   String get reviewUndoLast => '撤销上一步';
 
   @override

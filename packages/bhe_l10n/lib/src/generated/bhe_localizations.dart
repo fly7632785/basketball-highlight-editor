@@ -1322,6 +1322,12 @@ abstract class BheLocalizations {
   /// **'不会导出'**
   String get reviewWillNotExport;
 
+  /// No description provided for @reviewNeverNearRim.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统排除：没看到球到筐'**
+  String get reviewNeverNearRim;
+
   /// No description provided for @reviewUndoLast.
   ///
   /// In zh, this message translates to:

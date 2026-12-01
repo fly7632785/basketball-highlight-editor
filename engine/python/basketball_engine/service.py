@@ -3002,7 +3002,10 @@ class EngineService:
         except ValueError as exc:
             raise ProtocolError("INVALID_REQUEST", str(exc)) from exc
         if "tiers" not in payload:
-            candidates = [c for c in candidates if c["review_status"] != "excluded"]
+            candidates = [
+                c for c in candidates
+                if c["review_status"] != "excluded" and c["tier_reason"] != "never_near_rim"
+            ]
         if "tags" not in payload and requested_player_ids is not None:
             candidates = [c for c in candidates if selected_players.intersection(t["id"] for t in c["tags"])
                           or (include_unassigned and not c["tags"])]
