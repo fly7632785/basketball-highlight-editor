@@ -1,3 +1,7 @@
+import 'dart:ui' show SemanticsAction, Tristate;
+
+import 'package:flutter/semantics.dart' show SemanticsData;
+
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:desktop/features/import_video/import_video_screen.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
@@ -19,21 +23,49 @@ final _shot = find.byKey(const ValueKey('region-target-shot'));
 final _net = find.byKey(const ValueKey('region-target-net'));
 final _canvas = find.byKey(const Key('roi-canvas-frame'));
 
-bool _isSelected(WidgetTester tester, Finder option) =>
-    tester
-        .widget<Semantics>(
-          find.descendant(of: option, matching: find.byType(Semantics)).first,
-        )
-        .properties
-        .selected ==
-    true;
+/// 从真实语义树里找名称含 [label] 的可点节点（已合并进父节点、不会交给系统读屏的不算）；
+/// 每个区域必须正好一个。
+SemanticsData _regionNode(String label) {
+  final nodes = find.semantics
+      .byPredicate((node) {
+        final data = node.getSemanticsData();
+        return !node.isMergedIntoParent &&
+            data.hasAction(SemanticsAction.tap) &&
+            data.label.contains(label);
+      })
+      .evaluate()
+      .toList();
+  expect(nodes, hasLength(1), reason: label);
+  return nodes.single.getSemanticsData();
+}
+
+/// 两个区域按钮各是一个有名称、可聚焦、可点的按钮节点，且该节点本身带选中与互斥分组。
+void _expectRegionSemantics({
+  required String shot,
+  required String net,
+  required bool netSelected,
+}) {
+  for (final (label, selected) in [(shot, !netSelected), (net, netSelected)]) {
+    final flags = _regionNode(label).flagsCollection;
+    expect(flags.isButton, isTrue, reason: label);
+    expect(flags.isFocused, isNot(Tristate.none), reason: label);
+    expect(flags.isEnabled, Tristate.isTrue, reason: label);
+    expect(flags.isInMutuallyExclusiveGroup, isTrue, reason: label);
+    expect(
+      flags.isSelected,
+      selected ? Tristate.isTrue : Tristate.isFalse,
+      reason: label,
+    );
+  }
+}
 
 Future<_RegionNotifier> _pump(
   WidgetTester tester, {
   String language = 'zh',
   Brightness brightness = Brightness.dark,
+  Size size = _minContent,
 }) async {
-  tester.view.physicalSize = _minContent;
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final notifier = _RegionNotifier();
@@ -124,36 +156,64 @@ void main() {
     }
   }
 
+  testWidgets('English region buttons carry selection on their own nodes', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    // 展开侧栏时最小窗口的内容区。
+    await _pump(
+      tester,
+      language: 'en',
+      brightness: Brightness.light,
+      size: const Size(956, 648),
+    );
+    _expectRegionSemantics(
+      shot: 'Shot analysis area',
+      net: 'Net detection area',
+      netSelected: false,
+    );
+    await tester.tap(_net);
+    await tester.pump();
+    _expectRegionSemantics(
+      shot: 'Shot analysis area',
+      net: 'Net detection area',
+      netSelected: true,
+    );
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('both selections switch the hint, reset label and selection', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     await _pump(tester);
-    expect(_isSelected(tester, _shot), isTrue);
-    expect(_isSelected(tester, _net), isFalse);
+    _expectRegionSemantics(shot: '投篮分析区', net: '篮网检测区', netSelected: false);
     expect(find.textContaining('当前编辑橙色投篮分析区域'), findsOneWidget);
     expect(find.text('恢复投篮区'), findsOneWidget);
 
     await tester.tap(_net);
     await tester.pump();
-    expect(_isSelected(tester, _net), isTrue);
-    expect(_isSelected(tester, _shot), isFalse);
+    _expectRegionSemantics(shot: '投篮分析区', net: '篮网检测区', netSelected: true);
     expect(find.textContaining('当前编辑白色篮网区域'), findsOneWidget);
     expect(find.textContaining('当前编辑橙色投篮分析区域'), findsNothing);
     expect(find.text('恢复篮网区'), findsOneWidget);
 
     await tester.tap(_shot);
     await tester.pump();
-    expect(_isSelected(tester, _shot), isTrue);
+    _expectRegionSemantics(shot: '投篮分析区', net: '篮网检测区', netSelected: false);
     expect(find.textContaining('当前编辑橙色投篮分析区域'), findsOneWidget);
     expect(find.text('恢复投篮区'), findsOneWidget);
     // 自动识别与草稿自动保存的说明仍在页面上。
     expect(find.textContaining('系统会先自动识别篮筐。橙色区域用于球轨迹'), findsOneWidget);
+    semantics.dispose();
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('keyboard reaches the switch, shows a focus ring and toggles', (
     tester,
   ) async {
+    final semantics = tester.ensureSemantics();
     await _pump(tester);
     bool netFocused() {
       final focused = FocusManager.instance.primaryFocus?.context;
@@ -180,8 +240,9 @@ void main() {
     expect(button.style!.side!.resolve({WidgetState.focused})!.width, 2);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
-    expect(_isSelected(tester, _net), isTrue);
+    _expectRegionSemantics(shot: '投篮分析区', net: '篮网检测区', netSelected: true);
     expect(find.text('恢复篮网区'), findsOneWidget);
+    semantics.dispose();
     expect(tester.takeException(), isNull);
   });
 

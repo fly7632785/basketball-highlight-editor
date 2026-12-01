@@ -4408,10 +4408,7 @@ class _CalibrationTargetButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Semantics(
-      selected: selected,
-      inMutuallyExclusiveGroup: true,
-      child: OutlinedButton(
+    return OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         foregroundColor: selected ? c.textPrimary : c.textSecondary,
@@ -4437,7 +4434,10 @@ class _CalibrationTargetButton extends StatelessWidget {
               : const BorderSide(color: Colors.transparent, width: .5),
         ),
       ),
-      child: Row(
+      child: Semantics(
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
