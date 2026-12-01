@@ -33,6 +33,18 @@ bool needsHoopConfirmation(JsonMap video) {
   return (roi['calibration'] as Map?)?['source'] == 'suggested';
 }
 
+enum SegmentQueueStatus { completed, needsHoop, sourceMissing, ready }
+
+/// 「分析全部」对这一段的处理：已完成、篮筐待确认的段不排队，原视频找不到的段跳过，其余按顺序排队。
+SegmentQueueStatus segmentQueueStatus(JsonMap video) {
+  if ((video['analysis_job'] as Map?)?['state'] == 'completed') {
+    return SegmentQueueStatus.completed;
+  }
+  if (needsHoopConfirmation(video)) return SegmentQueueStatus.needsHoop;
+  if (video['source_exists'] == false) return SegmentQueueStatus.sourceMissing;
+  return SegmentQueueStatus.ready;
+}
+
 /// 自动识别结果足够稳定时直接采用，否则让用户确认。
 bool reliableRoiSuggestion(JsonMap calibration) {
   final confidence = (calibration['confidence'] as num?)?.toDouble() ?? 0;

@@ -8,6 +8,7 @@ import 'package:desktop/core/video_segments.dart';
 import 'package:desktop/providers/notice_provider.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/providers/session_provider.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,7 +94,12 @@ void main() {
     expect(engine.queue['video_ids'], isEmpty);
     expect(
       container.read(noticeProvider).map((item) => item.title),
-      containsAll(['第 1 段分析完成', '第 2 段分析完成', '全部视频段分析完成']),
+      containsAll(['第 1 段分析完成', '第 2 段分析完成', '本轮分析完成，列表里还有没分析的段']),
+    );
+    expect(
+      container.read(noticeProvider).map((item) => item.title),
+      isNot(contains('全部视频段分析完成')),
+      reason: '第 3 段还没设篮筐，不能说全部完成',
     );
   });
 
@@ -282,6 +288,131 @@ void main() {
     expect(engine.started, ['v1', 'v2', 'v3']);
   });
 
+  test('截图四段：跳过已完成和待确认的段，确认第 2 段后再排队只分析它', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', source: 'suggested');
+    engine.addVideo('v3', source: 'reused');
+    engine.addVideo('v4', source: 'reused');
+    engine.videos.first['analysis_job'] = {'id': 'job-earlier', 'state': 'completed'};
+    engine.videos.first['candidate_count'] = 102;
+    engine.hold = Completer<void>();
+    await notifier().openProject(directory.path);
+    expect(
+      [for (final video in state().videos) segmentQueueStatus(video)],
+      [
+        SegmentQueueStatus.completed,
+        SegmentQueueStatus.needsHoop,
+        SegmentQueueStatus.ready,
+        SegmentQueueStatus.ready,
+      ],
+    );
+
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    await settle(() => state().analysisRunning && !state().busy);
+    expect(engine.started, ['v3']);
+    expect(state().analysisQueue, ['v3', 'v4']);
+
+    engine.hold!.complete();
+    await settle(() => state().analysisQueue.isEmpty && !state().busy);
+    expect(engine.started, ['v3', 'v4']);
+    expect(segmentQueueStatus(state().videos[1]), SegmentQueueStatus.needsHoop);
+    List<String> titles() => [
+      for (final item in container.read(noticeProvider)) item.title,
+    ];
+    expect(titles(), contains('本轮分析完成，列表里还有没分析的段'));
+    expect(titles(), isNot(contains('全部视频段分析完成')));
+    expect(state().lastQueueAllCompleted, isTrue, reason: '自动去审核的规则不变');
+
+    notifier().activateVideo('v2');
+    expect(await notifier().saveRoi(const Rect.fromLTRB(.3, .2, .6, .7)), isTrue);
+    await notifier().refreshVideos();
+    expect(segmentQueueStatus(state().videos[1]), SegmentQueueStatus.ready);
+
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    await settle(() => state().analysisQueue.isEmpty && !state().busy);
+    expect(engine.started, ['v3', 'v4', 'v2']);
+    expect(titles(), contains('全部视频段分析完成'));
+  });
+
+  test('一段结束到下一段开始、以及最后刷新列表时都算这轮没结束，不能再排队', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', source: 'suggested');
+    engine.addVideo('v3', source: 'reused');
+    engine.addVideo('v4', source: 'reused');
+    engine.videos.first['analysis_job'] = {'id': 'job-earlier', 'state': 'completed'};
+    engine.hold = Completer<void>();
+    await notifier().openProject(directory.path);
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    await settle(() => state().analysisRunning && !state().busy);
+
+    final candidates = engine.candidatesGate = Completer<void>();
+    engine.hold!.complete();
+    await settle(() => state().job?['state'] == 'completed');
+    expect(state().analysisRunning, isFalse);
+    expect(state().analysisQueueSettling, isTrue);
+    expect(state().analysisQueue, ['v3', 'v4']);
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    expect(engine.started, ['v3']);
+
+    engine.candidatesGate = null;
+    engine.hold = Completer<void>();
+    candidates.complete();
+    await settle(() => state().analysisRunning && !state().analysisQueueSettling);
+    expect(engine.started, ['v3', 'v4']);
+
+    final refresh = engine.openGate = Completer<void>();
+    engine.hold!.complete();
+    await settle(() => state().analysisQueue.isEmpty);
+    expect(state().analysisQueueSettling, isTrue, reason: '队列已清空但列表还没刷新');
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    expect(engine.started, ['v3', 'v4']);
+
+    engine.openGate = null;
+    refresh.complete();
+    await settle(() => state().queueFinishedCount == 1 && !state().analysisQueueSettling);
+    expect(engine.started, ['v3', 'v4']);
+    expect(state().lastQueueAllCompleted, isTrue);
+  });
+
+  test('重新定位成功后段列表同步更新，篮筐仍待确认', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', source: 'suggested');
+    engine.videos[1]['source_exists'] = false;
+    await notifier().openProject(directory.path);
+    notifier().activateVideo('v2');
+    expect(segmentQueueStatus(state().videos[1]), SegmentQueueStatus.needsHoop);
+    expect(state().videos[1]['source_exists'], isFalse);
+
+    expect(await notifier().relinkCurrentVideo('${directory.path}/found.mp4'), isTrue);
+
+    expect(state().video?['id'], 'v2');
+    expect(state().videos[1]['source_exists'], isTrue);
+    expect(needsHoopConfirmation(state().videos[1]), isTrue);
+    expect(state().videos[0]['roi'], isNotNull, reason: '其它段不受影响');
+  });
+
+  test('重新定位成功但随后刷新列表失败时，这一段也不再显示缺原视频', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', source: 'suggested');
+    engine.videos[1]['source_exists'] = false;
+    await notifier().openProject(directory.path);
+    notifier().activateVideo('v2');
+    engine.openFails = true;
+
+    expect(await notifier().relinkCurrentVideo('${directory.path}/found.mp4'), isTrue);
+
+    expect(
+      container.read(noticeProvider).where((item) => item.severity == NoticeSeverity.error),
+      isNotEmpty,
+      reason: '刷新失败照常报错',
+    );
+    expect(container.read(noticeProvider).map((item) => item.title), isNot(contains('视频已重新定位')));
+    expect(state().videos[1]['source_exists'], isTrue);
+    expect(needsHoopConfirmation(state().videos[1]), isTrue, reason: '篮筐仍待确认');
+    expect(state().videos[0]['roi'], isNotNull);
+    expect(state().videos[0]['source_exists'], isTrue);
+  });
+
   test('resuming after a restart replaces the interrupted job', () async {
     engine.addVideo('v1', roi: true);
     engine.addVideo('v2', roi: true);
@@ -359,6 +490,10 @@ class _GameEngine implements EngineTransport {
   JsonMap queue = {'video_ids': <String>[], 'before_seconds': 6, 'after_seconds': 3};
   Completer<void>? hold;
   final failing = <String>{};
+  /// 卡住读候选 / 刷新列表，模拟一段结束到下一段开始之间的空档。
+  Completer<void>? candidatesGate;
+  Completer<void>? openGate;
+  bool openFails = false;
 
   String _path(String name) => '${directory.path}/$name';
 
@@ -432,7 +567,13 @@ class _GameEngine implements EngineTransport {
     commands.add(command);
     switch (command) {
       case 'open_project':
+        if (openGate != null) await openGate!.future;
+        if (openFails) throw StateError('ENGINE_TIMEOUT');
         return _context();
+      case 'relink_video':
+        final index = videos.indexWhere((item) => item['id'] == payload['video_id']);
+        videos[index] = {...videos[index], 'source_exists': true};
+        return {'video': {...videos[index]}..remove('roi')};
       case 'set_analysis_queue':
         queue = {
           'video_ids': List<String>.from(payload['video_ids'] as List),
@@ -505,6 +646,7 @@ class _GameEngine implements EngineTransport {
         );
         return {'roi': payload};
       case 'list_candidates':
+        if (candidatesGate != null) await candidatesGate!.future;
         return {'candidates': <dynamic>[], 'players': <dynamic>[]};
       case 'get_statistics':
         return {'statistics': <String, dynamic>{}};

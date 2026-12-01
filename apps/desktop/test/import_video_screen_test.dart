@@ -287,7 +287,7 @@ void main() {
     expect(find.text('已完成 · 12 个候选'), findsOneWidget);
     expect(find.text('沿用上一段的篮筐'), findsOneWidget);
     expect(find.text('需要设置篮筐'), findsOneWidget);
-    expect(find.text('分析全部（1）'), findsOneWidget);
+    expect(find.text('分析已就绪的 1 段'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('import-analyze-all')));
     await tester.pump();

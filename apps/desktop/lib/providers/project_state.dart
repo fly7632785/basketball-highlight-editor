@@ -112,6 +112,7 @@ class ProjectState {
     this.queueBeforeSeconds = 3,
     this.queueAfterSeconds = 1,
     this.queuePaused = false,
+    this.analysisQueueSettling = false,
     this.queueFinishedCount = 0,
     this.lastQueueAllCompleted = false,
     this.exportQueued = false,
@@ -159,6 +160,10 @@ class ProjectState {
   final double queueBeforeSeconds;
   final double queueAfterSeconds;
   final bool queuePaused;
+
+  /// 队列里一段刚结束、下一段还没开始：读候选、刷新列表、推进队列都还在进行，
+  /// 这段时间不能进入配置或重新排队。
+  final bool analysisQueueSettling;
 
   /// 多段分析队列整体跑完的次数（只增不减），界面据此在分析全部结束后跳到审核页。
   final int queueFinishedCount;
@@ -223,6 +228,7 @@ class ProjectState {
     double? queueBeforeSeconds,
     double? queueAfterSeconds,
     bool? queuePaused,
+    bool? analysisQueueSettling,
     int? queueFinishedCount,
     bool? lastQueueAllCompleted,
     bool? exportQueued,
@@ -304,6 +310,8 @@ class ProjectState {
       queueBeforeSeconds: queueBeforeSeconds ?? this.queueBeforeSeconds,
       queueAfterSeconds: queueAfterSeconds ?? this.queueAfterSeconds,
       queuePaused: queuePaused ?? this.queuePaused,
+      analysisQueueSettling:
+          analysisQueueSettling ?? this.analysisQueueSettling,
       queueFinishedCount: queueFinishedCount ?? this.queueFinishedCount,
       lastQueueAllCompleted:
           lastQueueAllCompleted ?? this.lastQueueAllCompleted,
@@ -837,6 +845,18 @@ class ProjectNotifier extends Notifier<ProjectState> {
       if (_disposed || generation != _projectLoadGeneration) return;
       final invalidated = nextVideo['analysis_invalidated'] == true;
       state = state.copyWith(
+        // 段列表里这一行同步引擎返回的原视频信息；篮筐和候选被清掉时也一起清。
+        videos: [
+          for (final row in state.videos)
+            row['id'] == nextVideo['id']
+                ? {
+                    ...row,
+                    ...nextVideo,
+                    if (invalidated) 'roi': null,
+                    if (invalidated) 'candidate_count': 0,
+                  }
+                : row,
+        ],
         video: nextVideo,
         videoPath: _playbackVideoPath(nextVideo) ?? path,
         reviewVideoPath: null,
@@ -871,6 +891,8 @@ class ProjectNotifier extends Notifier<ProjectState> {
         }
       }
       relinked = true;
+      // 再从引擎刷新整个段列表，同步其它元数据。
+      await refreshVideos();
     }, successMessage: '视频已重新定位');
     return relinked;
   }
@@ -1721,6 +1743,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
     required double beforeSeconds,
     required double afterSeconds,
   }) async {
+    if (state.analysisRunning || state.analysisQueueSettling) return;
     appLog(
       'info',
       'analysis',
@@ -1730,15 +1753,14 @@ class ProjectNotifier extends Notifier<ProjectState> {
     final missingSegments = <int>[];
     final videoIds = <String>[];
     for (final (index, video) in state.videos.indexed) {
-      if (needsHoopConfirmation(video) ||
-          (video['analysis_job'] as Map?)?['state'] == 'completed') {
-        continue;
+      switch (segmentQueueStatus(video)) {
+        case SegmentQueueStatus.ready:
+          videoIds.add(video['id'].toString());
+        case SegmentQueueStatus.sourceMissing:
+          missingSegments.add(index + 1);
+        case SegmentQueueStatus.completed || SegmentQueueStatus.needsHoop:
+          break;
       }
-      if (_segmentSourceMissing(video)) {
-        missingSegments.add(index + 1);
-        continue;
-      }
-      videoIds.add(video['id'].toString());
     }
     if (missingSegments.isNotEmpty) {
       _pushNotice(
@@ -1874,8 +1896,14 @@ class ProjectNotifier extends Notifier<ProjectState> {
           _queueOutcomes.isNotEmpty &&
           _queueOutcomes.values.every((outcome) => outcome == 'completed');
       _queueOutcomes.clear();
-      if (allCompleted) {
+      if (allCompleted &&
+          state.videos.every(
+            (video) =>
+                (video['analysis_job'] as Map?)?['state'] == 'completed',
+          )) {
         _pushNotice('全部视频段分析完成', NoticeSeverity.success);
+      } else if (allCompleted) {
+        _pushNotice('本轮分析完成，列表里还有没分析的段', NoticeSeverity.success);
       } else {
         _pushNotice('分析队列已结束，有视频段没有分析成功，请在列表里查看', NoticeSeverity.warning);
       }
@@ -1885,6 +1913,12 @@ class ProjectNotifier extends Notifier<ProjectState> {
       );
     }
     await _startNextQueued();
+  }
+
+  void _endQueueSettling() {
+    if (!_disposed && state.analysisQueueSettling) {
+      state = state.copyWith(analysisQueueSettling: false);
+    }
   }
 
   Future<bool> saveRoi(
@@ -2061,6 +2095,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
       return;
     }
     var resumedAfterTransportError = false;
+    var settling = false;
     try {
       var refreshed = false;
       await for (final payload in requestScope.pollJob(jobId: jobId)) {
@@ -2073,6 +2108,13 @@ class ProjectNotifier extends Notifier<ProjectState> {
             nextState == 'completed' ||
             nextState == 'failed' ||
             nextState == 'cancelled';
+        if (terminal &&
+            nextState != previousState &&
+            state.analysisQueue.firstOrNull ==
+                nextJob?['video_id']?.toString()) {
+          settling = true;
+          state = state.copyWith(analysisQueueSettling: true);
+        }
         if (terminal && !refreshed) {
           await refreshCandidates(
             generation: projectGeneration,
@@ -2087,7 +2129,11 @@ class ProjectNotifier extends Notifier<ProjectState> {
           refreshed = true;
         }
         if (terminal && nextState != previousState) {
-          unawaited(_advanceAnalysisQueue(nextJob));
+          // 推进队列接手，由它在下一段开始或队列停下后清掉 analysisQueueSettling。
+          settling = false;
+          unawaited(
+            _advanceAnalysisQueue(nextJob).whenComplete(_endQueueSettling),
+          );
         }
         if (nextState != previousState) {
           appLog(
@@ -2163,6 +2209,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
       }
     } finally {
       _pollingJobIds.remove(jobId);
+      if (settling) _endQueueSettling();
       if (resumedAfterTransportError && !_disposed) {
         final currentJobId = state.job?['id'];
         if (currentJobId is String) {
