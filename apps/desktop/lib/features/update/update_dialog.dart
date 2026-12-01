@@ -6,6 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../providers/project_state.dart';
 import '../../providers/update_provider.dart';
+import '../../components/cs_progress_track.dart';
+import '../../components/cs_spinner.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 
@@ -72,11 +74,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         body.add(
           Row(
             children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+              const CsSpinner(),
               const SizedBox(width: Spacing.sm),
               Text(context.bheText('正在检查更新…')),
             ],
@@ -162,7 +160,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
           ]);
         case UpdateStatus.downloading:
           body.addAll([
-            LinearProgressIndicator(value: update.received / package.size),
+            CsProgressTrack(value: update.received / package.size),
             const SizedBox(height: Spacing.xs),
             Text(
               context.bheText(
@@ -235,11 +233,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
           body.add(
             Row(
               children: [
-                const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+                const CsSpinner(),
                 const SizedBox(width: Spacing.sm),
                 Expanded(child: Text(context.bheText('正在准备更新，请稍候…'))),
               ],

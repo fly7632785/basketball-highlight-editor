@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:desktop/providers/notice_provider.dart';
 
 void main() {
+  recentErrorTests();
   test('push appends and dismiss removes', () {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -57,5 +58,40 @@ void main() {
 
     expect(container.read(noticeProvider), hasLength(1));
     expect(container.read(noticeProvider).single.id, 'second');
+  });
+}
+
+void recentErrorTests() {
+  test('同内容替换保持原位置；报错进入最近报错，提示关掉后仍在', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final notifier = container.read(noticeProvider.notifier);
+    notifier.push(
+      const NoticeMessage(
+        id: 'a',
+        severity: NoticeSeverity.error,
+        title: '保存失败',
+      ),
+    );
+    notifier.push(
+      const NoticeMessage(
+        id: 'b',
+        severity: NoticeSeverity.success,
+        title: '已保存',
+      ),
+    );
+    notifier.push(
+      const NoticeMessage(
+        id: 'c',
+        severity: NoticeSeverity.error,
+        title: '保存失败',
+      ),
+    );
+    expect(container.read(noticeProvider).map((m) => m.id), ['c', 'b']);
+    notifier.dismiss('c');
+    final errors = container.read(recentErrorsProvider);
+    expect(errors.map((m) => m.title), ['保存失败']);
+    container.read(recentErrorsProvider.notifier).clear();
+    expect(container.read(recentErrorsProvider), isEmpty);
   });
 }

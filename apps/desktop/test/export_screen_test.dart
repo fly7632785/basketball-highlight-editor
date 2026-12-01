@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:desktop/components/cs_notice_overlay.dart';
 import 'package:desktop/components/cs_button.dart';
 import 'package:desktop/core/video_orientation.dart';
 import 'package:desktop/features/export/export_screen.dart';
@@ -616,7 +617,10 @@ void main() {
         projectProvider.overrideWith(_TrackingExportNotifier.new),
         playbackCoordinatorProvider.overrideWith((ref) => throw StateError('provider failed')),
       ],
-      child: const MaterialApp(home: Scaffold(body: ExportScreen())),
+      child: MaterialApp(
+        builder: (context, child) => CsNoticeOverlay(child: child!),
+        home: const Scaffold(body: ExportScreen()),
+      ),
     ));
     await tester.pumpAndSettle();
     final start = find.byKey(const Key('export-start'));
@@ -915,7 +919,10 @@ Future<void> _pumpExport(
         playbackCoordinatorProvider.overrideWithValue(coordinator),
         exportOutputPickerProvider.overrideWithValue(picker),
       ],
-      child: const MaterialApp(home: Scaffold(body: ExportScreen())),
+      child: MaterialApp(
+        builder: (context, child) => CsNoticeOverlay(child: child!),
+        home: const Scaffold(body: ExportScreen()),
+      ),
     ),
   );
   await tester.pumpAndSettle();

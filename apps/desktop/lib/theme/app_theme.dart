@@ -36,6 +36,7 @@ ThemeData appTheme(Brightness brightness) {
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 560),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(CsRadius.md),
         side: BorderSide(color: colors.borderStrong),
@@ -117,7 +118,6 @@ ThemeData appTheme(Brightness brightness) {
       selectionHandleColor: colors.orange,
     ),
     dividerTheme: DividerThemeData(color: colors.border, thickness: 1),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     chipTheme: ChipThemeData(
       backgroundColor: colors.surface3,
       labelStyle: TextStyle(

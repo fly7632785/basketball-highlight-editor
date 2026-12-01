@@ -10,6 +10,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 
+import '../../components/cs_banner.dart';
 import '../../components/cs_button.dart';
 import '../../components/cs_card.dart';
 import '../../components/cs_empty_state.dart';
@@ -18,6 +19,7 @@ import '../../components/onboarding_guide.dart';
 import '../../components/recover_save_window_button.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../core/app_log.dart';
+import '../../providers/notice_provider.dart';
 import '../../providers/project_state.dart';
 import '../../providers/playback_coordinator.dart';
 import '../../providers/export_output_picker.dart';
@@ -402,16 +404,16 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         ),
         if (state.analysisRunning) ...[
           const SizedBox(height: Spacing.sm),
-          _ExportNotice(
-            color: c.warning,
+          CsBanner(
+            tone: NoticeSeverity.warning,
             text: l10n?.analysisStillRunning ?? '视频仍在分析，分析完成后才能导出新的候选结果。',
           ),
         ],
         if (state.analysisMode == 'fast' && _showFastRisk) ...[
           const SizedBox(height: Spacing.sm),
-          _ExportNotice(
+          CsBanner(
             key: const Key('fast-analysis-export-risk'),
-            color: c.warning,
+            tone: NoticeSeverity.warning,
             text:
                 l10n?.fastAnalysisRisk ??
                 '当前结果来自快速分析，可能漏检；如需更完整结果，建议先用标准模式重新分析。',
@@ -425,8 +427,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         ],
         if (exportRecoverable) ...[
           const SizedBox(height: Spacing.sm),
-          _ExportNotice(
-            color: c.warning,
+          CsBanner(
+            tone: NoticeSeverity.warning,
             text: l10n?.exportInterrupted ?? '上次导出已中断，可以从原设置重新导出。',
             action: CsButton(
               label: Text(l10n?.text('重试导出') ?? '重试导出'),
@@ -443,8 +445,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         ],
         if (state.exportStartUnconfirmed) ...[
           const SizedBox(height: Spacing.sm),
-          _ExportNotice(
-            color: c.warning,
+          CsBanner(
+            tone: NoticeSeverity.warning,
             text: context.bheText('上一次导出启动结果未确认，请先查看导出任务'),
           ),
           Wrap(
@@ -705,8 +707,12 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             onPrepareTimeout: () {
               log('warn', '准备阶段超过时限，直接弹出选择框');
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(context.bheText('视频画面准备较慢，已直接打开选择窗口'))),
+              ref.read(noticeProvider.notifier).push(
+                const NoticeMessage(
+                  id: 'export-prepare-slow',
+                  severity: NoticeSeverity.info,
+                  title: '视频画面准备较慢，已直接打开选择窗口',
+                ),
               );
             },
           );
@@ -733,8 +739,12 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         );
       } catch (_) {}
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.bheText('选择输出位置失败：$error'))),
+        ref.read(noticeProvider.notifier).push(
+          NoticeMessage(
+            id: 'export-pick-output-failed',
+            severity: NoticeSeverity.error,
+            title: '选择输出位置失败：$error',
+          ),
         );
       }
     } finally {
@@ -1162,8 +1172,8 @@ class _ExportSetting extends StatelessWidget {
                         if (choice.value == value &&
                             selectedNotice != null) ...[
                           const SizedBox(height: Spacing.xs),
-                          _ExportNotice(
-                            color: c.warning,
+                          CsBanner(
+                            tone: NoticeSeverity.warning,
                             text: selectedNotice!,
                           ),
                         ],
@@ -1320,54 +1330,6 @@ class _ExportStat extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ExportNotice extends StatelessWidget {
-  const _ExportNotice({
-    required this.color,
-    required this.text,
-    this.action,
-    super.key,
-  });
-
-  final Color color;
-  final String text;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: Spacing.sm,
-        vertical: Spacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(CsRadius.md),
-        border: Border.all(color: color.withValues(alpha: 0.24)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.info_outline, size: 16, color: color),
-          const SizedBox(width: Spacing.sm),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                text,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
-              ),
-            ),
-          ),
-          if (action != null) ...[const SizedBox(width: Spacing.sm), action!],
-        ],
-      ),
     );
   }
 }

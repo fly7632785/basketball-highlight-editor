@@ -22,11 +22,13 @@ import '../feedback/feedback_dialog.dart';
 import '../../components/cs_button.dart';
 import '../../components/cs_empty_state.dart';
 import '../../components/cs_progress_track.dart';
+import '../../components/cs_spinner.dart';
 import 'candidate_status_labels.dart';
 import '../../core/video_orientation.dart';
 import '../../providers/player_groups_provider.dart';
 import '../../components/onboarding_guide.dart';
 import '../../providers/onboarding_provider.dart';
+import '../../providers/notice_provider.dart';
 import '../../providers/project_state.dart';
 import '../../providers/playback_coordinator.dart';
 import '../../theme/app_colors.dart';
@@ -760,8 +762,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           _selectedCandidateId = id;
           _pausePositionToken++;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.bheText('本页已审完'))),
+        ref.read(noticeProvider.notifier).push(
+          const NoticeMessage(
+            id: 'review-page-done',
+            severity: NoticeSeverity.success,
+            title: '本页已审完',
+          ),
         );
       }
     } finally {
@@ -2658,7 +2664,9 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
                       const IgnorePointer(
                         child: ColoredBox(
                           color: Colors.black26,
-                          child: Center(child: CircularProgressIndicator()),
+                          child: Center(
+                            child: CsSpinner(size: 28, color: Colors.white),
+                          ),
                         ),
                       ),
                     if (widget.onToggleVideoSource != null)
@@ -4474,12 +4482,7 @@ class _InspectorMetric extends StatelessWidget {
         ),
         if (bar != null) ...[
           const SizedBox(height: 3),
-          LinearProgressIndicator(
-            value: bar.clamp(0.0, 1.0),
-            minHeight: 2,
-            backgroundColor: c.surface3,
-            color: c.data,
-          ),
+          CsProgressTrack(value: bar, height: 2, color: c.data),
         ],
       ],
     );
@@ -5056,6 +5059,7 @@ class _ClipRangeDialogState extends State<_ClipRangeDialog> {
           side: BorderSide(color: c.borderStrong),
         ),
         insetPadding: const EdgeInsets.all(Spacing.lg),
+        constraints: const BoxConstraints(minWidth: 280),
         child: SingleChildScrollView(
           child: SizedBox(
             width: 860,
@@ -5093,9 +5097,7 @@ class _ClipRangeDialogState extends State<_ClipRangeDialog> {
                               ),
                             )
                           : controller == null || !_ready
-                          ? const Center(
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
+                          ? const Center(child: CsSpinner(size: 20))
                           : GestureDetector(
                               // 与主审核面板一致:点击视频切换播放/暂停。
                               behavior: HitTestBehavior.translucent,
@@ -5623,11 +5625,7 @@ class _CandidatePanel extends StatelessWidget {
                 ),
                 const SizedBox(width: Spacing.sm),
                 if (busy && busyMessage != null)
-                  const SizedBox(
-                    width: 12,
-                    height: 12,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
+                  const CsSpinner(size: 12)
                 else
                   Text(
                     '$totalCount',
@@ -5700,16 +5698,15 @@ class _CandidatePanel extends StatelessWidget {
           const SizedBox(height: Spacing.sm),
           if (totalCount > 0) ...[
             const SizedBox(height: 2),
-            LinearProgressIndicator(
+            CsProgressTrack(
               key: const Key('review-progress'),
-              minHeight: 3,
+              height: 3,
               value: suspectCandidates.isEmpty
                   ? 0
                   : suspectCandidates
                             .where((c) => c['tier_source'] == 'user')
                             .length /
                         suspectCandidates.length,
-              backgroundColor: c.surface3,
               color: c.goal,
             ),
             const SizedBox(height: 4),
@@ -6842,7 +6839,12 @@ class _EmptyCandidates extends StatelessWidget {
         children: [
           if (hasVideo)
             CsButton(
-              label: Text(context.bheText(fastEmpty ? '用标准模式重新分析' : '重新分析')),
+              label: Flexible(
+                child: Text(
+                  context.bheText(fastEmpty ? '用标准模式重新分析' : '重新分析'),
+                  textAlign: TextAlign.center,
+                ),
+              ),
               icon: Icons.replay,
               onPressed: onReanalyze,
             ),

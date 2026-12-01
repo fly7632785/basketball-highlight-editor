@@ -33,8 +33,9 @@ class CsEmptyState extends StatelessWidget {
                 SizedBox(height: compact ? Spacing.xs : Spacing.md),
                 Text(
                   title,
-                  maxLines: compact ? 1 : 2,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: compact ? 1 : null,
+                  overflow: compact ? TextOverflow.ellipsis : null,
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     color: c.textPrimary,
                     fontSize: compact ? 14 : 16,

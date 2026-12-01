@@ -14,6 +14,7 @@ import '../../components/cs_empty_state.dart';
 import '../../components/cs_skeleton.dart';
 import '../../core/app_log.dart';
 import '../../providers/pending_import_provider.dart';
+import '../../providers/notice_provider.dart';
 import '../../providers/project_state.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
@@ -73,12 +74,12 @@ class HomeScreen extends ConsumerWidget {
     Future<void> startFromDroppedVideos(List<String> dropped) async {
       final paths = dropped.where(isImportableVideo).toList();
       if (paths.isEmpty) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
-            content: Text(
-              l10n?.homeDropUnsupported ??
-                  '不支持这个文件，请拖入 MP4、MOV、M4V、AVI 或 MKV 视频',
-            ),
+        ref.read(noticeProvider.notifier).push(
+          NoticeMessage(
+            id: 'home-drop-unsupported',
+            severity: NoticeSeverity.warning,
+            title: l10n?.homeDropUnsupported ??
+                '不支持这个文件，请拖入 MP4、MOV、M4V、AVI 或 MKV 视频',
           ),
         );
         return;

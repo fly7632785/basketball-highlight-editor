@@ -28,6 +28,9 @@ import '../../providers/pending_import_provider.dart';
 import '../../providers/player_groups_provider.dart';
 import '../../providers/project_state.dart';
 import '../../providers/playback_coordinator.dart';
+import '../../components/cs_banner.dart';
+import '../../components/cs_progress_track.dart';
+import '../../components/cs_spinner.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import '../review/media_readiness.dart';
@@ -617,6 +620,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
         final proceed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
+            scrollable: true,
             title: Text(context.bheText('这个视频可能需要较长时间')),
             content: Text(
               '${context.bheText(advice.importDetail)}\n\n${context.bheText('如果方便，建议先用剪辑工具压缩后再导入。也可以继续，原视频不会被修改。')}',
@@ -1160,14 +1164,7 @@ KeyedSubtree(
                     child: state.busyMessage != null
                         ? Row(
                             children: [
-                              SizedBox(
-                                width: 13,
-                                height: 13,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 1.8,
-                                  color: c.orange,
-                                ),
-                              ),
+                              const CsSpinner(size: 13),
                               const SizedBox(width: Spacing.sm),
                               Flexible(
                                 child: Text(
@@ -1771,26 +1768,13 @@ class _DraftBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(Spacing.md, 6, 12, 6),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(c.orangeFill.withValues(alpha: .08), c.surface),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: c.orangeFill.withValues(alpha: .28),
-          width: .5,
-        ),
-      ),
-      child: Row(
+    return CsBanner(
+      tone: NoticeSeverity.info,
+      icon: Icons.restore_rounded,
+      text: context.bheText('检测到上次未完成的配置。'),
+      action: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.restore_rounded, size: 16, color: c.orange),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              context.bheText('检测到上次未完成的配置。'),
-              style: const TextStyle(fontSize: 13),
-            ),
-          ),
           TextButton(
             onPressed: onDiscard,
             style: _compactTextButtonStyle(context),
@@ -2176,14 +2160,9 @@ class _AnalysisStep extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 14),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(3),
-                child: LinearProgressIndicator(
-                  value: durationMs <= 0 ? 0 : analyzed / durationMs,
-                  minHeight: 5,
-                  backgroundColor: c.surface3,
-                  color: c.orangeFill,
-                ),
+              CsProgressTrack(
+                value: durationMs <= 0 ? 0 : analyzed / durationMs,
+                height: 5,
               ),
               const SizedBox(height: Spacing.sm),
               Text(
@@ -2647,14 +2626,7 @@ KeyedSubtree(
             const SizedBox(height: Spacing.xs),
             Row(
               children: [
-                SizedBox(
-                  width: 13,
-                  height: 13,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.8,
-                    color: c.orange,
-                  ),
-                ),
+                const CsSpinner(size: 13),
                 const SizedBox(width: Spacing.xs),
                 Text(
                   context.bheText('正在切换标记画面…'),
@@ -2678,7 +2650,7 @@ KeyedSubtree(
           ),
           if (state.roiDetecting) ...[
             const SizedBox(height: Spacing.sm),
-            const LinearProgressIndicator(minHeight: 2),
+            const CsProgressTrack(indeterminate: true, height: 2),
             const SizedBox(height: Spacing.xs),
             Text(
               context.bheText('正在自动识别篮筐区域…'),
@@ -3794,9 +3766,7 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                       ),
                     )
                   : controller == null || !_ready
-                  ? const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
+                  ? const Center(child: CsSpinner(size: 20))
                   : Stack(
                       children: [
                         Positioned.fill(
@@ -5641,15 +5611,7 @@ class _VideoSegmentRow extends StatelessWidget {
                   ),
                 if (running) ...[
                   const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(2),
-                    child: LinearProgressIndicator(
-                      value: progress.toDouble(),
-                      minHeight: 4,
-                      color: c.orangeFill,
-                      backgroundColor: c.surface3,
-                    ),
-                  ),
+                  CsProgressTrack(value: progress.toDouble()),
                 ],
               ],
             ),
