@@ -794,6 +794,45 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
+  String importQueueAnalyzeReady(int count) {
+    return '分析已就绪的 $count 段';
+  }
+
+  @override
+  String importQueueReadyCount(int count) {
+    return '$count 段已就绪';
+  }
+
+  @override
+  String get importQueueNoneReady => '暂时没有可分析的段';
+
+  @override
+  String get importQueueAllCompleted => '所有视频段都已分析完成';
+
+  @override
+  String importQueueNeedsHoop(int count, String segments) {
+    return '第 $segments 段待确认篮筐，本次暂不分析';
+  }
+
+  @override
+  String importQueueSourceMissing(int count, String segments) {
+    return '第 $segments 段原视频找不到，本次暂不分析';
+  }
+
+  @override
+  String importQueueConfirmHoop(int segment) {
+    return '确认第 $segment 段篮筐';
+  }
+
+  @override
+  String importQueueRelink(int segment) {
+    return '重新定位第 $segment 段';
+  }
+
+  @override
+  String get importSegmentSeparator => '、';
+
+  @override
   String get importSetStart => '设为起点';
 
   @override

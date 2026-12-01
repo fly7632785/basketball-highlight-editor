@@ -8,6 +8,7 @@ import 'package:desktop/core/video_segments.dart';
 import 'package:desktop/providers/notice_provider.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/providers/session_provider.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -280,6 +281,45 @@ void main() {
     await notifier().startAnalysisQueue(beforeSeconds: 6, afterSeconds: 3);
     await settle(() => state().analysisQueue.isEmpty && !state().busy);
     expect(engine.started, ['v1', 'v2', 'v3']);
+  });
+
+  test('截图四段：跳过已完成和待确认的段，确认第 2 段后再排队只分析它', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', source: 'suggested');
+    engine.addVideo('v3', source: 'reused');
+    engine.addVideo('v4', source: 'reused');
+    engine.videos.first['analysis_job'] = {'id': 'job-earlier', 'state': 'completed'};
+    engine.videos.first['candidate_count'] = 102;
+    engine.hold = Completer<void>();
+    await notifier().openProject(directory.path);
+    expect(
+      [for (final video in state().videos) segmentQueueStatus(video)],
+      [
+        SegmentQueueStatus.completed,
+        SegmentQueueStatus.needsHoop,
+        SegmentQueueStatus.ready,
+        SegmentQueueStatus.ready,
+      ],
+    );
+
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    await settle(() => state().analysisRunning && !state().busy);
+    expect(engine.started, ['v3']);
+    expect(state().analysisQueue, ['v3', 'v4']);
+
+    engine.hold!.complete();
+    await settle(() => state().analysisQueue.isEmpty && !state().busy);
+    expect(engine.started, ['v3', 'v4']);
+    expect(segmentQueueStatus(state().videos[1]), SegmentQueueStatus.needsHoop);
+
+    notifier().activateVideo('v2');
+    expect(await notifier().saveRoi(const Rect.fromLTRB(.3, .2, .6, .7)), isTrue);
+    await notifier().refreshVideos();
+    expect(segmentQueueStatus(state().videos[1]), SegmentQueueStatus.ready);
+
+    await notifier().startAnalysisQueue(beforeSeconds: 3, afterSeconds: 1);
+    await settle(() => state().analysisQueue.isEmpty && !state().busy);
+    expect(engine.started, ['v3', 'v4', 'v2']);
   });
 
   test('resuming after a restart replaces the interrupted job', () async {

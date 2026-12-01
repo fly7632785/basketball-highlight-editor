@@ -548,7 +548,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
         'info',
         'import',
         '分析全部 段数=${queueState.videos.length} 待分析='
-            '${queueState.videos.where((video) => !needsHoopConfirmation(video) && (video['analysis_job'] as Map?)?['state'] != 'completed').length}',
+            '${queueState.videos.where((video) => segmentQueueStatus(video) == SegmentQueueStatus.ready).length}',
       );
       await ref.read(projectProvider.notifier).startAnalysisQueue(
             beforeSeconds: _beforeSeconds.toDouble(),
@@ -981,13 +981,17 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
           : null,
     ];
     final replacesCandidates = state.candidates.isNotEmpty && !state.multiVideo;
-    final pendingSegments = state.videos
-        .where(
-          (video) =>
-              !needsHoopConfirmation(video) &&
-              (video['analysis_job'] as Map?)?['state'] != 'completed',
-        )
+    final queueStatuses = [
+      for (final video in state.videos) segmentQueueStatus(video),
+    ];
+    final readySegments = queueStatuses
+        .where((status) => status == SegmentQueueStatus.ready)
         .length;
+    final segmentsHeldBack = queueStatuses.any(
+      (status) =>
+          status == SegmentQueueStatus.needsHoop ||
+          status == SegmentQueueStatus.sourceMissing,
+    );
 
     final content = Column(
       children: [
@@ -1196,7 +1200,10 @@ KeyedSubtree(
                         key: const Key('import-analyze-all'),
                         label: Flexible(
                           child: Text(
-                            '${context.bheText('分析全部')}（$pendingSegments）',
+                            segmentsHeldBack && readySegments > 0
+                                ? l10n?.importQueueAnalyzeReady(readySegments) ??
+                                      '分析已就绪的 $readySegments 段'
+                                : '${context.bheText('分析全部')}（$readySegments）',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1205,7 +1212,7 @@ KeyedSubtree(
                         onPressed:
                             busy ||
                                 state.analysisQueue.isNotEmpty ||
-                                pendingSegments == 0
+                                readySegments == 0
                             ? null
                             : _startQueue,
                       ),
@@ -5149,6 +5156,11 @@ class _VideoSegmentList extends StatelessWidget {
                       onRemoveFromQueue(video['id'].toString()),
                 ),
               ],
+              _QueueReadinessNote(
+                state: state,
+                onEdit: busy ? null : onEdit,
+                onRelink: busy ? null : onRelink,
+              ),
               const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,
@@ -5241,6 +5253,132 @@ class _VideoSegmentList extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 「分析全部」不会排上的段：说清是哪几段、为什么，并给出处理第一段的入口。
+class _QueueReadinessNote extends StatelessWidget {
+  const _QueueReadinessNote({
+    required this.state,
+    required this.onEdit,
+    required this.onRelink,
+  });
+
+  final ProjectState state;
+  final ValueChanged<String>? onEdit;
+  final ValueChanged<String>? onRelink;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final theme = Theme.of(context);
+    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final needsHoop = <(int, String)>[];
+    final missing = <(int, String)>[];
+    var ready = 0;
+    for (final (index, video) in state.videos.indexed) {
+      final entry = (index + 1, video['id'].toString());
+      switch (segmentQueueStatus(video)) {
+        case SegmentQueueStatus.needsHoop:
+          needsHoop.add(entry);
+        case SegmentQueueStatus.sourceMissing:
+          missing.add(entry);
+        case SegmentQueueStatus.ready:
+          ready++;
+        case SegmentQueueStatus.completed:
+          break;
+      }
+    }
+    final queueActive = state.analysisQueue.isNotEmpty;
+    final heldBack = needsHoop.isNotEmpty || missing.isNotEmpty;
+    if (!heldBack && (ready > 0 || queueActive)) return const SizedBox.shrink();
+
+    final separator = l10n?.importSegmentSeparator ?? '、';
+    String numbers(List<(int, String)> items) =>
+        items.map((item) => item.$1).join(separator);
+    final title = queueActive
+        ? null
+        : ready > 0
+        ? l10n?.importQueueReadyCount(ready) ?? '$ready 段已就绪'
+        : heldBack
+        ? l10n?.importQueueNoneReady ?? '暂时没有可分析的段'
+        : l10n?.importQueueAllCompleted ?? '所有视频段都已分析完成';
+    final reasons = [
+      if (needsHoop.isNotEmpty)
+        l10n?.importQueueNeedsHoop(needsHoop.length, numbers(needsHoop)) ??
+            '第 ${numbers(needsHoop)} 段待确认篮筐，本次暂不分析',
+      if (missing.isNotEmpty)
+        l10n?.importQueueSourceMissing(missing.length, numbers(missing)) ??
+            '第 ${numbers(missing)} 段原视频找不到，本次暂不分析',
+    ];
+    final (String, VoidCallback?)? action = needsHoop.isNotEmpty
+        ? (
+            l10n?.importQueueConfirmHoop(needsHoop.first.$1) ??
+                '确认第 ${needsHoop.first.$1} 段篮筐',
+            onEdit == null ? null : () => onEdit!(needsHoop.first.$2),
+          )
+        : missing.isNotEmpty
+        ? (
+            l10n?.importQueueRelink(missing.first.$1) ??
+                '重新定位第 ${missing.first.$1} 段',
+            onRelink == null ? null : () => onRelink!(missing.first.$2),
+          )
+        : null;
+    final textStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12,
+      height: 1.45,
+      color: c.textSecondary,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: Spacing.sm),
+      child: Container(
+        key: const Key('import-queue-readiness'),
+        decoration: BoxDecoration(
+          color: _fill(context),
+          borderRadius: BorderRadius.circular(CsRadius.md),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(
+                heldBack ? LucideIcons.circleAlert : LucideIcons.circleCheck,
+                size: 15,
+                color: heldBack ? c.warning : c.success,
+              ),
+            ),
+            const SizedBox(width: Spacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title != null)
+                    Text(
+                      title,
+                      style: textStyle?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                  for (final reason in reasons) Text(reason, style: textStyle),
+                ],
+              ),
+            ),
+            if (action != null) ...[
+              const SizedBox(width: Spacing.sm),
+              OutlinedButton(
+                key: const Key('import-queue-readiness-action'),
+                onPressed: action.$2,
+                style: _compactButtonStyle(context, strong: true),
+                child: Text(action.$1),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

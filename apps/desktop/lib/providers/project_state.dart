@@ -1730,15 +1730,14 @@ class ProjectNotifier extends Notifier<ProjectState> {
     final missingSegments = <int>[];
     final videoIds = <String>[];
     for (final (index, video) in state.videos.indexed) {
-      if (needsHoopConfirmation(video) ||
-          (video['analysis_job'] as Map?)?['state'] == 'completed') {
-        continue;
+      switch (segmentQueueStatus(video)) {
+        case SegmentQueueStatus.ready:
+          videoIds.add(video['id'].toString());
+        case SegmentQueueStatus.sourceMissing:
+          missingSegments.add(index + 1);
+        case SegmentQueueStatus.completed || SegmentQueueStatus.needsHoop:
+          break;
       }
-      if (_segmentSourceMissing(video)) {
-        missingSegments.add(index + 1);
-        continue;
-      }
-      videoIds.add(video['id'].toString());
     }
     if (missingSegments.isNotEmpty) {
       _pushNotice(

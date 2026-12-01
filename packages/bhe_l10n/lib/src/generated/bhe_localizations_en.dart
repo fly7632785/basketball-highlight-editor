@@ -823,6 +823,73 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
+  String importQueueAnalyzeReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Analyse $count ready parts',
+      one: 'Analyse 1 ready part',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importQueueReadyCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parts ready',
+      one: '1 part ready',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importQueueNoneReady => 'No parts are ready to analyse yet';
+
+  @override
+  String get importQueueAllCompleted => 'Every part has been analysed';
+
+  @override
+  String importQueueNeedsHoop(int count, String segments) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Parts $segments need their hoops confirmed and won\'t be analysed this time',
+      one:
+          'Part $segments needs its hoop confirmed and won\'t be analysed this time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importQueueSourceMissing(int count, String segments) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Parts $segments: source videos not found, so they won\'t be analysed this time',
+      one:
+          'Part $segments: source video not found, so it won\'t be analysed this time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importQueueConfirmHoop(int segment) {
+    return 'Confirm hoop for part $segment';
+  }
+
+  @override
+  String importQueueRelink(int segment) {
+    return 'Relink part $segment';
+  }
+
+  @override
+  String get importSegmentSeparator => ', ';
+
+  @override
   String get importSetStart => 'Set start';
 
   @override

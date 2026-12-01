@@ -1556,6 +1556,60 @@ abstract class BheLocalizations {
   /// **'全片 {total} · 分析其中 {percent}%'**
   String importRangeCoverage(String total, int percent);
 
+  /// No description provided for @importQueueAnalyzeReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析已就绪的 {count} 段'**
+  String importQueueAnalyzeReady(int count);
+
+  /// No description provided for @importQueueReadyCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 段已就绪'**
+  String importQueueReadyCount(int count);
+
+  /// No description provided for @importQueueNoneReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时没有可分析的段'**
+  String get importQueueNoneReady;
+
+  /// No description provided for @importQueueAllCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'所有视频段都已分析完成'**
+  String get importQueueAllCompleted;
+
+  /// No description provided for @importQueueNeedsHoop.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {segments} 段待确认篮筐，本次暂不分析'**
+  String importQueueNeedsHoop(int count, String segments);
+
+  /// No description provided for @importQueueSourceMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {segments} 段原视频找不到，本次暂不分析'**
+  String importQueueSourceMissing(int count, String segments);
+
+  /// No description provided for @importQueueConfirmHoop.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认第 {segment} 段篮筐'**
+  String importQueueConfirmHoop(int segment);
+
+  /// No description provided for @importQueueRelink.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新定位第 {segment} 段'**
+  String importQueueRelink(int segment);
+
+  /// No description provided for @importSegmentSeparator.
+  ///
+  /// In zh, this message translates to:
+  /// **'、'**
+  String get importSegmentSeparator;
+
   /// No description provided for @importSetStart.
   ///
   /// In zh, this message translates to:
