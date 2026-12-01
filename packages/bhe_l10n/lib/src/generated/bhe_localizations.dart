@@ -1904,6 +1904,144 @@ abstract class BheLocalizations {
   /// **'成功 {succeeded} · 失败 {failed} · 跳过 {skipped}'**
   String exportRecoveryCounts(int succeeded, int failed, int skipped);
 
+  /// No description provided for @portraitStandaloneTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'横屏转竖屏'**
+  String get portraitStandaloneTitle;
+
+  /// No description provided for @portraitStandaloneDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择一个已剪好的横屏视频，预览并导出为 9:16。'**
+  String get portraitStandaloneDescription;
+
+  /// No description provided for @portraitChooseSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择横屏视频'**
+  String get portraitChooseSource;
+
+  /// No description provided for @portraitChangeSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'更换视频'**
+  String get portraitChangeSource;
+
+  /// No description provided for @portraitVideoType.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频'**
+  String get portraitVideoType;
+
+  /// No description provided for @portraitInspecting.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取视频'**
+  String get portraitInspecting;
+
+  /// No description provided for @portraitTracking.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在跟踪篮球'**
+  String get portraitTracking;
+
+  /// No description provided for @portraitEncoding.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在生成 9:16 预览'**
+  String get portraitEncoding;
+
+  /// No description provided for @portraitSaving.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在保存竖屏视频'**
+  String get portraitSaving;
+
+  /// No description provided for @portraitCancelling.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在取消'**
+  String get portraitCancelling;
+
+  /// No description provided for @portraitCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消转换，可重新选择视频。'**
+  String get portraitCancelled;
+
+  /// No description provided for @portraitSaveCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消导出，可再次导出预览。'**
+  String get portraitSaveCancelled;
+
+  /// No description provided for @portraitLandscapeRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择横屏视频。竖屏与方形视频无法转换。'**
+  String get portraitLandscapeRequired;
+
+  /// No description provided for @portraitReadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取视频，请确认文件存在且能正常播放。'**
+  String get portraitReadFailed;
+
+  /// No description provided for @portraitPrepareFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成竖屏视频失败，请重新选择视频后重试。'**
+  String get portraitPrepareFailed;
+
+  /// No description provided for @portraitSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存竖屏视频失败，请更换目录后重试。'**
+  String get portraitSaveFailed;
+
+  /// No description provided for @portraitPreviewFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法播放预览。'**
+  String get portraitPreviewFailed;
+
+  /// No description provided for @portraitNoTracking.
+  ///
+  /// In zh, this message translates to:
+  /// **'未找到可靠的篮球轨迹，请通过预览确认自动取景效果。'**
+  String get portraitNoTracking;
+
+  /// No description provided for @portraitPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'9:16 预览'**
+  String get portraitPreview;
+
+  /// No description provided for @portraitPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放'**
+  String get portraitPlay;
+
+  /// No description provided for @portraitPause.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停'**
+  String get portraitPause;
+
+  /// No description provided for @portraitExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出竖屏视频'**
+  String get portraitExport;
+
+  /// No description provided for @portraitExported.
+  ///
+  /// In zh, this message translates to:
+  /// **'竖屏视频已保存'**
+  String get portraitExported;
+
   /// No description provided for @mobileExportCancelling.
   ///
   /// In zh, this message translates to:

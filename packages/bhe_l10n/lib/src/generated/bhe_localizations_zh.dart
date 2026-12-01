@@ -1000,6 +1000,75 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
+  String get portraitStandaloneTitle => '横屏转竖屏';
+
+  @override
+  String get portraitStandaloneDescription => '选择一个已剪好的横屏视频，预览并导出为 9:16。';
+
+  @override
+  String get portraitChooseSource => '选择横屏视频';
+
+  @override
+  String get portraitChangeSource => '更换视频';
+
+  @override
+  String get portraitVideoType => '视频';
+
+  @override
+  String get portraitInspecting => '正在读取视频';
+
+  @override
+  String get portraitTracking => '正在跟踪篮球';
+
+  @override
+  String get portraitEncoding => '正在生成 9:16 预览';
+
+  @override
+  String get portraitSaving => '正在保存竖屏视频';
+
+  @override
+  String get portraitCancelling => '正在取消';
+
+  @override
+  String get portraitCancelled => '已取消转换，可重新选择视频。';
+
+  @override
+  String get portraitSaveCancelled => '已取消导出，可再次导出预览。';
+
+  @override
+  String get portraitLandscapeRequired => '请选择横屏视频。竖屏与方形视频无法转换。';
+
+  @override
+  String get portraitReadFailed => '无法读取视频，请确认文件存在且能正常播放。';
+
+  @override
+  String get portraitPrepareFailed => '生成竖屏视频失败，请重新选择视频后重试。';
+
+  @override
+  String get portraitSaveFailed => '保存竖屏视频失败，请更换目录后重试。';
+
+  @override
+  String get portraitPreviewFailed => '无法播放预览。';
+
+  @override
+  String get portraitNoTracking => '未找到可靠的篮球轨迹，请通过预览确认自动取景效果。';
+
+  @override
+  String get portraitPreview => '9:16 预览';
+
+  @override
+  String get portraitPlay => '播放';
+
+  @override
+  String get portraitPause => '暂停';
+
+  @override
+  String get portraitExport => '导出竖屏视频';
+
+  @override
+  String get portraitExported => '竖屏视频已保存';
+
+  @override
   String get mobileExportCancelling => '正在取消导出…';
 
   @override

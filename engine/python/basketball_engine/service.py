@@ -48,6 +48,7 @@ from .adapters.export import (
 )
 from .adapters.hdr import color_plan, hdr_filter_available, HDR_UNKNOWN, TONEMAP_FILTER
 from .adapters.runtime_preflight import DetectorPreflight, runtime_error
+from .adapters.standalone_portrait import StandalonePortrait
 from basketball_highlight.runtime_errors import is_runtime_failure
 from .protocol import ProtocolError
 from .request_control import fingerprint, check_cancelled, begin_commit, set_cancel_event
@@ -74,8 +75,13 @@ class EngineService:
         self._store_lock = threading.Lock()
         self._job_lock = threading.Lock()
         self._detector_preflight = DetectorPreflight()
+        self._portrait = StandalonePortrait(
+            lambda payload: self.inspect_video(payload),
+            lambda: self._default_model_path(Path(__file__).resolve().parents[3]),
+        )
 
     def shutdown(self, timeout: float = 5.0) -> None:
+        self._portrait.shutdown(timeout)
         with self._job_lock:
             thread_items = list(self._job_threads.items())
             cancel_events = list(self._job_cancel_events.values())
@@ -128,6 +134,11 @@ class EngineService:
             "delete_project": self.delete_project,
             "list_recent_projects": self.list_recent_projects,
             "inspect_video": self.inspect_video,
+            "start_portrait": self._portrait.start,
+            "portrait_status": self._portrait.status,
+            "cancel_portrait": self._portrait.cancel,
+            "save_portrait": self._portrait.save,
+            "close_portrait": self._portrait.close,
             "link_video": self.link_video,
             "relink_video": self.relink_video,
             "reorder_videos": self.reorder_videos,
@@ -503,7 +514,7 @@ class EngineService:
             "error",
             "-show_entries",
             "format=duration,size:format_tags=creation_time:"
-            "stream=index,codec_type,codec_name,width,height,r_frame_rate,pix_fmt,color_transfer,color_primaries,color_space:"
+            "stream=index,codec_type,codec_name,width,height,duration,r_frame_rate,pix_fmt,color_transfer,color_primaries,color_space:"
             "stream_side_data=side_data_type,rotation,dv_profile,dv_bl_signal_compatibility_id:stream_disposition=attached_pic:"
             "stream_tags=rotate",
             "-of",
@@ -575,6 +586,11 @@ class EngineService:
         if not math.isfinite(duration) or duration <= 0:
             raise ProtocolError("VIDEO_OPEN_FAILED", "视频时长无效")
         duration_ms = round(duration * 1000)
+        try:
+            video_duration = float(video_stream.get("duration"))
+        except (TypeError, ValueError):
+            video_duration = 0.
+        video_duration_ms = round(video_duration * 1000) if math.isfinite(video_duration) and video_duration > 0 else None
         disk = shutil.disk_usage(path.parent)
         estimated_processing_space = max(
             self._MIN_PROCESSING_SPACE_BYTES,
@@ -588,6 +604,7 @@ class EngineService:
             "source_size_bytes": path.stat().st_size,
             "source_mtime_ns": path.stat().st_mtime_ns,
             "duration_ms": duration_ms,
+            "video_duration_ms": video_duration_ms,
             "width": width,
             "height": height,
             # 播放器不会自动应用 MP4 的旋转矩阵（Windows 软渲染路径尤其如此），

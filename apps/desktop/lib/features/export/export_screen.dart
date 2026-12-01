@@ -18,13 +18,13 @@ import '../../components/onboarding_guide.dart';
 import '../../components/recover_save_window_button.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../core/app_log.dart';
-import '../../core/windows_shell_reveal.dart';
 import '../../providers/project_state.dart';
 import '../../providers/playback_coordinator.dart';
 import '../../providers/export_output_picker.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import 'game_stats.dart';
+import 'open_export_directory.dart';
 
 @visibleForTesting
 final exportDialogLogProvider = Provider<void Function(String, String, String)>(
@@ -1704,7 +1704,7 @@ class _ExportHistoryCard extends StatelessWidget {
             size: CsButtonSize.sm,
             onPressed: directory == null
                 ? null
-                : () => _openDirectory(context, directory, targetPath: path),
+                : () => openExportDirectory(context, directory, targetPath: path),
           ),
         ],
       ),
@@ -1744,55 +1744,6 @@ String _formatBytes(int bytes) {
   }
   final digits = value >= 100 || unit == 0 ? 0 : 1;
   return '${value.toStringAsFixed(digits)} ${units[unit]}';
-}
-
-Future<void> _openDirectory(
-  BuildContext context,
-  String directory, {
-  String? targetPath,
-}) async {
-  final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
-  try {
-    if (Platform.isMacOS) {
-      final String? target =
-          targetPath == null || !File(targetPath).existsSync()
-          ? null
-          : targetPath;
-      await Process.start(
-        'open',
-        target == null ? <String>[directory] : <String>['-R', target],
-        mode: ProcessStartMode.detached,
-      );
-    } else if (Platform.isWindows) {
-      // 不在界面线程做任何存在性检查:NAS 掉线时 File(...).existsSync()
-      // 会同步阻塞到网络超时,界面会冻住。targetPath 原样交给后台
-      // isolate,由 windows_shell_reveal.dart 在 isolate 内判断,文件
-      // 不存在时仅打开目录;正斜杠路径在内部归一化为反斜杠;失败时抛
-      // 异常走统一提示。
-      await openInWindowsExplorer(directory: directory, select: targetPath);
-    } else if (Platform.isLinux) {
-      await Process.start('xdg-open', <String>[
-        directory,
-      ], mode: ProcessStartMode.detached);
-    } else {
-      throw UnsupportedError('当前平台不支持打开文件目录');
-    }
-  } catch (error) {
-    if (!context.mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n?.text('无法打开目录') ?? '无法打开目录'),
-        content: Text('$directory\n\n${context.bheText(error.toString())}'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l10n?.text('知道了') ?? '知道了'),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 int _clipDuration(int total, Map<String, dynamic> item) {

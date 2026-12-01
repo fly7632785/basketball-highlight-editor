@@ -357,11 +357,23 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: Spacing.md),
-                  CsButton(
-                    label: Text(l10n?.openProject ?? '打开项目'),
-                    icon: LucideIcons.folderOpen,
-                    variant: CsButtonVariant.secondary,
-                    onPressed: busy ? null : openProject,
+                  Wrap(
+                    spacing: Spacing.sm,
+                    children: [
+                      if (l10n != null)
+                        CsButton(
+                          label: Text(l10n.portraitStandaloneTitle),
+                          icon: LucideIcons.smartphone,
+                          variant: CsButtonVariant.secondary,
+                          onPressed: busy ? null : () => context.push('/portrait'),
+                        ),
+                      CsButton(
+                        label: Text(l10n?.openProject ?? '打开项目'),
+                        icon: LucideIcons.folderOpen,
+                        variant: CsButtonVariant.secondary,
+                        onPressed: busy ? null : openProject,
+                      ),
+                    ],
                   ),
                 ],
               ),

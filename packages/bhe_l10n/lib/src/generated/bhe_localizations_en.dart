@@ -1055,6 +1055,83 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
+  String get portraitStandaloneTitle => 'Landscape to Portrait';
+
+  @override
+  String get portraitStandaloneDescription =>
+      'Choose one edited landscape video to preview and export in 9:16.';
+
+  @override
+  String get portraitChooseSource => 'Choose landscape video';
+
+  @override
+  String get portraitChangeSource => 'Choose another video';
+
+  @override
+  String get portraitVideoType => 'Video';
+
+  @override
+  String get portraitInspecting => 'Reading video';
+
+  @override
+  String get portraitTracking => 'Tracking the ball';
+
+  @override
+  String get portraitEncoding => 'Preparing 9:16 preview';
+
+  @override
+  String get portraitSaving => 'Saving portrait video';
+
+  @override
+  String get portraitCancelling => 'Cancelling';
+
+  @override
+  String get portraitCancelled =>
+      'Conversion cancelled. You can choose the video again.';
+
+  @override
+  String get portraitSaveCancelled =>
+      'Export cancelled. You can export the preview again.';
+
+  @override
+  String get portraitLandscapeRequired =>
+      'Choose a landscape video. Portrait and square videos are unsupported.';
+
+  @override
+  String get portraitReadFailed =>
+      'Could not read the video. Check that the file is available and playable.';
+
+  @override
+  String get portraitPrepareFailed =>
+      'Could not prepare the portrait video. Choose the video again to retry.';
+
+  @override
+  String get portraitSaveFailed =>
+      'Could not save the portrait video. Choose another folder and try again.';
+
+  @override
+  String get portraitPreviewFailed => 'Could not play the preview.';
+
+  @override
+  String get portraitNoTracking =>
+      'No reliable ball tracking was found. Check the automatic framing in the preview.';
+
+  @override
+  String get portraitPreview => '9:16 preview';
+
+  @override
+  String get portraitPlay => 'Play';
+
+  @override
+  String get portraitPause => 'Pause';
+
+  @override
+  String get portraitExport => 'Export portrait video';
+
+  @override
+  String get portraitExported => 'Portrait video saved';
+
+  @override
   String get mobileExportCancelling => 'Cancelling export…';
 
   @override

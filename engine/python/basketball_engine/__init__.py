@@ -1,6 +1,6 @@
 """Local JSONL engine for Basketball Highlight Editor."""
 
-__version__ = "0.1.17"
+__version__ = "0.1.18"
 
 
 ANALYSIS_ALGORITHM_VERSION = "python-v2.20-rim-crossing-event-dedupe"

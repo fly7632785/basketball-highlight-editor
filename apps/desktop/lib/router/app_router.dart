@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../components/cs_scaffold.dart';
 import '../core/app_log.dart';
 import '../features/export/export_screen.dart';
+import '../features/export/standalone_portrait_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/import_video/import_video_screen.dart';
 import '../features/review/review_screen.dart';
@@ -48,6 +49,10 @@ GoRouter _buildRouter() =>
   GoRouter(
     initialLocation: '/home',
     routes: <RouteBase>[
+      GoRoute(
+        path: '/portrait',
+        builder: (_, _) => const StandalonePortraitScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, _, shell) => CsScaffold(shell: shell),
         branches: <StatefulShellBranch>[
