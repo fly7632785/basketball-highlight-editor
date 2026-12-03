@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -527,18 +528,71 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     appLog('info', 'player', '音量 ${settings.volume}%');
   }
 
+  bool get _shortcutFocusBlocked {
+    final focus = FocusManager.instance.primaryFocus?.context;
+    return ref.read(dialogRouteObserverProvider).openDialogs.value > 0 ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        focus?.widget is EditableText ||
+        focus?.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  bool _shortcutLocked(ProjectState state) =>
+      state.busy ||
+      state.hydrating ||
+      _reviewAdvancing ||
+      state.analysisRunning ||
+      state.exportRunning;
+
+  KeyEventResult _assignShooterSlot(int slot, JsonMap? selected) {
+    final model = ref.read(shooterGroupingProvider);
+    final bindings = ref.read(shooterBindingsProvider);
+    if (_shortcutLocked(ref.read(projectProvider)) ||
+        !model.editable ||
+        bindings.isLoading ||
+        selected == null ||
+        !shooterEligible(selected)) {
+      return KeyEventResult.ignored;
+    }
+    final owner = bindings.asData?.value.entries
+        .where((entry) => entry.value == slot)
+        .firstOrNull
+        ?.key;
+    if (owner == null) return KeyEventResult.ignored;
+    unawaited(model.assignClip(selected['id'] as String, owner));
+    return KeyEventResult.handled;
+  }
+
+  // KeyEvent lacks NSEvent.charactersIgnoringModifiers. Only macOS Option
+  // chords use this paired raw callback, never the translated event as well.
+  // ignore: deprecated_member_use
+  KeyEventResult _handleMacOption(RawKeyEvent event, JsonMap? selected) {
+    final data = event.data;
+    final keyboard = HardwareKeyboard.instance;
+    // ignore: deprecated_member_use
+    if (event is! RawKeyDownEvent ||
+        event.repeat ||
+        // ignore: deprecated_member_use
+        data is! RawKeyEventDataMacOs ||
+        !keyboard.isAltPressed ||
+        keyboard.isShiftPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isControlPressed ||
+        _shortcutFocusBlocked) {
+      return KeyEventResult.ignored;
+    }
+    final slot = shooterKeySlot(data.charactersIgnoringModifiers, alt: true);
+    return slot == null
+        ? KeyEventResult.ignored
+        : _assignShooterSlot(slot, selected);
+  }
+
   KeyEventResult _handleShortcut(
     KeyEvent event, {
     required List<Map<String, dynamic>> candidates,
     required Map<String, dynamic>? selected,
     required ProjectNotifier notifier,
   }) {
-    final focus = FocusManager.instance.primaryFocus?.context;
-    if (event is! KeyDownEvent ||
-        ref.read(dialogRouteObserverProvider).openDialogs.value > 0 ||
-        ModalRoute.of(context)?.isCurrent == false ||
-        focus?.widget is EditableText ||
-        focus?.findAncestorWidgetOfExactType<EditableText>() != null) {
+    if (event is! KeyDownEvent || _shortcutFocusBlocked) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
@@ -552,31 +606,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final shift = keyboard.isShiftPressed;
     final state = ref.read(projectProvider);
     final reviewLocked = state.busy || state.hydrating;
-    final locked =
-        reviewLocked ||
-        _reviewAdvancing ||
-        state.analysisRunning ||
-        state.exportRunning;
-    if (!commandPressed && !shift) {
-      final slot = shooterKeySlot(event, alt: keyboard.isAltPressed);
-      if (slot != null) {
-        final model = ref.read(shooterGroupingProvider);
-        final bindings = ref.read(shooterBindingsProvider);
-        if (locked ||
-            !model.editable ||
-            bindings.isLoading ||
-            selected == null ||
-            !shooterEligible(selected)) {
-          return KeyEventResult.ignored;
-        }
-        final owner = bindings.asData?.value.entries
-            .where((entry) => entry.value == slot)
-            .firstOrNull
-            ?.key;
-        if (owner == null) return KeyEventResult.ignored;
-        unawaited(model.assignClip(selected['id'] as String, owner));
-        return KeyEventResult.handled;
-      }
+    // AppKit supplies the actual unmodified keycap in the paired raw event.
+    if (!commandPressed &&
+        !shift &&
+        !(keyboard.isAltPressed &&
+            defaultTargetPlatform == TargetPlatform.macOS)) {
+      final slot = shooterKeySlot(key.keyLabel, alt: keyboard.isAltPressed);
+      if (slot != null) return _assignShooterSlot(slot, selected);
     }
     if (keyboard.isAltPressed ||
         (keyboard.isMetaPressed && keyboard.isControlPressed)) {
@@ -588,7 +624,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       shiftPressed: shift,
     );
     if (action != null) {
-      if (locked &&
+      if (_shortcutLocked(state) &&
           (action == ReviewShortcutAction.skip ||
               action == ReviewShortcutAction.loop ||
               action == ReviewShortcutAction.annotations)) {
@@ -1096,6 +1132,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       key: const Key('review-shortcut-focus'),
       focusNode: _shortcutFocusNode,
       autofocus: true,
+      // ignore: deprecated_member_use
+      onKey: defaultTargetPlatform == TargetPlatform.macOS
+          ? (_, event) => _handleMacOption(event, selected)
+          : null,
       onKeyEvent: (_, event) => _handleShortcut(
         event,
         candidates: candidates,

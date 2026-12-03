@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/project_session.dart';
 import 'package:desktop/features/review/review_screen.dart';
@@ -234,6 +235,41 @@ Future<void> _finish(WidgetTester t) async {
   await t.pumpAndSettle();
 }
 
+// Flutter's simulator fills both AppKit character fields with the same value.
+// Send the distinct native fields alongside the engine's translated KeyData.
+Future<void> _macOptionKey(
+  WidgetTester tester,
+  PhysicalKeyboardKey physical,
+  LogicalKeyboardKey logical, {
+  required String output,
+  required String keycap,
+}) async {
+  for (final down in [true, false]) {
+    tester.binding.platformDispatcher.onKeyData!(
+      ui.KeyData(
+        timeStamp: Duration.zero,
+        type: down ? ui.KeyEventType.down : ui.KeyEventType.up,
+        physical: physical.usbHidUsage,
+        logical: logical.keyId,
+        character: down ? output : null,
+        synthesized: false,
+      ),
+    );
+    final message = KeyEventSimulator.getKeyData(
+      logical,
+      platform: 'macos',
+      isDown: down,
+      physicalKey: physical,
+      character: output,
+    )..['charactersIgnoringModifiers'] = keycap;
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      SystemChannels.keyEvent.name,
+      SystemChannels.keyEvent.codec.encodeMessage(message),
+      (_) {},
+    );
+  }
+}
+
 Finder key(String name) => find.byKey(Key(name));
 
 void main() {
@@ -284,14 +320,17 @@ void main() {
           LogicalKeyboardKey.altLeft,
           platform: platform,
         );
-        await t.sendKeyEvent(
-          platform == 'macos'
-              ? const LogicalKeyboardKey(0xac)
-              : LogicalKeyboardKey.keyL,
-          physicalKey: PhysicalKeyboardKey.keyL,
-          character: platform == 'macos' ? '¬' : null,
-          platform: platform,
-        );
+        if (platform == 'macos') {
+          await _macOptionKey(
+            t,
+            PhysicalKeyboardKey.keyL,
+            const LogicalKeyboardKey(0xac),
+            output: '¬',
+            keycap: 'l',
+          );
+        } else {
+          await t.sendKeyEvent(LogicalKeyboardKey.keyL, platform: platform);
+        }
         await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft, platform: platform);
         await t.pumpAndSettle();
         expect(transport.owners, {'c3': count >= 18 ? 'id-17' : 'id-0'});
@@ -299,6 +338,43 @@ void main() {
           transport.calls.where((c) => c.$1 == 'edit_shooters').length,
           count >= 18 ? 2 : 1,
         );
+        if (platform == 'macos' && count >= 18) {
+          await t.sendKeyDownEvent(
+            LogicalKeyboardKey.altLeft,
+            platform: platform,
+          );
+          // The French A key occupies the US Q position and vice versa.
+          final writes = transport.calls
+              .where((c) => c.$1 == 'edit_shooters')
+              .length;
+          for (final bare in ['q', '', '‡']) {
+            await _macOptionKey(
+              t,
+              PhysicalKeyboardKey.keyA,
+              LogicalKeyboardKey.keyA,
+              output: '‡',
+              keycap: bare,
+            );
+            await t.pumpAndSettle();
+          }
+          expect(
+            transport.calls.where((c) => c.$1 == 'edit_shooters').length,
+            writes,
+          );
+          await _macOptionKey(
+            t,
+            PhysicalKeyboardKey.keyQ,
+            LogicalKeyboardKey.keyQ,
+            output: 'æ',
+            keycap: 'a',
+          );
+          await t.pumpAndSettle();
+          expect(transport.owners, {'c3': 'id-9'});
+          await t.sendKeyUpEvent(
+            LogicalKeyboardKey.altLeft,
+            platform: platform,
+          );
+        }
         expect(project.current.candidates, original);
         for (var slot = 0; slot < count.clamp(0, 18); slot++) {
           if (slot == 9) {
@@ -316,7 +392,6 @@ void main() {
             LogicalKeyboardKey.altLeft,
             platform: platform,
           );
-
         }
 
         // Review undo must leave the most recent shooter edit intact.
@@ -388,6 +463,66 @@ void main() {
       ),
     );
   }
+
+  testWidgets(
+    'French bare Q toggles the tenth tag and bare A assigns the shooter',
+    (t) async {
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        players: [
+          for (var i = 1; i <= 10; i++) {'id': 'p$i', 'name': 'Tag $i'},
+        ],
+      );
+      final transport = _Transport()..owners.addAll({'c3': 'a', 'c4': 'b'});
+      await harness.pump(t, project, session: _session(transport));
+      await t.sendKeyEvent(
+        LogicalKeyboardKey.keyQ,
+        physicalKey: PhysicalKeyboardKey.keyA,
+      );
+      await t.pumpAndSettle();
+      final tags = project.current.candidates[3]['tags'] as List;
+      expect(tags.last['id'], 'p10');
+      expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
+      await t.sendKeyEvent(
+        LogicalKeyboardKey.keyA,
+        physicalKey: PhysicalKeyboardKey.keyQ,
+      );
+      await t.pumpAndSettle();
+      expect(transport.previous, isNotNull);
+      expect(transport.owners['c3'], 'a');
+      expect(project.current.candidates[3]['tags'], tags);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'confirm an automatic owner once and preserve the last manual undo',
+    (t) async {
+      final transport = _Transport()..owners.addAll({'c3': 'a', 'c4': 'b'});
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+      );
+      int writes() =>
+          transport.calls.where((c) => c.$1 == 'edit_shooters').length;
+      for (final (key, expected) in [
+        (
+          LogicalKeyboardKey.keyA,
+          1,
+        ), // Explicit confirmation of an automatic match.
+        (LogicalKeyboardKey.keyA, 1),
+        (LogicalKeyboardKey.keyS, 2),
+        (LogicalKeyboardKey.keyS, 2),
+      ]) {
+        await t.sendKeyEvent(key);
+        await t.pumpAndSettle();
+        expect(writes(), expected);
+      }
+      await _tap(t, key('shooter-undo'));
+      expect(transport.owners['c3'], 'a');
+    },
+  );
 
   testWidgets('rebind, unbind and reuse stable roster IDs across projects', (
     t,

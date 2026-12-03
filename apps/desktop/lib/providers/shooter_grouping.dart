@@ -198,11 +198,24 @@ class ShooterGrouping extends ChangeNotifier {
     await _jobUpdate(result);
   }
 
-  Future<void> assignClip(String candidateId, String? shooterId) => edit({
-    'op': 'assign',
-    'candidate_ids': [candidateId],
-    'shooter_id': shooterId,
-  });
+  Future<void> assignClip(String candidateId, String? shooterId) async {
+    // Confirming an automatic match is an edit even when the person is the same.
+    if (shooterId != null &&
+        assignments.any(
+          (row) =>
+              row['candidate_id'] == candidateId &&
+              row['source'] == 'manual' &&
+              row['shooter_id'] == shooterId &&
+              row['needs_recheck'] != true,
+        )) {
+      return;
+    }
+    await edit({
+      'op': 'assign',
+      'candidate_ids': [candidateId],
+      'shooter_id': shooterId,
+    });
+  }
 
   Future<void> edit(JsonMap edit) async {
     if (!editable) return;

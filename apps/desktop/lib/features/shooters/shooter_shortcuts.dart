@@ -1,37 +1,25 @@
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../providers/project_state.dart';
 import '../../providers/shooter_grouping.dart';
 
-const _keys = [
-  (LogicalKeyboardKey.keyA, PhysicalKeyboardKey.keyA),
-  (LogicalKeyboardKey.keyS, PhysicalKeyboardKey.keyS),
-  (LogicalKeyboardKey.keyD, PhysicalKeyboardKey.keyD),
-  (LogicalKeyboardKey.keyF, PhysicalKeyboardKey.keyF),
-  (LogicalKeyboardKey.keyG, PhysicalKeyboardKey.keyG),
-  (LogicalKeyboardKey.keyH, PhysicalKeyboardKey.keyH),
-  (LogicalKeyboardKey.keyJ, PhysicalKeyboardKey.keyJ),
-  (LogicalKeyboardKey.keyK, PhysicalKeyboardKey.keyK),
-  (LogicalKeyboardKey.keyL, PhysicalKeyboardKey.keyL),
-];
+const _keycaps = 'ASDFGHJKL';
 
-int get shooterKeyCount => _keys.length * 2;
+int get shooterKeyCount => _keycaps.length * 2;
 
-int? shooterKeySlot(KeyEvent event, {required bool alt}) {
-  // Option can report a symbol as its logical key (e.g. Option+L produces ¬).
-  final index = _keys.indexWhere(
-    (pair) => alt ? pair.$2 == event.physicalKey : pair.$1 == event.logicalKey,
-  );
-  return index < 0 ? null : index + (alt ? _keys.length : 0);
+int? shooterKeySlot(String keycap, {required bool alt}) {
+  if (keycap.length != 1) return null;
+  final upper = _keycaps.indexOf(keycap);
+  final index = upper >= 0 ? upper : _keycaps.toLowerCase().indexOf(keycap);
+  return index < 0 ? null : index + (alt ? _keycaps.length : 0);
 }
 
 String shooterKeyLabel(int slot, {required bool isMac}) {
-  final letter = _keys[slot % _keys.length].$1.keyLabel;
-  return slot < _keys.length ? letter : '${isMac ? '⌥' : 'Alt'}+$letter';
+  final letter = _keycaps[slot % _keycaps.length];
+  return slot < _keycaps.length ? letter : '${isMac ? '⌥' : 'Alt'}+$letter';
 }
 
 final shooterBindingsProvider =
