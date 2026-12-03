@@ -8,6 +8,7 @@ import 'package:desktop/providers/export_output_picker.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/player_groups_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -475,10 +476,133 @@ void main() {
       expect(find.text('识别投篮人'), findsNothing);
       await _tap(t, find.text('查看分组'));
       await _tap(t, key('shooter-photo-group-a'));
-      expect(find.text('暂无可查看的出手图'), findsWidgets);
+      expect(find.text('未生成出手图'), findsWidgets);
       expect(key('shooter-image-watch'), findsNothing);
-      await _tap(t, key('shooter-image-close'));
+      expect(key('shooter-image-close'), findsNothing);
       expect(key('shooter-photo-group-a'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'pending shots keep selection, scroll fully and open the original at the event',
+    (t) async {
+      final dir = Directory.systemTemp.createTempSync('bhe-pending-shots');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final source = File('${dir.path}/original.mp4')..writeAsBytesSync([0]);
+      final proxy = File('${dir.path}/review.mp4')..writeAsBytesSync([0]);
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        video: {'id': 'v1', 'source_path': source.path},
+        videoPath: source.path,
+        reviewVideoPath: proxy.path,
+        candidates: [
+          for (final c in project.initial.candidates)
+            {...c, 'tier': 'suspect', 'review_status': 'pending'},
+        ],
+      );
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners.addAll({'c3': 'a', 'c4': 'b', 'c5': 'c'})
+        ..names['c'] = 'C';
+      final player = _SourcePlayback();
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(840, 600),
+        locale: const Locale('en'),
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: player),
+        ),
+      );
+      await player.seek(const Duration(milliseconds: 2170));
+      await _tap(t, key('shooter-show-groups'));
+      final list = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(ListView),
+      );
+      await t.drag(list, const Offset(0, -600));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(ListTile, 'Unidentified'));
+      await t.pumpAndSettle();
+      final scroll = find.descendant(
+        of: list,
+        matching: find.byType(Scrollable),
+      );
+      expect(t.state<ScrollableState>(scroll).position.pixels, 0);
+      final move = key('shooter-move');
+      expect(t.widget<FilledButton>(move).onPressed, isNull);
+      final first = key('shooter-photo-clip-c0');
+      expect(
+        t.getRect(first).top,
+        greaterThanOrEqualTo(t.getRect(move).bottom + 8),
+      );
+      expect(t.getRect(first).top, greaterThanOrEqualTo(t.getRect(list).top));
+      expect(
+        t.getRect(first).bottom,
+        lessThanOrEqualTo(t.getRect(list).bottom),
+      );
+      expect(t.getCenter(first).dy, t.getCenter(key('shooter-select-c0')).dy);
+      await _tap(t, key('shooter-select-c0'));
+      await _tap(t, key('shooter-select-c1'));
+      expect(find.text('Move selected clips (2)'), findsOneWidget);
+      expect(player.state.position.inMilliseconds, 2170);
+      final ink = t.widget<InkWell>(
+        find.descendant(of: move, matching: find.byType(InkWell)),
+      );
+      final states = ink.statesController!;
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(t.getCenter(move));
+      await t.pumpAndSettle();
+      expect(states.value, contains(WidgetState.hovered));
+      await mouse.down(t.getCenter(move));
+      await t.pump();
+      expect(states.value, contains(WidgetState.pressed));
+      await mouse.cancel();
+      await mouse.removePointer();
+      for (
+        var i = 0;
+        i < 30 && !states.value.contains(WidgetState.focused);
+        i++
+      ) {
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pumpAndSettle();
+      }
+      expect(states.value, contains(WidgetState.focused));
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(key('shooter-search'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('Move selected clips (2)'), findsOneWidget);
+      await t.drag(list, const Offset(0, 600));
+      await t.pumpAndSettle();
+      await t.tap(key('shooter-select-c1'));
+      await t.pumpAndSettle();
+      await t.tap(key('shooter-select-c0'));
+      await t.pumpAndSettle();
+      expect(t.widget<FilledButton>(move).onPressed, isNull);
+      await t.drag(list, const Offset(0, -1000));
+      await t.pumpAndSettle();
+      final last = key('shooter-photo-clip-c8');
+      expect(t.getRect(last).bottom, lessThanOrEqualTo(t.getRect(list).bottom));
+      expect(
+        find.descendant(of: last, matching: find.byIcon(Icons.zoom_in)),
+        findsNothing,
+      );
+      final row = find.ancestor(of: last, matching: find.byType(Row)).first;
+      await _tap(
+        t,
+        find.descendant(of: row, matching: find.text('Watch original')),
+      );
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(
+        t.widget<ShooterInline>(find.byType(ShooterInline)).candidateId,
+        'c8',
+      );
+      expect(player.openedUri, endsWith('original.mp4'));
+      expect(player.state.position.inMilliseconds, 81000);
+      expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
     },
   );
   for (final size in [const Size(1180, 720), const Size(1440, 900)]) {
@@ -835,7 +959,7 @@ void main() {
       expect(transport.names['person-22'], 'AJ');
       await _tap(t, find.byType(Checkbox).first);
       await _tap(t, find.byType(Checkbox).last);
-      await _tap(t, find.text('Move selected clips'));
+      await _tap(t, find.text('Move selected clips (2)'));
       await _tap(t, key('shooter-person-b'));
       expect(transport.owners.values.toSet(), {'b'});
       expect(transport.calls.last.$2['candidate_ids'], ['c3', 'c4']);

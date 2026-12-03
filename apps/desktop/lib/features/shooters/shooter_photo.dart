@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
+import '../../theme/app_colors.dart';
 
 class ShooterPhoto extends StatelessWidget {
   const ShooterPhoto({
@@ -13,6 +14,8 @@ class ShooterPhoto extends StatelessWidget {
     this.width = 86,
     this.height = 112,
     this.onWatch,
+    this.pathMissing = false,
+    this.showWatchOnMissing = true,
   });
 
   final String? path;
@@ -21,75 +24,112 @@ class ShooterPhoto extends StatelessWidget {
   final double width, height;
   final VoidCallback? onWatch;
 
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: path == null
-          ? strings.shooterImageMissing
-          : strings.shooterViewImage,
-      child: Semantics(
-        button: true,
-        label: '${strings.shooterViewImage} · $label',
-        child: InkWell(
-          onTap: () => showDialog<void>(
-            context: context,
-            builder: (_) => _PhotoViewer(photo: this),
-          ),
-          child: ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: SizedBox(
-              width: width,
-              height: height,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _image(compact: true),
-                  if (path != null)
-                    const Align(
-                      alignment: Alignment.bottomRight,
-                      child: Padding(
-                        padding: EdgeInsets.all(3),
-                        child: Icon(Icons.zoom_in, size: 16),
-                      ),
-                    ),
-                ],
-              ),
+  final bool pathMissing, showWatchOnMissing;
+
+  String _errorLabel(Object error) => error is PathNotFoundException
+      ? strings.shooterImageFileMissing
+      : strings.shooterImageUnreadable;
+
+  Widget _unavailable(BuildContext context, String message) {
+    final canWatch = showWatchOnMissing && onWatch != null;
+    final body = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const Icon(Icons.image_not_supported_outlined, size: 18),
+        const SizedBox(height: 4),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        if (canWatch) ...[
+          const SizedBox(height: 4),
+          Text(
+            strings.shooterWatch,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
+              fontSize: 12,
             ),
           ),
-        ),
-      ),
+        ],
+      ],
     );
+    return canWatch ? InkWell(onTap: onWatch, child: body) : body;
   }
 
-  Widget _image({bool compact = false}) {
+  @override
+  Widget build(BuildContext context) {
     final file = path;
-    final missing = Center(
-      child: compact
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.image_not_supported_outlined, size: 19),
-                if (height >= 80)
-                  Text(
-                    strings.shooterImageMissing,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11),
-                  ),
-              ],
-            )
-          : Text(
-              strings.shooterImageMissing,
-              style: const TextStyle(color: Colors.white),
-            ),
-    );
-    if (file == null || file.isEmpty) return missing;
-    return Image.file(
-      File(file),
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      errorBuilder: (_, _, _) => missing,
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Material(
+        color: AppColors.of(context).surface2,
+        borderRadius: BorderRadius.circular(4),
+        clipBehavior: Clip.antiAlias,
+        child: file == null || file.isEmpty
+            ? _unavailable(
+                context,
+                pathMissing
+                    ? strings.shooterImageFileMissing
+                    : strings.shooterImageMissing,
+              )
+            : Image.file(
+                File(file),
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (ctx, error, _) =>
+                    _unavailable(ctx, _errorLabel(error)),
+                frameBuilder: (ctx, image, frame, _) {
+                  if (frame == null) return const SizedBox.shrink();
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      image,
+                      const Positioned(
+                        bottom: 3,
+                        right: 3,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.all(3),
+                            child: Icon(
+                              Icons.zoom_in,
+                              color: Colors.white,
+                              size: 15,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: Colors.transparent,
+                        child: Tooltip(
+                          message: strings.shooterViewImage,
+                          child: Semantics(
+                            button: true,
+                            label: '${strings.shooterViewImage} · $label',
+                            child: InkWell(
+                              onTap: () => showDialog<void>(
+                                context: ctx,
+                                builder: (_) => _PhotoViewer(photo: this),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+      ),
     );
   }
 }
@@ -155,7 +195,19 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                           transformationController: _transform,
                           minScale: 1,
                           maxScale: 5,
-                          child: SizedBox.expand(child: photo._image()),
+                          child: SizedBox.expand(
+                            child: Image.file(
+                              File(photo.path!),
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.high,
+                              errorBuilder: (_, error, _) => Center(
+                                child: Text(
+                                  photo._errorLabel(error),
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                       if (photo.path != null)

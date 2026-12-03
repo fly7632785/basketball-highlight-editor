@@ -2573,8 +2573,20 @@ abstract class BheLocalizations {
   /// No description provided for @shooterImageMissing.
   ///
   /// In zh, this message translates to:
-  /// **'暂无可查看的出手图'**
+  /// **'未生成出手图'**
   String get shooterImageMissing;
+
+  /// No description provided for @shooterImageFileMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到出手图'**
+  String get shooterImageFileMissing;
+
+  /// No description provided for @shooterImageUnreadable.
+  ///
+  /// In zh, this message translates to:
+  /// **'出手图无法解码'**
+  String get shooterImageUnreadable;
 
   /// No description provided for @shooterZoomIn.
   ///

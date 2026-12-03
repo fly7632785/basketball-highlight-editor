@@ -1444,7 +1444,7 @@ class BheLocalizationsEn extends BheLocalizations {
       'Export is available when identification finishes';
 
   @override
-  String get shooterWatch => 'Watch clip';
+  String get shooterWatch => 'Watch original';
 
   @override
   String get shooterSourceMissing => 'Some source videos could not be read';
@@ -1506,7 +1506,13 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterViewImage => 'View full image';
 
   @override
-  String get shooterImageMissing => 'No shot image available';
+  String get shooterImageMissing => 'Not generated';
+
+  @override
+  String get shooterImageFileMissing => 'Image file missing';
+
+  @override
+  String get shooterImageUnreadable => 'Unreadable image';
 
   @override
   String get shooterZoomIn => 'Zoom in';

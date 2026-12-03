@@ -61,6 +61,42 @@ def owners(state):
     return {a["candidate_id"]: (a["shooter_id"], a["source"]) for a in state["assignments"]}
 
 
+def test_copied_project_shot_paths(project, tmp_path):
+    call, _, store, _ = project
+    call("list_shooters")
+    relative = Path("artifacts/shooter/runs/job_copy/c1000.jpg")
+    image = store.root / relative
+    image.parent.mkdir(parents=True)
+    image.write_bytes(b"original shot")
+    with store.connect() as db:
+        db.executemany(
+            "INSERT INTO shooter_auto(candidate_id, preview) VALUES (?, ?)",
+            [
+                ("c1000", str(relative).replace("/", "\\")),
+                ("c3000", "artifacts/shooter/runs/job_copy/missing.jpg"),
+                ("c5000", None),
+            ],
+        )
+    rows = {a["candidate_id"]: a for a in call("list_shooters")["assignments"]}
+    assert rows["c1000"]["preview_path"] == str(image)
+    assert "preview_missing" not in rows["c1000"]
+    assert rows["c3000"]["preview_path"] is None and rows["c3000"]["preview_missing"]
+    assert rows["c5000"]["preview_path"] is None and "preview_missing" not in rows["c5000"]
+
+    alex, _ = pick_roster(call)
+    saved = call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c1000"],
+                 reference_candidate_id="c1000")
+    member = saved["rosters"][0]["members"][0]
+    assert Path(member["reference_path"]).read_bytes() == image.read_bytes()
+
+    elsewhere = tmp_path / "elsewhere.jpg"
+    elsewhere.write_bytes(b"outside the project")
+    with store.connect() as db:
+        db.execute("UPDATE shooter_auto SET preview=? WHERE candidate_id='c1000'", (str(elsewhere),))
+    row = next(a for a in call("list_shooters")["assignments"] if a["candidate_id"] == "c1000")
+    assert row["preview_path"] is None and row["preview_missing"]
+
+
 def fake_adapter(**kwargs):
     """Exercise the engine-adapter boundary without depending on a detector."""
     result = []

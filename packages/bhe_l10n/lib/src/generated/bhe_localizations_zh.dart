@@ -1395,7 +1395,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterViewImage => '查看大图';
 
   @override
-  String get shooterImageMissing => '暂无可查看的出手图';
+  String get shooterImageMissing => '未生成出手图';
+
+  @override
+  String get shooterImageFileMissing => '找不到出手图';
+
+  @override
+  String get shooterImageUnreadable => '出手图无法解码';
 
   @override
   String get shooterZoomIn => '放大';
