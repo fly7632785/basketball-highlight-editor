@@ -125,3 +125,47 @@ def test_partial_source_and_real_crop(tmp_path, monkeypatch):
     assert cv2.imread(item["preview_path"]).shape == (50, 20, 3)
     assert str(tmp_path) in item["preview_path"] and ".." not in item["preview_path"]
     assert lost == {"candidate_id": "lost"} and events == [(1, 2), (2, 2)]
+
+def test_reciprocal_unambiguous_pair_and_competing_candidate():
+    # A reliable isolated pair just below the original seed threshold.
+    data = [row("a"), row("b", 46)]
+    identify(data, [], lambda: None)
+    assert data[0]["group_key"] == data[1]["group_key"]
+    # The middle appearance has two indistinguishable, incompatible explanations.
+    data = [row("a"), row("b", 46), row("c", 92)]
+    identify(data, [], lambda: None)
+    assert all("group_key" not in item for item in data)
+
+
+def test_two_independent_members_can_recover_a_singleton_without_chaining(monkeypatch):
+    from engine.python.basketball_engine.adapters import shooter_identity as ident
+
+    pairs = {("a", "b"): .88, ("a", "c"): .68, ("b", "c"): .685,
+             ("b", "d"): .61, ("c", "d"): .60}
+    monkeypatch.setattr(ident, "affinity", lambda a, b: pairs.get(tuple(sorted((a, b))), -1.))
+    def run(keys):
+        rows = [dict(candidate_id=key, feature=key) for key in keys]
+        identify(rows, [], lambda: None)
+        return {r["candidate_id"]: r.get("group_key") for r in rows}
+
+    result = run("abcd")
+    assert result == run("dcba")
+    assert result["a"] == result["b"] == result["c"] and result["c"] is not None
+    assert result["d"] is None
+    # A separate strong explanation for the singleton vetoes the weak group match.
+    pairs["c", "e"] = .67
+    assert run("abce")["c"] is None
+
+
+def test_recovered_shots_cannot_bridge_incompatible_members(monkeypatch):
+    from engine.python.basketball_engine.adapters import shooter_identity as ident
+
+    # Both proposals have the same strong seed. They contradict one another.
+    similarities = {("a", "b"): .90, ("a", "c"): .67, ("b", "c"): .67,
+                    ("a", "d"): .64, ("b", "d"): .64}
+    monkeypatch.setattr(ident, "affinity", lambda a, b: similarities.get(tuple(sorted((a, b))), -1.))
+    rows = [dict(candidate_id=key, feature=key) for key in "dcba"]
+    identify(rows, [], lambda: None)
+    missing, first, second, third = rows
+    assert "group_key" not in missing
+    assert first["group_key"] == second["group_key"] == third["group_key"]

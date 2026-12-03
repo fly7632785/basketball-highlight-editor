@@ -71,6 +71,56 @@ def independent(a, b):
     return True
 
 
+_GROUP_AGREEMENT = .60
+_RIVAL_MARGIN = .08
+
+
+def _recover_singletons(groups, scores, check):
+    # Two isolated crops may form a seed only when they independently prefer each
+    # other over every incompatible alternative, including already grouped shots.
+    nearest = {key: max(options, key=lambda peer: (options[peer], peer))
+               for key, options in scores.items() if options}
+    for a, b in nearest.items():
+        check()
+        if a >= b or nearest.get(b) != a or len(groups[a]) > 1 or len(groups[b]) > 1:
+            continue
+        score = scores[a][b]
+        if score < .69:
+            continue
+        if any(score - value < _RIVAL_MARGIN and scores[other].get(peer, -1.) < _GROUP_AGREEMENT
+               for key, other in ((a, b), (b, a))
+               for peer, value in scores[key].items() if peer != other):
+            continue
+        groups[a] = groups[b] = {a, b}
+
+    # Freeze seed membership. Newly admitted shots cannot vouch for further shots.
+    seeds = {key: min(members) for key, members in groups.items() if len(members) > 1}
+    proposals = []
+    for key, options in scores.items():
+        check()
+        if key in seeds:
+            continue
+        for seed in {seeds[peer] for peer in options if peer in seeds}:
+            members = groups[seed]
+            support = sorted((options.get(peer, -1.) for peer in members), reverse=True)
+            if support[-1] < _GROUP_AGREEMENT:
+                continue
+            score = (support[0] + support[1]) / 2
+            # An alternative seed or a conflicting individual with comparable
+            # evidence makes the assignment ambiguous.
+            if any(score - value < _RIVAL_MARGIN and
+                   (peer in seeds or any(scores[peer].get(m, -1.) < _GROUP_AGREEMENT for m in members))
+                   for peer, value in options.items() if peer not in members):
+                continue
+            proposals.append((-score, key, seed))
+    for _, key, seed in sorted(proposals):
+        check()
+        members = groups[seed]
+        if all(scores[key].get(peer, -1.) >= _GROUP_AGREEMENT for peer in members):
+            members.add(key)
+            groups[key] = members
+
+
 def identify(rows, refs, check):
     """Rows and refs contain feature, candidate/source provenance; modify only job rows."""
     unmatched = []
@@ -109,12 +159,16 @@ def identify(rows, refs, check):
     edges = []
     choices = defaultdict(list)
     neighbors = defaultdict(set)
+    scores_by_id = {key: {} for key in by_id}
     for i, left in enumerate(unmatched):
         check()
         for right in unmatched[i + 1:]:
             if not independent(left, right):
                 continue
             score = affinity(left["feature"], right["feature"])
+            if score >= _GROUP_AGREEMENT - _RIVAL_MARGIN:
+                a, b = left["candidate_id"], right["candidate_id"]
+                scores_by_id[a][b] = scores_by_id[b][a] = score
             if score >= .70:
                 a, b = sorted((left["candidate_id"], right["candidate_id"]))
                 edges.append((-score, a, b))
@@ -136,6 +190,7 @@ def identify(rows, refs, check):
         merged = lhs | rhs
         for key in merged:
             group[key] = merged
+    _recover_singletons(group, scores_by_id, check)
     for key, members in group.items():
         if len(members) > 1:
             token = hashlib.sha256("\0".join(sorted(members)).encode()).hexdigest()[:24]
