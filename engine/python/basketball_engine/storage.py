@@ -7,6 +7,7 @@ import os
 import shutil
 import sqlite3
 import tempfile
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable
@@ -629,6 +630,8 @@ class ProjectStore:
         stay valid; relink_video would drop them.
         """
         with self.connect() as connection:
+            from .shooters import invalidate_video
+            invalidate_video(connection, video_id)
             cursor = connection.execute(
                 "UPDATE videos SET rotation = ?, updated_at = ? WHERE id = ?",
                 (int(rotation), now_iso(), video_id),
@@ -710,8 +713,14 @@ class ProjectStore:
             if cursor.rowcount != 1:
                 raise LookupError("VIDEO_NOT_FOUND")
             if analysis_invalidated:
+                from .shooters import retire_decisions
+                reason = "relink_changed" if previous_fingerprint and previous_fingerprint != next_fingerprint else "relink_unverified"
+                retire_decisions(connection, video_id, {}, reason)
                 connection.execute("DELETE FROM candidates WHERE video_id = ?", (video_id,))
                 connection.execute("DELETE FROM rois WHERE video_id = ?", (video_id,))
+            else:
+                from .shooters import invalidate_video
+                invalidate_video(connection, video_id)
         if analysis_invalidated:
             preview_dir = self.root / "artifacts" / "previews"
             if preview_dir.is_dir():
@@ -786,7 +795,7 @@ class ProjectStore:
         value["calibration"] = json.loads(value.pop("calibration_json"))
         return value
 
-    def list_candidates(self, video_id: str | None = None) -> list[Dict[str, Any]]:
+    def list_candidates(self, video_id: str | None = None, *, connection=None) -> list[Dict[str, Any]]:
         query = """
             SELECT c.*, COALESCE(r.status, 'pending') AS review_status,
                    COALESCE(r.status, 'pending') AS selection_status,
@@ -803,7 +812,7 @@ class ProjectStore:
             query += " WHERE c.video_id = ?"
             params = (video_id,)
         query += " ORDER BY v.sort_index, v.created_at, c.event_time_ms"
-        with self.connect() as connection:
+        with (nullcontext(connection) if connection is not None else self.connect()) as connection:
             rows = [dict(row) for row in connection.execute(query, tuple(params)).fetchall()]
             all_tags = {}
             for tag in connection.execute("""SELECT t.candidate_id,p.id,p.name FROM candidate_tags t
@@ -957,6 +966,7 @@ class ProjectStore:
             for tag in connection.execute("SELECT * FROM candidate_tags ORDER BY position"):
                 old_tags.setdefault(tag["candidate_id"], []).append(tag["player_id"])
             matches: dict[str, dict[str, Any]] = {}
+            shooter_matches = {}
             reserved_exact_ids = {str(row["id"]) for row in rows} & existing_candidates.keys()
             for row in rows:
                 candidate_id = str(row["id"])
@@ -984,6 +994,10 @@ class ProjectStore:
                             old_candidate = old
                             review = existing_reviews.get(old_id)
                 if old_candidate is not None:
+                    if old_candidate["id"] != candidate_id or (
+                        old_candidate["roi_id"] == row.get("roi_id") and old_candidate["event_time_ms"] == row["event_time_ms"]
+                    ):
+                        shooter_matches[old_candidate["id"]] = candidate_id
                     event_delta = int(row["event_time_ms"]) - int(old_candidate["event_time_ms"])
                     old_default_start = int(old_candidate["default_start_ms"])
                     old_default_end = int(old_candidate["default_end_ms"])
@@ -1003,6 +1017,8 @@ class ProjectStore:
                         row["review_end_ms"] = shifted_end
                 if review is not None:
                     matches[candidate_id] = {**review, "tags":old_tags.get(review["candidate_id"], [])}
+            from .shooters import retire_decisions
+            shooters = retire_decisions(connection, video_id, shooter_matches, "reanalysis")
             connection.execute("DELETE FROM candidates WHERE video_id = ?", (video_id,))
             for row in rows:
                 connection.execute(
@@ -1062,6 +1078,8 @@ class ProjectStore:
                 )
                 for position, player_id in enumerate(review.get("tags", []) if review else []):
                     connection.execute("INSERT INTO candidate_tags VALUES (?,?,?)", (row["id"],player_id,position))
+            if shooters:
+                connection.executemany("INSERT INTO shooter_manual VALUES(?,?,?)", shooters)
             if before_commit is not None:
                 before_commit()
 

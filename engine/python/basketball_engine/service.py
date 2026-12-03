@@ -55,6 +55,7 @@ from .protocol import ProtocolError
 from .request_control import fingerprint, check_cancelled, begin_commit, set_cancel_event
 from .tiers import filter_candidates
 from .storage import ProjectStore, new_id
+from . import shooters, shooter_jobs
 from .media_tools import resolve_media_tool
 from .diagnostics import folder_summary, log_diagnostic, video_summary
 from basketball_highlight.rim_check import RIM_CHECK_VERSION
@@ -149,6 +150,10 @@ class EngineService:
             "save_roi": self.save_roi,
             "set_analysis_range": self.set_analysis_range,
             "start_analysis": self.start_analysis,
+            "start_shooter_grouping": self.start_shooter_grouping,
+            "list_shooters": self.list_shooters,
+            "edit_shooters": self.edit_shooters,
+            "preview_shooter_export": self.preview_shooter_export,
             "cancel_job": self.cancel_job,
             "get_job": self.get_job,
             "get_active_jobs": self.get_active_jobs,
@@ -247,6 +252,8 @@ class EngineService:
 
     def open_project(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         store, context = self._existing_store(payload)
+        with self._job_lock:
+            shooter_jobs.reconcile(self, store, context["project"]["id"])
         corrected = self._correct_video_orientations(store)
         if corrected:
             context = store.context()
@@ -1027,6 +1034,8 @@ class EngineService:
         identity = self._project_identity(store)
         previous_video = store.video(video_id)
         with self._job_lock:
+            shooter_jobs.reconcile(self, store, project["id"])
+            shooter_jobs.guard_relink(store, project["id"])
             active = store.list_jobs(
                 project_id=project["id"],
                 states=("queued", "running"),
@@ -1047,15 +1056,17 @@ class EngineService:
         source_stat = Path(metadata["source_path"]).stat()
         if (source_stat.st_size, source_stat.st_mtime_ns) != (metadata["source_size_bytes"], metadata["source_mtime_ns"]):
             raise ProtocolError("VIDEO_SOURCE_CHANGED", "读取期间原视频发生变化，请重试")
-        self._check_project_identity(store, identity)
-        if store.video(video_id) != previous_video:
-            raise ProtocolError("PROJECT_CHANGED", "视频已被修改，请重试")
-        self._check_source_identity(source, source_identity)
-        begin_commit()
-        try:
-            video = store.relink_video(video_id, metadata)
-        except (LookupError, ValueError) as exc:
-            raise ProtocolError("VIDEO_NOT_FOUND", str(exc)) from exc
+        with self._job_lock:
+            shooter_jobs.guard_relink(store, project["id"])
+            self._check_project_identity(store, identity)
+            if store.video(video_id) != previous_video:
+                raise ProtocolError("PROJECT_CHANGED", "视频已被修改，请重试")
+            self._check_source_identity(source, source_identity)
+            begin_commit()
+            try:
+                video = store.relink_video(video_id, metadata)
+            except (LookupError, ValueError) as exc:
+                raise ProtocolError("VIDEO_NOT_FOUND", str(exc)) from exc
         return {"video": video}
 
     def _preview_frame_vf(self, source: Path) -> str:
@@ -1423,14 +1434,37 @@ class EngineService:
         project_id: str,
     ) -> list[Dict[str, Any]]:
         self._reconcile_export_jobs(store, project_id)
+        shooter_jobs.reconcile(self, store, project_id)
         return [
             job
             for job in store.list_jobs(
                 project_id=project_id,
                 states=("queued", "running"),
             )
-            if job.get("type") in {"analysis", "export"}
+            if job.get("type") in {"analysis", "export", "shooter_grouping"}
         ]
+
+    def start_shooter_grouping(self, payload):
+        return shooter_jobs.start(self, payload)
+
+    def list_shooters(self, payload):
+        store = self._require_store(payload)
+        with shooters.session(store) as db:
+            return shooters.snapshot(store, db)
+
+    def edit_shooters(self, payload):
+        return shooters.edit(self._require_store(payload), payload)
+
+    def preview_shooter_export(self, payload):
+        store = self._require_store(payload)
+        try:
+            _, _, rows = self._export_candidate_snapshot(
+                store, payload.get("video_id"), {**payload, "player_scope": "shooter"})
+        except ProtocolError as exc:
+            if exc.code != "NO_EXPORT_CANDIDATES":
+                raise
+            rows = []
+        return {"candidates": rows, "candidate_count": len(rows)}
 
     def start_analysis(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         with self._job_lock:
@@ -1541,7 +1575,7 @@ class EngineService:
             retry_payload["output_dir"] = checkpoint["output_dir"]
         if checkpoint.get("output_path") is not None:
             retry_payload["output_path"] = checkpoint["output_path"]
-        for key in ("player_ids", "include_unassigned", "effect", "framing", "tiers", "tags", "tier_rule_version"):
+        for key in ("player_ids", "player_scope", "include_unassigned", "effect", "framing", "tiers", "tags", "tier_rule_version"):
             if key in checkpoint:
                 retry_payload[key] = checkpoint[key]
         if "recovery" in checkpoint:
@@ -2327,6 +2361,12 @@ class EngineService:
         job = store.get_job(payload.get("job_id", ""))
         if not job:
             raise ProtocolError("JOB_NOT_FOUND", "任务不存在")
+        if job["type"] == "shooter_grouping" and job["state"] in {"queued", "running"}:
+            with self._job_lock:
+                shooter_jobs.reconcile(self, store, job["project_id"])
+                job = store.get_job(job["id"])
+        if job["type"] == "shooter_grouping":
+            job = {**job, "checkpoint": self._decode_checkpoint(job)}
         return {"job": job}
 
     @staticmethod
@@ -2354,12 +2394,14 @@ class EngineService:
                 raise ProtocolError("VIDEO_NOT_FOUND", "视频不存在")
 
         job_type = payload.get("job_type", "analysis")
-        if job_type not in {"analysis", "export"}:
-            raise ProtocolError("INVALID_REQUEST", "job_type 只支持 analysis 或 export")
+        if job_type not in {"analysis", "export", "shooter_grouping"}:
+            raise ProtocolError("INVALID_REQUEST", "不支持的任务类型")
 
         with self._job_lock:
             if job_type == "export":
                 self._reconcile_export_jobs(store, project["id"])
+            if job_type == "shooter_grouping":
+                shooter_jobs.reconcile(self, store, project["id"])
             jobs = store.list_jobs(
                 project_id=project["id"],
                 job_type=job_type,
@@ -2411,8 +2453,11 @@ class EngineService:
                 raise ProtocolError("VIDEO_NOT_FOUND", "视频不存在")
 
         job_type = payload.get("job_type", "analysis")
-        if job_type not in {"analysis", "export"}:
-            raise ProtocolError("INVALID_REQUEST", "job_type 只支持 analysis 或 export")
+        if job_type not in {"analysis", "export", "shooter_grouping"}:
+            raise ProtocolError("INVALID_REQUEST", "不支持的任务类型")
+        if job_type == "shooter_grouping":
+            with self._job_lock:
+                shooter_jobs.reconcile(self, store, project["id"])
 
         jobs = store.list_jobs(
             project_id=project["id"],
@@ -2817,6 +2862,7 @@ class EngineService:
                     "files": result["files"],
                     "clip_files": result["clip_files"],
                     "merged_overlap_count": result["merged_overlap_count"],
+                    **self._shooter_manifest(candidates),
                     **({"color_warnings": sorted(color_warnings)} if color_warnings else {}),
                     **({"source_unverified": True} if source_unverified else {}),
                 },
@@ -2900,6 +2946,8 @@ class EngineService:
         done = 0
         try:
             for index, (name, group) in enumerate(groups.items()):
+                if "shooter_id" in group[0]:
+                    name = group[0]["player_name"]
                 preferred = output_dir / f"{safe_file_stem(name) or '未标记'}.mp4"
                 merged = available_output_path(preferred)
                 if merged.resolve() in sources:
@@ -2948,9 +2996,22 @@ class EngineService:
         }
 
     @staticmethod
+    def _shooter_manifest(candidates):
+        if not candidates or "shooter_id" not in candidates[0]:
+            return {}
+        groups = EngineService._export_player_groups(candidates)
+        return {"player_scope": "shooter", "shooters": [
+            {"id": sid, "name": members[0]["player_name"], "candidate_ids": [c["id"] for c in members]}
+            for sid, members in groups.items()
+        ]}
+
+    @staticmethod
     def _export_player_groups(candidates):
         groups = {}
         for candidate in candidates:
+            if "shooter_id" in candidate:
+                groups.setdefault(candidate["shooter_id"], []).append(candidate)
+                continue
             tags = candidate.get("export_tags", candidate.get("tags"))
             names = list(dict.fromkeys(tag["name"] for tag in tags)) if tags is not None else [str(candidate.get("player_name") or "")]
             for name in names or [""]:
@@ -3033,10 +3094,19 @@ class EngineService:
             raise ProtocolError("INVALID_REQUEST", "player_ids 必须是字符串列表")
         include_unassigned = payload.get("include_unassigned", True) is True
         selected_players = {item for item in requested_player_ids or []}
+        scope = payload.get("player_scope")
+        if scope not in (None, "shooter"):
+            raise ProtocolError("INVALID_REQUEST", "导出范围无效")
+        if scope == "shooter" and (payload.get("mode", "merge_by_player") != "merge_by_player" or payload.get("tags") is not None):
+            raise ProtocolError("INVALID_REQUEST", "投篮人导出需要按人合并且不能指定标签")
         video_ids = [video["id"] for video in store.list_videos()]
         segments = {item: index for index, item in enumerate(video_ids, 1)} if len(video_ids) > 1 else {}
         try:
-            candidates = filter_candidates(store.list_candidates(video_id), payload.get("tiers"), payload.get("tags"))
+            if scope == "shooter":
+                include_unassigned = False
+                candidates = shooters.export_candidates(store, video_id, payload.get("tiers"), requested_player_ids)
+            else:
+                candidates = filter_candidates(store.list_candidates(video_id), payload.get("tiers"), payload.get("tags"))
         except ValueError as exc:
             raise ProtocolError("INVALID_REQUEST", str(exc)) from exc
         if "tiers" not in payload:
@@ -3044,7 +3114,7 @@ class EngineService:
                 c for c in candidates
                 if c["review_status"] != "excluded" and c["tier_reason"] != "never_near_rim"
             ]
-        if "tags" not in payload and requested_player_ids is not None:
+        if scope != "shooter" and "tags" not in payload and requested_player_ids is not None:
             candidates = [c for c in candidates if selected_players.intersection(t["id"] for t in c["tags"])
                           or (include_unassigned and not c["tags"])]
         requested_tags = payload.get("tags") if "tags" in payload else requested_player_ids
@@ -3059,7 +3129,9 @@ class EngineService:
                 "review_end_ms": int(candidate["review_end_ms"]),
                 "player_name": candidate.get("player_name"),
                 "tags": candidate["tags"],
-                "export_tags": [t for t in candidate["tags"] if requested_tags is None or t["id"] in requested_tags],
+                **({"shooter_id": candidate["shooter_id"]} if scope == "shooter" else {}),
+                "export_tags": candidate["export_tags"] if scope == "shooter" else [
+                    t for t in candidate["tags"] if requested_tags is None or t["id"] in requested_tags],
                 "tier": candidate["tier"],
                 "tier_reason": candidate["tier_reason"],
                 "tier_source": candidate["tier_source"],
@@ -3075,6 +3147,8 @@ class EngineService:
         return requested_player_ids, include_unassigned, candidate_snapshot
 
     def start_export(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        if payload.get("player_scope") == "shooter" and "mode" not in payload:
+            payload = {**payload, "mode": "merge_by_player"}
         if payload.get("framing", "original") not in {"original", "portrait_916", "portrait_blur"}:
             raise ProtocolError("INVALID_REQUEST", "画面格式无效")
         if payload.get("effect", "none") not in EFFECTS:
@@ -3113,6 +3187,7 @@ class EngineService:
                 "output_path": payload.get("output_path"),
                 "player_ids": sorted(selected_players) if requested_player_ids is not None else None,
                 "include_unassigned": include_unassigned,
+                **({"player_scope": "shooter"} if payload.get("player_scope") == "shooter" else {}),
                 "effect": payload.get("effect", "none"),
                 **({"tiers":payload["tiers"]} if "tiers" in payload else {}),
                 **({"tags":payload["tags"]} if "tags" in payload else {}),
@@ -3221,7 +3296,8 @@ class EngineService:
         candidates = checkpoint["candidate_snapshot"]
         if checkpoint["mode"] == "separate":
             return [(None, [candidate]) for candidate in candidates]
-        return list(self._export_player_groups(candidates).items())
+        return [(members[0]["player_name"] if "shooter_id" in members[0] else key, members)
+                for key, members in self._export_player_groups(candidates).items()]
 
     def _batch_export_values(self, checkpoint, job_id):
         recovery = checkpoint["recovery"]
@@ -3246,6 +3322,9 @@ class EngineService:
                if failed is not None else {}),
             "skipped": skipped,
             "remaining": planned - len(outputs) - skipped,
+            **({"player_scope": "shooter", "shooters": [
+                group for output in outputs for group in output["metadata"]["shooters"]
+            ]} if checkpoint.get("player_scope") == "shooter" else {}),
             **({"source_unverified": True} if any(o["metadata"].get("source_unverified") for o in outputs) else {}),
         }
         return {

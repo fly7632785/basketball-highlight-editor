@@ -14,7 +14,7 @@ from .service import EngineService
 from .request_control import set_cancel_event, set_commit_callback, check_cancelled
 
 
-WAIT_COMMANDS = {"start_export", "start_review", "start_analysis", "retry_analysis", "retry_export", "resume_export"}
+WAIT_COMMANDS = {"start_export", "start_review", "start_analysis", "retry_analysis", "retry_export", "resume_export", "start_shooter_grouping"}
 BUSY_WAIT_SECONDS = 30.0
 PROJECT_BUSY_MESSAGE = "项目正在读取，请稍后重试"
 
@@ -80,9 +80,10 @@ def main() -> int:
     incoming: deque[str | BaseException | None] = deque()
     closing = False
     slow_commands = {"link_video", "relink_video", "suggest_roi", "open_project", "extract_preview"}
-    review_commands = {"start_review", "review_candidate", "set_candidate_player", "set_candidates_player"}
+    review_commands = {"start_review", "review_candidate", "set_candidate_player", "set_candidates_player",
+                       "list_shooters", "edit_shooters"}
     protected_commands = slow_commands | {
-        "create_project", "delete_project", "start_analysis", "start_export",
+        "create_project", "delete_project", "start_analysis", "start_export", "start_shooter_grouping",
         "reorder_videos", "set_analysis_queue", "set_analysis_range",
         "save_roi", "delete_player",
         "update_clip_range", "update_clip_ranges", "create_manual_candidate",

@@ -1,0 +1,306 @@
+"""Run offline shooter grouping without holding project or review locks during inference."""
+
+import json
+import re
+import shutil
+import threading
+from pathlib import Path
+
+from . import shooters
+from .adapters.analysis import PipelineCancelled
+from .protocol import ProtocolError
+from .request_control import set_cancel_event
+from .storage import new_id, now_iso
+
+
+def run_adapter(**kwargs):
+    from .adapters.shooter_grouping import group_shooters
+
+    return group_shooters(**kwargs)
+
+
+def reconcile(service, store, pid):
+    for job in store.list_jobs(project_id=pid, job_type="shooter_grouping", states=("queued", "running")):
+        thread = service._job_threads.get(job["id"])
+        if not thread or not thread.is_alive():
+            store.update_job(
+                job["id"],
+                state="failed",
+                stage="interrupted",
+                error_code="SHOOTER_INTERRUPTED",
+                error_message="上次识别已中断，可以重新识别",
+            )
+            if re.fullmatch(r"job_[0-9a-f]{32}", job["id"]):
+                shutil.rmtree(store.root / "artifacts/shooter/runs" / job["id"], ignore_errors=True)
+
+
+def guard_relink(store, project_id):
+    jobs = store.list_jobs(project_id=project_id, job_type="shooter_grouping", states=("running", "queued"))
+    if jobs:
+        raise ProtocolError(
+            "PROJECT_BUSY", "请先取消投篮人识别再重新关联视频", {"job_ids": [job["id"] for job in jobs]}
+        )
+
+
+def pinned_previews(store, db):
+    pinned = set()
+    rows = db.execute("""SELECT a.candidate_id,a.preview FROM shooter_auto a
+                       JOIN shooter_manual m ON m.candidate_id=a.candidate_id WHERE a.preview IS NOT NULL""")
+    for cid, preview in rows.fetchall():
+        if (store.root / preview).is_file():
+            pinned.add(cid)
+        else:
+            db.execute("UPDATE shooter_auto SET preview=NULL WHERE candidate_id=?", (cid,))
+    return pinned
+
+
+def start(service, payload):
+    store = service._require_store(payload)
+    with service._job_lock:
+        identity = service._project_identity(store)
+        if any(thread.is_alive() for thread in service._job_threads.values()):
+            raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
+        if service._unfinished_heavy_jobs(store, identity[-1]):
+            raise ProtocolError("JOB_RECOVERY_REQUIRED", "请先恢复或取消未完成的任务")
+        with shooters.session(store) as db:
+            candidates = [c for c in store.list_candidates(connection=db) if shooters.eligible(c)]
+            if not candidates:
+                raise ProtocolError("NO_SHOOTER_CANDIDATES", "没有可识别的候选片段")
+            preserved = pinned_previews(store, db) | {
+                row["candidate_id"]
+                for row in shooters.effective_rows(db)
+                if row["source"] == "manual" and not row["shooter_id"]
+            }
+            for candidate in candidates:
+                if candidate["id"] in preserved:
+                    candidate["source"] = "manual"
+            refs = shooters.references(db)
+            rid = shooters.settings(db)["roster_id"]
+            active_videos = {c["video_id"] for c in candidates}
+            videos = [
+                dict(r)
+                for r in db.execute("SELECT * FROM videos ORDER BY sort_index")
+                if r["id"] in active_videos
+            ]
+            for video in videos:
+                roi = db.execute(
+                    "SELECT * FROM rois WHERE video_id=? AND is_active=1", (video["id"],)
+                ).fetchone()
+                video["roi"] = dict(roi) if roi else None
+                if roi:
+                    video["roi"]["calibration"] = json.loads(roi["calibration_json"])
+            job = store.create_job(
+                identity[-1],
+                None,
+                "shooter_grouping",
+                {"processed": 0, "total": len(candidates)},
+                connection=db,
+            )
+        jid = job["id"]
+        event = threading.Event()
+        thread = threading.Thread(
+            target=run,
+            args=(service, store, identity, jid, event, videos, candidates, rid, refs),
+            name=f"shooter-{jid}",
+            daemon=True,
+        )
+        service._job_threads[jid] = thread
+        service._job_cancel_events[jid] = event
+        try:
+            thread.start()
+        except RuntimeError as exc:
+            service._job_threads.pop(jid, None)
+            service._job_cancel_events.pop(jid, None)
+            store.update_job(
+                jid, state="failed", stage="failed", error_code="SHOOTER_FAILED", error_message=str(exc)
+            )
+            raise ProtocolError("SHOOTER_FAILED", "无法启动识别任务") from exc
+    return {"job": {**job, "type": "shooter_grouping"}}
+
+
+def run(service, store, identity, jid, event, videos, candidates, rid, refs):
+    directory = store.root / "artifacts/shooter/runs" / jid
+    checkpoint = {"processed": 0, "total": len(candidates), "failed_sources": [], "dropped_count": 0}
+
+    def progress(done, total):
+        if event.is_set():
+            raise PipelineCancelled("JOB_CANCELLED")
+        service._check_project_identity(store, identity)
+        checkpoint["processed"] = min(checkpoint["total"], done)
+        store.update_job(
+            jid,
+            state="running",
+            stage="recognizing",
+            progress=min(0.99, done / max(total, 1)),
+            checkpoint=checkpoint,
+        )
+
+    try:
+        set_cancel_event(event)
+        directory.mkdir(parents=True)
+        progress(0, len(candidates))
+        sources = {}
+        for video in videos:
+            try:
+                path = service._validated_original_source(video)
+                sources[video["id"]] = (path, service._source_identity(path))
+            except (ProtocolError, OSError):
+                checkpoint["failed_sources"].append(video["id"])
+        valid = [v for v in videos if v["id"] in sources]
+        if not valid:
+            raise ProtocolError("SHOOTER_ALL_SOURCES_FAILED", "所有原视频均不可读取或已变化")
+        items = [c for c in candidates if c["video_id"] in sources]
+        results = run_adapter(
+            videos=valid,
+            candidates=items,
+            references=refs,
+            output_dir=directory,
+            progress=progress,
+            cancel_check=event.is_set,
+        )
+        failed_sources = set(checkpoint["failed_sources"])
+        if isinstance(results, dict):
+            failed_sources.update(results["failed_sources"])
+            results = results["results"]
+        for vid, (path, old) in sources.items():
+            try:
+                service._check_source_identity(path, old)
+            except ProtocolError:
+                failed_sources.add(vid)
+        checkpoint["failed_sources"] = sorted(failed_sources)
+        if len(checkpoint["failed_sources"]) == len(videos):
+            raise ProtocolError("SHOOTER_ALL_SOURCES_FAILED", "所有原视频均已变化")
+        with service._job_lock:
+            if event.is_set():
+                raise PipelineCancelled("JOB_CANCELLED")
+            service._check_project_identity(store, identity)
+            with shooters.session(store) as db:
+                stale = publish(store, db, jid, videos, items, rid, refs, results, checkpoint, directory)
+        for path in stale:
+            if path.parent == directory.parent and path != directory:
+                shutil.rmtree(path, ignore_errors=True)
+    except Exception as exc:  # noqa: BLE001 - every worker exit must leave a recoverable job.
+        shutil.rmtree(directory, ignore_errors=True)
+        with service._job_lock:
+            if service._project_identity(store) == identity:
+                cancelled = event.is_set() or isinstance(exc, PipelineCancelled)
+                state = "cancelled" if cancelled else "failed"
+                code = "JOB_CANCELLED" if cancelled else getattr(exc, "code", "SHOOTER_FAILED")
+                if isinstance(exc, ProtocolError) and "failed_sources" in exc.details:
+                    checkpoint["failed_sources"] = exc.details["failed_sources"]
+                store.update_job(
+                    jid,
+                    state=state,
+                    stage=state,
+                    error_code=code,
+                    error_message="识别已取消" if cancelled else str(exc),
+                    checkpoint=checkpoint,
+                )
+    finally:
+        set_cancel_event(None)
+        with service._job_lock:
+            service._job_threads.pop(jid, None)
+            service._job_cancel_events.pop(jid, None)
+
+
+def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, directory):
+    current_videos = {r["id"]: r for r in db.execute("SELECT * FROM videos")}
+    fields = (
+        "source_fingerprint",
+        "source_path",
+        "source_size_bytes",
+        "source_mtime_ns",
+        "width",
+        "height",
+        "rotation",
+    )
+    usable = {
+        v["id"]
+        for v in videos
+        if v["id"] in current_videos
+        and v["id"] not in checkpoint["failed_sources"]
+        and all(current_videos[v["id"]][key] == v[key] for key in fields)
+    }
+    original = {c["id"]: c for c in items}
+    current = {c["id"]: c for c in store.list_candidates(connection=db) if shooters.eligible(c)}
+    known = {r["shooter_id"] for r in refs}
+    roster_unchanged = shooters.settings(db)["roster_id"] == rid and shooters.references(db) == refs
+    old_dirs = {
+        (store.root / row[0]).parent
+        for row in db.execute("SELECT DISTINCT preview FROM shooter_auto WHERE preview IS NOT NULL")
+    }
+    previous_groups = {}
+    for row in db.execute("SELECT shooter_id,candidate_id FROM shooter_auto WHERE shooter_id LIKE 'anon_%'"):
+        previous_groups.setdefault(row["shooter_id"], set()).add(row["candidate_id"])
+    previous_ids = {frozenset(cids): sid for sid, cids in previous_groups.items()}
+    # Keep the reviewed image and original machine decision under a manual
+    # override, including overrides applied while inference was in progress.
+    pinned = pinned_previews(store, db)
+    db.execute("""DELETE FROM shooter_auto WHERE preview IS NULL OR candidate_id NOT IN (
+               SELECT candidate_id FROM shooter_manual)""")
+    clusters, pending, seen = {}, [], set()
+    for result in results:
+        cid = result["candidate_id"]
+        if cid in pinned:
+            continue
+        old, live = original.get(cid), current.get(cid)
+        if (
+            not old
+            or not live
+            or live["video_id"] not in usable
+            or any(old[k] != live[k] for k in ("video_id", "roi_id", "event_time_ms", "created_at"))
+        ):
+            checkpoint["dropped_count"] += 1
+            continue
+        if cid in seen:
+            raise ValueError("识别返回了重复候选")
+        seen.add(cid)
+        sid, key = result.get("shooter_id"), result.get("group_key")
+        if sid is not None and sid not in known:
+            raise ValueError("识别返回了名单外身份")
+        if not roster_unchanged and sid:
+            sid = None
+        if not sid and key is not None:
+            clusters.setdefault(key, []).append(cid)
+        preview = result.get("preview_path")
+        if preview:
+            path = Path(preview).resolve()
+            if not path.is_relative_to(directory) or not path.is_file():
+                raise ValueError("识别返回了无效的出手图")
+            preview = str(path.relative_to(store.root))
+        evidence = {k: result[k] for k in ("bbox_xyxy", "frame_time_ms", "reason") if k in result}
+        pending.append((cid, sid, key, preview, json.dumps(evidence)))
+    by_key = {}
+    count = db.execute("SELECT COUNT(*) FROM shooter_identities WHERE id LIKE 'anon_%'").fetchone()[0]
+    for key, members in clusters.items():
+        if len(members) < 2:
+            continue
+        # Only reuse groups still attached to these events. Reanalysis and
+        # relinking discard auto rows even when a detector regenerates the same IDs.
+        sid = previous_ids.get(frozenset(members))
+        if sid is None:
+            sid = new_id("anon")
+            count += 1
+            shooters.remember_identity(db, sid, f"球员 {count}", True)
+        by_key[key] = sid
+    people = shooters.identities(db)
+    for cid, sid, key, preview, evidence in pending:
+        if sid:
+            shooters.remember_identity(db, sid, people[sid]["name"])
+        db.execute(
+            "INSERT INTO shooter_auto VALUES(?,?,?,?)", (cid, sid or by_key.get(key), preview, evidence)
+        )
+    checkpoint["processed"] = checkpoint["total"]
+    updated = db.execute(
+        """UPDATE jobs SET state='completed',stage='published',progress=1,
+                            checkpoint_json=?,finished_at=?,updated_at=?
+                            WHERE id=? AND state IN ('queued','running')""",
+        (json.dumps(checkpoint), now_iso(), now_iso(), jid),
+    )
+    if updated.rowcount != 1:
+        raise PipelineCancelled("JOB_CANCELLED")
+    retained_dirs = {
+        (store.root / row[0]).parent
+        for row in db.execute("SELECT DISTINCT preview FROM shooter_auto WHERE preview IS NOT NULL")
+    }
+    return old_dirs - retained_dirs

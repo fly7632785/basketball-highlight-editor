@@ -1,0 +1,436 @@
+"""Single-shooter decisions in project.db and opt-in identities in the local library."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+
+from .protocol import ProtocolError
+from .storage import new_id
+from .tiers import filter_candidates
+
+PROJECT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS shooter_settings (
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1), roster_id TEXT, undo_json TEXT);
+CREATE TABLE IF NOT EXISTS shooter_identities (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, anonymous INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS shooter_auto (
+    candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
+    shooter_id TEXT, preview TEXT, evidence TEXT);
+CREATE TABLE IF NOT EXISTS shooter_manual (
+    candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
+    shooter_id TEXT, needs_recheck INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS shooter_orphans (
+    id TEXT PRIMARY KEY, video_id TEXT NOT NULL, candidate_id TEXT NOT NULL,
+    event_time_ms INTEGER NOT NULL, shooter_id TEXT NOT NULL, reason TEXT NOT NULL);
+"""
+
+LIBRARY_SCHEMA = """
+CREATE TABLE IF NOT EXISTS lib.rosters(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS lib.members(
+    id TEXT PRIMARY KEY, roster_id TEXT NOT NULL, name TEXT NOT NULL,
+    import_name TEXT, UNIQUE(roster_id,name), UNIQUE(roster_id,import_name));
+CREATE TABLE IF NOT EXISTS lib.refs(
+    project_id TEXT NOT NULL, candidate_id TEXT NOT NULL, shooter_id TEXT NOT NULL,
+    video_id TEXT NOT NULL, event_time_ms INTEGER NOT NULL, path TEXT NOT NULL,
+    PRIMARY KEY(project_id,candidate_id));
+CREATE TABLE IF NOT EXISTS lib.settings(singleton INTEGER PRIMARY KEY, roster_id TEXT);
+"""
+
+
+def library_dir():
+    configured = os.environ.get("BHE_PROJECTS_ROOT")
+    if configured:
+        return Path(configured).expanduser().resolve() / ".bhe-shooters"
+    if sys.platform == "darwin":
+        base = Path.home() / "Library/Application Support"
+    else:
+        base = Path(os.getenv("LOCALAPPDATA") or os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+    return base / "BHE" / "Shooters"
+
+
+def eligible(row):
+    return (
+        row["tier"] != "excluded"
+        and row["review_status"] != "excluded"
+        and row["tier_reason"] != "never_near_rim"
+    )
+
+
+def require(condition, message, code="INVALID_REQUEST"):
+    if not condition:
+        raise ProtocolError(code, message)
+
+
+def clean_name(value):
+    require(isinstance(value, str) and value.strip(), "名称不能为空")
+    return value.strip()
+
+
+def feature_exists(db):
+    return db.execute("SELECT 1 FROM sqlite_master WHERE name='shooter_settings'").fetchone() is not None
+
+
+def invalidate_video(db, video_id):
+    if feature_exists(db):
+        db.execute(
+            "DELETE FROM shooter_auto WHERE candidate_id IN (SELECT id FROM candidates WHERE video_id=?)",
+            (video_id,),
+        )
+        db.execute("UPDATE shooter_settings SET undo_json=NULL")
+
+
+def retire_decisions(db, video_id, matches, reason):
+    """Called inside the same transaction that replaces or deletes candidates."""
+    if not feature_exists(db):
+        return []
+    rows = db.execute(
+        """SELECT m.*, c.event_time_ms FROM shooter_manual m JOIN candidates c
+                        ON c.id=m.candidate_id WHERE c.video_id=?""",
+        (video_id,),
+    ).fetchall()
+    restore, retired = [], []
+    for row in rows:
+        old, owner = row["candidate_id"], row["shooter_id"]
+        new = matches.get(old)
+        if new:
+            restore.append((new, owner, row["needs_recheck"] or int(bool(owner and new != old))))
+        elif owner:
+            db.execute(
+                "INSERT INTO shooter_orphans VALUES(?,?,?,?,?,?)",
+                (new_id("orphan"), video_id, old, row["event_time_ms"], owner, reason),
+            )
+        if old != new:
+            retired.append((project_id(db), old))
+    if retired and (library_dir() / "rosters.db").is_file():
+        attach_library(db)
+        db.executemany("DELETE FROM lib.refs WHERE project_id=? AND candidate_id=?", retired)
+    db.execute("UPDATE shooter_settings SET undo_json=NULL")
+    return restore
+
+
+def attach_library(db):
+    db.execute("ATTACH DATABASE ? AS lib", (str(library_dir() / "rosters.db"),))
+
+
+@contextmanager
+def session(store):
+    library_dir().mkdir(parents=True, exist_ok=True)
+    with store.connect() as db:
+        attach_library(db)
+        db.executescript(PROJECT_SCHEMA + LIBRARY_SCHEMA)
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("""INSERT OR IGNORE INTO shooter_settings(singleton,roster_id)
+                      VALUES(1,(SELECT roster_id FROM lib.settings WHERE singleton=1))""")
+        yield db
+
+
+def settings(db):
+    return db.execute("SELECT * FROM shooter_settings WHERE singleton=1").fetchone()
+
+
+def references(db):
+    return [
+        dict(row)
+        for row in db.execute("""
+        SELECT r.* FROM lib.refs r JOIN lib.members m ON m.id=r.shooter_id
+        WHERE m.roster_id=(SELECT roster_id FROM shooter_settings WHERE singleton=1)
+        ORDER BY r.shooter_id,r.project_id,r.candidate_id""")
+        if Path(row["path"]).is_file()
+    ]
+
+
+def project_id(db):
+    return db.execute("SELECT id FROM projects LIMIT 1").fetchone()[0]
+
+
+def effective_rows(db):
+    return db.execute("""
+        SELECT c.id candidate_id, CASE WHEN m.candidate_id IS NOT NULL THEN
+            CASE WHEN m.needs_recheck=0 THEN m.shooter_id END ELSE a.shooter_id END shooter_id,
+            CASE WHEN m.candidate_id IS NOT NULL THEN 'manual'
+                 WHEN a.shooter_id IS NOT NULL THEN 'auto' ELSE 'unknown' END source,
+            coalesce(m.needs_recheck,0) needs_recheck, a.preview, a.evidence
+        FROM candidates c LEFT JOIN shooter_manual m ON c.id=m.candidate_id
+        LEFT JOIN shooter_auto a ON c.id=a.candidate_id""")
+
+
+def identities(db):
+    values = {r["id"]: dict(r) for r in db.execute("SELECT * FROM shooter_identities")}
+    for row in db.execute("""SELECT id,name FROM lib.members WHERE
+            roster_id=(SELECT roster_id FROM shooter_settings WHERE singleton=1)
+            OR id IN (SELECT id FROM shooter_identities)"""):
+        values[row["id"]] = {**dict(row), "anonymous": False}
+    return values
+
+
+def export_candidates(store, video_id, tiers, player_ids):
+    with session(store) as db:
+        people = identities(db)
+        owners = {row["candidate_id"]: row["shooter_id"] for row in effective_rows(db)}
+        candidates = filter_candidates(store.list_candidates(video_id, connection=db), tiers)
+        selected = None if player_ids is None else set(player_ids)
+        rows = []
+        for candidate in candidates:
+            sid = owners[candidate["id"]]
+            if eligible(candidate) and sid in people and (selected is None or sid in selected):
+                name = people[sid]["name"]
+                rows.append(
+                    {
+                        **candidate,
+                        "shooter_id": sid,
+                        "player_name": name,
+                        "export_tags": [{"id": sid, "name": name}],
+                    }
+                )
+        return rows
+
+
+def snapshot(store, db, candidates=None):
+    if candidates is None:
+        candidates = store.list_candidates(connection=db)
+    people = identities(db)
+    rows = {r["candidate_id"]: r for r in effective_rows(db)}
+    groups, assignments = {}, []
+    for candidate in candidates:
+        row = rows[candidate["id"]]
+        sid = row["shooter_id"]
+        preview = store.root / row["preview"] if row["preview"] else None
+        assignment = {
+            "candidate_id": candidate["id"],
+            "shooter_id": sid,
+            "source": row["source"],
+            "needs_recheck": bool(row["needs_recheck"]),
+            "eligible": eligible(candidate),
+            "preview_path": str(preview) if preview and preview.is_file() else None,
+            **json.loads(row["evidence"] or "{}"),
+        }
+        assignments.append(assignment)
+        if sid and sid in people and assignment["eligible"]:
+            group = groups.setdefault(
+                sid, {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "candidate_ids": []}
+            )
+            group["candidate_ids"].append(candidate["id"])
+    rosters = {
+        r["id"]: {**dict(r), "members": []} for r in db.execute("SELECT * FROM lib.rosters ORDER BY name")
+    }
+    images = {
+        r["shooter_id"]: r["path"]
+        for r in db.execute("SELECT shooter_id,path FROM lib.refs ORDER BY rowid")
+        if Path(r["path"]).is_file()
+    }
+    for r in db.execute("SELECT * FROM lib.members ORDER BY rowid"):
+        rosters[r["roster_id"]]["members"].append(
+            {"id": r["id"], "name": r["name"], "reference_path": images.get(r["id"])}
+        )
+    current = settings(db)
+    return {
+        "groups": list(groups.values()),
+        "assignments": assignments,
+        "rosters": list(rosters.values()),
+        "roster_id": current["roster_id"],
+        "can_undo": bool(current["undo_json"]),
+        "orphans": [dict(r) for r in db.execute("SELECT * FROM shooter_orphans ORDER BY event_time_ms")],
+    }
+
+
+def select_roster(db, payload):
+    rid = payload.get("roster_id")
+    if "roster_name" in payload:
+        name = clean_name(payload["roster_name"])
+        members = payload.get("members")
+        require(isinstance(members, list), "members 必须是名单成员列表")
+        db.execute("INSERT OR IGNORE INTO lib.rosters VALUES(?,?)", (new_id("roster"), name))
+        rid = db.execute("SELECT id FROM lib.rosters WHERE name=?", (name,)).fetchone()[0]
+        for member in members:
+            label = clean_name(member)
+            db.execute(
+                "INSERT OR IGNORE INTO lib.members VALUES(?,?,?,?)", (new_id("person"), rid, label, label)
+            )
+    else:
+        require(
+            "roster_id" in payload
+            and (
+                rid is None
+                or isinstance(rid, str)
+                and db.execute("SELECT id FROM lib.rosters WHERE id=?", (rid,)).fetchone()
+            ),
+            "名单不存在",
+        )
+    if rid != settings(db)["roster_id"]:
+        # Named matches belong to the selected roster. Manual choices survive switching.
+        db.execute(
+            "UPDATE shooter_auto SET shooter_id=NULL WHERE shooter_id IN (SELECT id FROM lib.members)"
+        )
+    db.execute("UPDATE shooter_settings SET roster_id=?,undo_json=NULL", (rid,))
+    db.execute("INSERT OR REPLACE INTO lib.settings VALUES(1,?)", (rid,))
+
+
+def remember_identity(db, sid, name, anonymous=False):
+    db.execute("INSERT OR REPLACE INTO shooter_identities VALUES(?,?,?)", (sid, name, int(anonymous)))
+
+
+def previous(db, cid):
+    manual = db.execute(
+        "SELECT shooter_id,needs_recheck FROM shooter_manual WHERE candidate_id=?", (cid,)
+    ).fetchone()
+    ref = db.execute(
+        "SELECT * FROM lib.refs WHERE project_id=? AND candidate_id=?", (project_id(db), cid)
+    ).fetchone()
+    return {
+        "candidate_id": cid,
+        "manual": list(manual) if manual else None,
+        "ref": dict(ref) if ref else None,
+    }
+
+
+def save_reference(store, db, cid, sid):
+    require(
+        db.execute(
+            "SELECT 1 FROM lib.members WHERE id=? AND roster_id=?", (sid, settings(db)["roster_id"])
+        ).fetchone(),
+        "请先关联到本场名单中的球友",
+    )
+    row = db.execute(
+        """SELECT a.preview,c.video_id,c.event_time_ms FROM candidates c
+                       LEFT JOIN shooter_auto a ON c.id=a.candidate_id WHERE c.id=?""",
+        (cid,),
+    ).fetchone()
+    require(row and row["preview"], "该片段没有可留存的出手图", "SHOOTER_PREVIEW_UNAVAILABLE")
+    path = (store.root / row["preview"]).resolve()
+    require(
+        path.is_relative_to((store.root / "artifacts/shooter/runs").resolve()) and path.is_file(),
+        "出手图已失效",
+        "SHOOTER_PREVIEW_UNAVAILABLE",
+    )
+    data = path.read_bytes()
+    require(data, "出手图为空", "SHOOTER_PREVIEW_UNAVAILABLE")
+    target = library_dir() / (hashlib.sha256(data).hexdigest() + ".jpg")
+    if not target.exists():
+        # Serialized by the library transaction. Incomplete writes are never published.
+        temp = target.with_suffix(".tmp")
+        temp.write_bytes(data)
+        temp.replace(target)
+    db.execute(
+        "INSERT OR REPLACE INTO lib.refs VALUES(?,?,?,?,?,?)",
+        (project_id(db), cid, sid, row["video_id"], row["event_time_ms"], str(target)),
+    )
+
+
+def rename(db, sid, name):
+    person = identities(db).get(sid)
+    require(person, "投篮人不存在")
+    try:
+        db.execute("UPDATE lib.members SET name=? WHERE id=?", (name, sid))
+    except sqlite3.IntegrityError as exc:
+        raise ProtocolError("INVALID_REQUEST", "名单中已有同名球友") from exc
+    remember_identity(db, sid, name)
+    return [sid, person["name"], bool(person["anonymous"]), name]
+
+
+def restore(db, change):
+    if "rename" in change:
+        sid, old, anonymous, expected = change["rename"]
+        require(
+            identities(db).get(sid, {}).get("name") == expected, "球友名称已被修改", "SHOOTER_RESULT_STALE"
+        )
+        rename(db, sid, old)
+        remember_identity(db, sid, old, anonymous)
+    for item in change.get("items", []):
+        cid = item["candidate_id"]
+        db.execute("DELETE FROM shooter_manual WHERE candidate_id=?", (cid,))
+        if item["manual"] is not None:
+            db.execute("INSERT INTO shooter_manual VALUES(?,?,?)", (cid, *item["manual"]))
+        db.execute("DELETE FROM lib.refs WHERE project_id=? AND candidate_id=?", (project_id(db), cid))
+        if item["ref"]:
+            db.execute(
+                """INSERT INTO lib.refs VALUES(:project_id,:candidate_id,:shooter_id,
+                       :video_id,:event_time_ms,:path)""",
+                item["ref"],
+            )
+
+
+def edit(store, payload):
+    with session(store) as db:
+        op = payload.get("op")
+        if op == "select_roster":
+            select_roster(db, payload)
+        elif op == "undo":
+            undo = settings(db)["undo_json"]
+            require(undo, "没有可撤销的纠错")
+            restore(db, json.loads(undo))
+            db.execute("UPDATE shooter_settings SET undo_json=NULL")
+        else:
+            change = edit_people(store, db, op, payload)
+            db.execute("UPDATE shooter_settings SET undo_json=?", (json.dumps(change),))
+        return snapshot(store, db)
+
+
+def edit_people(store, db, op, payload):
+    people = identities(db)
+    effective = {r["candidate_id"]: r["shooter_id"] for r in effective_rows(db)}
+    change = {}
+    sid = payload.get("shooter_id")
+    if op == "rename":
+        require(isinstance(sid, str) and sid in people, "投篮人不存在")
+        change["rename"] = rename(db, sid, clean_name(payload.get("name")))
+        # Bind anonymous members to their newly named identity even on the next run.
+        ids = [cid for cid, owner in effective.items() if owner == sid] if people[sid]["anonymous"] else []
+    elif op == "save_reference":
+        cid = payload.get("candidate_id")
+        require(isinstance(cid, str) and effective.get(cid), "片段尚未关联球友")
+        ids, sid = [cid], effective[cid]
+    elif op == "assign":
+        if "group_id" in payload:
+            group = payload["group_id"]
+            require(isinstance(group, str) and group in people, "球员组不存在")
+            ids = [
+                c["id"]
+                for c in store.list_candidates(connection=db)
+                if eligible(c) and effective[c["id"]] == group
+            ]
+        else:
+            ids = payload.get("candidate_ids")
+        require(
+            isinstance(ids, list) and ids and all(isinstance(cid, str) and cid in effective for cid in ids),
+            "候选已发生变化，请刷新",
+            "SHOOTER_RESULT_STALE",
+        )
+        ids = list(dict.fromkeys(ids))
+        if "name" in payload:
+            require("shooter_id" not in payload, "姓名和投篮人 ID 只能指定一个")
+            name = clean_name(payload["name"])
+            sid = new_id("person")
+            remember_identity(db, sid, name)
+        else:
+            require(
+                "shooter_id" in payload and (sid is None or isinstance(sid, str) and sid in people),
+                "投篮人不存在",
+            )
+            if sid:
+                remember_identity(db, sid, people[sid]["name"], people[sid]["anonymous"])
+    else:
+        raise ProtocolError("INVALID_REQUEST", "不支持的投篮人操作")
+    change["items"] = [previous(db, cid) for cid in ids]
+    for cid in ids:
+        db.execute("INSERT OR REPLACE INTO shooter_manual VALUES(?,?,0)", (cid, sid))
+        db.execute(
+            "DELETE FROM lib.refs WHERE project_id=? AND candidate_id=? AND shooter_id IS NOT ?",
+            (project_id(db), cid, sid),
+        )
+    ref = (
+        payload.get("reference_candidate_id")
+        if op == "assign"
+        else payload.get("candidate_id")
+        if op == "save_reference"
+        else None
+    )
+    if ref is not None:
+        require(ref in ids and sid, "参考图必须来自所选球友及片段")
+        save_reference(store, db, ref, sid)
+    return change

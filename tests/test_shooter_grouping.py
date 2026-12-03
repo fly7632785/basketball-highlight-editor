@@ -1,0 +1,281 @@
+import json
+import threading
+from pathlib import Path
+
+import pytest
+
+from engine.python.basketball_engine.protocol import ProtocolError
+from engine.python.basketball_engine.service import EngineService
+from tests.test_export_by_player import _duration
+from tests.test_export_job_validation import wait_job
+
+pytest_plugins = ("tests.test_export_by_player",)
+
+
+@pytest.fixture
+def project(tagged_project, tmp_path, monkeypatch):
+    monkeypatch.setenv("BHE_PROJECTS_ROOT", str(tmp_path / "library"))
+    service, store, root, ffprobe, _ = tagged_project
+
+    def call(command, **payload):
+        return service.handle(command, {"project_root": str(root), **payload})
+
+    yield call, service, store, ffprobe
+    service.shutdown()
+
+
+def pick_roster(call):
+    state = call("edit_shooters", op="select_roster", roster_name="Wednesday", members=["Alex", "Ben"])
+    (roster,) = state["rosters"]
+    return [member["id"] for member in roster["members"]]
+
+
+def test_old_project_and_real_export(project, tmp_path):
+    call, _, store, ffprobe = project
+    before = store.list_candidates()
+    assert all(a["shooter_id"] is None for a in call("list_shooters")["assignments"])
+    alex, ben = pick_roster(call)
+    call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c1000", "c5000"])
+    call("edit_shooters", op="assign", shooter_id=ben, candidate_ids=["c3000"])
+    assert store.list_candidates() == before
+    call("edit_shooters", op="assign", shooter_id=None, candidate_ids=["c1000"])
+    payload = {"mode": "merge_by_player", "player_scope": "shooter", "output_dir": str(tmp_path / "out")}
+    preview = call("preview_shooter_export", **payload)
+    assert [row["id"] for row in preview["candidates"]] == ["c3000", "c5000"]
+    assert not call("edit_shooters", op="undo")["can_undo"]
+    job = call("start_export", **payload, resumable=True)["job"]
+    assert wait_job(store, job["id"], timeout=30)["state"] == "completed"
+    assert _duration(ffprobe, tmp_path / "out/Alex.mp4") == pytest.approx(2, abs=0.3)
+    assert _duration(ffprobe, tmp_path / "out/Ben.mp4") == pytest.approx(1, abs=0.3)
+    call("edit_shooters", op="rename", shooter_id=alex, name="Captain")
+    (saved,) = store.list_exports(store.project()["id"])
+    assert saved["metadata"]["shooters"] == [
+        {"id": alex, "name": "Alex", "candidate_ids": ["c1000", "c5000"]},
+        {"id": ben, "name": "Ben", "candidate_ids": ["c3000"]},
+    ]
+
+
+def owners(state):
+    return {a["candidate_id"]: (a["shooter_id"], a["source"]) for a in state["assignments"]}
+
+
+def fake_adapter(**kwargs):
+    """Exercise the engine-adapter boundary without depending on a detector."""
+    result = []
+    for index, c in enumerate(kwargs["candidates"], 1):
+        kwargs["progress"](index, len(kwargs["candidates"]))
+        image = kwargs["output_dir"] / (c["id"] + ".jpg")
+        image.write_bytes(b"fixture crop " + c["id"].encode())
+        if c["id"] == "c1000" and kwargs["references"]:
+            identity = {"shooter_id": kwargs["references"][0]["shooter_id"]}
+        elif c["id"] in ("c1000", "c3000", "c5000"):
+            identity = {"group_key": "cluster"}
+        else:
+            identity = {}
+        result.append({"candidate_id": c["id"], "preview_path": str(image), **identity})
+    return result
+
+
+def group(call, store):
+    job = call("start_shooter_grouping")["job"]
+    final = wait_job(store, job["id"])
+    assert final["state"] == "completed", final
+    return call("list_shooters")
+
+
+def test_two_projects_reuse_only_consented_references(project, monkeypatch, tmp_path):
+    from engine.python.basketball_engine import shooter_jobs
+    from engine.python.basketball_engine.storage import ProjectStore
+
+    call, service, store, _ = project
+    monkeypatch.setattr(shooter_jobs, "run_adapter", fake_adapter)
+    alex, ben = pick_roster(call)
+    initial = group(call, store)
+    (anonymous,) = initial["groups"]
+    assert anonymous["anonymous"] and len(anonymous["candidate_ids"]) == 3
+    assert call("preview_shooter_export", player_ids=[anonymous["id"]])["candidate_count"] == 3
+    linked = call("edit_shooters", op="assign", group_id=anonymous["id"], shooter_id=alex)
+    assert linked["rosters"][0]["members"][0]["reference_path"] is None
+    for cid in ("c1000", "c3000"):
+        linked = call("edit_shooters", op="save_reference", candidate_id=cid)
+    assert Path(linked["rosters"][0]["members"][0]["reference_path"]).is_file()
+    second_root = tmp_path / "second"
+    service.handle("create_project", {"name": "second", "root_path": str(second_root)})
+    second = ProjectStore(second_root)
+    second_video = second.link_video(store.list_videos()[0])
+    second.replace_candidates(second_video["id"], store.list_candidates())
+
+    def other(cmd, **kw):
+        return service.handle(cmd, {"project_root": str(second_root), **kw})
+
+    assert other("list_shooters")["roster_id"] == linked["roster_id"]
+    named = group(other, second)
+    assert owners(named)["c1000"] == (alex, "auto")
+    assert other("preview_shooter_export", player_ids=[alex])["candidate_count"] == 1
+    call("edit_shooters", op="assign", candidate_ids=["c3000"], shooter_id=ben)
+    # Withdrawing one source retains the independent one.
+    assert owners(group(other, second))["c1000"] == (alex, "auto")
+    call("edit_shooters", op="assign", candidate_ids=["c1000"], shooter_id=None)
+    assert owners(group(other, second))["c1000"][0] != alex
+    restored = call("edit_shooters", op="undo")
+    assert owners(restored)["c1000"] == (alex, "manual")
+    assert owners(group(other, second))["c1000"] == (alex, "auto")
+    other("edit_shooters", op="rename", shooter_id=alex, name="Renamed")
+    assert call("preview_shooter_export", player_ids=[alex])["candidates"][0]["player_name"] == "Renamed"
+    assert owners(group(call, store))["c3000"] == (ben, "manual")
+    # Relaunch with the same on-disk project and fresh service.
+    reopened = EngineService().handle("list_shooters", {"project_root": str(store.root)})
+    assert owners(reopened) == owners(call("list_shooters"))
+
+
+def test_cancel_failure_and_concurrent_manual_edits(project, monkeypatch):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    alex, _ = pick_roster(call)
+    monkeypatch.setattr(shooter_jobs, "run_adapter", fake_adapter)
+    before = group(call, store)
+    entered, release = threading.Event(), threading.Event()
+
+    def paused(**kwargs):
+        entered.set()
+        assert release.wait(5)
+        return fake_adapter(**kwargs)
+
+    monkeypatch.setattr(shooter_jobs, "run_adapter", paused)
+    jid = call("start_shooter_grouping")["job"]["id"]
+    try:
+        assert entered.wait(4)
+        assert call("get_active_jobs", job_type="shooter_grouping")["jobs"][0]["id"] == jid
+        with pytest.raises(ProtocolError) as busy:
+            call("start_shooter_grouping")
+        assert busy.value.code == "JOB_ALREADY_RUNNING"
+        call("edit_shooters", op="assign", candidate_ids=["c1000"], shooter_id=alex)
+        call("review_candidate", candidate_id="c3000", status="excluded")
+        call("cancel_job", job_id=jid)
+    finally:
+        release.set()
+    assert wait_job(store, jid)["state"] == "cancelled"
+    assert (
+        call("list_shooters")["assignments"][0]["preview_path"] == before["assignments"][0]["preview_path"]
+    )
+
+    def unavailable(**kwargs):
+        raise ProtocolError("SHOOTER_MODEL_UNAVAILABLE", "offline model missing")
+
+    monkeypatch.setattr(shooter_jobs, "run_adapter", unavailable)
+    failed = wait_job(store, call("start_shooter_grouping")["job"]["id"])
+    assert (failed["state"], failed["error_code"]) == ("failed", "SHOOTER_MODEL_UNAVAILABLE")
+    video = store.list_videos()[0]
+    source = Path(video["source_path"])
+    offline = source.with_suffix(".offline")
+    source.rename(offline)
+    try:
+        failed = wait_job(store, call("start_shooter_grouping")["job"]["id"])
+        assert failed["error_code"] == "SHOOTER_ALL_SOURCES_FAILED"
+        assert json.loads(failed["checkpoint_json"])["failed_sources"] == [video["id"]]
+    finally:
+        offline.rename(source)
+    monkeypatch.setattr(shooter_jobs, "run_adapter", fake_adapter)
+    assert owners(group(call, store))["c1000"] == (alex, "manual")
+    assert "c3000" not in [r["id"] for r in call("preview_shooter_export", tiers=["excluded"])["candidates"]]
+    store.create_job(store.project()["id"], None, "shooter_grouping")
+    stale = call("get_latest_job", job_type="shooter_grouping")["job"]
+    assert stale["error_code"] == "SHOOTER_INTERRUPTED"
+
+
+def test_rotation_reanalysis_relink_do_not_reuse_stale_people(project, monkeypatch, tmp_path):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    alex, _ = pick_roster(call)
+    monkeypatch.setattr(shooter_jobs, "run_adapter", fake_adapter)
+    group(call, store)
+    call(
+        "edit_shooters",
+        op="assign",
+        candidate_ids=["c1000", "c3000"],
+        shooter_id=alex,
+        reference_candidate_id="c1000",
+    )
+    video = store.list_videos()[0]
+    store.set_video_rotation(video["id"], 90)
+    assert owners(call("list_shooters"))["c5000"] == (None, "unknown")
+    assert owners(call("list_shooters"))["c1000"] == (alex, "manual")
+    rows = store.list_candidates()
+    shifted = {**rows[0], "id": "shifted", "event_time_ms": 1050}
+    store.replace_candidates(video["id"], [shifted, rows[1]])
+    state = call("list_shooters")
+    assert owners(state)["c3000"] == (alex, "manual")
+    assert state["assignments"][0]["needs_recheck"]
+    assert call("preview_shooter_export")["candidate_count"] == 1
+    assert not state["rosters"][0]["members"][0]["reference_path"]
+    other = tmp_path / "new_source"
+    other.write_bytes(b"other footage")
+    store.relink_video(video["id"], {**video, "source_path": str(other), "source_fingerprint": "changed"})
+    state = call("list_shooters")
+    assert not state["assignments"] and len(state["orphans"]) == 2
+
+
+@pytest.mark.parametrize("resume", [False, True])
+def test_export_retry_uses_current_decisions_resume_uses_frozen_list(project, tmp_path, monkeypatch, resume):
+    from engine.python.basketball_engine import service as service_module
+
+    call, _, store, ffprobe = project
+    alex, ben = pick_roster(call)
+    call("edit_shooters", op="assign", candidate_ids=["c1000"], shooter_id=alex)
+    call("edit_shooters", op="assign", candidate_ids=["c3000"], shooter_id=ben)
+    real_encode = service_module.export_goal_clips
+    attempts = []
+
+    def fail(candidates, *args, **kwargs):
+        attempts.append(candidates[0]["id"])
+        if (resume and len(attempts) == 2) or (not resume and len(attempts) == 1):
+            raise OSError("test interrupted encoding")
+        return real_encode(candidates, *args, **kwargs)
+
+    monkeypatch.setattr(service_module, "export_goal_clips", fail)
+    out = tmp_path / "recovery"
+    jid = call("start_export", player_scope="shooter", resumable=True, output_dir=str(out))["job"]["id"]
+    failed = wait_job(store, jid, timeout=30)
+    assert failed["state"] == "failed"
+    frozen = json.loads(failed["checkpoint_json"])["candidate_snapshot"]
+    call("edit_shooters", op="assign", candidate_ids=["c3000"], shooter_id=alex)
+    call("edit_shooters", op="rename", shooter_id=alex, name="Captain")
+    if resume:
+        assert call("resume_export", job_id=jid, revision=0)["job"]["id"] == jid
+    else:
+        jid = call("retry_export", job_id=jid)["job"]["id"]
+    final = wait_job(store, jid, timeout=30)
+    assert final["state"] == "completed", final
+    active = json.loads(final["checkpoint_json"])["candidate_snapshot"]
+    if resume:
+        assert active == frozen and sorted(p.name for p in out.glob("*.mp4")) == ["Alex.mp4", "Ben.mp4"]
+    else:
+        assert {r["shooter_id"] for r in active} == {alex}
+        assert _duration(ffprobe, out / "Captain.mp4") == pytest.approx(2, abs=0.3)
+
+
+def test_publication_rollback_keeps_old_previews_and_job_retryable(project, monkeypatch):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    monkeypatch.setattr(shooter_jobs, "run_adapter", fake_adapter)
+    original = group(call, store)
+    first = original["assignments"][0]
+    with store.connect() as db:
+        db.execute("""CREATE TRIGGER reject_publication BEFORE UPDATE ON jobs
+                   WHEN NEW.type='shooter_grouping' AND NEW.state='completed'
+                   BEGIN SELECT RAISE(ABORT,'test failed publication'); END""")
+    failed = wait_job(store, call("start_shooter_grouping")["job"]["id"])
+    assert failed["state"] == "failed"
+    assert call("list_shooters") == original
+    assert Path(first["preview_path"]).is_file()
+    assert not (store.root / "artifacts/shooter/runs" / failed["id"]).exists()
+    with store.connect() as db:
+        db.execute("DROP TRIGGER reject_publication")
+    call("edit_shooters", op="assign", candidate_ids=[first["candidate_id"]], shooter_id=None)
+    current = group(call, store)
+    assert current["assignments"][0]["preview_path"] == first["preview_path"]
+    assert current["assignments"][0]["shooter_id"] is None
+    assert owners(call("edit_shooters", op="undo"))[first["candidate_id"]] == (first["shooter_id"], "auto")
