@@ -2491,6 +2491,54 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'任务未完成'**
   String get shooterTaskError;
+
+  /// No description provided for @shooterRecheck.
+  ///
+  /// In zh, this message translates to:
+  /// **'待复核 · 原投篮人 {name}'**
+  String shooterRecheck(String name);
+
+  /// No description provided for @shooterKeepPrevious.
+  ///
+  /// In zh, this message translates to:
+  /// **'沿用原人'**
+  String get shooterKeepPrevious;
+
+  /// No description provided for @shooterKeepPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'保持待辨认'**
+  String get shooterKeepPending;
+
+  /// No description provided for @shooterOrphans.
+  ///
+  /// In zh, this message translates to:
+  /// **'找回旧归属 · {count}'**
+  String shooterOrphans(int count);
+
+  /// No description provided for @shooterOldDecision.
+  ///
+  /// In zh, this message translates to:
+  /// **'原投篮人 {name}'**
+  String shooterOldDecision(String name);
+
+  /// No description provided for @shooterChooseTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择同一视频中对应的新片段'**
+  String get shooterChooseTarget;
+
+  /// No description provided for @shooterNoTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'这段视频暂无可找回归属的待辨认片段。'**
+  String get shooterNoTarget;
+
+  /// No description provided for @shooterOldClip.
+  ///
+  /// In zh, this message translates to:
+  /// **'旧片段 {clip}'**
+  String shooterOldClip(String clip);
 }
 
 class _BheLocalizationsDelegate

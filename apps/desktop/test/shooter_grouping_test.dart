@@ -35,6 +35,11 @@ class _Transport implements EngineTransport {
   int starts = 0;
   String? reference;
   String? imagePath;
+  bool reincluded = true;
+  bool recheck = false;
+  bool orphan = false;
+  bool oldRecheck = false;
+  bool oldOrphan = false;
 
   JsonMap snapshot() => {
     'roster_id': rosterId,
@@ -44,24 +49,46 @@ class _Transport implements EngineTransport {
     ],
     'groups': [
       for (final sid in owners.values.nonNulls.toSet())
-        {
-          'id': sid,
-          'name': names[sid],
-          'anonymous': sid == 'a' || sid == 'b',
-          'candidate_ids': [
-            for (final entry in owners.entries)
-              if (entry.value == sid) entry.key,
-          ],
-        },
+        if (sid != 'a' || reincluded)
+          {
+            'id': sid,
+            'name': names[sid],
+            'anonymous': sid == 'a' || sid == 'b',
+            'candidate_ids': [
+              for (final entry in owners.entries)
+                if (entry.value == sid) entry.key,
+            ],
+          },
     ],
     'assignments': [
       for (final cid in ['c3', 'c4', 'c5'])
         {
           'candidate_id': cid,
           'shooter_id': owners[cid],
-          'source': previous == null ? 'auto' : 'manual',
-          'eligible': true,
+          'source': owners[cid] == null
+              ? 'unknown'
+              : previous == null
+              ? 'auto'
+              : 'manual',
+          if (cid == 'c3' && recheck) ...{
+            'source': 'manual',
+            'needs_recheck': true,
+            'previous_shooter_id': 'stable-local-id',
+            'previous_shooter_name': 'AJ',
+          },
+          'eligible': cid != 'c3' || reincluded,
           'preview_path': imagePath,
+        },
+    ],
+    'orphans': [
+      if (orphan)
+        {
+          'id': 'old-1',
+          'video_id': 'v1',
+          'candidate_id': 'retired',
+          'event_time_ms': 35198,
+          'shooter_id': 'stable-local-id',
+          'previous_shooter_name': 'AJ',
         },
     ],
     'can_undo': previous != null,
@@ -113,8 +140,17 @@ class _Transport implements EngineTransport {
             } else {
               rosterId = payload['roster_id'];
             }
+          case 'restore_orphan':
           case 'assign':
             previous = {...owners};
+            oldRecheck = recheck;
+            oldOrphan = orphan;
+            if (payload['op'] == 'restore_orphan') {
+              orphan = false;
+              owners[payload['candidate_id']] = 'stable-local-id';
+              break;
+            }
+            recheck = false;
             final ids =
                 payload['candidate_ids'] ??
                 owners.keys
@@ -129,6 +165,8 @@ class _Transport implements EngineTransport {
               ..clear()
               ..addAll(previous!);
             previous = null;
+            recheck = oldRecheck;
+            orphan = oldOrphan;
           case 'rename':
             names[payload['shooter_id']] = payload['name'];
           case 'save_reference':
@@ -138,7 +176,8 @@ class _Transport implements EngineTransport {
       case 'preview_shooter_export':
         final clips = [
           for (final e in owners.entries)
-            if (e.value != null &&
+            if ((e.value != 'a' || reincluded) &&
+                e.value != null &&
                 (payload['player_ids'] == null ||
                     (payload['player_ids'] as List).contains(e.value)))
               {
@@ -269,6 +308,140 @@ void main() {
     },
   );
 
+  testWidgets('reincluded known person can be selected for individual export', (
+    t,
+  ) async {
+    final project = harness.FakeProject();
+    project.initial = project.initial.copyWith(
+      candidates: [
+        for (final c in project.initial.candidates)
+          c['id'] == 'c3'
+              ? {
+                  ...c,
+                  'tier': 'excluded',
+                  'selection_status': 'excluded',
+                  'review_status': 'excluded',
+                }
+              : c,
+      ],
+    );
+    final transport = _Transport()
+      ..reincluded = false
+      ..state = 'completed'
+      ..owners['c3'] = 'a'
+      ..owners['c4'] = 'b';
+    final app = await harness.pump(t, project, session: _session(transport));
+    transport.reincluded = true;
+    await project.reviewCandidate('c3', 'included');
+    await t.pumpAndSettle();
+    app.router.go('/export');
+    await t.pumpAndSettle();
+    await _tap(t, key('shooter-export-scope'));
+    expect(find.text('A · c3'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'B'), findsOneWidget);
+    final person = find.widgetWithText(ChoiceChip, 'A');
+    expect(person, findsOneWidget);
+    await _tap(t, person);
+    expect(find.text('导出清单 · 1 段'), findsOneWidget);
+    transport.reincluded = false;
+    await project.reviewCandidate('c3', 'excluded');
+    await t.pumpAndSettle();
+    expect(person, findsNothing);
+    expect(find.text('导出清单 · 0 段'), findsOneWidget);
+    expect(find.text('A · c3'), findsNothing);
+  });
+
+  for (final english in [false, true]) {
+    testWidgets(
+      'shifted manual clip reuses stable identity, pending and undo en=$english',
+      (t) async {
+        final transport = _Transport()
+          ..state = 'completed'
+          ..recheck = true
+          ..names['stable-local-id'] = 'AJ'
+          ..owners['c4'] = 'b';
+        final app = await harness.pump(
+          t,
+          harness.FakeProject(),
+          session: _session(transport),
+          locale: Locale(english ? 'en' : 'zh'),
+        );
+        final label = find.text(
+          english ? 'Needs review · Previously AJ' : '待复核 · 原投篮人 AJ',
+        );
+        expect(label, findsOneWidget);
+        expect(transport.roster, isEmpty);
+        Future<void> preview(bool present) async {
+          app.router.go('/export');
+          await t.pumpAndSettle();
+          await _tap(t, key('shooter-export-scope'));
+          expect(find.text('AJ · c3'), present ? findsOneWidget : findsNothing);
+          app.router.go('/review');
+          await t.pumpAndSettle();
+        }
+
+        await preview(false);
+        await _tap(t, key('shooter-keep-previous'));
+        expect(transport.calls.lastWhere((c) => c.$1 == 'edit_shooters').$2, {
+          'project_root': '/synthetic',
+          'op': 'assign',
+          'candidate_ids': ['c3'],
+          'shooter_id': 'stable-local-id',
+        });
+        expect(label, findsNothing);
+        await preview(true);
+        await _tap(t, key('shooter-undo'));
+        expect(label, findsOneWidget);
+        await preview(false);
+        await _tap(t, key('shooter-keep-pending'));
+        expect(transport.owners['c3'], isNull);
+        expect(label, findsNothing);
+        await _tap(t, key('shooter-undo'));
+        await _tap(t, key('shooter-change'));
+        await _tap(t, key('shooter-person-b'));
+        expect(transport.owners['c3'], 'b');
+        expect(label, findsNothing);
+      },
+    );
+  }
+  testWidgets(
+    'unmatched decisions need an explicit eligible target from the same video',
+    (t) async {
+      final transport = _Transport()
+        ..orphan = true
+        ..recheck = true
+        ..names['stable-local-id'] = 'AJ';
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        candidates: [
+          for (final c in project.initial.candidates)
+            {...c, 'video_id': c['id'] == 'c5' ? 'v2' : 'v1'},
+        ],
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        locale: const Locale('en'),
+      );
+      await _tap(t, key('shooter-orphans'));
+      expect(find.textContaining('AJ'), findsWidgets);
+      expect(find.textContaining('retired'), findsWidgets);
+      expect(key('shooter-target-c3'), findsNothing);
+      expect(key('shooter-target-c5'), findsNothing);
+      expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
+      await _tap(t, key('shooter-target-c4'));
+      expect(transport.calls.lastWhere((c) => c.$1 == 'edit_shooters').$2, {
+        'project_root': '/synthetic',
+        'op': 'restore_orphan',
+        'orphan_id': 'old-1',
+        'candidate_id': 'c4',
+      });
+      expect(key('shooter-orphans'), findsNothing);
+      await _tap(t, key('shooter-undo'));
+      expect(key('shooter-orphans'), findsOneWidget);
+    },
+  );
   for (final playing in [false, true]) {
     testWidgets(
       'identification preserves player and position, playing=$playing',
@@ -306,6 +479,17 @@ void main() {
         expect(player.state.playing, playing);
         expect(player.state.position, position);
         await _finish(t);
+        expect(player.state.playing, playing);
+        expect(player.state.position, position);
+        final reads = transport.calls
+            .where((c) => c.$1 == 'list_shooters')
+            .length;
+        await project.reviewCandidate('c1', 'excluded');
+        await t.pumpAndSettle();
+        expect(
+          transport.calls.where((c) => c.$1 == 'list_shooters').length,
+          greaterThan(reads),
+        );
         expect(player.state.playing, playing);
         expect(player.state.position, position);
         expect(find.text('投篮人 · A'), findsOneWidget);

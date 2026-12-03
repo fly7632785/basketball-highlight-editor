@@ -426,5 +426,13 @@
   "shooterWatch": "Watch clip",
   "shooterSourceMissing": "Some source videos could not be read",
   "shooterSourceChanged": "Some clips changed during identification",
-  "shooterTaskError": "Task did not finish"
+  "shooterTaskError": "Task did not finish",
+  "shooterRecheck": "Needs review · Previously {name}",
+  "shooterKeepPrevious": "Keep previous shooter",
+  "shooterKeepPending": "Keep unidentified",
+  "shooterOrphans": "Recover previous assignments · {count}",
+  "shooterOldDecision": "Previous shooter: {name}",
+  "shooterChooseTarget": "Choose the corresponding clip in the same video",
+  "shooterNoTarget": "This video has no unidentified clips available for recovery.",
+  "shooterOldClip": "Previous clip {clip}"
 }

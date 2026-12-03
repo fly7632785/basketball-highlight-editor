@@ -4,7 +4,6 @@ import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/engine_session.dart';
-import '../review/tier_selection.dart';
 import '../../providers/player_groups_provider.dart';
 import '../../providers/project_state.dart';
 import '../../providers/shooter_grouping.dart';
@@ -31,17 +30,13 @@ String clipLabel(JsonMap clip) {
   return '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} · ${clip['id']}';
 }
 
-bool _eligible(JsonMap clip) =>
-    candidateTier(clip) != 'excluded' &&
-    clip['review_status'] != 'excluded' &&
-    clip['tier_reason'] != 'never_near_rim';
-
 // Live review decisions may have changed since the recognition job finished.
 List<JsonMap> _pending(ShooterGrouping model, Iterable<JsonMap> clips) {
   final assignments = {for (final a in model.assignments) a['candidate_id']: a};
   return [
     for (final clip in clips)
-      if (_eligible(clip) && assignments[clip['id']]?['shooter_id'] == null)
+      if (shooterEligible(clip) &&
+          assignments[clip['id']]?['shooter_id'] == null)
         assignments[clip['id']] ?? {'candidate_id': clip['id']},
   ];
 }
@@ -68,7 +63,7 @@ class ShooterToolbar extends ConsumerWidget {
     final referenceMember = m.members
         .where((p) => p['reference_path'] is String)
         .firstOrNull;
-    final count = candidates.where(_eligible).length;
+    final count = candidates.where(shooterEligible).length;
     final failed = m.job?['state'] == 'failed';
     final cancelled = m.job?['state'] == 'cancelled';
     final pct = (((m.job?['progress'] as num?) ?? 0) * 100).round().clamp(
@@ -155,6 +150,17 @@ class ShooterToolbar extends ConsumerWidget {
             if (failedSources > 0)
               Text('${s.shooterSourceMissing} · $failedSources'),
             if (dropped > 0) Text('${s.shooterSourceChanged} · $dropped'),
+            if (m.orphans.isNotEmpty)
+              TextButton(
+                key: const Key('shooter-orphans'),
+                onPressed: !m.editable
+                    ? null
+                    : () => showDialog<void>(
+                        context: context,
+                        builder: (_) => _RecoverShooter(model: m),
+                      ),
+                child: Text(s.shooterOrphans(m.orphans.length)),
+              ),
             if (m.hasResults)
               TextButton(
                 onPressed: () => showDialog<void>(
@@ -275,12 +281,28 @@ class ShooterInline extends ConsumerWidget {
     final group = m.groups
         .where((g) => g['id'] == a?['shooter_id'])
         .firstOrNull;
+    final recheck = a?['needs_recheck'] == true;
+    final previousId = a?['previous_shooter_id'];
+    final previousName = a?['previous_shooter_name'] as String?;
+    Future<void> assign(String? id) => m.edit({
+      'op': 'assign',
+      'candidate_ids': [candidateId],
+      'shooter_id': id,
+    });
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          '${s.shooterTitle} · ${group == null ? s.shooterPending : shooterName(context, group)}',
+          recheck && previousName != null
+              ? s.shooterRecheck(previousName)
+              : '${s.shooterTitle} · ${group == null ? s.shooterPending : shooterName(context, group)}',
         ),
+        if (recheck && previousId is String)
+          TextButton(
+            key: const Key('shooter-keep-previous'),
+            onPressed: m.editable ? () => assign(previousId) : null,
+            child: Text(s.shooterKeepPrevious),
+          ),
         TextButton(
           key: const Key('shooter-change'),
           onPressed: !m.editable
@@ -290,6 +312,12 @@ class ShooterInline extends ConsumerWidget {
                 }),
           child: Text(s.shooterChange),
         ),
+        if (recheck)
+          TextButton(
+            key: const Key('shooter-keep-pending'),
+            onPressed: m.editable ? () => assign(null) : null,
+            child: Text(s.shooterKeepPending),
+          ),
         if (m.data['can_undo'] == true)
           IconButton(
             key: const Key('shooter-undo'),
@@ -297,6 +325,145 @@ class ShooterInline extends ConsumerWidget {
             onPressed: !m.editable ? null : () => m.edit({'op': 'undo'}),
             icon: const Icon(Icons.undo, size: 17),
           ),
+      ],
+    );
+  }
+}
+
+// A retired manual decision has no current clip. Show the old event and let
+// the reviewer select a target explicitly. Time is display information only.
+class _RecoverShooter extends ConsumerStatefulWidget {
+  const _RecoverShooter({required this.model});
+
+  final ShooterGrouping model;
+
+  @override
+  ConsumerState<_RecoverShooter> createState() => _RecoverShooterState();
+}
+
+class _RecoverShooterState extends ConsumerState<_RecoverShooter> {
+  String? _selectedOrigin;
+  static String _event(JsonMap row) {
+    final ms = row['event_time_ms'];
+    final id = row['id'] ?? row['candidate_id'];
+    if (ms is! int) return id.toString();
+    final seconds = (ms ~/ 1000 % 60).toString().padLeft(2, '0');
+    final millis = (ms % 1000).toString().padLeft(3, '0');
+    return '${ms ~/ 60000}:$seconds.$millis · $id';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final model = ref.watch(shooterGroupingProvider);
+    final active = identical(model, widget.model);
+    final s = shooterStrings(context);
+    final origins = active ? model.orphans : <JsonMap>[];
+    final origin = origins.length == 1
+        ? origins.single
+        : origins.where((row) => row['id'] == _selectedOrigin).firstOrNull;
+    final assignments = {
+      for (final a in model.assignments) a['candidate_id']: a,
+    };
+    final project = ref.watch(projectProvider);
+    String oldClip(JsonMap row) {
+      final time = _event({...row, 'id': row['candidate_id']});
+      final video = project.videos
+          .where((v) => v['id'] == row['video_id'])
+          .firstOrNull;
+      final source = video?['source_path'] as String?;
+      final label = source == null
+          ? row['video_id']
+          : source.split(RegExp(r'[/\\]')).last;
+      return s.shooterOldClip('$label · $time');
+    }
+
+    final targets = origin == null
+        ? <JsonMap>[]
+        : project.candidates.where((c) {
+            final a = assignments[c['id']];
+            return c['video_id'] == origin['video_id'] &&
+                shooterEligible(c) &&
+                a?['eligible'] == true &&
+                a?['source'] == 'unknown' &&
+                a?['shooter_id'] == null;
+          }).toList();
+    return AlertDialog(
+      title: Text(s.shooterOrphans(origins.length)),
+      content: SizedBox(
+        width: 480,
+        height: 320,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (origin != null) ...[
+              Text(
+                s.shooterOldDecision(
+                  origin['previous_shooter_name'] as String? ??
+                      s.shooterPending,
+                ),
+              ),
+              Text(oldClip(origin)),
+              const Divider(),
+              Text(targets.isEmpty ? s.shooterNoTarget : s.shooterChooseTarget),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: targets.length,
+                  itemBuilder: (ctx, i) {
+                    final target = targets[i];
+                    return ListTile(
+                      key: Key('shooter-target-${target['id']}'),
+                      title: Text(_event(target)),
+                      onTap: !model.editable
+                          ? null
+                          : () async {
+                              await model.edit({
+                                'op': 'restore_orphan',
+                                'orphan_id': origin['id'],
+                                'candidate_id': target['id'],
+                              });
+                              if (mounted && model.error == null) {
+                                Navigator.of(this.context).pop();
+                              }
+                            },
+                    );
+                  },
+                ),
+              ),
+            ] else
+              Expanded(
+                child: ListView(
+                  children: [
+                    for (final row in origins)
+                      ListTile(
+                        title: Text(
+                          s.shooterOldDecision(
+                            row['previous_shooter_name'] as String? ??
+                                s.shooterPending,
+                          ),
+                        ),
+                        subtitle: Text(oldClip(row)),
+                        onTap: () => setState(
+                          () => _selectedOrigin = row['id'] as String,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            if (model.error != null)
+              Text(context.bheText(model.error.toString())),
+          ],
+        ),
+      ),
+      actions: [
+        if (origin != null && origins.length > 1)
+          TextButton(
+            onPressed: () => setState(() => _selectedOrigin = null),
+            child: Text(s.shooterOrphans(origins.length)),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.shooterClose),
+        ),
       ],
     );
   }

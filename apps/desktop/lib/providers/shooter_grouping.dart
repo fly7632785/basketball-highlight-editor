@@ -3,10 +3,27 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/engine_session.dart';
 import 'project_state.dart';
+import '../features/review/tier_selection.dart';
 
 List<JsonMap> shooterRows(Object? rows) => rows is List
     ? rows.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList()
     : [];
+
+bool shooterEligible(JsonMap clip) =>
+    candidateTier(clip) != 'excluded' &&
+    clip['review_status'] != 'excluded' &&
+    clip['tier_reason'] != 'never_near_rim';
+
+bool _sameEligibility(List<JsonMap> before, List<JsonMap> after) {
+  if (before.length != after.length) return false;
+  for (var i = 0; i < before.length; i++) {
+    if (before[i]['id'] != after[i]['id'] ||
+        shooterEligible(before[i]) != shooterEligible(after[i])) {
+      return false;
+    }
+  }
+  return true;
+}
 
 final shooterGroupingProvider = ChangeNotifierProvider<ShooterGrouping>((ref) {
   ref.watch(
@@ -16,7 +33,16 @@ final shooterGroupingProvider = ChangeNotifierProvider<ShooterGrouping>((ref) {
   );
   final session = ref.watch(projectSessionProvider);
   final model = ShooterGrouping(session.engine, session.projectRoot);
-  if (model.root != null) unawaited(model.reload());
+  if (model.root != null) {
+    unawaited(model.reload());
+    ref.listen(projectProvider.select((s) => s.candidates), (before, after) {
+      if (before != null && !_sameEligibility(before, after)) {
+        model.refreshAfterReview(
+          ref.read(projectProvider.notifier).flushReviewQueue,
+        );
+      }
+    });
+  }
   return model;
 });
 
@@ -35,9 +61,30 @@ class ShooterGrouping extends ChangeNotifier {
   Timer? _timer;
   int _pollGeneration = 0;
   int revision = 0;
+  Future<void> Function()? _pendingReview;
+
+  // Review updates are optimistic. Read after the project has queued and
+  // persisted them, coalescing changes that arrive during another operation.
+  void refreshAfterReview(Future<void> Function() flush) {
+    _pendingReview = flush;
+    scheduleMicrotask(_refreshWhenIdle);
+  }
+
+  void _refreshWhenIdle() {
+    final flush = _pendingReview;
+    if (flush == null || _closed || busy || running || needsReload) return;
+    _pendingReview = null;
+    unawaited(
+      _action(() async {
+        await flush();
+        if (!_closed) _snapshot(await engine.listShooters(root!));
+      }),
+    );
+  }
 
   List<JsonMap> get groups => shooterRows(data['groups']);
   List<JsonMap> get assignments => shooterRows(data['assignments']);
+  List<JsonMap> get orphans => shooterRows(data['orphans']);
   List<JsonMap> get rosters => shooterRows(data['rosters']);
   JsonMap? get roster =>
       rosters.where((r) => r['id'] == data['roster_id']).firstOrNull;
@@ -64,6 +111,7 @@ class ShooterGrouping extends ChangeNotifier {
     } finally {
       busy = false;
       _notify();
+      _refreshWhenIdle();
     }
   }
 
@@ -138,6 +186,7 @@ class ShooterGrouping extends ChangeNotifier {
         needsReload = true;
       }
       _notify();
+      _refreshWhenIdle();
     });
   }
 

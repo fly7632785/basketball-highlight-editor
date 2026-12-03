@@ -603,5 +603,41 @@
   "shooterWatch": "查看原片",
   "shooterSourceMissing": "部分视频无法读取",
   "shooterSourceChanged": "候选片段已更改",
-  "shooterTaskError": "任务未完成"
+  "shooterTaskError": "任务未完成",
+  "shooterRecheck": "待复核 · 原投篮人 {name}",
+  "@shooterRecheck": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterKeepPrevious": "沿用原人",
+  "shooterKeepPending": "保持待辨认",
+  "shooterOrphans": "找回旧归属 · {count}",
+  "@shooterOrphans": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterOldDecision": "原投篮人 {name}",
+  "@shooterOldDecision": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterChooseTarget": "请选择同一视频中对应的新片段",
+  "shooterNoTarget": "这段视频暂无可找回归属的待辨认片段。",
+  "shooterOldClip": "旧片段 {clip}",
+  "@shooterOldClip": {
+    "placeholders": {
+      "clip": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -1440,4 +1440,38 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterTaskError => 'Task did not finish';
+
+  @override
+  String shooterRecheck(String name) {
+    return 'Needs review · Previously $name';
+  }
+
+  @override
+  String get shooterKeepPrevious => 'Keep previous shooter';
+
+  @override
+  String get shooterKeepPending => 'Keep unidentified';
+
+  @override
+  String shooterOrphans(int count) {
+    return 'Recover previous assignments · $count';
+  }
+
+  @override
+  String shooterOldDecision(String name) {
+    return 'Previous shooter: $name';
+  }
+
+  @override
+  String get shooterChooseTarget =>
+      'Choose the corresponding clip in the same video';
+
+  @override
+  String get shooterNoTarget =>
+      'This video has no unidentified clips available for recovery.';
+
+  @override
+  String shooterOldClip(String clip) {
+    return 'Previous clip $clip';
+  }
 }

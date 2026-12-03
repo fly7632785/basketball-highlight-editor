@@ -1334,4 +1334,36 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterTaskError => '任务未完成';
+
+  @override
+  String shooterRecheck(String name) {
+    return '待复核 · 原投篮人 $name';
+  }
+
+  @override
+  String get shooterKeepPrevious => '沿用原人';
+
+  @override
+  String get shooterKeepPending => '保持待辨认';
+
+  @override
+  String shooterOrphans(int count) {
+    return '找回旧归属 · $count';
+  }
+
+  @override
+  String shooterOldDecision(String name) {
+    return '原投篮人 $name';
+  }
+
+  @override
+  String get shooterChooseTarget => '请选择同一视频中对应的新片段';
+
+  @override
+  String get shooterNoTarget => '这段视频暂无可找回归属的待辨认片段。';
+
+  @override
+  String shooterOldClip(String clip) {
+    return '旧片段 $clip';
+  }
 }
