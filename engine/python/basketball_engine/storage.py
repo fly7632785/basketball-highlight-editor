@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable
 from uuid import uuid4
 
+from .protocol import ProtocolError
 from .request_control import fingerprint
 from .tiers import RULE_VERSION, calibrate, calibration_from_rows, classify, evidence_dict, likely_miss
 
@@ -684,6 +685,7 @@ class ProjectStore:
         )
         timestamp = now_iso()
         with self.connect() as connection:
+            self._guard_shooter_conflict(connection, "relink")
             cursor = connection.execute(
                 """
                 UPDATE videos SET
@@ -1424,6 +1426,8 @@ class ProjectStore:
         if connection is None:
             with self.connect() as connection:
                 return self.create_job(project_id, video_id, job_type, checkpoint, connection=connection)
+        if job_type in {"shooter_grouping", "analysis", "export"}:
+            self._guard_shooter_conflict(connection, job_type)
         job_id = new_id("job")
         timestamp = now_iso()
         connection.execute(
@@ -1434,6 +1438,20 @@ class ProjectStore:
             (job_id, project_id, video_id, job_type, json.dumps(checkpoint or {}, ensure_ascii=False), timestamp, timestamp),
         )
         return {"id": job_id, "state": "queued", "stage": "validate_input", "progress": 0.0}
+
+    @staticmethod
+    def _guard_shooter_conflict(connection, operation):
+        # Serialize admission with the actual write. The service preflight
+        # can already be out of date when two engine processes submit together.
+        if not connection.in_transaction:
+            connection.execute("BEGIN IMMEDIATE")
+        types = ("shooter_grouping", "analysis", "export") if operation == "shooter_grouping" else ("shooter_grouping",)
+        placeholders = ",".join("?" for _ in types)
+        busy = connection.execute(f"SELECT id FROM jobs WHERE state IN ('queued','running') "
+                                  f"AND type IN ({placeholders}) LIMIT 1", types).fetchone()
+        if busy:
+            raise ProtocolError("PROJECT_BUSY" if operation == "relink" else "JOB_ALREADY_RUNNING",
+                                "项目已有重型任务运行", {"job_ids": [busy[0]]})
 
     def get_job(self, job_id: str) -> Dict[str, Any] | None:
         with self.connect() as connection:
@@ -1657,6 +1675,8 @@ class ProjectStore:
         """Keep the task ledger and its single history row in step."""
         stamp = now_iso()
         with self.connect() as connection:
+            if state == "queued":
+                self._guard_shooter_conflict(connection, "export")
             cursor = connection.execute(
                 "UPDATE jobs SET checkpoint_json=?, state=?, updated_at=?, "
                 "stage=CASE WHEN ?='completed' THEN 'persist_export' WHEN ?='queued' THEN 'queued' ELSE stage END, "

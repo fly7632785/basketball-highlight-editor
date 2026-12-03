@@ -1,5 +1,7 @@
 import json
+import multiprocessing
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -81,6 +83,90 @@ def group(call, store):
     final = wait_job(store, job["id"])
     assert final["state"] == "completed", final
     return call("list_shooters")
+
+
+def _group_in_other_process(root, messages, release):
+    from engine.python.basketball_engine import shooter_jobs
+
+    service = EngineService()
+
+    def adapter(**kwargs):
+        kwargs["progress"](1, len(kwargs["candidates"]))
+        messages.send("recognizing")
+        while not release.is_file():
+            time.sleep(0.02)
+            if kwargs["cancel_check"]():
+                break
+        return []
+
+    shooter_jobs.run_adapter = adapter
+    try:
+        job = service.start_shooter_grouping({"project_root": root})["job"]
+        messages.send(job["id"])
+        messages.recv()
+    finally:
+        release.touch()
+        service.shutdown()
+
+
+@pytest.mark.parametrize("stop", ["complete", "cancel", "kill"])
+def test_second_engine_preserves_live_owner_and_recovers_after_exit(project, monkeypatch, stop):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    context = multiprocessing.get_context("spawn")
+    pipe, child = context.Pipe()
+    release = store.root / "finish-test-inference"
+    owner = context.Process(target=_group_in_other_process, args=(str(store.root), child, release))
+    owner.start()
+    child.close()
+    try:
+        assert pipe.poll(15)
+        messages = [pipe.recv()]
+        assert pipe.poll(15)
+        messages.append(pipe.recv())
+        (jid,) = [value for value in messages if value != "recognizing"]
+        for _ in range(2):
+            call("open_project")
+            assert call("get_job", job_id=jid)["job"]["state"] == "running"
+        (active,) = call("get_active_jobs", job_type="shooter_grouping")["jobs"]
+        assert active["id"] == jid and not active["recoverable"]
+        run_dir = store.root / "artifacts/shooter/runs" / jid
+        assert run_dir.is_dir()
+        for command in ("start_export", "start_shooter_grouping"):
+            with pytest.raises(ProtocolError) as busy:
+                call(command)
+            assert busy.value.code == "JOB_ALREADY_RUNNING"
+        # A submitter that passed its earlier preflight must also lose at commit.
+        with pytest.raises(ProtocolError, match="重型任务"):
+            store.create_job(active["project_id"], None, "export")
+        if stop == "kill":
+            owner.kill()
+            owner.join(10)
+            assert (
+                call("get_latest_job", job_type="shooter_grouping")["job"]["error_code"]
+                == "SHOOTER_INTERRUPTED"
+            )
+            assert not run_dir.exists()
+        elif stop == "cancel":
+            call("cancel_job", job_id=jid)
+            assert wait_job(store, jid)["state"] == "cancelled"
+        else:
+            release.touch()
+            assert wait_job(store, jid)["state"] == "completed"
+            call("open_project")
+            assert run_dir.is_dir()
+    finally:
+        release.touch()
+        if owner.is_alive():
+            pipe.send("exit")
+        owner.join(10)
+        if owner.is_alive():
+            owner.kill()
+            owner.join()
+        pipe.close()
+    monkeypatch.setattr(shooter_jobs, "run_adapter", fake_adapter)
+    group(call, store)
 
 
 def test_two_projects_reuse_only_consented_references(project, monkeypatch, tmp_path):

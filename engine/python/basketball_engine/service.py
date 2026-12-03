@@ -114,6 +114,9 @@ class EngineService:
                 for job_id in unfinished:
                     job = store.get_job(job_id)
                     if job and job.get("state") in {"queued", "running"}:
+                        if job["type"] == "shooter_grouping":
+                            store.update_job(job_id, stage="cancelling")
+                            continue
                         store.update_job(
                             job_id,
                             state="cancelled",
@@ -351,6 +354,7 @@ class EngineService:
             )
 
         with self._job_lock:
+            shooter_jobs.reconcile(self, store, project_id)
             active_jobs = store.list_jobs(
                 project_id=project_id,
                 states=("queued", "running"),
@@ -1435,14 +1439,11 @@ class EngineService:
     ) -> list[Dict[str, Any]]:
         self._reconcile_export_jobs(store, project_id)
         shooter_jobs.reconcile(self, store, project_id)
-        return [
-            job
-            for job in store.list_jobs(
-                project_id=project_id,
-                states=("queued", "running"),
-            )
-            if job.get("type") in {"analysis", "export", "shooter_grouping"}
-        ]
+        active = store.list_jobs(project_id=project_id, states=("queued", "running"))
+        for job in active:
+            if job["type"] == "shooter_grouping":
+                raise ProtocolError("JOB_ALREADY_RUNNING", "本项目正在识别投篮人", {"job_ids": [job["id"]]})
+        return [job for job in active if job["type"] in {"analysis", "export"}]
 
     def start_shooter_grouping(self, payload):
         return shooter_jobs.start(self, payload)
@@ -2332,6 +2333,12 @@ class EngineService:
             if job["state"] in {"completed", "failed", "cancelled"}:
                 return {"job": job}
             cancel_event = self._job_cancel_events.get(job_id)
+            if job["type"] == "shooter_grouping":
+                shooter_jobs.reconcile(self, store, job["project_id"])
+                job = store.update_job(job_id, stage="cancelling")
+                if cancel_event:
+                    cancel_event.set()
+                return {"job": job}
             processes = set(self._job_processes.get(job_id, set()))
             if cancel_event:
                 cancel_event.set()
@@ -2416,9 +2423,9 @@ class EngineService:
 
         active_jobs: list[Dict[str, Any]] = []
         for job in jobs:
-            if job["id"] in live_job_ids:
+            if job["id"] in live_job_ids or job_type == "shooter_grouping":
                 runtime_state = "running"
-                recovery_state = "worker_attached"
+                recovery_state = "worker_attached" if job["id"] in live_job_ids else "external_worker"
                 recoverable = False
             elif job["state"] == "running":
                 runtime_state = "stale"
@@ -3252,6 +3259,8 @@ class EngineService:
             self._job_cancel_events.pop(job_id, None)
             if self._export_projects.get(str(store.root)) == job_id:
                 self._export_projects.pop(str(store.root), None)
+            if isinstance(exc, ProtocolError):
+                raise
             raise ProtocolError("EXPORT_FAILED", "无法启动导出任务") from exc
         finally:
             ready.set()
@@ -3644,6 +3653,7 @@ class EngineService:
         if not project:
             raise ProtocolError("PROJECT_INVALID", "项目尚未初始化")
         with self._job_lock:
+            shooter_jobs.reconcile(self, store, project["id"])
             active_jobs = store.list_jobs(
                 project_id=project["id"],
                 states=("queued", "running"),

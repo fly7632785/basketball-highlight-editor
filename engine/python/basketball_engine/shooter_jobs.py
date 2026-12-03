@@ -3,7 +3,10 @@
 import json
 import re
 import shutil
+import sqlite3
 import threading
+import time
+from contextlib import closing
 from pathlib import Path
 
 from . import shooters
@@ -19,16 +22,39 @@ def run_adapter(**kwargs):
     return group_shooters(**kwargs)
 
 
+def try_owner_lock(store):
+    # A separate SQLite writer lock works across processes on both Windows and
+    # macOS. Process exit releases it even after a hard kill. Project edits
+    # continue to use project.db throughout inference.
+    db = sqlite3.connect(store.root / ".shooter-owner.sqlite", timeout=0, check_same_thread=False)
+    try:
+        db.execute("BEGIN IMMEDIATE")
+    except sqlite3.Error as exc:
+        db.close()
+        if exc.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY:
+            return None
+        raise
+    return db
+
+
 def reconcile(service, store, pid):
-    for job in store.list_jobs(project_id=pid, job_type="shooter_grouping", states=("queued", "running")):
-        thread = service._job_threads.get(job["id"])
-        if not thread or not thread.is_alive():
+    args = {"project_id": pid, "job_type": "shooter_grouping", "states": ("queued", "running")}
+    if not any(job["id"] not in service._job_threads for job in store.list_jobs(**args)):
+        return
+    owner = try_owner_lock(store)
+    if owner is None:
+        return
+    with closing(owner):
+        # The previous owner may have finished between our first query and
+        # acquiring the lock. Its committed previews must survive that race.
+        for job in store.list_jobs(**args):
+            cancelled = job["stage"] == "cancelling"
             store.update_job(
                 job["id"],
-                state="failed",
-                stage="interrupted",
-                error_code="SHOOTER_INTERRUPTED",
-                error_message="上次识别已中断，可以重新识别",
+                state="cancelled" if cancelled else "failed",
+                stage="cancelled" if cancelled else "interrupted",
+                error_code="JOB_CANCELLED" if cancelled else "SHOOTER_INTERRUPTED",
+                error_message="识别已取消" if cancelled else "上次识别已中断，可以重新识别",
             )
             if re.fullmatch(r"job_[0-9a-f]{32}", job["id"]):
                 shutil.rmtree(store.root / "artifacts/shooter/runs" / job["id"], ignore_errors=True)
@@ -62,68 +88,90 @@ def start(service, payload):
             raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
         if service._unfinished_heavy_jobs(store, identity[-1]):
             raise ProtocolError("JOB_RECOVERY_REQUIRED", "请先恢复或取消未完成的任务")
-        with shooters.session(store) as db:
-            candidates = [c for c in store.list_candidates(connection=db) if shooters.eligible(c)]
-            if not candidates:
-                raise ProtocolError("NO_SHOOTER_CANDIDATES", "没有可识别的候选片段")
-            preserved = pinned_previews(store, db) | {
-                row["candidate_id"]
-                for row in shooters.effective_rows(db)
-                if row["source"] == "manual" and not row["shooter_id"]
-            }
-            for candidate in candidates:
-                if candidate["id"] in preserved:
-                    candidate["source"] = "manual"
-            refs = shooters.references(db)
-            rid = shooters.settings(db)["roster_id"]
-            active_videos = {c["video_id"] for c in candidates}
-            videos = [
-                dict(r)
-                for r in db.execute("SELECT * FROM videos ORDER BY sort_index")
-                if r["id"] in active_videos
-            ]
-            for video in videos:
-                roi = db.execute(
-                    "SELECT * FROM rois WHERE video_id=? AND is_active=1", (video["id"],)
-                ).fetchone()
-                video["roi"] = dict(roi) if roi else None
-                if roi:
-                    video["roi"]["calibration"] = json.loads(roi["calibration_json"])
-            job = store.create_job(
-                identity[-1],
-                None,
-                "shooter_grouping",
-                {"processed": 0, "total": len(candidates)},
-                connection=db,
-            )
-        jid = job["id"]
-        event = threading.Event()
-        thread = threading.Thread(
-            target=run,
-            args=(service, store, identity, jid, event, videos, candidates, rid, refs),
-            name=f"shooter-{jid}",
-            daemon=True,
-        )
-        service._job_threads[jid] = thread
-        service._job_cancel_events[jid] = event
+        owner = try_owner_lock(store)
+        if owner is None:
+            raise ProtocolError("JOB_ALREADY_RUNNING", "本项目正在识别投篮人")
         try:
-            thread.start()
-        except RuntimeError as exc:
-            service._job_threads.pop(jid, None)
-            service._job_cancel_events.pop(jid, None)
-            store.update_job(
-                jid, state="failed", stage="failed", error_code="SHOOTER_FAILED", error_message=str(exc)
-            )
-            raise ProtocolError("SHOOTER_FAILED", "无法启动识别任务") from exc
+            return start_owned(service, store, identity, owner)
+        except BaseException:
+            owner.close()
+            raise
+
+
+def start_owned(service, store, identity, owner):
+    with shooters.session(store) as db:
+        candidates = [c for c in store.list_candidates(connection=db) if shooters.eligible(c)]
+        if not candidates:
+            raise ProtocolError("NO_SHOOTER_CANDIDATES", "没有可识别的候选片段")
+        preserved = pinned_previews(store, db) | {
+            row["candidate_id"]
+            for row in shooters.effective_rows(db)
+            if row["source"] == "manual" and not row["shooter_id"]
+        }
+        for candidate in candidates:
+            if candidate["id"] in preserved:
+                candidate["source"] = "manual"
+        refs = shooters.references(db)
+        rid = shooters.settings(db)["roster_id"]
+        active_videos = {c["video_id"] for c in candidates}
+        videos = [
+            dict(r)
+            for r in db.execute("SELECT * FROM videos ORDER BY sort_index")
+            if r["id"] in active_videos
+        ]
+        for video in videos:
+            roi = db.execute(
+                "SELECT * FROM rois WHERE video_id=? AND is_active=1", (video["id"],)
+            ).fetchone()
+            video["roi"] = dict(roi) if roi else None
+            if roi:
+                video["roi"]["calibration"] = json.loads(roi["calibration_json"])
+        job = store.create_job(
+            identity[-1],
+            None,
+            "shooter_grouping",
+            {"processed": 0, "total": len(candidates)},
+            connection=db,
+        )
+    jid = job["id"]
+    event = threading.Event()
+    thread = threading.Thread(
+        target=run,
+        args=(service, store, identity, jid, event, videos, candidates, rid, refs, owner),
+        name=f"shooter-{jid}",
+        daemon=True,
+    )
+    service._job_threads[jid] = thread
+    service._job_cancel_events[jid] = event
+    try:
+        thread.start()
+    except RuntimeError as exc:
+        service._job_threads.pop(jid, None)
+        service._job_cancel_events.pop(jid, None)
+        store.update_job(
+            jid, state="failed", stage="failed", error_code="SHOOTER_FAILED", error_message=str(exc)
+        )
+        raise ProtocolError("SHOOTER_FAILED", "无法启动识别任务") from exc
     return {"job": {**job, "type": "shooter_grouping"}}
 
 
-def run(service, store, identity, jid, event, videos, candidates, rid, refs):
+def run(service, store, identity, jid, event, videos, candidates, rid, refs, owner):
     directory = store.root / "artifacts/shooter/runs" / jid
     checkpoint = {"processed": 0, "total": len(candidates), "failed_sources": [], "dropped_count": 0}
 
+    next_poll = 0.0
+
+    def cancelled():
+        nonlocal next_poll
+        now = time.monotonic()
+        if not event.is_set() and now >= next_poll:
+            next_poll = now + 0.25
+            if (store.get_job(jid) or {}).get("stage") == "cancelling":
+                event.set()
+        return event.is_set()
+
     def progress(done, total):
-        if event.is_set():
+        if cancelled():
             raise PipelineCancelled("JOB_CANCELLED")
         service._check_project_identity(store, identity)
         checkpoint["processed"] = min(checkpoint["total"], done)
@@ -156,7 +204,7 @@ def run(service, store, identity, jid, event, videos, candidates, rid, refs):
             references=refs,
             output_dir=directory,
             progress=progress,
-            cancel_check=event.is_set,
+            cancel_check=cancelled,
         )
         failed_sources = set(checkpoint["failed_sources"])
         if isinstance(results, dict):
@@ -171,7 +219,7 @@ def run(service, store, identity, jid, event, videos, candidates, rid, refs):
         if len(checkpoint["failed_sources"]) == len(videos):
             raise ProtocolError("SHOOTER_ALL_SOURCES_FAILED", "所有原视频均已变化")
         with service._job_lock:
-            if event.is_set():
+            if cancelled():
                 raise PipelineCancelled("JOB_CANCELLED")
             service._check_project_identity(store, identity)
             with shooters.session(store) as db:
@@ -183,9 +231,13 @@ def run(service, store, identity, jid, event, videos, candidates, rid, refs):
         shutil.rmtree(directory, ignore_errors=True)
         with service._job_lock:
             if service._project_identity(store) == identity:
-                cancelled = event.is_set() or isinstance(exc, PipelineCancelled)
-                state = "cancelled" if cancelled else "failed"
-                code = "JOB_CANCELLED" if cancelled else getattr(exc, "code", "SHOOTER_FAILED")
+                was_cancelled = (
+                    event.is_set()
+                    or isinstance(exc, PipelineCancelled)
+                    or (store.get_job(jid) or {}).get("stage") == "cancelling"
+                )
+                state = "cancelled" if was_cancelled else "failed"
+                code = "JOB_CANCELLED" if was_cancelled else getattr(exc, "code", "SHOOTER_FAILED")
                 if isinstance(exc, ProtocolError) and "failed_sources" in exc.details:
                     checkpoint["failed_sources"] = exc.details["failed_sources"]
                 store.update_job(
@@ -193,7 +245,7 @@ def run(service, store, identity, jid, event, videos, candidates, rid, refs):
                     state=state,
                     stage=state,
                     error_code=code,
-                    error_message="识别已取消" if cancelled else str(exc),
+                    error_message="识别已取消" if was_cancelled else str(exc),
                     checkpoint=checkpoint,
                 )
     finally:
@@ -201,6 +253,7 @@ def run(service, store, identity, jid, event, videos, candidates, rid, refs):
         with service._job_lock:
             service._job_threads.pop(jid, None)
             service._job_cancel_events.pop(jid, None)
+            owner.close()
 
 
 def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, directory):
@@ -294,7 +347,7 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
     updated = db.execute(
         """UPDATE jobs SET state='completed',stage='published',progress=1,
                             checkpoint_json=?,finished_at=?,updated_at=?
-                            WHERE id=? AND state IN ('queued','running')""",
+                            WHERE id=? AND state IN ('queued','running') AND stage IS NOT 'cancelling'""",
         (json.dumps(checkpoint), now_iso(), now_iso(), jid),
     )
     if updated.rowcount != 1:
