@@ -1,0 +1,12 @@
+{
+  "deim_m_640.onnx": {
+    "size": 77722583,
+    "sha256": "29f575c8127e5eadde6da60cd66c3d0a5873adc0cbfd4e2af9ee35fde339fac7",
+    "url": "https://huggingface.co/ortizeg/basketball-deim-m-640/resolve/1b4f378bc1fa8d3a7980768d3b08486b6f3fe357/deim_m_640.onnx?download=true"
+  },
+  "person-reidentification-retail-0270.onnx": {
+    "size": 6147141,
+    "sha256": "8f1c90c54cd60d3c1183ce37ea21d654a7cbdad6b2e9a38f56ac767deb09e111",
+    "url": "https://storage.openvinotoolkit.org/repositories/open_model_zoo/2023.0/models_bin/1/person-reidentification-retail-0286/person-reidentification-retail-0270.onnx"
+  }
+}

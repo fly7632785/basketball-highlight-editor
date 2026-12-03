@@ -5,3 +5,6 @@ opencv-python>=4.8
 numpy>=1.26
 pandas>=2.0
 psutil>=5.9
+# Local shooter detection and appearance matching use the CPU provider on every desktop.
+onnxruntime>=1.18,<2; sys_platform != "win32"
+onnxruntime-directml==1.24.4; sys_platform == "win32"

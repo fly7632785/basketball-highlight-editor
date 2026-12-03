@@ -1,0 +1,9 @@
+Basketball DEIM-M 640, ortizeg, unmodified ONNX model, Apache License 2.0.
+https://huggingface.co/ortizeg/basketball-deim-m-640
+Training dataset: basketball-player-detection-3 on Roboflow Universe (CC BY 4.0).
+https://universe.roboflow.com/roboflow-jvuqo/basketball-player-detection-3-ycjdo
+
+Intel Open Model Zoo, person-reidentification-retail-0286, unmodified original
+ONNX (the author's filename ends in 0270), Apache License 2.0.
+https://github.com/openvinotoolkit/open_model_zoo/tree/master/models/intel/person-reidentification-retail-0286
+https://github.com/openvinotoolkit/open_model_zoo/blob/master/LICENSE

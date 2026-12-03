@@ -77,4 +77,7 @@ if (Test-Path $OnnxPath) {
     }
 }
 
+& "$Out\python\python.exe" "$Root\scripts\prepare_shooter_models.py" --output "$Out\models\shooter"
+if ($LASTEXITCODE -ne 0) { throw "Shooter model preparation failed ($LASTEXITCODE)." }
+
 Write-Host "runtime ready: $Out"

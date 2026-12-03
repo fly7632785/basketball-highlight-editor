@@ -39,6 +39,13 @@ APP_RUNTIME="$APP/Contents/Resources/runtime"
 rm -rf "$APP_RUNTIME"
 mkdir -p "$APP_RUNTIME"
 cp -R "$RUNTIME_OUT"/. "$APP_RUNTIME/"
+# A cached runtime can predate shooter support. Validate the copied app before signing.
+if [[ ! -f "$APP_RUNTIME/engine/python/basketball_engine/adapters/shooter_grouping.py" ]]; then
+  echo "Shooter adapter missing; rebuild the desktop runtime without BHE_SKIP_RUNTIME_PREPARE." >&2
+  exit 2
+fi
+"$APP_RUNTIME/python/bin/python3" "$ROOT/scripts/prepare_shooter_models.py" \
+  --verify-only --output "$APP_RUNTIME/models/shooter"
 
 "$RUNTIME_OUT/python/bin/python3" "$APP_RUNTIME/scripts/check_runtime.py" \
   --root "$APP_RUNTIME" \
