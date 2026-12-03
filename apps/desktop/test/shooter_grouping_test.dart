@@ -43,6 +43,7 @@ class _Transport implements EngineTransport {
   Map<String, String?>? previous;
   String? state;
   String nextState = 'completed';
+  String errorMessage = '所有原视频均不可读取或已变化';
   int starts = 0;
   String? reference;
   String? imagePath;
@@ -109,7 +110,7 @@ class _Transport implements EngineTransport {
     'id': 'shooter-job',
     'state': state,
     'progress': .3,
-    if (state == 'failed') 'error_message': '所有原视频均不可读取或已变化',
+    if (state == 'failed') 'error_message': errorMessage,
   };
   @override
   Future<JsonMap> request(String command, JsonMap payload) async {
@@ -257,7 +258,7 @@ void main() {
       expect(find.textContaining('不选名单'), findsOneWidget);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
-      expect(find.text('分析本项目 6 个片段'), findsOneWidget);
+      expect(find.text('6 段可识别'), findsOneWidget);
       await _tap(t, key('shooter-start'));
       await _finish(t);
       expect(transport.starts, 1);
@@ -470,7 +471,7 @@ void main() {
         session: _session(transport),
         size: const Size(1180, 720),
       );
-      expect(find.text('点「查看分组」就能看谁投了哪些球。点照片能放大，分错了点「换人」。'), findsOneWidget);
+      expect(find.text('打开分组看每个人的投篮。没认出的球可以手动换人。'), findsOneWidget);
       expect(find.text('识别投篮人'), findsNothing);
       await _tap(t, find.text('查看分组'));
       await _tap(t, key('shooter-photo-group-a'));
@@ -661,7 +662,7 @@ void main() {
         }
         final position = player.state.position;
         await _tap(t, key('shooter-start'));
-        expect(find.textContaining('正在本机识别'), findsOneWidget);
+        expect(find.textContaining('正在识别'), findsOneWidget);
         expect(player.state.playing, playing);
         expect(player.state.position, position);
         await _finish(t);
@@ -682,6 +683,69 @@ void main() {
       },
     );
   }
+
+  for (final english in [false, true]) {
+    testWidgets(
+      'background progress and error details after dismissing help en=$english',
+      (t) async {
+        final transport = _Transport()..nextState = 'failed';
+        await harness.pump(
+          t,
+          harness.FakeProject(),
+          session: _session(transport),
+          size: Size(english ? 1180 : 1440, 800),
+          locale: Locale(english ? 'en' : 'zh'),
+        );
+        final lang = english ? 'en' : 'zh';
+        await harness.screenshot(t, '$lang-first');
+        await _tap(t, key('shooter-help-dismiss'));
+        await _tap(t, key('shooter-start'));
+        await harness.screenshot(t, '$lang-running');
+        expect(key('shooter-progress'), findsOneWidget);
+        expect(
+          find.text(english ? 'You can keep reviewing clips.' : '可以继续审核片段。'),
+          findsOneWidget,
+        );
+        await _finish(t);
+        await harness.screenshot(t, '$lang-error');
+        final details = key('shooter-error-details');
+        await _tap(t, details);
+        expect(find.byType(SelectableText), findsOneWidget);
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        transport.nextState = 'completed';
+        await _tap(t, find.text(english ? 'Retry' : '重试'));
+        await _finish(t);
+        await harness.screenshot(t, '$lang-results');
+        expect(key('shooter-first-help'), findsNothing);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('long error stays compact and opens the full localized reason', (
+    t,
+  ) async {
+    final transport = _Transport()
+      ..state = 'failed'
+      ..errorMessage =
+          '投手模型未安装或无法读取。请重新安装含投手模型的桌面运行时；源码安装可运行 scripts/prepare_shooter_models.py --output models/shooter。';
+    await harness.pump(
+      t,
+      harness.FakeProject(),
+      session: _session(transport),
+      size: const Size(1180, 720),
+      locale: const Locale('en'),
+    );
+    final reason = find.textContaining('The shooter models are missing');
+    expect(t.widget<Text>(reason).maxLines, 2);
+    await _tap(t, key('shooter-error-details'));
+    expect(
+      t.widget<SelectableText>(find.byType(SelectableText)).data,
+      endsWith('scripts/prepare_shooter_models.py --output models/shooter.'),
+    );
+    expect(t.takeException(), isNull);
+  });
 
   testWidgets('cancel, retry and failed job stay in review', (t) async {
     final transport = _Transport()..nextState = 'failed';

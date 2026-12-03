@@ -1287,7 +1287,14 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterCount(int count) {
-    return 'Analyze $count project clips';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eligible clips',
+      one: '1 eligible clip',
+      zero: 'No eligible clips',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1384,12 +1391,19 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterProgress(int progress) {
-    return 'Identifying locally · $progress%';
+    return 'Identifying · $progress%';
   }
 
   @override
   String shooterGroupSummary(int count, int pending) {
-    return '$count shooter groups · $pending unidentified clips';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count groups',
+      one: '1 group',
+      zero: 'No groups',
+    );
+    return '$_temp0 · $pending unidentified';
   }
 
   @override
@@ -1480,7 +1494,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpBody =>
-      'Click “Identify shooters” to group eligible clips by player. Use “Change shooter” to fix a mistake. Look in “Unidentified” for clips that need a name.';
+      'Group shots by player. You can fix a wrong match.';
 
   @override
   String get shooterGotIt => 'Got it';
@@ -1505,12 +1519,17 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpResults =>
-      'Click “View groups” to see each player’s shots. Click a photo to enlarge it, or “Change shooter” to fix a mistake.';
+      'Open a group to see its shots. You can assign the rest by hand.';
 
   @override
-  String get shooterHelpRunning =>
-      'You can keep reviewing while identification runs. Click “View groups” when it finishes.';
+  String get shooterHelpRunning => 'You can keep reviewing clips.';
 
   @override
   String get shooterHelpRetry => 'Click “Retry” to identify shooters again.';
+
+  @override
+  String get shooterReadFailed => 'Can’t load shooter groups';
+
+  @override
+  String get shooterErrorDetails => 'View full error';
 }

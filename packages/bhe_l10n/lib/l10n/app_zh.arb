@@ -512,7 +512,7 @@
   "mobileFrameFast": "不裁切 · 更快",
   "mobileFrameBattery": "更慢 · 更费电",
   "shooterStart": "识别投篮人",
-  "shooterCount": "分析本项目 {count} 个片段",
+  "shooterCount": "{count, plural, =0{暂无可识别的片段} other{{count} 段可识别}}",
   "@shooterCount": {
     "placeholders": {
       "count": {
@@ -550,7 +550,7 @@
   "shooterFailed": "识别失败",
   "shooterCancelled": "识别已取消",
   "shooterLoading": "正在读取项目数据",
-  "shooterProgress": "正在本机识别 {progress}%",
+  "shooterProgress": "正在识别 · {progress}%",
   "@shooterProgress": {
     "placeholders": {
       "progress": {
@@ -558,7 +558,7 @@
       }
     }
   },
-  "shooterGroupSummary": "{count} 个球员组 · {pending} 段待辨认",
+  "shooterGroupSummary": "{count, plural, =0{暂无分组} other{已分成 {count} 组}} · {pending} 段待辨认",
   "@shooterGroupSummary": {
     "placeholders": {
       "count": {
@@ -641,7 +641,7 @@
     }
   },
   "shooterHelp": "怎么用",
-  "shooterHelpBody": "点「识别投篮人」，就能把入选片段按人分好。分错了点「换人」，没认出来的在「待辨认」里找。",
+  "shooterHelpBody": "把同一个人投的球放在一组。分错了可以换人。",
   "shooterGotIt": "知道了",
   "shooterOptions": "投篮人选项",
   "shooterViewImage": "查看大图",
@@ -649,7 +649,9 @@
   "shooterZoomIn": "放大",
   "shooterZoomOut": "缩小",
   "shooterFit": "适合窗口",
-  "shooterHelpResults": "点「查看分组」就能看谁投了哪些球。点照片能放大，分错了点「换人」。",
-  "shooterHelpRunning": "本机正在分组，可以继续看球。完成后点「查看分组」。",
-  "shooterHelpRetry": "点「重试」就能重新按人分组。"
+  "shooterHelpResults": "打开分组看每个人的投篮。没认出的球可以手动换人。",
+  "shooterHelpRunning": "可以继续审核片段。",
+  "shooterHelpRetry": "点「重试」就能重新按人分组。",
+  "shooterReadFailed": "暂时读不到投篮人分组",
+  "shooterErrorDetails": "查看完整原因"
 }

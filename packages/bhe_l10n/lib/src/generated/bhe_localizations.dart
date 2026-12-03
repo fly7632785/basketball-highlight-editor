@@ -2213,7 +2213,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterCount.
   ///
   /// In zh, this message translates to:
-  /// **'分析本项目 {count} 个片段'**
+  /// **'{count, plural, =0{暂无可识别的片段} other{{count} 段可识别}}'**
   String shooterCount(int count);
 
   /// No description provided for @shooterNone.
@@ -2399,13 +2399,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterProgress.
   ///
   /// In zh, this message translates to:
-  /// **'正在本机识别 {progress}%'**
+  /// **'正在识别 · {progress}%'**
   String shooterProgress(int progress);
 
   /// No description provided for @shooterGroupSummary.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 个球员组 · {pending} 段待辨认'**
+  /// **'{count, plural, =0{暂无分组} other{已分成 {count} 组}} · {pending} 段待辨认'**
   String shooterGroupSummary(int count, int pending);
 
   /// No description provided for @shooterPreviewCount.
@@ -2549,7 +2549,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpBody.
   ///
   /// In zh, this message translates to:
-  /// **'点「识别投篮人」，就能把入选片段按人分好。分错了点「换人」，没认出来的在「待辨认」里找。'**
+  /// **'把同一个人投的球放在一组。分错了可以换人。'**
   String get shooterHelpBody;
 
   /// No description provided for @shooterGotIt.
@@ -2597,13 +2597,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpResults.
   ///
   /// In zh, this message translates to:
-  /// **'点「查看分组」就能看谁投了哪些球。点照片能放大，分错了点「换人」。'**
+  /// **'打开分组看每个人的投篮。没认出的球可以手动换人。'**
   String get shooterHelpResults;
 
   /// No description provided for @shooterHelpRunning.
   ///
   /// In zh, this message translates to:
-  /// **'本机正在分组，可以继续看球。完成后点「查看分组」。'**
+  /// **'可以继续审核片段。'**
   String get shooterHelpRunning;
 
   /// No description provided for @shooterHelpRetry.
@@ -2611,6 +2611,18 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'点「重试」就能重新按人分组。'**
   String get shooterHelpRetry;
+
+  /// No description provided for @shooterReadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时读不到投篮人分组'**
+  String get shooterReadFailed;
+
+  /// No description provided for @shooterErrorDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看完整原因'**
+  String get shooterErrorDetails;
 }
 
 class _BheLocalizationsDelegate

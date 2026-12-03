@@ -4,7 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../components/cs_progress_track.dart';
 import '../../core/engine_session.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/tokens.dart';
 import '../../providers/player_groups_provider.dart';
 import '../../providers/project_state.dart';
 import '../../providers/shooter_grouping.dart';
@@ -100,13 +103,13 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
       0,
       100,
     );
-    final problem = m.error != null
-        ? context.bheText(m.error.toString())
-        : failed
-        ? '${s.shooterFailed} · ${context.bheText(m.job?['error_message']?.toString() ?? s.shooterTaskError)}'
-        : cancelled
-        ? s.shooterCancelled
-        : null;
+    final problem =
+        m.error?.toString() ??
+        (failed ? (m.job?['error_message']?.toString()) : null);
+    final stopped = failed || cancelled;
+    final results = m.hasResults;
+    final pending = results ? _pending(m, widget.candidates).length : 0;
+    final canStart = m.editable && !blocked && count > 0;
     void start() =>
         m.start(ref.read(projectProvider.notifier).flushReviewQueue);
     void groups() => showDialog<void>(
@@ -124,138 +127,279 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         },
       ),
     );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Wrap(
-                spacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (m.needsReload)
-                    TextButton(
-                      onPressed: m.busy ? null : m.reload,
-                      child: Text(s.shooterReload),
-                    )
-                  else if (m.running) ...[
-                    Text(s.shooterProgress(progress)),
-                    TextButton(
-                      onPressed: m.busy ? null : m.cancel,
-                      child: Text(s.shooterCancel),
+    final c = AppColors.of(context);
+    final (
+      title,
+      icon,
+      tone,
+      actionLabel,
+      actionKey,
+      VoidCallback? action,
+    ) = switch (m) {
+      _ when m.needsReload => (
+        s.shooterReadFailed,
+        Icons.error_outline,
+        c.error,
+        s.shooterReload,
+        'shooter-reload',
+        m.busy ? null : m.reload,
+      ),
+      _ when m.running => (
+        s.shooterProgress(progress),
+        Icons.person_search_outlined,
+        c.orange,
+        s.shooterCancel,
+        'shooter-cancel',
+        m.busy ? null : m.cancel,
+      ),
+      _ when stopped => (
+        failed ? s.shooterFailed : s.shooterCancelled,
+        failed ? Icons.error_outline : Icons.person_outline,
+        failed ? c.error : c.textSecondary,
+        s.shooterRetry,
+        'shooter-start',
+        canStart ? start : null,
+      ),
+      _ when results => (
+        s.shooterGroupSummary(m.groups.length, pending),
+        Icons.groups_outlined,
+        c.textSecondary,
+        s.shooterGroups,
+        'shooter-show-groups',
+        groups,
+      ),
+      _ => (
+        s.shooterCount(count),
+        Icons.person_search_outlined,
+        c.textSecondary,
+        s.shooterStart,
+        'shooter-start',
+        canStart ? start : null,
+      ),
+    };
+    final canShowHelp =
+        !m.needsReload && !m.running && !stopped && m.data.isNotEmpty;
+    final showProgress = m.running && !m.needsReload;
+    final secondary = Theme.of(context).textTheme.bodySmall!.copyWith(
+      fontSize: 12,
+      height: 1.4,
+      color: c.textSecondary,
+    );
+    final compactButton = TextButton.styleFrom(
+      foregroundColor: showProgress ? c.textSecondary : c.orange,
+      backgroundColor: showProgress
+          ? c.surface3
+          : Color.alphaBlend(c.orange.withValues(alpha: .09), c.surface2),
+      disabledForegroundColor: c.textTertiary,
+      disabledBackgroundColor: c.surface3,
+      minimumSize: const Size(0, 26),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CsRadius.sm),
+      ),
+    );
+    const smallIconBox = BoxConstraints.tightFor(width: 28, height: 22);
+    final guidance = canShowHelp && showHelp && !blocked && count > 0;
+    final detail = problem == null ? null : context.bheText(problem);
+    final note = [
+      if (blocked && !showProgress) s.shooterBusy,
+      if (failedSources > 0) '${s.shooterSourceMissing} · $failedSources',
+      if (dropped > 0) '${s.shooterSourceChanged} · $dropped',
+    ].join('  ·  ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: Spacing.sm),
+      padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(CsRadius.md),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 16, color: tone),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: c.textPrimary,
+                    fontSize: 13,
+                    height: 1.3,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              TextButton(
+                key: Key(actionKey),
+                style: compactButton,
+                onPressed: action,
+                child: Text(actionLabel),
+              ),
+              if (m.editable || canShowHelp)
+                PopupMenuButton<String>(
+                  key: const Key('shooter-options'),
+                  tooltip: s.shooterOptions,
+                  padding: EdgeInsets.zero,
+                  iconSize: 16,
+                  constraints: const BoxConstraints(
+                    minWidth: 168,
+                    maxWidth: 280,
+                  ),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size.square(28),
+                    fixedSize: const Size.square(28),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Icon(Icons.more_horiz, color: c.textSecondary),
+                  onSelected: (value) {
+                    if (value == 'roster') _rosterPicker(context, ref, m);
+                    if (value == 'help') setState(() => _showHelp = true);
+                    if (value == 'groups') groups();
+                  },
+                  itemBuilder: (_) => [
+                    if (stopped && results && !m.needsReload)
+                      PopupMenuItem(
+                        value: 'groups',
+                        child: Text(s.shooterGroups),
+                      ),
+                    PopupMenuItem(
+                      value: 'roster',
+                      key: const Key('shooter-roster'),
+                      enabled: m.editable,
+                      child: Text(
+                        '${s.shooterRoster} · ${m.roster?['name'] ?? s.shooterNone}',
+                      ),
                     ),
-                  ] else ...[
-                    if (!m.hasResults || failed || cancelled)
-                      TextButton.icon(
-                        key: const Key('shooter-start'),
-                        onPressed: !m.editable || blocked || count == 0
-                            ? null
-                            : start,
-                        icon: const Icon(
-                          Icons.person_search_outlined,
-                          size: 17,
-                        ),
-                        label: Text(
-                          failed || cancelled ? s.shooterRetry : s.shooterStart,
-                        ),
-                      ),
-                    if (m.hasResults)
-                      TextButton.icon(
-                        key: const Key('shooter-show-groups'),
-                        onPressed: groups,
-                        icon: const Icon(Icons.groups_outlined, size: 17),
-                        label: Text(s.shooterGroups),
-                      ),
-                    if (!failed && !cancelled)
-                      Text(
-                        m.hasResults
-                            ? s.shooterGroupSummary(
-                                m.groups.length,
-                                _pending(m, widget.candidates).length,
-                              )
-                            : s.shooterCount(count),
-                        style: Theme.of(context).textTheme.bodySmall,
+                    if (canShowHelp && !blocked && count > 0)
+                      PopupMenuItem(
+                        value: 'help',
+                        key: const Key('shooter-help-open'),
+                        child: Text(s.shooterHelp),
                       ),
                   ],
+                ),
+            ],
+          ),
+          if (showProgress || guidance) ...[
+            Padding(
+              key: guidance ? const Key('shooter-first-help') : null,
+              padding: const EdgeInsets.only(
+                left: 23,
+                right: 4,
+                top: 2,
+                bottom: 3,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(
+                      showProgress
+                          ? s.shooterHelpRunning
+                          : results
+                          ? s.shooterHelpResults
+                          : s.shooterHelpBody,
+                      style: secondary,
+                    ),
+                  ),
+                  if (guidance)
+                    IconButton(
+                      key: const Key('shooter-help-dismiss'),
+                      tooltip: s.shooterGotIt,
+                      onPressed: _dismissHelp,
+                      icon: Icon(Icons.close, size: 13, color: c.textTertiary),
+                      padding: EdgeInsets.zero,
+                      constraints: smallIconBox,
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
                 ],
               ),
             ),
-            PopupMenuButton<String>(
-              key: const Key('shooter-options'),
-              tooltip: s.shooterOptions,
-              icon: const Icon(Icons.more_horiz),
-              onSelected: (action) {
-                if (action == 'roster') {
-                  _rosterPicker(context, ref, m);
-                }
-                if (action == 'help') {
-                  setState(() => _showHelp = true);
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'roster',
-                  key: const Key('shooter-roster'),
-                  enabled: m.editable,
-                  child: Text(
-                    '${s.shooterRoster} · ${m.roster?['name'] ?? s.shooterNone}',
-                  ),
+            if (showProgress)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(23, 1, 8, 3),
+                child: CsProgressTrack(
+                  key: const Key('shooter-progress'),
+                  value: progress / 100,
+                  height: 3,
                 ),
-                PopupMenuItem(
-                  value: 'help',
-                  key: const Key('shooter-help-open'),
-                  child: Text(s.shooterHelp),
-                ),
-              ],
-            ),
+              ),
           ],
-        ),
-        if (problem != null)
-          Tooltip(
-            message: problem,
-            child: Text(problem, maxLines: 2, overflow: TextOverflow.ellipsis),
-          ),
-        if (blocked && !m.running) Text(s.shooterBusy),
-        if (failedSources > 0)
-          Text('${s.shooterSourceMissing} · $failedSources'),
-        if (dropped > 0) Text('${s.shooterSourceChanged} · $dropped'),
-        if (m.orphans.isNotEmpty)
-          TextButton(
-            key: const Key('shooter-orphans'),
-            onPressed: !m.editable
-                ? null
-                : () => showDialog<void>(
-                    context: context,
-                    builder: (_) => _RecoverShooter(model: m),
-                  ),
-            child: Text(s.shooterOrphans(m.orphans.length)),
-          ),
-        if (showHelp && m.data.isNotEmpty && !m.needsReload)
-          Row(
-            key: const Key('shooter-first-help'),
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Text(
-                  m.running
-                      ? s.shooterHelpRunning
-                      : m.hasResults
-                      ? s.shooterHelpResults
-                      : failed || cancelled
-                      ? s.shooterHelpRetry
-                      : s.shooterHelpBody,
-                  style: Theme.of(context).textTheme.bodySmall,
+          if (detail != null)
+            TextButton(
+              key: const Key('shooter-error-details'),
+              style: compactButton.copyWith(
+                alignment: Alignment.centerLeft,
+                backgroundColor: const WidgetStatePropertyAll(
+                  Colors.transparent,
+                ),
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsets.fromLTRB(23, 2, 6, 3),
                 ),
               ),
-              TextButton(
-                key: const Key('shooter-help-dismiss'),
-                onPressed: _dismissHelp,
-                child: Text(s.shooterGotIt),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(title),
+                  scrollable: true,
+                  content: SelectableText(detail),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(s.shooterClose),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
-      ],
+              child: Tooltip(
+                message: s.shooterErrorDetails,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        detail,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: secondary,
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, size: 16, color: c.textSecondary),
+                  ],
+                ),
+              ),
+            ),
+          if (note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(23, 2, 8, 3),
+              child: Text(note, style: secondary),
+            ),
+          if (m.orphans.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const Key('shooter-orphans'),
+                style: compactButton,
+                onPressed: !m.editable
+                    ? null
+                    : () => showDialog<void>(
+                        context: context,
+                        builder: (_) => _RecoverShooter(model: m),
+                      ),
+                child: Text(s.shooterOrphans(m.orphans.length)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

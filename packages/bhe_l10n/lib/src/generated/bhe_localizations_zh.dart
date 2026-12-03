@@ -1184,7 +1184,13 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterCount(int count) {
-    return '分析本项目 $count 个片段';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 段可识别',
+      zero: '暂无可识别的片段',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1279,12 +1285,18 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterProgress(int progress) {
-    return '正在本机识别 $progress%';
+    return '正在识别 · $progress%';
   }
 
   @override
   String shooterGroupSummary(int count, int pending) {
-    return '$count 个球员组 · $pending 段待辨认';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已分成 $count 组',
+      zero: '暂无分组',
+    );
+    return '$_temp0 · $pending 段待辨认';
   }
 
   @override
@@ -1371,7 +1383,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterHelp => '怎么用';
 
   @override
-  String get shooterHelpBody => '点「识别投篮人」，就能把入选片段按人分好。分错了点「换人」，没认出来的在「待辨认」里找。';
+  String get shooterHelpBody => '把同一个人投的球放在一组。分错了可以换人。';
 
   @override
   String get shooterGotIt => '知道了';
@@ -1395,11 +1407,17 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterFit => '适合窗口';
 
   @override
-  String get shooterHelpResults => '点「查看分组」就能看谁投了哪些球。点照片能放大，分错了点「换人」。';
+  String get shooterHelpResults => '打开分组看每个人的投篮。没认出的球可以手动换人。';
 
   @override
-  String get shooterHelpRunning => '本机正在分组，可以继续看球。完成后点「查看分组」。';
+  String get shooterHelpRunning => '可以继续审核片段。';
 
   @override
   String get shooterHelpRetry => '点「重试」就能重新按人分组。';
+
+  @override
+  String get shooterReadFailed => '暂时读不到投篮人分组';
+
+  @override
+  String get shooterErrorDetails => '查看完整原因';
 }
