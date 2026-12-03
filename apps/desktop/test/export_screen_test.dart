@@ -845,6 +845,7 @@ class _FilterExportNotifier extends _ExportNotifier {
     String mode, {
     String? outputDir,
     String? outputPath,
+    String? playerScope,
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,
@@ -973,6 +974,7 @@ class _TrackingExportNotifier extends _ExportNotifier {
     String mode, {
     String? outputDir,
     String? outputPath,
+    String? playerScope,
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,

@@ -1754,6 +1754,7 @@ class _FakeProjectSession extends ProjectSession {
     String mode = 'separate',
     String? outputDir,
     String? outputPath,
+    String? playerScope,
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,

@@ -1178,4 +1178,160 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get mobileFrameBattery => '更慢 · 更费电';
+
+  @override
+  String get shooterStart => '识别投篮人';
+
+  @override
+  String shooterCount(int count) {
+    return '分析本项目 $count 个片段';
+  }
+
+  @override
+  String get shooterNone => '不选名单';
+
+  @override
+  String get shooterRoster => '本场名单';
+
+  @override
+  String get shooterGroups => '查看球员组';
+
+  @override
+  String get shooterPending => '待辨认';
+
+  @override
+  String get shooterChange => '换人';
+
+  @override
+  String get shooterUndo => '撤销纠错';
+
+  @override
+  String get shooterTitle => '投篮人';
+
+  @override
+  String get shooterSearch => '搜索姓名或号码';
+
+  @override
+  String get shooterSearchRoster => '搜索名单、姓名或号码';
+
+  @override
+  String get shooterNew => '新建球员';
+
+  @override
+  String get shooterName => '球员姓名';
+
+  @override
+  String get shooterRename => '改名字';
+
+  @override
+  String get shooterMove => '移动所选片段';
+
+  @override
+  String get shooterMerge => '整组换人或合并';
+
+  @override
+  String get shooterSaveRef => '已认对本人，留此图作本机参考';
+
+  @override
+  String get shooterNoRef => '没有可用的出手图';
+
+  @override
+  String get shooterRerun => '重新识别';
+
+  @override
+  String get shooterRetry => '重试';
+
+  @override
+  String get shooterCancel => '取消';
+
+  @override
+  String get shooterClose => '关闭';
+
+  @override
+  String get shooterDone => '完成';
+
+  @override
+  String get shooterExport => '按投篮人导出';
+
+  @override
+  String get shooterLegacy => '档位与标签';
+
+  @override
+  String get shooterExportHint => '每位投篮人一个视频，跳过已排除和待辨认片段。';
+
+  @override
+  String get shooterAll => '全部投篮人';
+
+  @override
+  String get shooterNoClips => '没有符合范围的片段';
+
+  @override
+  String get shooterNoMatches => '没有匹配项';
+
+  @override
+  String get shooterFailed => '识别失败';
+
+  @override
+  String get shooterCancelled => '识别已取消';
+
+  @override
+  String get shooterLoading => '正在读取项目数据';
+
+  @override
+  String shooterProgress(int progress) {
+    return '正在本机识别 $progress%';
+  }
+
+  @override
+  String shooterGroupSummary(int count, int pending) {
+    return '$count 个球员组 · $pending 段待辨认';
+  }
+
+  @override
+  String shooterPreviewCount(int count) {
+    return '导出清单 · $count 段';
+  }
+
+  @override
+  String shooterClips(int count) {
+    return '$count 段';
+  }
+
+  @override
+  String get shooterMore => '显示全部';
+
+  @override
+  String get shooterReload => '重新读取';
+
+  @override
+  String shooterAnonymous(int number) {
+    return '球员 $number';
+  }
+
+  @override
+  String get shooterEmptyGroups => '暂无分组';
+
+  @override
+  String get shooterReviewRef => '核对出手图';
+
+  @override
+  String get shooterRosterPerson => '这是名单里的人';
+
+  @override
+  String get shooterBusy => '其他分析或导出任务正在运行';
+
+  @override
+  String get shooterWaitExport => '识别完成后可开始导出';
+
+  @override
+  String get shooterWatch => '查看原片';
+
+  @override
+  String get shooterSourceMissing => '部分视频无法读取';
+
+  @override
+  String get shooterSourceChanged => '候选片段已更改';
+
+  @override
+  String get shooterTaskError => '任务未完成';
 }

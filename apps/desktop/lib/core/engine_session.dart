@@ -535,12 +535,30 @@ class EngineSession {
     });
   }
 
+  Future<JsonMap> listShooters(String root) =>
+      client.request('list_shooters', {'project_root': root});
+
+  Future<JsonMap> editShooters(String root, JsonMap edit) =>
+      client.request('edit_shooters', {...edit, 'project_root': root});
+
+  Future<JsonMap> startShooterGrouping(String root) =>
+      client.request('start_shooter_grouping', {'project_root': root});
+
+  Future<JsonMap> previewShooterExport(String root, String? shooterId) =>
+      client.request('preview_shooter_export', {
+        'project_root': root,
+        'mode': 'merge_by_player',
+        'player_scope': 'shooter',
+        if (shooterId != null) 'player_ids': [shooterId],
+      });
+
   Future<JsonMap> startExport({
     required String projectRoot,
     String? videoId,
     String mode = 'separate',
     String? outputDir,
     String? outputPath,
+    String? playerScope,
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,
@@ -557,6 +575,7 @@ class EngineSession {
       if (tiers != null) 'tags': tags,
       ...?_optionalEntry('output_dir', outputDir),
       ...?_optionalEntry('output_path', outputPath),
+      ...?_optionalEntry('player_scope', playerScope),
       ...?_optionalEntry('player_ids', playerIds),
       ...?_optionalEntry('include_unassigned', includeUnassigned),
       if (effect != 'none') 'effect': effect,

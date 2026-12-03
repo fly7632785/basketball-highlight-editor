@@ -2203,6 +2203,294 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'更慢 · 更费电'**
   String get mobileFrameBattery;
+
+  /// No description provided for @shooterStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别投篮人'**
+  String get shooterStart;
+
+  /// No description provided for @shooterCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析本项目 {count} 个片段'**
+  String shooterCount(int count);
+
+  /// No description provided for @shooterNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'不选名单'**
+  String get shooterNone;
+
+  /// No description provided for @shooterRoster.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场名单'**
+  String get shooterRoster;
+
+  /// No description provided for @shooterGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看球员组'**
+  String get shooterGroups;
+
+  /// No description provided for @shooterPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'待辨认'**
+  String get shooterPending;
+
+  /// No description provided for @shooterChange.
+  ///
+  /// In zh, this message translates to:
+  /// **'换人'**
+  String get shooterChange;
+
+  /// No description provided for @shooterUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销纠错'**
+  String get shooterUndo;
+
+  /// No description provided for @shooterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'投篮人'**
+  String get shooterTitle;
+
+  /// No description provided for @shooterSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索姓名或号码'**
+  String get shooterSearch;
+
+  /// No description provided for @shooterSearchRoster.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索名单、姓名或号码'**
+  String get shooterSearchRoster;
+
+  /// No description provided for @shooterNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建球员'**
+  String get shooterNew;
+
+  /// No description provided for @shooterName.
+  ///
+  /// In zh, this message translates to:
+  /// **'球员姓名'**
+  String get shooterName;
+
+  /// No description provided for @shooterRename.
+  ///
+  /// In zh, this message translates to:
+  /// **'改名字'**
+  String get shooterRename;
+
+  /// No description provided for @shooterMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动所选片段'**
+  String get shooterMove;
+
+  /// No description provided for @shooterMerge.
+  ///
+  /// In zh, this message translates to:
+  /// **'整组换人或合并'**
+  String get shooterMerge;
+
+  /// No description provided for @shooterSaveRef.
+  ///
+  /// In zh, this message translates to:
+  /// **'已认对本人，留此图作本机参考'**
+  String get shooterSaveRef;
+
+  /// No description provided for @shooterNoRef.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有可用的出手图'**
+  String get shooterNoRef;
+
+  /// No description provided for @shooterRerun.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新识别'**
+  String get shooterRerun;
+
+  /// No description provided for @shooterRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get shooterRetry;
+
+  /// No description provided for @shooterCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消'**
+  String get shooterCancel;
+
+  /// No description provided for @shooterClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get shooterClose;
+
+  /// No description provided for @shooterDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get shooterDone;
+
+  /// No description provided for @shooterExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'按投篮人导出'**
+  String get shooterExport;
+
+  /// No description provided for @shooterLegacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'档位与标签'**
+  String get shooterLegacy;
+
+  /// No description provided for @shooterExportHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'每位投篮人一个视频，跳过已排除和待辨认片段。'**
+  String get shooterExportHint;
+
+  /// No description provided for @shooterAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部投篮人'**
+  String get shooterAll;
+
+  /// No description provided for @shooterNoClips.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有符合范围的片段'**
+  String get shooterNoClips;
+
+  /// No description provided for @shooterNoMatches.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配项'**
+  String get shooterNoMatches;
+
+  /// No description provided for @shooterFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别失败'**
+  String get shooterFailed;
+
+  /// No description provided for @shooterCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别已取消'**
+  String get shooterCancelled;
+
+  /// No description provided for @shooterLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取项目数据'**
+  String get shooterLoading;
+
+  /// No description provided for @shooterProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在本机识别 {progress}%'**
+  String shooterProgress(int progress);
+
+  /// No description provided for @shooterGroupSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个球员组 · {pending} 段待辨认'**
+  String shooterGroupSummary(int count, int pending);
+
+  /// No description provided for @shooterPreviewCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出清单 · {count} 段'**
+  String shooterPreviewCount(int count);
+
+  /// No description provided for @shooterClips.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 段'**
+  String shooterClips(int count);
+
+  /// No description provided for @shooterMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示全部'**
+  String get shooterMore;
+
+  /// No description provided for @shooterReload.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新读取'**
+  String get shooterReload;
+
+  /// No description provided for @shooterAnonymous.
+  ///
+  /// In zh, this message translates to:
+  /// **'球员 {number}'**
+  String shooterAnonymous(int number);
+
+  /// No description provided for @shooterEmptyGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无分组'**
+  String get shooterEmptyGroups;
+
+  /// No description provided for @shooterReviewRef.
+  ///
+  /// In zh, this message translates to:
+  /// **'核对出手图'**
+  String get shooterReviewRef;
+
+  /// No description provided for @shooterRosterPerson.
+  ///
+  /// In zh, this message translates to:
+  /// **'这是名单里的人'**
+  String get shooterRosterPerson;
+
+  /// No description provided for @shooterBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他分析或导出任务正在运行'**
+  String get shooterBusy;
+
+  /// No description provided for @shooterWaitExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别完成后可开始导出'**
+  String get shooterWaitExport;
+
+  /// No description provided for @shooterWatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看原片'**
+  String get shooterWatch;
+
+  /// No description provided for @shooterSourceMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分视频无法读取'**
+  String get shooterSourceMissing;
+
+  /// No description provided for @shooterSourceChanged.
+  ///
+  /// In zh, this message translates to:
+  /// **'候选片段已更改'**
+  String get shooterSourceChanged;
+
+  /// No description provided for @shooterTaskError.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务未完成'**
+  String get shooterTaskError;
 }
 
 class _BheLocalizationsDelegate

@@ -1,3 +1,4 @@
+import '../shooters/shooter_controls.dart';
 import 'tier_selection.dart';
 import 'review_filter_help.dart';
 import 'review_playback.dart';
@@ -4192,6 +4193,7 @@ class _CandidateInspector extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              ShooterInline(candidateId: candidate['id'].toString()),
               KeyedSubtree(
                 key: _reviewGuideTagKey,
                 child: _PlayerChip(
@@ -5684,6 +5686,13 @@ class _CandidatePanel extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+          ShooterToolbar(
+            candidates: allCandidates,
+            onWatch: (clip) {
+              onClearFilters();
+              onSelect(clip);
+            },
           ),
           KeyedSubtree(
             key: _reviewGuideFilterKey,

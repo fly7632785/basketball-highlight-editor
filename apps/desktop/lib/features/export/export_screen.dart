@@ -1,3 +1,5 @@
+import '../shooters/shooter_controls.dart';
+import '../../providers/shooter_grouping.dart';
 import '../review/review_filter_help.dart';
 import '../review/tier_selection.dart';
 import 'dart:io';
@@ -127,7 +129,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final mode = state.players.isEmpty && _mode == 'merge_by_player'
         ? 'merge'
         : _mode;
-    final includedCandidates = selection.apply(state.candidates);
+    final grouping = ref.watch(shooterGroupingProvider);
+    final scope = ref.watch(shooterExportScopeProvider);
+    final byShooter = scope.active && grouping.root != null;
+    final strings = shooterStrings(context);
+    final preview = byShooter ? ref.watch(shooterPreviewProvider(scope.id)) : null;
+    final includedCandidates = byShooter
+        ? preview?.asData?.value ?? <Map<String, dynamic>>[]
+        : selection.apply(state.candidates);
     final includedCount = includedCandidates.length;
     final durationMs = includedCandidates.fold<int>(
       0,
@@ -148,6 +157,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         !activeRecovery;
     final busy =
         _choosingOutput ||
+        grouping.running ||
         state.busy ||
         exportRunning ||
         state.analysisRunning ||
@@ -228,117 +238,141 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         const SizedBox(height: Spacing.lg),
         _ExportSection(
           title: context.bheText('导出范围'),
-          hint: context.bheText('先勾档位，再按标签缩小（可不选）'),
+          hint: byShooter ? strings.shooterExportHint : context.bheText('先勾档位，再按标签缩小（可不选）'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(context.bheText('档位')),
-                  for (final tier in tierLabels.keys)
-                    Tooltip(message: context.bheText(tierHelp[tier]!), child: FilterChip(
-                      key: Key('export-tier-$tier'),
-                      selected: selection.tiers.contains(tier),
-                      selectedColor: c.orange.withValues(alpha: .1),
-                      side: BorderSide(
-                        color: selection.tiers.contains(tier)
-                            ? c.orange
-                            : c.borderStrong,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      onSelected: (_) =>
-                          _setSelection(selection.toggleTier(tier)),
-                      label: Text(
-                        '${context.bheText(tierLabels[tier]!)} ${state.candidates.where((c) => candidateTier(c) == tier).length}',
-                        style: theme.textTheme.labelMedium,
-                      ),
-                    )),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(context.bheText('标签')),
-                  _ScopeChip(
-                    label: context.bheText('不限'),
-                    count: state.candidates
-                        .where(
-                          (c) => selection.tiers.contains(candidateTier(c)),
-                        )
-                        .length,
-                    selected: selection.tags == null,
-                    onSelected: (_) =>
-                        _setSelection(TierSelection(tiers: selection.tiers)),
+              if (grouping.root != null)
+                Wrap(spacing: 8, children: [
+                  ChoiceChip(
+                    label: Text(strings.shooterLegacy),
+                    selected: !byShooter,
+                    onSelected: (_) => ref.read(shooterExportScopeProvider.notifier).state = (active:false, id:scope.id),
                   ),
-                  for (final (index, player) in state.players.indexed)
+                  ChoiceChip(
+                    key: const Key('shooter-export-scope'),
+                    label: Text(strings.shooterExport),
+                    selected: byShooter,
+                    onSelected: (_) => ref.read(shooterExportScopeProvider.notifier).state = (active:true, id:scope.id),
+                  ),
+                ]),
+              if (byShooter)
+                _ShooterPreview(
+                  grouping: grouping,
+                  preview: preview!,
+                  selectedId: scope.id,
+                  select: (id) => ref.read(shooterExportScopeProvider.notifier).state = (active:true, id:id),
+                  retry: () => ref.invalidate(shooterPreviewProvider(scope.id)),
+                )
+              else ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(context.bheText('档位')),
+                    for (final tier in tierLabels.keys)
+                      Tooltip(message: context.bheText(tierHelp[tier]!), child: FilterChip(
+                        key: Key('export-tier-$tier'),
+                        selected: selection.tiers.contains(tier),
+                        selectedColor: c.orange.withValues(alpha: .1),
+                        side: BorderSide(
+                          color: selection.tiers.contains(tier)
+                              ? c.orange
+                              : c.borderStrong,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        onSelected: (_) =>
+                            _setSelection(selection.toggleTier(tier)),
+                        label: Text(
+                          '${context.bheText(tierLabels[tier]!)} ${state.candidates.where((c) => candidateTier(c) == tier).length}',
+                          style: theme.textTheme.labelMedium,
+                        ),
+                      )),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(context.bheText('标签')),
                     _ScopeChip(
-                      label: player['name']?.toString() ?? '',
+                      label: context.bheText('不限'),
                       count: state.candidates
                           .where(
-                            (c) =>
-                                selection.tiers.contains(candidateTier(c)) &&
-                                candidateTagIds(
-                                  c,
-                                ).contains(player['id'].toString()),
+                            (c) => selection.tiers.contains(candidateTier(c)),
                           )
                           .length,
-                      selected:
-                          selection.tags?.contains(player['id'].toString()) ??
-                          false,
-                      dot: c.player(index),
-                      onSelected: (_) => _setSelection(
-                        selection.toggleTag(player['id'].toString()),
-                      ),
+                      selected: selection.tags == null,
+                      onSelected: (_) =>
+                          _setSelection(TierSelection(tiers: selection.tiers)),
                     ),
-                ],
-              ),
-              const Divider(height: 24),
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      context.bheText(
-                        '将导出 $includedCount 段 · ${_formatMs(durationMs)}',
+                    for (final (index, player) in state.players.indexed)
+                      _ScopeChip(
+                        label: player['name']?.toString() ?? '',
+                        count: state.candidates
+                            .where(
+                              (c) =>
+                                  selection.tiers.contains(candidateTier(c)) &&
+                                  candidateTagIds(
+                                    c,
+                                  ).contains(player['id'].toString()),
+                            )
+                            .length,
+                        selected:
+                            selection.tags?.contains(player['id'].toString()) ??
+                            false,
+                        dot: c.player(index),
+                        onSelected: (_) => _setSelection(
+                          selection.toggleTag(player['id'].toString()),
+                        ),
                       ),
-                      key: const Key('export-selection-summary'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: c.orange,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: Spacing.sm),
-                  Flexible(
-                    child: TextButton(
-                      key: const Key('export-review-selection'),
-                      onPressed: () {
-                        ref
-                            .read(exportReviewProvider.notifier)
-                            .state = TierSelection(
-                          tiers: selection.tiers,
-                          tags: selection.tags,
-                        );
-                        context.go('/review');
-                      },
+                  ],
+                ),
+                const Divider(height: 24),
+                Row(
+                  children: [
+                    Flexible(
                       child: Text(
-                        context.bheText('去审核页看这 $includedCount 段 →'),
+                        context.bheText(
+                          '将导出 $includedCount 段 · ${_formatMs(durationMs)}',
+                        ),
+                        key: const Key('export-selection-summary'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: c.orange,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: Spacing.sm),
+                    Flexible(
+                      child: TextButton(
+                        key: const Key('export-review-selection'),
+                        onPressed: () {
+                          ref
+                              .read(exportReviewProvider.notifier)
+                              .state = TierSelection(
+                            tiers: selection.tiers,
+                            tags: selection.tags,
+                          );
+                          context.go('/review');
+                        },
+                        child: Text(
+                          context.bheText('去审核页看这 $includedCount 段 →'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -354,9 +388,11 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                     id: 'mode',
                     title: l10n?.exportOutputMode ?? '输出方式',
                     icon: LucideIcons.columns2,
-                    choices: modes,
-                    value: mode,
-                    onSelected: _selectMode,
+                    choices: byShooter
+                        ? [_ExportChoice('shooter', strings.shooterExport, strings.shooterExportHint)]
+                        : modes,
+                    value: byShooter ? 'shooter' : mode,
+                    onSelected: byShooter ? null : _selectMode,
                   ),
                 ),
               ),
@@ -443,6 +479,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             ),
           ),
         ],
+        if (grouping.running) Text(strings.shooterWaitExport),
         if (state.exportStartUnconfirmed) ...[
           const SizedBox(height: Spacing.sm),
           CsBanner(
@@ -487,7 +524,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 isLoading: busy,
                 onPressed:
                     includedCount > 0 && !busy && !state.exportStartUnconfirmed
-                    ? () => _chooseOutput(notifier, mode: mode)
+                    ? () => _chooseOutput(notifier, mode: byShooter ? 'merge_by_player' : mode, byShooter: byShooter)
                     : null,
               ),
             ),
@@ -667,6 +704,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   Future<void> _chooseOutput(
     ProjectNotifier notifier, {
     required String mode,
+    bool byShooter = false,
   }) async {
     final merge = mode == 'merge';
     if (_choosingOutput) return;
@@ -682,6 +720,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       }
 
       log('info', '选择输出位置开始 mode=$mode');
+      final revision = ref.read(projectProvider).reviewSessionRevision;
+      final shooterId = ref.read(shooterExportScopeProvider).id;
       final videoId = ref.read(projectProvider).video?['id'];
       final selection = ref.read(exportSelectionProvider);
       final picker = ref.read(exportOutputPickerProvider);
@@ -718,6 +758,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           );
       if (!mounted ||
           path == null ||
+          ref.read(projectProvider).reviewSessionRevision != revision ||
           ref.read(projectProvider).video?['id'] != videoId) {
         return;
       }
@@ -727,8 +768,10 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         framing: _framing,
         outputPath: merge ? path : null,
         outputDir: merge ? null : path,
-        tiers: selection.tiers.toList(),
-        tags: selection.tags?.toList(),
+        playerScope: byShooter ? 'shooter' : null,
+        playerIds: byShooter && shooterId != null ? [shooterId] : null,
+        tiers: byShooter ? null : selection.tiers.toList(),
+        tags: byShooter ? null : selection.tags?.toList(),
       );
     } catch (error) {
       try {
@@ -1460,6 +1503,71 @@ class _RunningExportCardState extends State<_RunningExportCard> {
   }
 }
 
+class _ShooterPreview extends StatelessWidget {
+  const _ShooterPreview({
+    required this.grouping,
+    required this.preview,
+    required this.selectedId,
+    required this.select,
+    required this.retry,
+  });
+
+  final ShooterGrouping grouping;
+  final AsyncValue<List<Map<String, dynamic>>> preview;
+  final String? selectedId;
+  final ValueChanged<String?> select;
+  final VoidCallback retry;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = shooterStrings(context);
+    final groups = grouping.groups;
+    final names = {for (final group in groups) group['id']: shooterName(context, group)};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(spacing: 6, children: [
+          ChoiceChip(
+            label: Text(strings.shooterAll),
+            selected: selectedId == null,
+            onSelected: (_) => select(null),
+          ),
+          for (final group in groups)
+            ChoiceChip(
+              label: Text(names[group['id']]!),
+              selected: selectedId == group['id'],
+              onSelected: (_) => select(group['id'] as String),
+            ),
+        ]),
+        if (preview.isLoading)
+          Text(strings.shooterLoading)
+        else if (preview.hasError) ...[
+          Text(context.bheText('${preview.error}')),
+          TextButton(onPressed: retry, child: Text(strings.shooterRetry)),
+        ] else if (preview.asData case final data?) ...[
+          Text(strings.shooterPreviewCount(data.value.length)),
+          if (data.value.isEmpty)
+            Text(strings.shooterNoClips)
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 160),
+              child: ListView.builder(
+                shrinkWrap: true,
+                primary: false,
+                itemCount: data.value.length,
+                itemBuilder: (context, i) {
+                  final clip = data.value[i];
+                  final name = names[clip['shooter_id']] ?? clip['player_name'];
+                  return Text('$name · ${clipLabel(clip)}');
+                },
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
 class _ExportHistoryCard extends StatelessWidget {
   const _ExportHistoryCard({required this.item, this.onRecovery});
 
@@ -1473,6 +1581,7 @@ class _ExportHistoryCard extends StatelessWidget {
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final mode = switch (item['mode']) {
       'merge' => '合并导出',
+      'merge_by_player' when (item['metadata'] as Map?)?['player_scope'] == 'shooter' => shooterStrings(context).shooterExport,
       'merge_by_player' => '按标签导出',
       _ => '分别导出',
     };

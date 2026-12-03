@@ -1281,4 +1281,163 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get mobileFrameBattery => 'Slower · uses more battery';
+
+  @override
+  String get shooterStart => 'Identify shooters';
+
+  @override
+  String shooterCount(int count) {
+    return 'Analyze $count project clips';
+  }
+
+  @override
+  String get shooterNone => 'No roster';
+
+  @override
+  String get shooterRoster => 'Game roster';
+
+  @override
+  String get shooterGroups => 'Shooter groups';
+
+  @override
+  String get shooterPending => 'Unidentified';
+
+  @override
+  String get shooterChange => 'Change shooter';
+
+  @override
+  String get shooterUndo => 'Undo correction';
+
+  @override
+  String get shooterTitle => 'Shooter';
+
+  @override
+  String get shooterSearch => 'Search name or number';
+
+  @override
+  String get shooterSearchRoster => 'Search rosters, names or numbers';
+
+  @override
+  String get shooterNew => 'New player';
+
+  @override
+  String get shooterName => 'Player name';
+
+  @override
+  String get shooterRename => 'Rename';
+
+  @override
+  String get shooterMove => 'Move selected clips';
+
+  @override
+  String get shooterMerge => 'Reassign or merge group';
+
+  @override
+  String get shooterSaveRef =>
+      'Verified shooter: keep this image as a local reference';
+
+  @override
+  String get shooterNoRef => 'No shot image available';
+
+  @override
+  String get shooterRerun => 'Run again';
+
+  @override
+  String get shooterRetry => 'Retry';
+
+  @override
+  String get shooterCancel => 'Cancel';
+
+  @override
+  String get shooterClose => 'Close';
+
+  @override
+  String get shooterDone => 'Done';
+
+  @override
+  String get shooterExport => 'Export by shooter';
+
+  @override
+  String get shooterLegacy => 'Tiers and tags';
+
+  @override
+  String get shooterExportHint =>
+      'One video per shooter. Excluded and unidentified clips are skipped.';
+
+  @override
+  String get shooterAll => 'All shooters';
+
+  @override
+  String get shooterNoClips => 'No matching clips';
+
+  @override
+  String get shooterNoMatches => 'No matches';
+
+  @override
+  String get shooterFailed => 'Recognition failed';
+
+  @override
+  String get shooterCancelled => 'Recognition cancelled';
+
+  @override
+  String get shooterLoading => 'Loading project data';
+
+  @override
+  String shooterProgress(int progress) {
+    return 'Identifying locally · $progress%';
+  }
+
+  @override
+  String shooterGroupSummary(int count, int pending) {
+    return '$count shooter groups · $pending unidentified clips';
+  }
+
+  @override
+  String shooterPreviewCount(int count) {
+    return 'Export preview · $count clips';
+  }
+
+  @override
+  String shooterClips(int count) {
+    return '$count clips';
+  }
+
+  @override
+  String get shooterMore => 'Show all';
+
+  @override
+  String get shooterReload => 'Reload';
+
+  @override
+  String shooterAnonymous(int number) {
+    return 'Player $number';
+  }
+
+  @override
+  String get shooterEmptyGroups => 'No groups yet';
+
+  @override
+  String get shooterReviewRef => 'Verify shot image';
+
+  @override
+  String get shooterRosterPerson => 'Link to roster player';
+
+  @override
+  String get shooterBusy => 'Another analysis or export task is running';
+
+  @override
+  String get shooterWaitExport =>
+      'Export is available when identification finishes';
+
+  @override
+  String get shooterWatch => 'Watch clip';
+
+  @override
+  String get shooterSourceMissing => 'Some source videos could not be read';
+
+  @override
+  String get shooterSourceChanged => 'Some clips changed during identification';
+
+  @override
+  String get shooterTaskError => 'Task did not finish';
 }

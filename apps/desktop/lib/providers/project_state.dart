@@ -3278,6 +3278,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
     String mode, {
     String? outputDir,
     String? outputPath,
+    String? playerScope,
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,
@@ -3295,6 +3296,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
         mode,
         outputDir: outputDir,
         outputPath: outputPath,
+        playerScope: playerScope,
         playerIds: playerIds,
         tiers: tiers,
         tags: tags,
@@ -3363,6 +3365,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
             mode: mode,
             outputDir: outputDir,
             outputPath: outputPath,
+            playerScope: playerScope,
             playerIds: playerIds,
             tiers: tiers,
             tags: tags,

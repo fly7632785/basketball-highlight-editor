@@ -19,6 +19,7 @@ import 'package:desktop/features/review/review_screen.dart';
 import 'package:desktop/features/export/export_screen.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
+import 'package:desktop/providers/export_output_picker.dart';
 import 'package:desktop/theme/app_theme.dart';
 
 // Deliberately synthetic project. No user media or original database is opened.
@@ -169,6 +170,7 @@ Future<({GoRouter router, ProviderContainer container})> pump(
   ReviewScreen reviewScreen = const ReviewScreen(),
   WidgetBuilder? homeBuilder,
   ProjectSession? session,
+  ExportOutputPicker? outputPicker,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -207,6 +209,7 @@ Future<({GoRouter router, ProviderContainer container})> pump(
   final container = ProviderContainer(
     overrides: [
       projectProvider.overrideWith(() => notifier),
+      if (outputPicker != null) exportOutputPickerProvider.overrideWithValue(outputPicker),
       if (session != null) projectSessionProvider.overrideWithValue(session),
       engineBootstrapProvider.overrideWith(_ReadyEngine.new),
     ],

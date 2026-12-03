@@ -510,5 +510,98 @@
     }
   },
   "mobileFrameFast": "不裁切 · 更快",
-  "mobileFrameBattery": "更慢 · 更费电"
+  "mobileFrameBattery": "更慢 · 更费电",
+  "shooterStart": "识别投篮人",
+  "shooterCount": "分析本项目 {count} 个片段",
+  "@shooterCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterNone": "不选名单",
+  "shooterRoster": "本场名单",
+  "shooterGroups": "查看球员组",
+  "shooterPending": "待辨认",
+  "shooterChange": "换人",
+  "shooterUndo": "撤销纠错",
+  "shooterTitle": "投篮人",
+  "shooterSearch": "搜索姓名或号码",
+  "shooterSearchRoster": "搜索名单、姓名或号码",
+  "shooterNew": "新建球员",
+  "shooterName": "球员姓名",
+  "shooterRename": "改名字",
+  "shooterMove": "移动所选片段",
+  "shooterMerge": "整组换人或合并",
+  "shooterSaveRef": "已认对本人，留此图作本机参考",
+  "shooterNoRef": "没有可用的出手图",
+  "shooterRerun": "重新识别",
+  "shooterRetry": "重试",
+  "shooterCancel": "取消",
+  "shooterClose": "关闭",
+  "shooterDone": "完成",
+  "shooterExport": "按投篮人导出",
+  "shooterLegacy": "档位与标签",
+  "shooterExportHint": "每位投篮人一个视频，跳过已排除和待辨认片段。",
+  "shooterAll": "全部投篮人",
+  "shooterNoClips": "没有符合范围的片段",
+  "shooterNoMatches": "没有匹配项",
+  "shooterFailed": "识别失败",
+  "shooterCancelled": "识别已取消",
+  "shooterLoading": "正在读取项目数据",
+  "shooterProgress": "正在本机识别 {progress}%",
+  "@shooterProgress": {
+    "placeholders": {
+      "progress": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterGroupSummary": "{count} 个球员组 · {pending} 段待辨认",
+  "@shooterGroupSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pending": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterPreviewCount": "导出清单 · {count} 段",
+  "@shooterPreviewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterClips": "{count} 段",
+  "@shooterClips": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterMore": "显示全部",
+  "shooterReload": "重新读取",
+  "shooterAnonymous": "球员 {number}",
+  "@shooterAnonymous": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterEmptyGroups": "暂无分组",
+  "shooterReviewRef": "核对出手图",
+  "shooterRosterPerson": "这是名单里的人",
+  "shooterBusy": "其他分析或导出任务正在运行",
+  "shooterWaitExport": "识别完成后可开始导出",
+  "shooterWatch": "查看原片",
+  "shooterSourceMissing": "部分视频无法读取",
+  "shooterSourceChanged": "候选片段已更改",
+  "shooterTaskError": "任务未完成"
 }
