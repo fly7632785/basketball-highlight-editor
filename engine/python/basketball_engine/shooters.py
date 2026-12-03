@@ -155,7 +155,8 @@ def effective_rows(db):
             CASE WHEN m.needs_recheck=0 THEN m.shooter_id END ELSE a.shooter_id END shooter_id,
             CASE WHEN m.candidate_id IS NOT NULL THEN 'manual'
                  WHEN a.shooter_id IS NOT NULL THEN 'auto' ELSE 'unknown' END source,
-            coalesce(m.needs_recheck,0) needs_recheck, a.preview, a.evidence
+            coalesce(m.needs_recheck,0) needs_recheck,
+            CASE WHEN m.needs_recheck THEN m.shooter_id END previous_shooter_id, a.preview, a.evidence
         FROM candidates c LEFT JOIN shooter_manual m ON c.id=m.candidate_id
         LEFT JOIN shooter_auto a ON c.id=a.candidate_id""")
 
@@ -200,12 +201,15 @@ def snapshot(store, db, candidates=None):
     for candidate in candidates:
         row = rows[candidate["id"]]
         sid = row["shooter_id"]
+        prior = row["previous_shooter_id"]
         preview = store.root / row["preview"] if row["preview"] else None
         assignment = {
             "candidate_id": candidate["id"],
             "shooter_id": sid,
             "source": row["source"],
             "needs_recheck": bool(row["needs_recheck"]),
+            "previous_shooter_id": prior,
+            "previous_shooter_name": people.get(prior, {}).get("name"),
             "eligible": eligible(candidate),
             "preview_path": str(preview) if preview and preview.is_file() else None,
             **json.loads(row["evidence"] or "{}"),
@@ -235,7 +239,10 @@ def snapshot(store, db, candidates=None):
         "rosters": list(rosters.values()),
         "roster_id": current["roster_id"],
         "can_undo": bool(current["undo_json"]),
-        "orphans": [dict(r) for r in db.execute("SELECT * FROM shooter_orphans ORDER BY event_time_ms")],
+        "orphans": [
+            {**dict(r), "previous_shooter_name": people.get(r["shooter_id"], {}).get("name")}
+            for r in db.execute("SELECT * FROM shooter_orphans ORDER BY event_time_ms")
+        ],
     }
 
 
@@ -334,6 +341,12 @@ def rename(db, sid, name):
 
 
 def restore(db, change):
+    if "orphan" in change:
+        db.execute(
+            """INSERT INTO shooter_orphans(id, video_id, candidate_id, event_time_ms, shooter_id, reason)
+                      VALUES(:id,:video_id,:candidate_id,:event_time_ms,:shooter_id,:reason)""",
+            change["orphan"],
+        )
     if "rename" in change:
         sid, old, anonymous, expected = change["rename"]
         require(
@@ -373,7 +386,8 @@ def edit(store, payload):
 
 def edit_people(store, db, op, payload):
     people = identities(db)
-    effective = {r["candidate_id"]: r["shooter_id"] for r in effective_rows(db)}
+    rows = {r["candidate_id"]: r for r in effective_rows(db)}
+    effective = {cid: r["shooter_id"] for cid, r in rows.items()}
     change = {}
     sid = payload.get("shooter_id")
     if op == "rename":
@@ -385,6 +399,24 @@ def edit_people(store, db, op, payload):
         cid = payload.get("candidate_id")
         require(isinstance(cid, str) and effective.get(cid), "片段尚未关联球友")
         ids, sid = [cid], effective[cid]
+    elif op == "restore_orphan":
+        cid, oid = payload.get("candidate_id"), payload.get("orphan_id")
+        require(isinstance(cid, str) and isinstance(oid, str), "请选择旧记录与目标片段")
+        orphan = db.execute("SELECT * FROM shooter_orphans WHERE id=?", (oid,)).fetchone()
+        require(orphan and orphan["shooter_id"] in people, "旧记录已发生变化", "SHOOTER_RESULT_STALE")
+        require(
+            cid in rows
+            and rows[cid]["source"] == "unknown"
+            and any(
+                c["id"] == cid and eligible(c)
+                for c in store.list_candidates(orphan["video_id"], connection=db)
+            ),
+            "请在原视频中选择尚未指定投篮人的可保留片段",
+            "SHOOTER_RESULT_STALE",
+        )
+        ids, sid = [cid], orphan["shooter_id"]
+        change["orphan"] = dict(orphan)
+        db.execute("DELETE FROM shooter_orphans WHERE id=?", (oid,))
     elif op == "assign":
         if "group_id" in payload:
             group = payload["group_id"]
@@ -405,8 +437,16 @@ def edit_people(store, db, op, payload):
         if "name" in payload:
             require("shooter_id" not in payload, "姓名和投篮人 ID 只能指定一个")
             name = clean_name(payload["name"])
-            sid = new_id("person")
-            remember_identity(db, sid, name)
+            prior = rows[ids[0]]["previous_shooter_id"]
+            if (
+                prior
+                and people.get(prior, {}).get("name") == name
+                and all(rows[cid]["previous_shooter_id"] == prior for cid in ids)
+            ):
+                sid = prior
+            else:
+                sid = new_id("person")
+                remember_identity(db, sid, name)
         else:
             require(
                 "shooter_id" in payload and (sid is None or isinstance(sid, str) and sid in people),
