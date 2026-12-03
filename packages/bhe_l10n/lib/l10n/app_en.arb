@@ -383,7 +383,7 @@
   "shooterCount": "Analyze {count} project clips",
   "shooterNone": "No roster",
   "shooterRoster": "Game roster",
-  "shooterGroups": "Shooter groups",
+  "shooterGroups": "View groups",
   "shooterPending": "Unidentified",
   "shooterChange": "Change shooter",
   "shooterUndo": "Undo correction",
@@ -434,5 +434,17 @@
   "shooterOldDecision": "Previous shooter: {name}",
   "shooterChooseTarget": "Choose the corresponding clip in the same video",
   "shooterNoTarget": "This video has no unidentified clips available for recovery.",
-  "shooterOldClip": "Previous clip {clip}"
+  "shooterOldClip": "Previous clip {clip}",
+  "shooterHelp": "How to use",
+  "shooterHelpBody": "Click “Identify shooters” to group eligible clips by player. Use “Change shooter” to fix a mistake. Look in “Unidentified” for clips that need a name.",
+  "shooterGotIt": "Got it",
+  "shooterOptions": "Shooter options",
+  "shooterViewImage": "View full image",
+  "shooterImageMissing": "No shot image available",
+  "shooterZoomIn": "Zoom in",
+  "shooterZoomOut": "Zoom out",
+  "shooterFit": "Fit to window",
+  "shooterHelpResults": "Click “View groups” to see each player’s shots. Click a photo to enlarge it, or “Change shooter” to fix a mistake.",
+  "shooterHelpRunning": "You can keep reviewing while identification runs. Click “View groups” when it finishes.",
+  "shooterHelpRetry": "Click “Retry” to identify shooters again."
 }

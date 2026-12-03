@@ -8,12 +8,23 @@ import 'package:desktop/providers/export_output_picker.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/player_groups_provider.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'review_advance_playback_test.dart' show MemoryPlayback;
 import 'tiers_ui_test.dart' as harness;
+
+class _SourcePlayback extends MemoryPlayback {
+  String? openedUri;
+
+  @override
+  Future<void> open(Playable playable, {bool play = true}) async {
+    openedUri = (playable as Media).uri;
+    await super.open(playable, play: play);
+  }
+}
 
 class _DirectoryPicker extends ExportOutputPicker {
   @override
@@ -241,12 +252,16 @@ void main() {
         session: session,
         outputPicker: _DirectoryPicker(),
       );
+      expect(key('shooter-roster'), findsNothing);
+      await _tap(t, key('shooter-options'));
       expect(find.textContaining('不选名单'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
       expect(find.text('分析本项目 6 个片段'), findsOneWidget);
       await _tap(t, key('shooter-start'));
       await _finish(t);
       expect(transport.starts, 1);
-      await _tap(t, find.text('查看球员组'));
+      await _tap(t, find.text('查看分组'));
       await _tap(t, find.text('按投篮人导出'));
       expect(find.text('导出清单 · 3 段'), findsOneWidget);
       expect(find.text('A · c3'), findsOneWidget);
@@ -442,6 +457,177 @@ void main() {
       expect(key('shooter-orphans'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'first visit with results explains visible groups and photo controls',
+    (t) async {
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners['c3'] = 'a';
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        size: const Size(1180, 720),
+      );
+      expect(find.text('点「查看分组」就能看谁投了哪些球。点照片能放大，分错了点「换人」。'), findsOneWidget);
+      expect(find.text('识别投篮人'), findsNothing);
+      await _tap(t, find.text('查看分组'));
+      await _tap(t, key('shooter-photo-group-a'));
+      expect(find.text('暂无可查看的出手图'), findsWidgets);
+      expect(key('shooter-image-watch'), findsNothing);
+      await _tap(t, key('shooter-image-close'));
+      expect(key('shooter-photo-group-a'), findsOneWidget);
+    },
+  );
+  for (final size in [const Size(1180, 720), const Size(1440, 900)]) {
+    testWidgets(
+      'first-use guidance, progressive controls and tall shot zoom at $size',
+      (t) async {
+        final english = size.width > 1200;
+        final temp = Directory.systemTemp.createTempSync('bhe-shooter-photo-');
+        addTearDown(() => temp.deleteSync(recursive: true));
+        final picture = File('${temp.path}/tall.png')
+          ..writeAsBytesSync(
+            base64Decode(
+              'iVBORw0KGgoAAAANSUhEUgAAAIwAAAHOAQAAAABiXNxAAAAAL0lEQVR4nO3IMQEAAAwCIPuX1gCLMDhJjyillFJKKaWUUkoppZRSSimllFJKqY81o41dZe06VgoAAAAASUVORK5CYII=',
+            ),
+          );
+        final video = File('${temp.path}/original.mp4')..writeAsBytesSync([0]);
+        final preview = File('${temp.path}/review.mp4')..writeAsBytesSync([0]);
+        final transport = _Transport()
+          ..imagePath = picture.path
+          ..rosterId = 'wed'
+          ..names['AJ-id'] = 'AJ'
+          ..roster.add({
+            'id': 'AJ-id',
+            'name': 'AJ',
+            'reference_path': picture.path,
+          });
+        final project = harness.FakeProject();
+        project.initial = project.initial.copyWith(
+          video: {'id': 'v1', 'source_path': video.path},
+          videoPath: video.path,
+          reviewVideoPath: preview.path,
+          candidates: [
+            for (final c in project.initial.candidates)
+              {...c, 'video_id': 'v1'},
+          ],
+        );
+        final player = _SourcePlayback();
+        await harness.pump(
+          t,
+          project,
+          session: _session(transport),
+          size: size,
+          locale: Locale(english ? 'en' : 'zh'),
+          reviewScreen: ReviewScreen(
+            playbackPlayer: Player(platformPlayer: player),
+          ),
+        );
+        await t.runAsync(
+          () => precacheImage(
+            FileImage(picture),
+            t.element(key('shooter-start')),
+            onError: (error, stack) => fail('Fixture decode: $error'),
+          ),
+        );
+        expect(key('shooter-first-help'), findsOneWidget);
+        expect(key('shooter-roster'), findsNothing);
+        await _tap(t, key('shooter-help-dismiss'));
+        await _tap(t, key('shooter-options'));
+        await _tap(t, key('shooter-roster'));
+        await _tap(t, key('shooter-roster-photo-AJ-id'));
+        expect(key('shooter-image-watch'), findsNothing);
+        await _tap(t, key('shooter-image-close'));
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
+        await player.seek(const Duration(milliseconds: 2170));
+        await player.play();
+        await _tap(t, key('shooter-start'));
+        expect(key('shooter-show-groups'), findsNothing);
+        await _finish(t);
+        expect(key('shooter-start'), findsNothing);
+        await _tap(t, key('shooter-show-groups'));
+        expect(key('shooter-rerun'), findsOneWidget);
+        final groupPhoto = key('shooter-photo-group-a');
+        expect(t.getSize(groupPhoto).height, greaterThanOrEqualTo(80));
+        await _tap(t, groupPhoto);
+        final frame = key('shooter-image-viewport');
+        final image = t.widget<Image>(
+          find.descendant(of: frame, matching: find.byType(Image)),
+        );
+        final pixels = t
+            .widget<RawImage>(
+              find.descendant(of: frame, matching: find.byType(RawImage)),
+            )
+            .image;
+        expect(pixels?.width, 140);
+        expect(pixels?.height, 462);
+        expect(image.fit, BoxFit.contain);
+        expect(t.getSize(frame).height, greaterThan(350));
+        expect(
+          t.getRect(key('shooter-image-close')).bottom,
+          lessThanOrEqualTo(size.height),
+        );
+        await _tap(t, key('shooter-image-zoom-in'));
+        final viewer = t.widget<InteractiveViewer>(
+          find.byType(InteractiveViewer),
+        );
+        expect(
+          viewer.transformationController!.value.getMaxScaleOnAxis(),
+          greaterThan(1),
+        );
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(frame, findsNothing);
+        expect(groupPhoto, findsOneWidget);
+        await _tap(t, find.widgetWithText(ListTile, 'A'));
+        await _tap(t, key('shooter-photo-clip-c4'));
+        expect(player.state.playing, isTrue);
+        expect(player.state.position.inMilliseconds, 2170);
+        final originalToggle = find
+            .ancestor(
+              of: find.byIcon(Icons.movie_filter_outlined),
+              matching: find.byType(InkWell),
+            )
+            .first;
+        expect(t.widget<InkWell>(originalToggle).onTap, isNotNull);
+        expect(player.openedUri, endsWith('review.mp4'));
+        expect(find.text('A · 0:45').hitTestable(), findsOneWidget);
+        await _tap(t, key('shooter-image-watch'));
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(
+          t.widget<ShooterInline>(find.byType(ShooterInline)).candidateId,
+          'c4',
+        );
+        expect(t.widget<InkWell>(originalToggle).onTap, isNull);
+        expect(player.openedUri, endsWith('original.mp4'));
+        expect(player.state.position.inMilliseconds, 45000);
+        await _tap(t, key('shooter-change'));
+        await _tap(t, key('shooter-person-photo-AJ-id'));
+        await _tap(t, key('shooter-image-close'));
+        expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
+        await _tap(t, key('shooter-person-AJ-id'));
+        expect(transport.owners['c4'], 'AJ-id');
+        await t.pumpWidget(const SizedBox());
+        await t.pumpAndSettle();
+        await harness.pump(
+          t,
+          harness.FakeProject(),
+          session: _session(transport),
+          locale: Locale(english ? 'en' : 'zh'),
+          size: size,
+        );
+        expect(key('shooter-first-help'), findsNothing);
+        await _tap(t, key('shooter-options'));
+        await _tap(t, key('shooter-help-open'));
+        expect(key('shooter-first-help'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
   for (final playing in [false, true]) {
     testWidgets(
       'identification preserves player and position, playing=$playing',
@@ -555,6 +741,7 @@ void main() {
         session: _session(transport),
         locale: const Locale('en'),
       );
+      await _tap(t, key('shooter-options'));
       await _tap(t, key('shooter-roster'));
       await t.enterText(find.byType(TextField), '#22');
       await t.pumpAndSettle();
@@ -562,7 +749,7 @@ void main() {
       expect(transport.roster.length, 23);
       await _tap(t, key('shooter-start'));
       await _finish(t);
-      await _tap(t, find.text('Shooter groups'));
+      await _tap(t, find.text('View groups'));
       await _tap(t, find.widgetWithText(ListTile, 'A'));
       await _tap(t, find.text('Link to roster player'));
       await t.enterText(key('shooter-search'), '#22');

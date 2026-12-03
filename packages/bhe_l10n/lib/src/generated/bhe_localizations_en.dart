@@ -1297,7 +1297,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterRoster => 'Game roster';
 
   @override
-  String get shooterGroups => 'Shooter groups';
+  String get shooterGroups => 'View groups';
 
   @override
   String get shooterPending => 'Unidentified';
@@ -1474,4 +1474,43 @@ class BheLocalizationsEn extends BheLocalizations {
   String shooterOldClip(String clip) {
     return 'Previous clip $clip';
   }
+
+  @override
+  String get shooterHelp => 'How to use';
+
+  @override
+  String get shooterHelpBody =>
+      'Click “Identify shooters” to group eligible clips by player. Use “Change shooter” to fix a mistake. Look in “Unidentified” for clips that need a name.';
+
+  @override
+  String get shooterGotIt => 'Got it';
+
+  @override
+  String get shooterOptions => 'Shooter options';
+
+  @override
+  String get shooterViewImage => 'View full image';
+
+  @override
+  String get shooterImageMissing => 'No shot image available';
+
+  @override
+  String get shooterZoomIn => 'Zoom in';
+
+  @override
+  String get shooterZoomOut => 'Zoom out';
+
+  @override
+  String get shooterFit => 'Fit to window';
+
+  @override
+  String get shooterHelpResults =>
+      'Click “View groups” to see each player’s shots. Click a photo to enlarge it, or “Change shooter” to fix a mistake.';
+
+  @override
+  String get shooterHelpRunning =>
+      'You can keep reviewing while identification runs. Click “View groups” when it finishes.';
+
+  @override
+  String get shooterHelpRetry => 'Click “Retry” to identify shooters again.';
 }

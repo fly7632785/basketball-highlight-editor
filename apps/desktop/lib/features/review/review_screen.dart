@@ -212,6 +212,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     });
   }
 
+  void _watchOriginalShot(Map<String, dynamic> candidate) {
+    _changeFilters(status: 'all', player: 'all', rim: 'all', segment: 'all');
+    final project = ref.read(projectProvider);
+    final videoId = candidate['video_id']?.toString();
+    if (project.multiVideo && videoId != null) {
+      ref.read(projectProvider.notifier).activateVideo(videoId);
+    }
+    if (!_showOriginalVideo) _toggleVideoSource();
+    _selectCandidate(candidate);
+    final position = candidate['event_time_ms'] == null
+        ? _clipStart(candidate)
+        : _candidateTime(candidate);
+    // Queue the seek after the new source has been attached and opened.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _selectedCandidateId == candidate['id']) {
+        unawaited(_videoController.seekTo(Duration(milliseconds: position)));
+      }
+    });
+  }
+
   Future<void> _setPlayerForCandidate(
     Map<String, dynamic> candidate,
     ProjectNotifier notifier,
@@ -1203,6 +1223,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     analysisMode: state.analysisMode,
                     analysisCompleted: jobState == 'completed',
                     onSelect: _selectCandidate,
+                    onWatchOriginal: _watchOriginalShot,
                     candidateRowContexts: _candidateRowContexts,
                     candidateScrollController: _candidateScrollController,
                     onSetPlayer: (candidate, playerId) =>
@@ -2798,6 +2819,9 @@ class _VideoPaneController {
 
   Future<void> togglePlayPause() => _state?.togglePlayPause() ?? Future.value();
 
+  Future<void> seekTo(Duration position) =>
+      _state?._seek(position) ?? Future.value();
+
   Future<void> seekBy(Duration offset) =>
       _state?.seekBy(offset) ?? Future.value();
 
@@ -3695,7 +3719,8 @@ class _VideoControlsState extends State<_VideoControls> {
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
-                if (constraints.maxWidth < 600) {
+                // The full-source timeline also displays the source name and duration.
+                if (constraints.maxWidth < (widget.isOriginalVideo ? 920 : 600)) {
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -5526,6 +5551,7 @@ class _CandidatePanel extends StatelessWidget {
     required this.segments,
     required this.onSegmentFilterChanged,
     required this.onClearFilters,
+    required this.onWatchOriginal,
     required this.onReanalyze,
     required this.onRetryHydration,
     required this.onEditRange,
@@ -5580,6 +5606,7 @@ class _CandidatePanel extends StatelessWidget {
   final List<(String, int)> segments;
   final ValueChanged<String> onSegmentFilterChanged;
   final VoidCallback onClearFilters;
+  final ValueChanged<Map<String, dynamic>> onWatchOriginal;
   final VoidCallback? onReanalyze;
   final VoidCallback? onRetryHydration;
   final VoidCallback? onEditRange;
@@ -5689,10 +5716,7 @@ class _CandidatePanel extends StatelessWidget {
           ),
           ShooterToolbar(
             candidates: allCandidates,
-            onWatch: (clip) {
-              onClearFilters();
-              onSelect(clip);
-            },
+            onWatch: onWatchOriginal,
           ),
           KeyedSubtree(
             key: _reviewGuideFilterKey,

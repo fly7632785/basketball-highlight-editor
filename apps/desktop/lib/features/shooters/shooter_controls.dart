@@ -1,4 +1,5 @@
-import 'dart:io';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'shooter_photo.dart';
 import 'package:go_router/go_router.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
@@ -20,14 +21,24 @@ String shooterName(BuildContext context, JsonMap person) {
       : name;
 }
 
-String clipLabel(JsonMap clip) {
+String? _clipTime(JsonMap clip) {
   final ms =
       clip['event_time_ms'] ??
       clip['review_start_ms'] ??
       clip['default_start_ms'];
-  if (ms is! num) return '${clip['id']}';
+  if (ms is! num) return null;
   final sec = ms ~/ 1000;
-  return '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')} · ${clip['id']}';
+  return '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}';
+}
+
+String clipLabel(JsonMap clip) {
+  final time = _clipTime(clip);
+  return time == null ? "${clip['id']}" : "$time · ${clip['id']}";
+}
+
+String _shotLabel(String name, JsonMap? clip) {
+  final time = clip == null ? null : _clipTime(clip);
+  return time == null ? name : '$name · $time';
 }
 
 // Live review decisions may have changed since the recognition job finished.
@@ -41,7 +52,13 @@ List<JsonMap> _pending(ShooterGrouping model, Iterable<JsonMap> clips) {
   ];
 }
 
-class ShooterToolbar extends ConsumerWidget {
+const _helpSeenKey = 'shooter_grouping_help_seen_v1';
+final _helpSeenProvider = FutureProvider<bool>(
+  (ref) async =>
+      (await SharedPreferences.getInstance()).getBool(_helpSeenKey) ?? false,
+);
+
+class ShooterToolbar extends ConsumerStatefulWidget {
   const ShooterToolbar({
     super.key,
     required this.candidates,
@@ -50,7 +67,21 @@ class ShooterToolbar extends ConsumerWidget {
   final List<JsonMap> candidates;
   final ValueChanged<JsonMap> onWatch;
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ShooterToolbar> createState() => _ShooterToolbarState();
+}
+
+class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
+  bool? _showHelp;
+
+  Future<void> _dismissHelp() async {
+    setState(() => _showHelp = false);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_helpSeenKey, true);
+    if (mounted) ref.invalidate(_helpSeenProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final m = ref.watch(shooterGroupingProvider);
     if (m.root == null) return const SizedBox.shrink();
     final s = shooterStrings(context);
@@ -60,127 +91,170 @@ class ShooterToolbar extends ConsumerWidget {
     final checkpoint = m.job?['checkpoint'] as Map?;
     final failedSources = (checkpoint?['failed_sources'] as List?)?.length ?? 0;
     final dropped = (checkpoint?['dropped_count'] as num?)?.toInt() ?? 0;
-    final referenceMember = m.members
-        .where((p) => p['reference_path'] is String)
-        .firstOrNull;
-    final count = candidates.where(shooterEligible).length;
+    final count = widget.candidates.where(shooterEligible).length;
     final failed = m.job?['state'] == 'failed';
     final cancelled = m.job?['state'] == 'cancelled';
-    final pct = (((m.job?['progress'] as num?) ?? 0) * 100).round().clamp(
+    final seen = ref.watch(_helpSeenProvider).asData?.value;
+    final showHelp = _showHelp ?? (seen == false);
+    final progress = (((m.job?['progress'] as num?) ?? 0) * 100).round().clamp(
       0,
       100,
     );
-    final status = blocked
-        ? s.shooterBusy
-        : (m.error != null ? context.bheText(m.error.toString()) : null) ??
-              (failed
-                  ? '${s.shooterFailed} · ${context.bheText(m.job?['error_message']?.toString() ?? s.shooterTaskError)}'
-                  : cancelled
-                  ? s.shooterCancelled
-                  : m.hasResults
-                  ? s.shooterGroupSummary(
-                      m.groups.length,
-                      _pending(m, candidates).length,
-                    )
-                  : s.shooterCount(count));
+    final problem = m.error != null
+        ? context.bheText(m.error.toString())
+        : failed
+        ? '${s.shooterFailed} · ${context.bheText(m.job?['error_message']?.toString() ?? s.shooterTaskError)}'
+        : cancelled
+        ? s.shooterCancelled
+        : null;
+    void start() =>
+        m.start(ref.read(projectProvider.notifier).flushReviewQueue);
+    void groups() => showDialog<void>(
+      context: context,
+      builder: (_) => _Groups(
+        model: m,
+        onWatch: widget.onWatch,
+        onRerun: blocked || count == 0 ? null : start,
+        onExport: (id) {
+          ref.read(shooterExportScopeProvider.notifier).state = (
+            active: true,
+            id: id,
+          );
+          context.go('/export');
+        },
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          spacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
-            if (m.needsReload)
-              TextButton(
-                onPressed: m.busy ? null : m.reload,
-                child: Text(s.shooterReload),
-              )
-            else if (m.running) ...[
-              Text(s.shooterProgress(pct)),
-              TextButton(
-                onPressed: m.busy ? null : m.cancel,
-                child: Text(s.shooterCancel),
-              ),
-            ] else
-              TextButton.icon(
-                key: const Key('shooter-start'),
-                onPressed: !m.editable || blocked || count == 0
-                    ? null
-                    : () => m.start(
-                        ref.read(projectProvider.notifier).flushReviewQueue,
+            Expanded(
+              child: Wrap(
+                spacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (m.needsReload)
+                    TextButton(
+                      onPressed: m.busy ? null : m.reload,
+                      child: Text(s.shooterReload),
+                    )
+                  else if (m.running) ...[
+                    Text(s.shooterProgress(progress)),
+                    TextButton(
+                      onPressed: m.busy ? null : m.cancel,
+                      child: Text(s.shooterCancel),
+                    ),
+                  ] else ...[
+                    if (!m.hasResults || failed || cancelled)
+                      TextButton.icon(
+                        key: const Key('shooter-start'),
+                        onPressed: !m.editable || blocked || count == 0
+                            ? null
+                            : start,
+                        icon: const Icon(
+                          Icons.person_search_outlined,
+                          size: 17,
+                        ),
+                        label: Text(
+                          failed || cancelled ? s.shooterRetry : s.shooterStart,
+                        ),
                       ),
-                icon: const Icon(Icons.person_search_outlined, size: 17),
-                label: Text(
-                  failed || cancelled
-                      ? s.shooterRetry
-                      : m.hasResults
-                      ? s.shooterRerun
-                      : s.shooterStart,
-                ),
-              ),
-            TextButton(
-              key: const Key('shooter-roster'),
-              onPressed: !m.editable
-                  ? null
-                  : () => _rosterPicker(context, ref, m),
-              child: Text(
-                '${s.shooterRoster} · ${m.roster?['name'] ?? s.shooterNone}',
+                    if (m.hasResults)
+                      TextButton.icon(
+                        key: const Key('shooter-show-groups'),
+                        onPressed: groups,
+                        icon: const Icon(Icons.groups_outlined, size: 17),
+                        label: Text(s.shooterGroups),
+                      ),
+                    if (!failed && !cancelled)
+                      Text(
+                        m.hasResults
+                            ? s.shooterGroupSummary(
+                                m.groups.length,
+                                _pending(m, widget.candidates).length,
+                              )
+                            : s.shooterCount(count),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                  ],
+                ],
               ),
             ),
-          ],
-        ),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          children: [
-            Tooltip(
-              message: status,
-              child: Text(
-                status,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-            if (referenceMember != null)
-              Tooltip(
-                message: shooterName(context, referenceMember),
-                child: _thumb(referenceMember['reference_path'], size: 26),
-              ),
-            if (failedSources > 0)
-              Text('${s.shooterSourceMissing} · $failedSources'),
-            if (dropped > 0) Text('${s.shooterSourceChanged} · $dropped'),
-            if (m.orphans.isNotEmpty)
-              TextButton(
-                key: const Key('shooter-orphans'),
-                onPressed: !m.editable
-                    ? null
-                    : () => showDialog<void>(
-                        context: context,
-                        builder: (_) => _RecoverShooter(model: m),
-                      ),
-                child: Text(s.shooterOrphans(m.orphans.length)),
-              ),
-            if (m.hasResults)
-              TextButton(
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (_) => _Groups(
-                    model: m,
-                    onWatch: onWatch,
-                    onExport: (id) {
-                      ref.read(shooterExportScopeProvider.notifier).state = (
-                        active: true,
-                        id: id,
-                      );
-                      context.go('/export');
-                    },
+            PopupMenuButton<String>(
+              key: const Key('shooter-options'),
+              tooltip: s.shooterOptions,
+              icon: const Icon(Icons.more_horiz),
+              onSelected: (action) {
+                if (action == 'roster') {
+                  _rosterPicker(context, ref, m);
+                }
+                if (action == 'help') {
+                  setState(() => _showHelp = true);
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'roster',
+                  key: const Key('shooter-roster'),
+                  enabled: m.editable,
+                  child: Text(
+                    '${s.shooterRoster} · ${m.roster?['name'] ?? s.shooterNone}',
                   ),
                 ),
-                child: Text(s.shooterGroups),
-              ),
+                PopupMenuItem(
+                  value: 'help',
+                  key: const Key('shooter-help-open'),
+                  child: Text(s.shooterHelp),
+                ),
+              ],
+            ),
           ],
         ),
+        if (problem != null)
+          Tooltip(
+            message: problem,
+            child: Text(problem, maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
+        if (blocked && !m.running) Text(s.shooterBusy),
+        if (failedSources > 0)
+          Text('${s.shooterSourceMissing} · $failedSources'),
+        if (dropped > 0) Text('${s.shooterSourceChanged} · $dropped'),
+        if (m.orphans.isNotEmpty)
+          TextButton(
+            key: const Key('shooter-orphans'),
+            onPressed: !m.editable
+                ? null
+                : () => showDialog<void>(
+                    context: context,
+                    builder: (_) => _RecoverShooter(model: m),
+                  ),
+            child: Text(s.shooterOrphans(m.orphans.length)),
+          ),
+        if (showHelp && m.data.isNotEmpty && !m.needsReload)
+          Row(
+            key: const Key('shooter-first-help'),
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  m.running
+                      ? s.shooterHelpRunning
+                      : m.hasResults
+                      ? s.shooterHelpResults
+                      : failed || cancelled
+                      ? s.shooterHelpRetry
+                      : s.shooterHelpBody,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              TextButton(
+                key: const Key('shooter-help-dismiss'),
+                onPressed: _dismissHelp,
+                child: Text(s.shooterGotIt),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -241,7 +315,7 @@ Future<void> _rosterPicker(
                           'roster_id': null,
                         }),
                       ),
-                      for (final r in matches)
+                      for (final r in matches) ...[
                         ListTile(
                           title: Text('${r['name']}'),
                           onTap: () => Navigator.pop(ctx, {
@@ -254,6 +328,39 @@ Future<void> _rosterPicker(
                             },
                           }),
                         ),
+                        if (r['id'] != null &&
+                            r['id'] == m.data['roster_id'] &&
+                            shooterRows(
+                              r['members'],
+                            ).any((p) => p['reference_path'] is String))
+                          SizedBox(
+                            height: 130,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              children: [
+                                for (final person in shooterRows(r['members']))
+                                  if (person['reference_path'] is String)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: Column(
+                                        children: [
+                                          ShooterPhoto(
+                                            key: Key(
+                                              "shooter-roster-photo-${person['id']}",
+                                            ),
+                                            path: person['reference_path'],
+                                            label: shooterName(context, person),
+                                            strings: s,
+                                            height: 100,
+                                          ),
+                                          Text(shooterName(context, person)),
+                                        ],
+                                      ),
+                                    ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ],
                   ),
                 ),
@@ -469,14 +576,6 @@ class _RecoverShooterState extends ConsumerState<_RecoverShooter> {
   }
 }
 
-Widget _thumb(String path, {double size = 48}) => Image.file(
-  File(path),
-  width: size,
-  height: size,
-  fit: BoxFit.contain,
-  errorBuilder: (_, _, _) => Icon(Icons.broken_image_outlined, size: size / 2),
-);
-
 Future<String?> _name(
   BuildContext context,
   String title, [
@@ -518,6 +617,8 @@ Future<void> _assign(
   ShooterGrouping m,
   JsonMap source, {
   JsonMap? reference,
+  VoidCallback? watchReference,
+  String? referenceLabel,
 }) async {
   final s = shooterStrings(context);
   final people = <String, JsonMap>{
@@ -566,28 +667,58 @@ Future<void> _assign(
                 ),
                 if (m.members.isNotEmpty &&
                     reference?['preview_path'] is String)
-                  CheckboxListTile(
-                    secondary: _thumb(reference!['preview_path']),
-                    value: keep,
-                    onChanged: (v) => update(() => keep = v == true),
-                    title: Text(s.shooterSaveRef),
+                  Row(
+                    children: [
+                      ShooterPhoto(
+                        path: reference!['preview_path'],
+                        label: referenceLabel ?? s.shooterReviewRef,
+                        strings: s,
+                        width: 72,
+                        height: 96,
+                        onWatch: watchReference == null
+                            ? null
+                            : () {
+                                Navigator.pop(ctx);
+                                watchReference();
+                              },
+                      ),
+                      Expanded(
+                        child: CheckboxListTile(
+                          value: keep,
+                          onChanged: (v) => update(() => keep = v == true),
+                          title: Text(s.shooterSaveRef),
+                        ),
+                      ),
+                    ],
                   ),
                 Expanded(
                   child: ListView(
                     children: [
                       for (final p in items)
-                        ListTile(
-                          key: Key('shooter-person-${p['id']}'),
-                          leading: p['reference_path'] is String
-                              ? _thumb(p['reference_path'])
-                              : null,
-                          title: Text(shooterName(ctx, p)),
-                          onTap: () => Navigator.pop(ctx, {
-                            'shooter_id': p['id'],
-                            if (keep)
-                              'reference_candidate_id':
-                                  reference!['candidate_id'],
-                          }),
+                        Row(
+                          children: [
+                            if (p['reference_path'] is String)
+                              ShooterPhoto(
+                                key: Key("shooter-person-photo-${p['id']}"),
+                                path: p['reference_path'],
+                                label: shooterName(ctx, p),
+                                strings: s,
+                                width: 72,
+                                height: 96,
+                              ),
+                            Expanded(
+                              child: ListTile(
+                                key: Key('shooter-person-${p['id']}'),
+                                title: Text(shooterName(ctx, p)),
+                                onTap: () => Navigator.pop(ctx, {
+                                  'shooter_id': p['id'],
+                                  if (keep)
+                                    'reference_candidate_id':
+                                        reference!['candidate_id'],
+                                }),
+                              ),
+                            ),
+                          ],
                         ),
                       if (query.isEmpty && !all && matches.length > 4)
                         TextButton(
@@ -631,8 +762,10 @@ class _Groups extends ConsumerStatefulWidget {
     required this.model,
     required this.onWatch,
     required this.onExport,
+    required this.onRerun,
   });
   final ValueChanged<String?> onExport;
+  final VoidCallback? onRerun;
   final ValueChanged<JsonMap> onWatch;
   final ShooterGrouping model;
   @override
@@ -656,10 +789,26 @@ class _GroupsState extends ConsumerState<_Groups> {
         ],
       );
     }
-    final clips = {
-      for (final c in ref.watch(projectProvider.select((v) => v.candidates)))
-        c['id']: c,
-    };
+    final project = ref.watch(projectProvider);
+    final clips = {for (final c in project.candidates) c['id']: c};
+    VoidCallback? watchClip(JsonMap? candidate) {
+      if (candidate == null) return null;
+      final videoId = candidate['video_id'] ?? project.video?['id'];
+      final video =
+          project.videos.where((v) => v['id'] == videoId).firstOrNull ??
+          (project.video?['id'] == videoId ? project.video : null);
+      final source = video?['source_path'];
+      if (source is! String ||
+          source.isEmpty ||
+          video?['source_exists'] == false) {
+        return null;
+      }
+      return () {
+        Navigator.pop(context);
+        widget.onWatch(candidate);
+      };
+    }
+
     final pending = _pending(m, clips.values);
     final groups = [
       ...m.groups,
@@ -677,6 +826,48 @@ class _GroupsState extends ConsumerState<_Groups> {
                     clips.containsKey(a['candidate_id']),
               )
               .toList();
+    final reference = rows
+        .where((a) => a['preview_path'] is String)
+        .firstOrNull;
+    Widget groupRow(JsonMap g) {
+      final members = g['id'] == null
+          ? pending
+          : m.assignments.where(
+              (a) =>
+                  a['shooter_id'] == g['id'] &&
+                  (g['candidate_ids'] as List).contains(a['candidate_id']),
+            );
+      final first =
+          members.where((a) => a['preview_path'] is String).firstOrNull ??
+          members.firstOrNull;
+      final clip = clips[first?['candidate_id']];
+      final name = shooterName(context, g);
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            ShooterPhoto(
+              key: Key("shooter-photo-group-${g['id'] ?? 'pending'}"),
+              path: first?['preview_path'],
+              label: _shotLabel(name, clip),
+              strings: s,
+              onWatch: watchClip(clip),
+            ),
+            Expanded(
+              child: ListTile(
+                title: Text(name),
+                trailing: Text(s.shooterClips(members.length)),
+                onTap: () => setState(() {
+                  selectedGroup = g['id'] ?? '';
+                  selected.clear();
+                }),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final enabled = m.editable;
     return AlertDialog(
       title: Text(
@@ -694,22 +885,7 @@ class _GroupsState extends ConsumerState<_Groups> {
                 child: ListView(
                   children: [
                     if (groups.isEmpty) Text(s.shooterEmptyGroups),
-                    for (final g in groups)
-                      ListTile(
-                        title: Text(shooterName(context, g)),
-                        trailing: Text(
-                          s.shooterClips(
-                            (g['candidate_ids'] as List?)
-                                    ?.where(clips.containsKey)
-                                    .length ??
-                                pending.length,
-                          ),
-                        ),
-                        onTap: () => setState(() {
-                          selectedGroup = g['id'] ?? '';
-                          selected.clear();
-                        }),
-                      ),
+                    for (final g in groups) groupRow(g),
                   ],
                 ),
               )
@@ -744,9 +920,14 @@ class _GroupsState extends ConsumerState<_Groups> {
                               context,
                               m,
                               {'group_id': group['id']},
-                              reference: rows
-                                  .where((a) => a['preview_path'] is String)
-                                  .firstOrNull,
+                              reference: reference,
+                              referenceLabel: _shotLabel(
+                                shooterName(context, group),
+                                clips[reference?['candidate_id']],
+                              ),
+                              watchReference: watchClip(
+                                clips[reference?['candidate_id']],
+                              ),
                             ),
                       child: Text(
                         group['anonymous'] == true && m.members.isNotEmpty
@@ -777,72 +958,109 @@ class _GroupsState extends ConsumerState<_Groups> {
                     final member = m.members.any(
                       (p) => p['id'] == a['shooter_id'],
                     );
-                    return CheckboxListTile(
-                      value: selected.contains(id),
-                      title: Text(clipLabel(clips[id] ?? {'id': id})),
-                      subtitle:
-                          path is String && member && a['source'] == 'manual'
-                          ? Align(
-                              alignment: Alignment.centerLeft,
-                              child: TextButton(
-                                onPressed: !enabled
-                                    ? null
-                                    : () async {
-                                        final ok = await showDialog<bool>(
-                                          context: context,
-                                          builder: (ctx) => AlertDialog(
-                                            title: Text(s.shooterReviewRef),
-                                            content: _thumb(path, size: 220),
-                                            actions: [
-                                              TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx),
-                                                child: Text(s.shooterCancel),
-                                              ),
-                                              TextButton(
-                                                onPressed: () =>
-                                                    Navigator.pop(ctx, true),
-                                                child: Text(s.shooterSaveRef),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                        if (ok == true) {
-                                          await m.edit({
-                                            'op': 'save_reference',
-                                            'candidate_id': id,
-                                          });
-                                        }
-                                      },
-                                child: Text(s.shooterReviewRef),
-                              ),
-                            )
-                          : null,
-                      secondary: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    final clip = clips[id];
+                    final watch = watchClip(clip);
+                    final label = _shotLabel(shooterName(context, group), clip);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
                         children: [
-                          if (path is String) _thumb(path),
-                          IconButton(
-                            tooltip: s.shooterWatch,
-                            icon: const Icon(Icons.play_circle_outline),
-                            onPressed: clips[id] == null
-                                ? null
-                                : () {
-                                    Navigator.pop(context);
-                                    widget.onWatch(clips[id]!);
-                                  },
+                          ShooterPhoto(
+                            key: Key('shooter-photo-clip-$id'),
+                            path: path,
+                            label: label,
+                            strings: s,
+                            onWatch: watch,
+                          ),
+                          Expanded(
+                            child: CheckboxListTile(
+                              value: selected.contains(id),
+                              title: Text(label),
+                              subtitle:
+                                  path is String &&
+                                      member &&
+                                      a['source'] == 'manual'
+                                  ? Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: TextButton(
+                                        onPressed: !enabled
+                                            ? null
+                                            : () async {
+                                                final ok = await showDialog<bool>(
+                                                  context: context,
+                                                  builder: (ctx) => AlertDialog(
+                                                    title: Text(
+                                                      s.shooterReviewRef,
+                                                    ),
+                                                    content: ShooterPhoto(
+                                                      path: path,
+                                                      label: label,
+                                                      strings: s,
+                                                      width: 220,
+                                                      height: 220,
+                                                      onWatch: watch == null
+                                                          ? null
+                                                          : () {
+                                                              Navigator.pop(
+                                                                ctx,
+                                                              );
+                                                              watch();
+                                                            },
+                                                    ),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.pop(ctx),
+                                                        child: Text(
+                                                          s.shooterCancel,
+                                                        ),
+                                                      ),
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.pop(
+                                                              ctx,
+                                                              true,
+                                                            ),
+                                                        child: Text(
+                                                          s.shooterSaveRef,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                                if (ok == true) {
+                                                  await m.edit({
+                                                    'op': 'save_reference',
+                                                    'candidate_id': id,
+                                                  });
+                                                }
+                                              },
+                                        child: Text(s.shooterReviewRef),
+                                      ),
+                                    )
+                                  : null,
+                              secondary: watch == null
+                                  ? null
+                                  : IconButton(
+                                      tooltip: s.shooterWatch,
+                                      icon: const Icon(
+                                        Icons.play_circle_outline,
+                                      ),
+                                      onPressed: watch,
+                                    ),
+                              onChanged: !enabled
+                                  ? null
+                                  : (v) => setState(() {
+                                      if (v == true) {
+                                        selected.add(id);
+                                      } else {
+                                        selected.remove(id);
+                                      }
+                                    }),
+                            ),
                           ),
                         ],
                       ),
-                      onChanged: !enabled
-                          ? null
-                          : (v) => setState(() {
-                              if (v == true) {
-                                selected.add(id);
-                              } else {
-                                selected.remove(id);
-                              }
-                            }),
                     );
                   },
                 ),
@@ -852,6 +1070,18 @@ class _GroupsState extends ConsumerState<_Groups> {
         ),
       ),
       actions: [
+        if (group == null)
+          TextButton(
+            key: const Key('shooter-rerun'),
+            onPressed: !enabled || widget.onRerun == null
+                ? null
+                : () {
+                    Navigator.pop(context);
+                    widget.onRerun!();
+                  },
+            child: Text(s.shooterRerun),
+          ),
+
         if ((group == null && m.groups.isNotEmpty) || group?['id'] != null)
           TextButton(
             onPressed: enabled

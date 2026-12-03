@@ -522,7 +522,7 @@
   },
   "shooterNone": "不选名单",
   "shooterRoster": "本场名单",
-  "shooterGroups": "查看球员组",
+  "shooterGroups": "查看分组",
   "shooterPending": "待辨认",
   "shooterChange": "换人",
   "shooterUndo": "撤销纠错",
@@ -639,5 +639,17 @@
         "type": "String"
       }
     }
-  }
+  },
+  "shooterHelp": "怎么用",
+  "shooterHelpBody": "点「识别投篮人」，就能把入选片段按人分好。分错了点「换人」，没认出来的在「待辨认」里找。",
+  "shooterGotIt": "知道了",
+  "shooterOptions": "投篮人选项",
+  "shooterViewImage": "查看大图",
+  "shooterImageMissing": "暂无可查看的出手图",
+  "shooterZoomIn": "放大",
+  "shooterZoomOut": "缩小",
+  "shooterFit": "适合窗口",
+  "shooterHelpResults": "点「查看分组」就能看谁投了哪些球。点照片能放大，分错了点「换人」。",
+  "shooterHelpRunning": "本机正在分组，可以继续看球。完成后点「查看分组」。",
+  "shooterHelpRetry": "点「重试」就能重新按人分组。"
 }

@@ -1194,7 +1194,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterRoster => '本场名单';
 
   @override
-  String get shooterGroups => '查看球员组';
+  String get shooterGroups => '查看分组';
 
   @override
   String get shooterPending => '待辨认';
@@ -1366,4 +1366,40 @@ class BheLocalizationsZh extends BheLocalizations {
   String shooterOldClip(String clip) {
     return '旧片段 $clip';
   }
+
+  @override
+  String get shooterHelp => '怎么用';
+
+  @override
+  String get shooterHelpBody => '点「识别投篮人」，就能把入选片段按人分好。分错了点「换人」，没认出来的在「待辨认」里找。';
+
+  @override
+  String get shooterGotIt => '知道了';
+
+  @override
+  String get shooterOptions => '投篮人选项';
+
+  @override
+  String get shooterViewImage => '查看大图';
+
+  @override
+  String get shooterImageMissing => '暂无可查看的出手图';
+
+  @override
+  String get shooterZoomIn => '放大';
+
+  @override
+  String get shooterZoomOut => '缩小';
+
+  @override
+  String get shooterFit => '适合窗口';
+
+  @override
+  String get shooterHelpResults => '点「查看分组」就能看谁投了哪些球。点照片能放大，分错了点「换人」。';
+
+  @override
+  String get shooterHelpRunning => '本机正在分组，可以继续看球。完成后点「查看分组」。';
+
+  @override
+  String get shooterHelpRetry => '点「重试」就能重新按人分组。';
 }

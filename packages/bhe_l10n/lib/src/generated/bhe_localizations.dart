@@ -2231,7 +2231,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterGroups.
   ///
   /// In zh, this message translates to:
-  /// **'查看球员组'**
+  /// **'查看分组'**
   String get shooterGroups;
 
   /// No description provided for @shooterPending.
@@ -2539,6 +2539,78 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'旧片段 {clip}'**
   String shooterOldClip(String clip);
+
+  /// No description provided for @shooterHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'怎么用'**
+  String get shooterHelp;
+
+  /// No description provided for @shooterHelpBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'点「识别投篮人」，就能把入选片段按人分好。分错了点「换人」，没认出来的在「待辨认」里找。'**
+  String get shooterHelpBody;
+
+  /// No description provided for @shooterGotIt.
+  ///
+  /// In zh, this message translates to:
+  /// **'知道了'**
+  String get shooterGotIt;
+
+  /// No description provided for @shooterOptions.
+  ///
+  /// In zh, this message translates to:
+  /// **'投篮人选项'**
+  String get shooterOptions;
+
+  /// No description provided for @shooterViewImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看大图'**
+  String get shooterViewImage;
+
+  /// No description provided for @shooterImageMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无可查看的出手图'**
+  String get shooterImageMissing;
+
+  /// No description provided for @shooterZoomIn.
+  ///
+  /// In zh, this message translates to:
+  /// **'放大'**
+  String get shooterZoomIn;
+
+  /// No description provided for @shooterZoomOut.
+  ///
+  /// In zh, this message translates to:
+  /// **'缩小'**
+  String get shooterZoomOut;
+
+  /// No description provided for @shooterFit.
+  ///
+  /// In zh, this message translates to:
+  /// **'适合窗口'**
+  String get shooterFit;
+
+  /// No description provided for @shooterHelpResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'点「查看分组」就能看谁投了哪些球。点照片能放大，分错了点「换人」。'**
+  String get shooterHelpResults;
+
+  /// No description provided for @shooterHelpRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机正在分组，可以继续看球。完成后点「查看分组」。'**
+  String get shooterHelpRunning;
+
+  /// No description provided for @shooterHelpRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'点「重试」就能重新按人分组。'**
+  String get shooterHelpRetry;
 }
 
 class _BheLocalizationsDelegate
