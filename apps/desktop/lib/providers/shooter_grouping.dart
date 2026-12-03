@@ -35,11 +35,15 @@ final shooterGroupingProvider = ChangeNotifierProvider<ShooterGrouping>((ref) {
   final model = ShooterGrouping(session.engine, session.projectRoot);
   if (model.root != null) {
     unawaited(model.reload());
-    ref.listen(projectProvider.select((s) => s.candidates), (before, after) {
-      if (before != null && !_sameEligibility(before, after)) {
-        model.refreshAfterReview(
-          ref.read(projectProvider.notifier).flushReviewQueue,
-        );
+    final flush = ref.read(projectProvider.notifier).flushReviewQueue;
+    ref.listen(projectProvider, (before, after) {
+      // Session or analysis changes replace this model and load a new snapshot.
+      if (before != null &&
+          before.reviewSessionRevision == after.reviewSessionRevision &&
+          before.analysisResultRevision == after.analysisResultRevision &&
+          !identical(before.candidates, after.candidates) &&
+          !_sameEligibility(before.candidates, after.candidates)) {
+        model.refreshAfterReview(flush);
       }
     });
   }
@@ -214,23 +218,35 @@ class ShooterGrouping extends ChangeNotifier {
 }
 
 // The group browser and the export page select the same project-scoped range.
-final shooterExportScopeProvider = StateProvider<({bool active, String? id})>((
-  ref,
-) {
+final shooterExportScopeProvider =
+    StateProvider<({bool active, Set<String>? ids})>((ref) {
+      ref.watch(projectProvider.select((s) => s.reviewSessionRevision));
+      return (active: false, ids: null);
+    });
+
+final shooterSelectionProvider = StateProvider<TierSelection>((ref) {
   ref.watch(projectProvider.select((s) => s.reviewSessionRevision));
-  return (active: false, id: null);
+  return TierSelection(tiers: const {'must', 'suspect'});
 });
 
-final shooterPreviewProvider = FutureProvider.autoDispose
-    .family<List<JsonMap>, String?>((ref, id) async {
-      final scope = ref.watch(
-        shooterGroupingProvider.select((s) => (s.engine, s.root, s.revision)),
-      );
-      ref.watch(projectProvider.select((s) => s.candidates));
-      if (scope.$2 == null) return [];
-      // A queued review write can change which assigned clips are exportable.
-      await ref.read(projectProvider.notifier).flushReviewQueue();
-      return shooterRows(
-        (await scope.$1.previewShooterExport(scope.$2!, id))['candidates'],
-      );
-    });
+final shooterPreviewProvider = FutureProvider.autoDispose<List<JsonMap>>((
+  ref,
+) async {
+  final ids = ref.watch(shooterExportScopeProvider.select((s) => s.ids));
+  final selection = ref.watch(shooterSelectionProvider);
+  final scope = ref.watch(
+    shooterGroupingProvider.select((s) => (s.engine, s.root, s.revision)),
+  );
+  ref.watch(projectProvider.select((s) => s.candidates));
+  if (scope.$2 == null) return [];
+  // A queued review write can change which assigned clips are exportable.
+  await ref.read(projectProvider.notifier).flushReviewQueue();
+  return shooterRows(
+    (await scope.$1.previewShooterExport(
+      scope.$2!,
+      playerIds: ids?.toList(),
+      tiers: selection.tiers.toList(),
+      tags: selection.tags?.toList(),
+    ))['candidates'],
+  );
+});

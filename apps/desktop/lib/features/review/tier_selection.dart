@@ -73,7 +73,16 @@ final exportSelectionProvider = StateProvider<TierSelection>((ref) {
   ref.watch(projectProvider.select((s) => s.statistics?['project']?['id']));
   return TierSelection();
 });
-final exportReviewProvider = StateProvider<TierSelection?>((ref) {
+
+class ExportReviewSelection extends TierSelection {
+  ExportReviewSelection(TierSelection selection, {this.candidateIds})
+    : super(tiers: selection.tiers, tags: selection.tags);
+
+  // Shooter membership comes from the same engine snapshot as the export list.
+  final Set<String>? candidateIds;
+}
+
+final exportReviewProvider = StateProvider<ExportReviewSelection?>((ref) {
   ref.watch(projectProvider.select((s) => s.statistics?['project']?['id']));
   return null;
 });

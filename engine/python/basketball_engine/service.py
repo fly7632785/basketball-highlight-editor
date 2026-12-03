@@ -3104,14 +3104,16 @@ class EngineService:
         scope = payload.get("player_scope")
         if scope not in (None, "shooter"):
             raise ProtocolError("INVALID_REQUEST", "导出范围无效")
-        if scope == "shooter" and (payload.get("mode", "merge_by_player") != "merge_by_player" or payload.get("tags") is not None):
-            raise ProtocolError("INVALID_REQUEST", "投篮人导出需要按人合并且不能指定标签")
+        if scope == "shooter" and payload.get("mode", "merge_by_player") != "merge_by_player":
+            raise ProtocolError("INVALID_REQUEST", "投篮人导出需要按人合并")
         video_ids = [video["id"] for video in store.list_videos()]
         segments = {item: index for index, item in enumerate(video_ids, 1)} if len(video_ids) > 1 else {}
         try:
             if scope == "shooter":
                 include_unassigned = False
-                candidates = shooters.export_candidates(store, video_id, payload.get("tiers"), requested_player_ids)
+                candidates = shooters.export_candidates(
+                    store, video_id, payload.get("tiers"), requested_player_ids, payload.get("tags")
+                )
             else:
                 candidates = filter_candidates(store.list_candidates(video_id), payload.get("tiers"), payload.get("tags"))
         except ValueError as exc:

@@ -82,7 +82,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   String _candidateFilter = 'suspect';
   bool _likelyMissExpanded = false;
   String? _likelyMissProjectId;
-  TierSelection? _exportReview;
+  ExportReviewSelection? _exportReview;
   final Set<String> _retainedIds = {};
   final Set<String> _suspectIds = {};
   String _playerFilter = 'all';
@@ -110,7 +110,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   List<Map<String, dynamic>> _orderedCandidates(
     List<Map<String, dynamic>> candidates,
   ) {
-    final ordered = [...candidates];
+    final ids = _exportReview?.candidateIds;
+    final ordered = ids == null
+        ? [...candidates]
+        : candidates.where((clip) => ids.contains(clip['id'])).toList();
     ordered.sort((left, right) {
       final bySegment = _candidateSegment(
         left,
@@ -314,6 +317,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         _videoController.playingPositionMs ??
         (previous == null ? 0 : _clipStart(previous));
     setState(() {
+      _exportReview = null;
       _retainedIds.clear();
       _candidateFilter = status ?? _candidateFilter;
       if (player != null && player.startsWith('player:')) {
@@ -946,6 +950,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       _exportReview = requested;
       _retainedIds.clear();
       if (requested != null) {
+        _likelyMissExpanded = true;
         _candidateFilter = requested.reviewTier;
         _playerFilter = requested.reviewTags;
         _rimFilter = 'all';
@@ -1087,7 +1092,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 key: const Key('review-status-inset'),
                 padding: EdgeInsets.zero,
                 child: _CompletedLine(
-                  candidateCount: allCandidates.length,
+                  candidateCount: state.candidates.length,
                   startedAt: job?['started_at']?.toString(),
                   finishedAt: job?['finished_at']?.toString(),
                   mode: state.analysisMode,
@@ -1208,7 +1213,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         .where((c) => _suspectIds.contains(c['id'].toString()))
                         .toList(),
                     exportReview: _exportReview,
-                    totalCount: allCandidates.length,
+                    totalCount: state.candidates.length,
                     filter: _candidateFilter,
                     playerFilter: _playerFilter,
                     rimFilter: _rimFilter,

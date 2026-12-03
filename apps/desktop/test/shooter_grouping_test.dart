@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:desktop/features/review/tier_selection.dart';
 import 'dart:io';
 import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/project_session.dart';
@@ -186,14 +187,21 @@ class _Transport implements EngineTransport {
         }
         return snapshot();
       case 'preview_shooter_export':
+        final selection = TierSelection(
+          tiers: (payload['tiers'] as List?)?.cast<String>().toSet() ?? {'must', 'suspect'},
+          tags: (payload['tags'] as List?)?.cast<String>().toSet(),
+        );
+        final candidates = {for (final clip in harness.fixture().candidates) clip['id']: clip};
         final clips = [
           for (final e in owners.entries)
             if ((e.value != 'a' || reincluded) &&
+                selection.matches(candidates[e.key]!) &&
                 e.value != null &&
                 (payload['player_ids'] == null ||
                     (payload['player_ids'] as List).contains(e.value)))
               {
-                'id': e.key,
+                // An older preview may have only the owner and internal key.
+                if (e.key == 'c3') 'id': e.key else ...candidates[e.key]!,
                 'shooter_id': e.value,
                 'player_name': names[e.value],
               },
@@ -265,8 +273,9 @@ void main() {
       await _tap(t, find.text('查看分组'));
       await _tap(t, find.text('按投篮人导出'));
       expect(find.text('导出清单 · 3 段'), findsOneWidget);
-      expect(find.text('A · c3'), findsOneWidget);
-      await _tap(t, find.widgetWithText(ChoiceChip, 'A'));
+      expect(key('export-clip-c3'), findsOneWidget);
+      expect(find.textContaining('c3'), findsNothing);
+      await _tap(t, find.widgetWithText(FilterChip, 'A'));
       expect(find.text('导出清单 · 2 段'), findsOneWidget);
       final preview = transport.calls
           .lastWhere((c) => c.$1 == 'preview_shooter_export')
@@ -286,7 +295,7 @@ void main() {
       }
       expect(actual['player_ids'], ['a']);
       expect(actual.keys, isNot(contains('tags')));
-      expect(actual.keys, isNot(contains('tiers')));
+      expect(actual['tiers'], ['must', 'suspect']);
       expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
 
       app.router.go('/review');
@@ -353,9 +362,10 @@ void main() {
     app.router.go('/export');
     await t.pumpAndSettle();
     await _tap(t, key('shooter-export-scope'));
-    expect(find.text('A · c3'), findsOneWidget);
-    expect(find.widgetWithText(ChoiceChip, 'B'), findsOneWidget);
-    final person = find.widgetWithText(ChoiceChip, 'A');
+    expect(key('export-clip-c3'), findsOneWidget);
+    expect(find.textContaining('c3'), findsNothing);
+    expect(find.widgetWithText(FilterChip, 'B'), findsOneWidget);
+    final person = find.widgetWithText(FilterChip, 'A');
     expect(person, findsOneWidget);
     await _tap(t, person);
     expect(find.text('导出清单 · 1 段'), findsOneWidget);
@@ -364,8 +374,65 @@ void main() {
     await t.pumpAndSettle();
     expect(person, findsNothing);
     expect(find.text('导出清单 · 0 段'), findsOneWidget);
-    expect(find.text('A · c3'), findsNothing);
+    expect(key('export-clip-c3'), findsNothing);
   });
+
+  testWidgets(
+    'shooter scope intersects tiers and tags, including empty people and review',
+    (t) async {
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners.addAll({'c0': 'a', 'c1': 'b', 'c3': 'a', 'c4': 'b'});
+      final project = harness.FakeProject();
+      final app = await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        path: '/export',
+        outputPicker: _DirectoryPicker(),
+      );
+      await _tap(t, key('shooter-export-scope'));
+      await _tap(t, key('export-tier-suspect'));
+      await _tap(t, find.widgetWithText(FilterChip, '科比'));
+      await _tap(t, key('export-person-a'));
+      expect(key('export-clip-c0'), findsOneWidget);
+      expect(find.textContaining('c0'), findsNothing);
+      expect(key('export-clip-c1'), findsNothing);
+      await _tap(t, key('export-person-b'));
+      expect(key('export-clip-c1'), findsOneWidget);
+      final preview = transport.calls
+          .lastWhere((e) => e.$1 == 'preview_shooter_export')
+          .$2;
+      await _tap(t, key('export-start'));
+      final sent = transport.calls.lastWhere((e) => e.$1 == 'start_export').$2;
+      for (final field in ['player_ids', 'tiers', 'tags']) {
+        expect(sent[field], preview[field]);
+      }
+      expect(sent['player_ids'], ['a', 'b']);
+      expect(sent['tiers'], ['must']);
+      expect(sent['tags'], ['p1']);
+      await _tap(t, key('export-review-selection'));
+      expect(key('candidate-row-c0'), findsOneWidget);
+      expect(key('candidate-row-c1'), findsOneWidget);
+      expect(key('candidate-row-c2'), findsNothing);
+      app.router.go('/export');
+      await t.pumpAndSettle();
+      await _tap(t, key('export-person-a'));
+      await _tap(t, key('export-person-b'));
+      expect(find.text('导出清单 · 0 段'), findsOneWidget);
+      await _tap(t, key('export-review-selection'));
+      expect(find.byKey(const Key('export-review-banner')), findsOneWidget);
+      expect(key('candidate-row-c0'), findsNothing);
+      app.router.go('/export');
+      await t.pumpAndSettle();
+      await _tap(t, find.widgetWithText(ChoiceChip, '档位与标签'));
+      expect(find.text('将导出 3 段 · 00:27'), findsOneWidget);
+      project.closeProject();
+      await t.pumpAndSettle();
+      expect(key('shooter-export-scope'), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
 
   for (final english in [false, true]) {
     testWidgets(
@@ -391,7 +458,7 @@ void main() {
           app.router.go('/export');
           await t.pumpAndSettle();
           await _tap(t, key('shooter-export-scope'));
-          expect(find.text('AJ · c3'), present ? findsOneWidget : findsNothing);
+          expect(find.descendant(of: key('export-clip-c3'), matching: find.text('AJ')), present ? findsOneWidget : findsNothing);
           app.router.go('/review');
           await t.pumpAndSettle();
         }

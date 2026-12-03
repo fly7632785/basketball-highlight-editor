@@ -365,3 +365,64 @@ def test_publication_rollback_keeps_old_previews_and_job_retryable(project, monk
     assert current["assignments"][0]["preview_path"] == first["preview_path"]
     assert current["assignments"][0]["shooter_id"] is None
     assert owners(call("edit_shooters", op="undo"))[first["candidate_id"]] == (first["shooter_id"], "auto")
+
+def test_shooter_intersection_retry_and_frozen_resume(project, tmp_path, monkeypatch):
+    from engine.python.basketball_engine import service as module
+
+    call, _, store, ffprobe = project
+    alex, ben = pick_roster(call)
+    tag = store.create_player("Corner")["id"]
+    for cid in ("c1000", "c3000", "c5000", "c7000"):
+        store.set_candidate_players(cid, [tag])
+        store.review_candidate(cid, "goal")
+    call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c1000", "c5000"])
+    call("edit_shooters", op="assign", shooter_id=ben, candidate_ids=["c3000"])
+    store.set_candidate_players("c5000", [])
+    scope = dict(player_scope="shooter", mode="merge_by_player", player_ids=[alex, ben], tiers=["must"], tags=[tag])
+
+    def ids(**overrides):
+        return [c["id"] for c in call("preview_shooter_export", **{**scope, **overrides})["candidates"]]
+
+    assert ids() == ["c1000", "c3000"]
+    assert ids(player_ids=[ben]) == ["c3000"]
+    assert ids(tags=None) == ["c1000", "c3000", "c5000"]
+    assert not ids(tags=[]) and not ids(tiers=[]) and not ids(player_ids=[])
+    assert not ids(tiers=["suspect"])
+
+    encode = module.export_goal_clips
+    failing = {"c1000", "c3000"}
+
+    def fail_once(rows, *args, **kwargs):
+        if rows[0]["id"] in failing:
+            failing.remove(rows[0]["id"])
+            raise OSError("interrupted output")
+        return encode(rows, *args, **kwargs)
+
+    monkeypatch.setattr(module, "export_goal_clips", fail_once)
+    first = call("start_export", **scope, output_dir=str(tmp_path / "out"), resumable=True)["job"]["id"]
+    assert wait_job(store, first, timeout=30)["state"] == "failed"
+    store.set_candidate_players("c1000", [])
+    store.set_candidate_players("c3000", [])
+    with pytest.raises(ProtocolError) as empty:
+        call("retry_export", job_id=first)
+    assert empty.value.code == "NO_EXPORT_CANDIDATES"
+    for cid in ("c1000", "c3000"):
+        store.set_candidate_players(cid, [tag])
+    retry = call("retry_export", job_id=first)["job"]["id"]
+    assert wait_job(store, retry, timeout=30)["state"] == "failed"
+    checkpoint = json.loads(store.get_job(retry)["checkpoint_json"])
+    for field, value in scope.items():
+        if isinstance(value, list):
+            assert sorted(checkpoint[field]) == sorted(value)
+        else:
+            assert checkpoint[field] == value
+    store.set_candidate_players("c3000", [])
+    store.set_candidate_players("c5000", [tag])
+    call("resume_export", job_id=retry, revision=0)
+    assert wait_job(store, retry, timeout=30)["state"] == "completed"
+    result, = store.list_exports(store.project()["id"])
+    assert {g["name"]: g["candidate_ids"] for g in result["metadata"]["shooters"]} == {
+        "Alex": ["c1000"], "Ben": ["c3000"],
+    }
+    for name in ("Alex", "Ben"):
+        assert _duration(ffprobe, tmp_path / "out" / f"{name}.mp4") == pytest.approx(1, abs=.3)

@@ -34,11 +34,6 @@ String? _clipTime(JsonMap clip) {
   return '${sec ~/ 60}:${(sec % 60).toString().padLeft(2, '0')}';
 }
 
-String clipLabel(JsonMap clip) {
-  final time = _clipTime(clip);
-  return time == null ? "${clip['id']}" : "$time · ${clip['id']}";
-}
-
 String _shotLabel(String name, JsonMap? clip) {
   final time = clip == null ? null : _clipTime(clip);
   return time == null ? name : '$name · $time';
@@ -121,7 +116,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         onExport: (id) {
           ref.read(shooterExportScopeProvider.notifier).state = (
             active: true,
-            id: id,
+            ids: id == null ? null : {id},
           );
           context.go('/export');
         },
