@@ -6,6 +6,7 @@ import 'package:desktop/features/review/review_screen.dart';
 import 'package:desktop/features/shooters/shooter_controls.dart';
 import 'package:desktop/providers/export_output_picker.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
+import 'package:desktop/providers/shooter_grouping.dart';
 import 'package:desktop/providers/player_groups_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -241,6 +242,258 @@ void main() {
       onboardingStepsPrefsKey: allOnboardingStepIds,
     }),
   );
+  for (final (count, lang, platform) in [
+    (9, 'zh', 'macos'),
+    (18, 'en', 'windows'),
+    (20, 'en', 'macos'),
+  ]) {
+    testWidgets(
+      'shooter keycaps $count $lang $platform',
+      (t) async {
+        final transport = _Transport()..rosterId = 'wed';
+        for (var i = 0; i < count; i++) {
+          final name = lang == 'en' ? 'Player ${i + 1}' : '球友 ${i + 1}';
+          transport.roster.add({'id': 'id-$i', 'name': name});
+          transport.names['id-$i'] = name;
+        }
+        final project = harness.FakeProject();
+        await harness.pump(
+          t,
+          project,
+          session: _session(transport),
+          locale: Locale(lang),
+        );
+        final original = project.current.candidates;
+        final logical = [
+          LogicalKeyboardKey.keyA,
+          LogicalKeyboardKey.keyS,
+          LogicalKeyboardKey.keyD,
+          LogicalKeyboardKey.keyF,
+          LogicalKeyboardKey.keyG,
+          LogicalKeyboardKey.keyH,
+          LogicalKeyboardKey.keyJ,
+          LogicalKeyboardKey.keyK,
+          LogicalKeyboardKey.keyL,
+        ];
+        await t.sendKeyDownEvent(LogicalKeyboardKey.keyA, platform: platform);
+        await t.pumpAndSettle();
+        expect(transport.owners, {'c3': 'id-0'});
+        await t.sendKeyRepeatEvent(LogicalKeyboardKey.keyA, platform: platform);
+        await t.sendKeyUpEvent(LogicalKeyboardKey.keyA, platform: platform);
+        await t.sendKeyDownEvent(
+          LogicalKeyboardKey.altLeft,
+          platform: platform,
+        );
+        await t.sendKeyEvent(
+          platform == 'macos'
+              ? const LogicalKeyboardKey(0xac)
+              : LogicalKeyboardKey.keyL,
+          physicalKey: PhysicalKeyboardKey.keyL,
+          character: platform == 'macos' ? '¬' : null,
+          platform: platform,
+        );
+        await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft, platform: platform);
+        await t.pumpAndSettle();
+        expect(transport.owners, {'c3': count >= 18 ? 'id-17' : 'id-0'});
+        expect(
+          transport.calls.where((c) => c.$1 == 'edit_shooters').length,
+          count >= 18 ? 2 : 1,
+        );
+        expect(project.current.candidates, original);
+        for (var slot = 0; slot < count.clamp(0, 18); slot++) {
+          if (slot == 9) {
+            await t.sendKeyDownEvent(
+              LogicalKeyboardKey.altLeft,
+              platform: platform,
+            );
+          }
+          await t.sendKeyEvent(logical[slot % 9], platform: platform);
+          await t.pumpAndSettle();
+          expect(transport.owners, {'c3': 'id-$slot'});
+        }
+        if (count > 9) {
+          await t.sendKeyUpEvent(
+            LogicalKeyboardKey.altLeft,
+            platform: platform,
+          );
+
+        }
+
+        // Review undo must leave the most recent shooter edit intact.
+        await t.sendKeyEvent(LogicalKeyboardKey.digit2, platform: platform);
+        await t.pumpAndSettle();
+        expect(project.reviewUndoDepth, 1);
+        final command = platform == 'macos'
+            ? LogicalKeyboardKey.metaLeft
+            : LogicalKeyboardKey.controlLeft;
+        await t.sendKeyDownEvent(command, platform: platform);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyZ, platform: platform);
+        await t.sendKeyUpEvent(command, platform: platform);
+        await t.pumpAndSettle();
+        expect(project.reviewUndoDepth, 0);
+        await _tap(t, key('shooter-change'));
+        await t.sendKeyEvent(LogicalKeyboardKey.keyS);
+        await t.enterText(key('shooter-search'), '');
+        await t.pumpAndSettle();
+        expect(transport.owners['c3'], count >= 18 ? 'id-17' : 'id-8');
+        if (lang == 'en') {
+          final text = t.widgetList<Text>(
+            find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(Text),
+            ),
+          );
+          expect(
+            text.map((w) => w.data).join(''),
+            isNot(matches(RegExp(r'[一-鿿]'))),
+          );
+        }
+        final cap = key('shooter-cap-id-0');
+        expect(
+          find.descendant(of: cap, matching: find.text('A')),
+          findsOneWidget,
+        );
+        await harness.screenshot(t, 'picker-$count-$lang');
+        if (count == 18) {
+          await t.enterText(key('shooter-search'), 'Player 18');
+          await t.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: key('shooter-cap-id-17'),
+              matching: find.text('Alt+L'),
+            ),
+            findsOneWidget,
+          );
+          await harness.screenshot(t, 'alt-18-en');
+        }
+        if (count == 20) {
+          await t.enterText(key('shooter-search'), 'Player 20');
+          await t.pumpAndSettle();
+          expect(key('shooter-person-id-19'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: key('shooter-cap-id-19'),
+              matching: find.text('Unbound'),
+            ),
+            findsOneWidget,
+          );
+          await harness.screenshot(t, 'search-20-en');
+          await _tap(t, key('shooter-person-id-19'));
+          expect(transport.owners['c3'], 'id-19');
+        }
+        expect(t.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(
+        platform == 'macos' ? TargetPlatform.macOS : TargetPlatform.windows,
+      ),
+    );
+  }
+
+  testWidgets('rebind, unbind and reuse stable roster IDs across projects', (
+    t,
+  ) async {
+    final transport = _Transport()
+      ..rosterId = 'wed'
+      ..roster.addAll([
+        {'id': 'one', 'name': 'One'},
+        {'id': 'two', 'name': 'Two'},
+      ]);
+    await harness.pump(t, harness.FakeProject(), session: _session(transport));
+    await _tap(t, key('shooter-change'));
+    await _tap(t, key('shooter-cap-one'));
+    expect(
+      t
+          .widget<PopupMenuItem<int>>(
+            find.widgetWithText(PopupMenuItem<int>, 'S'),
+          )
+          .enabled,
+      isFalse,
+    );
+    await harness.screenshot(t, 'rebind-menu-zh');
+    await _tap(t, find.widgetWithText(PopupMenuItem<int>, 'G'));
+    expect(
+      find.descendant(of: key('shooter-cap-one'), matching: find.text('G')),
+      findsOneWidget,
+    );
+    await _tap(t, key('shooter-cap-two'));
+    await _tap(t, find.text('解除绑定'));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+    transport.roster
+      ..clear()
+      ..addAll([
+        {'id': 'two', 'name': 'Second'},
+        {'id': 'one', 'name': 'Renamed'},
+      ]);
+    final session = ProjectSession(EngineSession(transport))
+      ..restore(
+        const ProjectSessionCheckpoint(
+          projectRoot: '/other',
+          projectId: 'p2',
+          videoId: 'v1',
+        ),
+      );
+    await harness.pump(t, harness.FakeProject(), session: session);
+    for (final unused in [
+      LogicalKeyboardKey.keyA,
+      LogicalKeyboardKey.keyS,
+      LogicalKeyboardKey.keyV,
+      LogicalKeyboardKey.keyB,
+    ]) {
+      await t.sendKeyEvent(unused);
+    }
+    expect(transport.owners, isEmpty);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await t.pumpAndSettle();
+    expect(transport.owners, {'c3': 'one'});
+    await _tap(t, key('shooter-change'));
+    expect(
+      find.descendant(of: key('shooter-cap-two'), matching: find.text('未绑定')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: key('shooter-cap-one'), matching: find.text('G')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('no roster keys survive group reorder, obey job locks and undo', (
+    t,
+  ) async {
+    final transport = _Transport()..owners.addAll({'c3': 'a', 'c4': 'b'});
+    final app = await harness.pump(
+      t,
+      harness.FakeProject(),
+      session: _session(transport),
+    );
+    await _tap(t, key('shooter-change'));
+    expect(
+      find.descendant(of: key('shooter-cap-b'), matching: find.text('S')),
+      findsOneWidget,
+    );
+    await harness.screenshot(t, 'groups-no-roster-zh');
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    transport.owners
+      ..clear()
+      ..addAll({'c4': 'b', 'c3': 'a'});
+    final model = app.container.read(shooterGroupingProvider);
+    await model.reload();
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await t.pumpAndSettle();
+    expect(transport.owners, {'c4': 'b', 'c3': 'b'});
+    await _tap(t, key('shooter-undo'));
+    expect(transport.owners, {'c4': 'b', 'c3': 'a'});
+    transport.state = 'running';
+    await model.reload();
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.keyS);
+    expect(transport.owners['c3'], 'a');
+    await t.pumpWidget(const SizedBox());
+    await _finish(t);
+  });
+
   testWidgets(
     'no roster: automatic export, two-click swap, undo, legacy tags and reopen',
     (t) async {

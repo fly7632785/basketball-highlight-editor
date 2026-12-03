@@ -192,7 +192,7 @@ void main() {
   }
 
   testWidgets(
-    'collapsed group stays suspect and is skipped by arrows and S; expanded is reviewable',
+    'collapsed group stays suspect and is skipped by arrows and Z; expanded is reviewable',
     (tester) async {
       final notifier = groupedProject();
       await harness.pump(tester, notifier);
@@ -203,7 +203,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       expect(find.text('候选 00:54'), findsOneWidget);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
       await tester.pumpAndSettle();
       expect(find.text('候选 00:54'), findsOneWidget);
       expect(notifier.current.candidates.first['tier'], 'suspect');
@@ -220,7 +220,7 @@ void main() {
         greaterThan(normal.dy),
         reason: 'group must sink even when its event is earlier',
       );
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
       await tester.pumpAndSettle();
       expect(find.text('候选 00:36'), findsOneWidget);
       expect(find.text('可能没进 · 没看到球穿过篮筐'), findsOneWidget);

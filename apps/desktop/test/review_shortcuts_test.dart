@@ -16,8 +16,8 @@ void main() {
   });
 
   test('按键查表得到的动作就是键盘处理会执行的动作', () {
-    ReviewShortcutAction? of(LogicalKeyboardKey key, {bool command = false}) =>
-        reviewShortcutActionFor(key, commandPressed: command);
+    ReviewShortcutAction? of(LogicalKeyboardKey key, {bool command = false, bool shift = false}) =>
+        reviewShortcutActionFor(key, commandPressed: command, shiftPressed: shift);
     expect(of(LogicalKeyboardKey.space), ReviewShortcutAction.playPause);
     expect(of(LogicalKeyboardKey.arrowUp), ReviewShortcutAction.previousCandidate);
     expect(of(LogicalKeyboardKey.arrowDown), ReviewShortcutAction.nextCandidate);
@@ -27,16 +27,18 @@ void main() {
     expect(of(LogicalKeyboardKey.enter), ReviewShortcutAction.include);
     expect(of(LogicalKeyboardKey.keyX), ReviewShortcutAction.exclude);
     expect(of(LogicalKeyboardKey.backspace), ReviewShortcutAction.exclude);
-    expect(of(LogicalKeyboardKey.keyL), ReviewShortcutAction.loop);
-    expect(of(LogicalKeyboardKey.keyA), ReviewShortcutAction.annotations);
+    expect(of(LogicalKeyboardKey.keyL, shift: true), ReviewShortcutAction.loop);
+    expect(of(LogicalKeyboardKey.keyA, shift: true), ReviewShortcutAction.annotations);
     // 音量：M 静音，- / =（含数字键盘 +/-）调音量；方向键仍归候选翻页。
     expect(of(LogicalKeyboardKey.keyM), ReviewShortcutAction.toggleMute);
     expect(of(LogicalKeyboardKey.minus), ReviewShortcutAction.volumeDown);
     expect(of(LogicalKeyboardKey.equal), ReviewShortcutAction.volumeUp);
     expect(of(LogicalKeyboardKey.add), ReviewShortcutAction.volumeUp);
-    // 撤销必须带 Cmd/Ctrl；单按 Z 什么都不做。
+    // 撤销必须带 Cmd/Ctrl；单按 Z 跳过。
     expect(of(LogicalKeyboardKey.keyZ, command: true), ReviewShortcutAction.undo);
-    expect(of(LogicalKeyboardKey.keyZ), isNull);
+    expect(of(LogicalKeyboardKey.keyZ), ReviewShortcutAction.skip);
+    expect(of(LogicalKeyboardKey.keyL), isNull);
+    expect(of(LogicalKeyboardKey.keyA), isNull);
     expect(of(LogicalKeyboardKey.keyC, command: true), isNull);
     // 球员标签键不在这张表里，由单独的键位表处理。
     expect(of(LogicalKeyboardKey.digit1), isNull);

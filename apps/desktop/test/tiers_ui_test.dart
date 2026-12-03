@@ -251,7 +251,7 @@ Future<({GoRouter router, ProviderContainer container})> pump(
         locale: locale,
         localizationsDelegates: BheLocalizations.localizationsDelegates,
         supportedLocales: BheLocalizations.supportedLocales,
-        builder: (context, child) => CsNoticeOverlay(child: child!),
+        builder: (context, child) => RepaintBoundary(child: CsNoticeOverlay(child: child!)),
       ),
     ),
   );
@@ -367,7 +367,7 @@ void main() {
     },
   );
   testWidgets(
-    'numeric/numpad/letter toggle, shifted physical digits replace, zero is undoable, S skips',
+    'numeric/numpad/letter toggle, shifted physical digits replace, zero is undoable, Z skips',
     (tester) async {
       final notifier = FakeProject();
       await pump(tester, notifier);
@@ -395,7 +395,7 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
       await tester.pumpAndSettle();
       expect(ids(), ['p1']);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
       await tester.pumpAndSettle();
       expect(find.text('候选 00:45'), findsOneWidget);
       expect(notifier.current.candidates[3]['tier'], 'suspect');

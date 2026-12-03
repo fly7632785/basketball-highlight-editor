@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'shooter_photo.dart';
+import 'shooter_shortcuts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
@@ -524,7 +525,10 @@ class ShooterInline extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(shooterGroupingProvider);
-    if (m.root == null || !m.hasResults) return const SizedBox.shrink();
+    if (m.root == null || (!m.hasResults && m.members.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+    ref.watch(shooterBindingsProvider);
     final s = shooterStrings(context);
     final a = m.assignments
         .where((e) => e['candidate_id'] == candidateId)
@@ -535,11 +539,7 @@ class ShooterInline extends ConsumerWidget {
     final recheck = a?['needs_recheck'] == true;
     final previousId = a?['previous_shooter_id'];
     final previousName = a?['previous_shooter_name'] as String?;
-    Future<void> assign(String? id) => m.edit({
-      'op': 'assign',
-      'candidate_ids': [candidateId],
-      'shooter_id': id,
-    });
+    Future<void> assign(String? id) => m.assignClip(candidateId, id);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -854,6 +854,7 @@ Future<void> _assign(
                               child: ListTile(
                                 key: Key('shooter-person-${p['id']}'),
                                 title: Text(shooterName(ctx, p)),
+                                trailing: _ShooterKeycap(id: p['id'] as String),
                                 onTap: () => Navigator.pop(ctx, {
                                   'shooter_id': p['id'],
                                   if (keep)
@@ -899,6 +900,50 @@ Future<void> _assign(
     ),
   );
   if (edit != null) await m.edit({'op': 'assign', ...source, ...edit});
+}
+
+class _ShooterKeycap extends ConsumerWidget {
+  const _ShooterKeycap({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bindings = ref.watch(shooterBindingsProvider);
+    final slots = bindings.asData?.value;
+    if (slots == null || !slots.containsKey(id)) return const SizedBox.shrink();
+    final slot = slots[id];
+    final mac = Theme.of(context).platform == TargetPlatform.macOS;
+    String label(int key) => shooterKeyLabel(key, isMac: mac);
+    return PopupMenuButton<int>(
+      key: Key('shooter-cap-$id'),
+      tooltip: context.bheText('修改投篮人快捷键'),
+      enabled: !bindings.isLoading,
+      onSelected: (value) => ref
+          .read(shooterBindingsProvider.notifier)
+          .bind(id, value < 0 ? null : value),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: -1,
+          enabled: slot != null,
+          child: Text(context.bheText('解除绑定')),
+        ),
+        for (var i = 0; i < shooterKeyCount; i++)
+          PopupMenuItem(
+            value: i,
+            enabled: !slots.containsValue(i),
+            child: Text(label(i)),
+          ),
+      ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          border: Border.all(color: Theme.of(context).dividerColor),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(slot == null ? context.bheText('未绑定') : label(slot)),
+      ),
+    );
+  }
 }
 
 class _Groups extends ConsumerStatefulWidget {

@@ -198,6 +198,12 @@ class ShooterGrouping extends ChangeNotifier {
     await _jobUpdate(result);
   }
 
+  Future<void> assignClip(String candidateId, String? shooterId) => edit({
+    'op': 'assign',
+    'candidate_ids': [candidateId],
+    'shooter_id': shooterId,
+  });
+
   Future<void> edit(JsonMap edit) async {
     if (!editable) return;
     await _action(

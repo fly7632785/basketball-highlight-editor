@@ -1841,10 +1841,12 @@ void main() {
       ),
     );
 
-    expect(find.byTooltip('显示标注（A）'), findsOneWidget);
+    expect(find.byTooltip('显示标注（Shift+A）'), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.pump();
-    expect(find.byTooltip('关闭标注（A）'), findsOneWidget);
+    expect(find.byTooltip('关闭标注（Shift+A）'), findsOneWidget);
   });
 
   testWidgets('shows keyboard shortcut help on the candidate panel', (
