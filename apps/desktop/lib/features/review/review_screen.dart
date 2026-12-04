@@ -1,4 +1,6 @@
 import '../shooters/shooter_controls.dart';
+import '../shooters/shooter_shortcuts.dart';
+import '../../providers/shooter_grouping.dart';
 import 'tier_selection.dart';
 import 'review_filter_help.dart';
 import 'review_playback.dart';
@@ -6,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,6 +96,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   final FocusNode _shortcutFocusNode = FocusNode(
     debugLabel: 'review-shortcut-focus',
   );
+  int? _shortcutSessionRevision;
   final Map<String, Future<String?>> _coverCache = <String, Future<String?>>{};
   final Map<String, BuildContext> _candidateRowContexts =
       <String, BuildContext>{};
@@ -525,14 +529,75 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     appLog('info', 'player', '音量 ${settings.volume}%');
   }
 
+  bool get _shortcutFocusBlocked {
+    final focus = FocusManager.instance.primaryFocus?.context;
+    return ref.read(dialogRouteObserverProvider).openDialogs.value > 0 ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        focus?.widget is EditableText ||
+        focus?.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  bool _shortcutLocked(ProjectState state) =>
+      state.busy ||
+      state.hydrating ||
+      _reviewAdvancing ||
+      state.analysisRunning ||
+      state.exportRunning;
+
+  KeyEventResult _assignShooterSlot(int slot, JsonMap? selected) {
+    final state = ref.read(projectProvider);
+    final model = ref.read(shooterGroupingProvider);
+    final bindings = ref.read(shooterBindingsProvider);
+    if (_shortcutLocked(state) ||
+        state.reviewSessionRevision != _shortcutSessionRevision ||
+        !model.editable ||
+        bindings.isLoading ||
+        selected == null ||
+        !shooterEligible(selected)) {
+      return KeyEventResult.ignored;
+    }
+    final owner = bindings.asData?.value.entries
+        .where((entry) => entry.value == slot)
+        .firstOrNull
+        ?.key;
+    if (owner == null) return KeyEventResult.ignored;
+    unawaited(model.assignClip(selected['id'] as String, owner));
+    return KeyEventResult.handled;
+  }
+
+  // KeyEvent lacks NSEvent.charactersIgnoringModifiers. Only macOS Option
+  // chords use this paired raw callback, never the translated event as well.
+  // ignore: deprecated_member_use
+  KeyEventResult _handleMacOption(RawKeyEvent event, JsonMap? selected) {
+    final data = event.data;
+    final keyboard = HardwareKeyboard.instance;
+    // ignore: deprecated_member_use
+    if (event is! RawKeyDownEvent ||
+        event.repeat ||
+        // ignore: deprecated_member_use
+        data is! RawKeyEventDataMacOs ||
+        !keyboard.isAltPressed ||
+        keyboard.isShiftPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isControlPressed ||
+        _shortcutFocusBlocked) {
+      return KeyEventResult.ignored;
+    }
+    final slot = shooterKeySlot(data.charactersIgnoringModifiers, alt: true);
+    return slot == null
+        ? KeyEventResult.ignored
+        : _assignShooterSlot(slot, selected);
+  }
+
   KeyEventResult _handleShortcut(
     KeyEvent event, {
     required List<Map<String, dynamic>> candidates,
     required Map<String, dynamic>? selected,
-    required bool reviewLocked,
     required ProjectNotifier notifier,
   }) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent || _shortcutFocusBlocked) {
+      return KeyEventResult.ignored;
+    }
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape &&
         _videoController.closeEvidenceDetails()) {
@@ -541,13 +606,33 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
     final keyboard = HardwareKeyboard.instance;
     final commandPressed = keyboard.isControlPressed || keyboard.isMetaPressed;
-    // System combos such as Cmd+C must not trigger single-key review actions.
-    if ((commandPressed || keyboard.isAltPressed) &&
-        !(commandPressed && key == LogicalKeyboardKey.keyZ)) {
+    final shift = keyboard.isShiftPressed;
+    final state = ref.read(projectProvider);
+    final reviewLocked = state.busy || state.hydrating;
+    // AppKit supplies the actual unmodified keycap in the paired raw event.
+    if (!commandPressed &&
+        !shift &&
+        !(keyboard.isAltPressed &&
+            defaultTargetPlatform == TargetPlatform.macOS)) {
+      final slot = shooterKeySlot(key.keyLabel, alt: keyboard.isAltPressed);
+      if (slot != null) return _assignShooterSlot(slot, selected);
+    }
+    if (keyboard.isAltPressed ||
+        (keyboard.isMetaPressed && keyboard.isControlPressed)) {
       return KeyEventResult.ignored;
     }
-    final action = reviewShortcutActionFor(key, commandPressed: commandPressed);
+    final action = reviewShortcutActionFor(
+      key,
+      commandPressed: commandPressed,
+      shiftPressed: shift,
+    );
     if (action != null) {
+      if (_shortcutLocked(state) &&
+          (action == ReviewShortcutAction.skip ||
+              action == ReviewShortcutAction.loop ||
+              action == ReviewShortcutAction.annotations)) {
+        return KeyEventResult.ignored;
+      }
       switch (action) {
         case ReviewShortcutAction.skip:
           _moveCandidate(candidates, 1);
@@ -584,6 +669,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         case ReviewShortcutAction.volumeUp:
           _nudgeVolume(10);
       }
+    } else if (commandPressed) {
+      return KeyEventResult.ignored;
     } else if (_playerShortcutIndex(key, event.physicalKey)
         case final int index) {
       // 0 clears the tag; the other keys follow the player order shown in the tag menu.
@@ -1032,8 +1119,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ? originalVideoPath
         : reviewVideoPath;
     final reviewLocked = state.busy || state.hydrating;
+    final active = TickerMode.valuesOf(context).enabled;
+    if (!active) _shortcutSessionRevision = null;
     if (!reviewLocked && selectedId != null && selectedId.isNotEmpty) {
       _ensureReviewStarted(selectedId);
+      final revision = state.reviewSessionRevision;
+      if (active && _shortcutSessionRevision != revision) {
+        _shortcutSessionRevision = revision;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              _shortcutSessionRevision == revision &&
+              ref.read(projectProvider).reviewSessionRevision == revision &&
+              !_shortcutFocusBlocked) {
+            _focusReviewShortcuts();
+          }
+        });
+      }
     }
     final includedCount = allCandidates
         .where((candidate) => candidateTier(candidate) == 'must')
@@ -1048,11 +1149,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       key: const Key('review-shortcut-focus'),
       focusNode: _shortcutFocusNode,
       autofocus: true,
+      // ignore: deprecated_member_use
+      onKey: defaultTargetPlatform == TargetPlatform.macOS
+          ? (_, event) => _handleMacOption(event, selected)
+          : null,
       onKeyEvent: (_, event) => _handleShortcut(
         event,
         candidates: candidates,
         selected: selected,
-        reviewLocked: reviewLocked,
         notifier: notifier,
       ),
       child: Padding(
@@ -2957,7 +3061,7 @@ class _AnnotationToggle extends StatelessWidget {
     final c = AppColors.of(context);
     final accent = enabled ? c.orange : c.textTertiary;
     return Tooltip(
-      message: context.bheText(enabled ? '关闭标注（A）' : '显示标注（A）'),
+      message: context.bheText(enabled ? '关闭标注（Shift+A）' : '显示标注（Shift+A）'),
       child: Material(
         color: c.background.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(CsRadius.full),
@@ -3138,7 +3242,7 @@ class _AnnotationHint extends StatelessWidget {
               vertical: Spacing.xs,
             ),
             child: Text(
-              context.bheText('标注会显示轨迹与判定点 · 按 A 可开关'),
+              context.bheText('标注会显示轨迹与判定点 · 按 Shift+A 可开关'),
               style: TextStyle(color: c.textSecondary, fontSize: 11),
               textAlign: TextAlign.right,
             ),
@@ -3631,8 +3735,8 @@ class _VideoControlsState extends State<_VideoControls> {
               ),
               IconButton(
                 tooltip: widget.loopEnabled
-                    ? context.bheText('关闭循环播放 (L)')
-                    : context.bheText('循环当前片段 (L)'),
+                    ? context.bheText('关闭循环播放 (Shift+L)')
+                    : context.bheText('循环当前片段 (Shift+L)'),
                 onPressed: widget.enabled ? widget.onToggleLoop : null,
                 style: IconButton.styleFrom(
                   backgroundColor: widget.loopEnabled
@@ -4298,7 +4402,7 @@ class _CandidateInspector extends StatelessWidget {
       ),
     );
     final skip = Tooltip(
-      message: context.bheText('跳过 (S)'),
+      message: context.bheText('跳过 (Z)'),
       child: OutlinedButton(
         key: const Key('inspector-skip'),
         onPressed: busy ? null : onSkip,
@@ -4352,7 +4456,10 @@ class _CandidateInspector extends StatelessWidget {
                           ],
                         ),
                         Text(
-                          context.bheText('C 保留 · X 排除 · S 跳过 · ⌘Z 撤销'),
+                          context.bheText('C 保留 · X 排除 · Z 跳过 · {undo} 撤销').replaceAll(
+                            '{undo}',
+                            theme.platform == TargetPlatform.macOS ? '⌘Z' : 'Ctrl+Z',
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelSmall?.copyWith(

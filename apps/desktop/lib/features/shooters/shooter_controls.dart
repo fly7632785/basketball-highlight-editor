@@ -1,6 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'shooter_photo.dart';
 import 'shooter_action_style.dart';
+import 'shooter_shortcuts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
@@ -569,7 +570,10 @@ class ShooterInline extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(shooterGroupingProvider);
-    if (m.root == null || !m.hasResults) return const SizedBox.shrink();
+    if (m.root == null || (!m.hasResults && m.members.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+    ref.watch(shooterBindingsProvider);
     final s = shooterStrings(context);
     final a = m.assignments
         .where((e) => e['candidate_id'] == candidateId)
@@ -580,11 +584,7 @@ class ShooterInline extends ConsumerWidget {
     final recheck = a?['needs_recheck'] == true;
     final previousId = a?['previous_shooter_id'];
     final previousName = a?['previous_shooter_name'] as String?;
-    Future<void> assign(String? id) => m.edit({
-      'op': 'assign',
-      'candidate_ids': [candidateId],
-      'shooter_id': id,
-    });
+    Future<void> assign(String? id) => m.assignClip(candidateId, id);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -903,6 +903,7 @@ Future<bool> _assign(
                               child: ListTile(
                                 key: Key('shooter-person-${p['id']}'),
                                 title: Text(shooterName(ctx, p)),
+                                trailing: _ShooterKeycap(id: p['id'] as String),
                                 onTap: () => Navigator.pop(ctx, {
                                   'shooter_id': p['id'],
                                   if (keep)
@@ -948,8 +949,34 @@ Future<bool> _assign(
     ),
   );
   if (edit == null || !m.editable) return false;
-  await m.edit({'op': 'assign', ...source, ...edit});
+  if (source['candidate_ids'] case [final String id]
+      when edit.length == 1 && edit.containsKey('shooter_id')) {
+    await m.assignClip(id, edit['shooter_id'] as String?);
+  } else {
+    await m.edit({'op': 'assign', ...source, ...edit});
+  }
   return m.error == null;
+}
+
+class _ShooterKeycap extends ConsumerWidget {
+  const _ShooterKeycap({required this.id});
+  final String id;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final slot = ref.watch(shooterBindingsProvider).asData?.value[id];
+    if (slot == null) return const SizedBox.shrink();
+    final mac = Theme.of(context).platform == TargetPlatform.macOS;
+    return Container(
+      key: Key('shooter-cap-$id'),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(shooterKeyLabel(slot, isMac: mac)),
+    );
+  }
 }
 
 class _Groups extends ConsumerStatefulWidget {

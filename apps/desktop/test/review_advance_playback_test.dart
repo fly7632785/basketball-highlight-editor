@@ -158,7 +158,7 @@ void main() {
     expect(n.current.candidates.last['review_status'], 'pending');
     expect(find.byKey(const ValueKey('candidate-row-c5')), findsNothing);
   });
-  testWidgets('filters source and group pause, clicks and S play', (
+  testWidgets('filters source and group pause, clicks and Z play', (
     tester,
   ) async {
     final n = project('suspect', collapsed: true);
@@ -171,7 +171,7 @@ void main() {
     expect(p.state.playing, isFalse);
     await tester.tap(find.byKey(const ValueKey('review-tag-option-all')));
     await tester.pumpAndSettle();
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
     await tester.pumpAndSettle();
     expect(p.state.playing, isTrue);
     await tester.tap(find.text('原视频').first);

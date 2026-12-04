@@ -1,5 +1,3 @@
-import 'dart:io' show Platform;
-
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,13 +33,16 @@ class ReviewShortcut {
   /// 补充说明（中文原文），例如 Shift 的细调。
   final String? note;
 
+  bool get needsShift => action == ReviewShortcutAction.annotations ||
+      action == ReviewShortcutAction.loop;
+
   /// 需要同时按 Cmd（Mac）/ Ctrl（Windows）。
   bool get needsCommand => action == ReviewShortcutAction.undo;
 }
 
 const List<ReviewShortcut> reviewShortcuts = [
   ReviewShortcut(ReviewShortcutAction.skip, '跳过（留在疑似）', [
-    LogicalKeyboardKey.keyS,
+    LogicalKeyboardKey.keyZ,
   ]),
   ReviewShortcut(ReviewShortcutAction.playPause, '播放 / 暂停', [
     LogicalKeyboardKey.space,
@@ -99,10 +100,18 @@ const List<ReviewShortcut> reviewShortcuts = [
 ReviewShortcutAction? reviewShortcutActionFor(
   LogicalKeyboardKey key, {
   required bool commandPressed,
+  bool shiftPressed = false,
 }) {
   for (final shortcut in reviewShortcuts) {
     if (shortcut.needsCommand != commandPressed) continue;
-    if (shortcut.keys.contains(key)) return shortcut.action;
+    if (!shortcut.keys.contains(key)) continue;
+    final shiftOptional =
+        shortcut.action == ReviewShortcutAction.seekBack ||
+        shortcut.action == ReviewShortcutAction.seekForward ||
+        shortcut.action == ReviewShortcutAction.volumeUp;
+    if (shiftOptional || shortcut.needsShift == shiftPressed) {
+      return shortcut.action;
+    }
   }
   return null;
 }
@@ -153,6 +162,7 @@ String shortcutKeysText(ReviewShortcut shortcut, {required bool isMac}) {
   if (shortcut.needsCommand) {
     return '${isMac ? '⌘' : 'Ctrl'}+${caps.join(' / ')}';
   }
+  if (shortcut.needsShift) return 'Shift+${caps.single}';
   return caps.join(' / ');
 }
 
@@ -179,10 +189,8 @@ List<(String, String)> rangeEditorShortcutRows() => [
 ];
 
 /// 一览里的每一行：(按键文字, 说明)，说明已按当前语言翻译。
-List<(String, String)> reviewShortcutRows(
-  BuildContext context, {
-  bool? isMac}) {
-  final mac = isMac ?? Platform.isMacOS;
+List<(String, String)> reviewShortcutRows(BuildContext context, {bool? isMac}) {
+  final mac = isMac ?? (Theme.of(context).platform == TargetPlatform.macOS);
   return [
     for (final shortcut in reviewShortcuts)
       (
@@ -191,6 +199,12 @@ List<(String, String)> reviewShortcutRows(
             ? context.bheText(shortcut.label)
             : '${context.bheText(shortcut.label)}（${context.bheText(shortcut.note!)}）',
       ),
+    (
+      'A S D F G H J K L',
+      context
+          .bheText('指定投篮人，按住 {modifier} 使用第二组键位')
+          .replaceAll('{modifier}', mac ? 'Option' : 'Alt'),
+    ),
     (playerShortcutKeysText(), context.bheText('切换第 N 个标签；Shift+数字只留一个')),
     (keyCapLabel(reviewPlayerKeys.first.$1), context.bheText('清除球员标签')),
   ];
