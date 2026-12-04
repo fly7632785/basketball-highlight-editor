@@ -1303,8 +1303,37 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
+  String exportScopeFilterValue(String label, String value) {
+    return '$label：$value';
+  }
+
+  @override
+  String get exportScopeAnyTag => '不限标签';
+
+  @override
+  String get exportScopeNoSelection => '未选';
+
+  @override
+  String exportScopeOwners(int assigned, int unknown) {
+    return '已归人 $assigned 段，未归人 $unknown 段。两者均可导出。';
+  }
+
+  @override
+  String exportScopeShooterFiles(int count) {
+    return '输出 $count 个 MP4 · 每位命中的投篮人一个文件';
+  }
+
+  @override
+  String get exportScopeFilename => '文件名使用「投篮人姓名.mp4」格式。特殊字符会调整，重名从 _2 起编号。';
+
+  @override
+  String exportScopeSource(String source) {
+    return '源素材 · $source';
+  }
+
+  @override
   String shooterPreviewCount(int count) {
-    return '导出清单 · $count 段';
+    return '命中片段 · $count 段';
   }
 
   @override

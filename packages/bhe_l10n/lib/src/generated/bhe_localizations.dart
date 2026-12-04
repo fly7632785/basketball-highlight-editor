@@ -2414,10 +2414,52 @@ abstract class BheLocalizations {
   /// **'{count, plural, =0{暂无分组} other{已分成 {count} 组}} · {pending} 段待辨认'**
   String shooterGroupSummary(int count, int pending);
 
+  /// No description provided for @exportScopeFilterValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{label}：{value}'**
+  String exportScopeFilterValue(String label, String value);
+
+  /// No description provided for @exportScopeAnyTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'不限标签'**
+  String get exportScopeAnyTag;
+
+  /// No description provided for @exportScopeNoSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'未选'**
+  String get exportScopeNoSelection;
+
+  /// No description provided for @exportScopeOwners.
+  ///
+  /// In zh, this message translates to:
+  /// **'已归人 {assigned} 段，未归人 {unknown} 段。两者均可导出。'**
+  String exportScopeOwners(int assigned, int unknown);
+
+  /// No description provided for @exportScopeShooterFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'输出 {count} 个 MP4 · 每位命中的投篮人一个文件'**
+  String exportScopeShooterFiles(int count);
+
+  /// No description provided for @exportScopeFilename.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件名使用「投篮人姓名.mp4」格式。特殊字符会调整，重名从 _2 起编号。'**
+  String get exportScopeFilename;
+
+  /// No description provided for @exportScopeSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'源素材 · {source}'**
+  String exportScopeSource(String source);
+
   /// No description provided for @shooterPreviewCount.
   ///
   /// In zh, this message translates to:
-  /// **'导出清单 · {count} 段'**
+  /// **'命中片段 · {count} 段'**
   String shooterPreviewCount(int count);
 
   /// No description provided for @shooterClips.

@@ -779,11 +779,11 @@ void main() {
       expect(transport.starts, 1);
       await _tap(t, find.text('查看分组'));
       await _tap(t, find.text('按投篮人导出'));
-      expect(find.text('导出清单 · 3 段'), findsOneWidget);
+      expect(find.text('命中片段 · 3 段'), findsOneWidget);
       expect(key('export-clip-c3'), findsOneWidget);
       expect(find.textContaining('c3'), findsNothing);
       await _tap(t, find.widgetWithText(FilterChip, 'A'));
-      expect(find.text('导出清单 · 2 段'), findsOneWidget);
+      expect(find.text('命中片段 · 2 段'), findsOneWidget);
       final preview = transport.calls
           .lastWhere((c) => c.$1 == 'preview_shooter_export')
           .$2;
@@ -818,7 +818,7 @@ void main() {
       expect(project.current.candidates, harness.fixture().candidates);
       app.router.go('/export');
       await t.pumpAndSettle();
-      expect(find.text('导出清单 · 1 段'), findsOneWidget);
+      expect(find.text('命中片段 · 1 段'), findsOneWidget);
       app.router.go('/review');
       await t.pumpAndSettle();
       await _tap(t, key('shooter-undo'));
@@ -875,12 +875,12 @@ void main() {
     final person = find.widgetWithText(FilterChip, 'A');
     expect(person, findsOneWidget);
     await _tap(t, person);
-    expect(find.text('导出清单 · 1 段'), findsOneWidget);
+    expect(find.text('命中片段 · 1 段'), findsOneWidget);
     transport.reincluded = false;
     await project.reviewCandidate('c3', 'excluded');
     await t.pumpAndSettle();
     expect(person, findsNothing);
-    expect(find.text('导出清单 · 0 段'), findsOneWidget);
+    expect(find.text('命中片段 · 0 段'), findsOneWidget);
     expect(key('export-clip-c3'), findsNothing);
   });
 
@@ -915,6 +915,90 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.space);
     await t.pumpAndSettle();
     expect(t.widget<FilterChip>(next).selected, isTrue);
+  });
+
+  testWidgets('matched clips distinguish two sources with the same filename', (
+    t,
+  ) async {
+    final fixture = harness.fixture();
+    final project = harness.FakeProject()
+      ..initial = fixture.copyWith(
+        videos: [
+          {'id': 'v1', 'source_path': '/first/game.mp4'},
+          {'id': 'v2', 'source_path': '/second/game.mp4'},
+        ],
+        candidates: [
+          for (final (index, clip) in fixture.candidates.indexed)
+            {...clip, 'video_id': index == 0 ? 'v1' : 'v2'},
+        ],
+      );
+    await harness.pump(
+      t,
+      project,
+      path: '/export',
+      session: _session(_Transport()),
+    );
+    await _tap(
+      t,
+      find.descendant(
+        of: find.byType(ExpansionTile),
+        matching: find.byType(ListTile),
+      ),
+    );
+    expect(
+      find.descendant(
+        of: key('export-clip-c0'),
+        matching: find.text('源素材 · 第 1 段 · game.mp4'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: key('export-clip-c1'),
+        matching: find.text('源素材 · 第 2 段 · game.mp4'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('matched clips show one source and count files by identity', (
+    t,
+  ) async {
+    final transport = _Transport()
+      ..owners.addAll({'c0': 'a', 'c1': 'b'})
+      ..names['b'] = 'A';
+    final fixture = harness.fixture();
+    final project = harness.FakeProject()
+      ..initial = fixture.copyWith(
+        video: {'id': 'v1', 'source_path': '/media/game.mp4'},
+        candidates: [
+          for (final clip in fixture.candidates) {...clip, 'video_id': 'v1'},
+        ],
+      );
+    await harness.pump(
+      t,
+      project,
+      path: '/export',
+      session: _session(transport),
+    );
+    final header = find.descendant(
+      of: find.byType(ExpansionTile),
+      matching: find.byType(ListTile),
+    );
+    await _tap(t, header);
+    expect(find.text('命中片段 · 3 段'), findsOneWidget);
+    expect(find.textContaining('已归人 2 段，未归人 1 段'), findsOneWidget);
+    expect(find.text('源素材 · game.mp4'), findsOneWidget);
+    expect(find.text('game.mp4'), findsNothing);
+    final title = find.descendant(of: header, matching: find.byType(Text));
+    expect(
+      t.getTopLeft(title).dx - t.getTopLeft(header).dx,
+      greaterThanOrEqualTo(12),
+    );
+    await _tap(t, key('shooter-export-scope'));
+    expect(find.textContaining('输出 2 个 MP4'), findsOneWidget);
+    await _tap(t, key('export-person-a'));
+    expect(find.textContaining('输出 1 个 MP4'), findsOneWidget);
   });
 
   testWidgets(
@@ -959,7 +1043,7 @@ void main() {
       await t.pumpAndSettle();
       await _tap(t, key('export-person-a'));
       await _tap(t, key('export-person-b'));
-      expect(find.text('导出清单 · 0 段'), findsOneWidget);
+      expect(find.text('命中片段 · 0 段'), findsOneWidget);
       await _tap(t, key('export-review-selection'));
       expect(find.byKey(const Key('export-review-banner')), findsOneWidget);
       expect(key('candidate-row-c0'), findsNothing);

@@ -570,7 +570,36 @@
       }
     }
   },
-  "shooterPreviewCount": "导出清单 · {count} 段",
+  "exportScopeFilterValue": "{label}：{value}",
+  "@exportScopeFilterValue": {
+    "placeholders": {
+      "label": {"type": "String"},
+      "value": {"type": "String"}
+    }
+  },
+  "exportScopeAnyTag": "不限标签",
+  "exportScopeNoSelection": "未选",
+  "exportScopeOwners": "已归人 {assigned} 段，未归人 {unknown} 段。两者均可导出。",
+  "@exportScopeOwners": {
+    "placeholders": {
+      "assigned": {"type": "int"},
+      "unknown": {"type": "int"}
+    }
+  },
+  "exportScopeShooterFiles": "输出 {count} 个 MP4 · 每位命中的投篮人一个文件",
+  "@exportScopeShooterFiles": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "exportScopeFilename": "文件名使用「投篮人姓名.mp4」格式。特殊字符会调整，重名从 _2 起编号。",
+  "exportScopeSource": "源素材 · {source}",
+  "@exportScopeSource": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "shooterPreviewCount": "命中片段 · {count} 段",
   "@shooterPreviewCount": {
     "placeholders": {
       "count": {

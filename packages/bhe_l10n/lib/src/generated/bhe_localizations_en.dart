@@ -1410,8 +1410,50 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
+  String exportScopeFilterValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String get exportScopeAnyTag => 'Any tag';
+
+  @override
+  String get exportScopeNoSelection => 'None selected';
+
+  @override
+  String exportScopeOwners(int assigned, int unknown) {
+    return '$assigned identified, $unknown unidentified. Both are included.';
+  }
+
+  @override
+  String exportScopeShooterFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count MP4 files',
+      one: '1 MP4 file',
+    );
+    return '$_temp0 · One per matching shooter';
+  }
+
+  @override
+  String get exportScopeFilename =>
+      'Files are named “Shooter name.mp4”. Unsupported characters are cleaned up. Duplicate names are numbered from _2.';
+
+  @override
+  String exportScopeSource(String source) {
+    return 'Source footage · $source';
+  }
+
+  @override
   String shooterPreviewCount(int count) {
-    return 'Export preview · $count clips';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matching clips',
+      one: '1 matching clip',
+    );
+    return '$_temp0';
   }
 
   @override

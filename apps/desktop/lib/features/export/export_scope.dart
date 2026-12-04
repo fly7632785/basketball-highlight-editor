@@ -55,12 +55,68 @@ class _ExportScope extends StatelessWidget {
     final names = {
       for (final group in groups) group['id']: shooterName(context, group),
     };
+    final owners = {
+      ...ownerByClip,
+      for (final entry in grouping.assignments)
+        if (entry['shooter_id'] != null)
+          entry['candidate_id']: entry['shooter_id'],
+    };
+    final hasOwnership = grouping.data.isNotEmpty && !grouping.needsReload;
+    final assignedCount = clips
+        .where((clip) => owners.containsKey(clip['id']))
+        .length;
+    final fileCount = clips
+        .map((clip) => clip['shooter_id'])
+        .nonNulls
+        .toSet()
+        .length;
+    String selectedLabels(Iterable<String> labels) =>
+        labels.isEmpty ? strings.exportScopeNoSelection : labels.join(', ');
+    final filters = [
+      if (byShooter)
+        selectedPeople == null
+            ? strings.shooterAll
+            : strings.exportScopeFilterValue(
+                strings.shooterTitle,
+                selectedLabels(
+                  names.entries
+                      .where((entry) => selectedPeople!.contains(entry.key))
+                      .map((entry) => entry.value),
+                ),
+              ),
+      strings.exportScopeFilterValue(
+        context.bheText('档位'),
+        selectedLabels([
+          for (final tier in tierLabels.entries)
+            if (selection.tiers.contains(tier.key)) context.bheText(tier.value),
+        ]),
+      ),
+      selection.tags == null
+          ? strings.exportScopeAnyTag
+          : strings.exportScopeFilterValue(
+              context.bheText('标签'),
+              selectedLabels([
+                for (final tag in state.players)
+                  if (selection.tags!.contains(tag['id']))
+                    tag['name'] as String,
+              ]),
+            ),
+    ];
     final clipList = _ExportClipList(
       clips: clips,
       state: state,
-      nameOf: (clip) => byShooter
-          ? names[clip['shooter_id']] ?? clip['player_name'] as String?
-          : names[ownerByClip[clip['id']]],
+      nameOf: (clip) {
+        if (byShooter) {
+          return names[clip['shooter_id']] ?? clip['player_name'] as String?;
+        }
+        final owner = owners[clip['id']];
+        return hasOwnership && owner == null
+            ? strings.shooterPending
+            : names[owner];
+      },
+    );
+    final headerShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(CsRadius.md),
     );
     final colors = WidgetStateProperty.resolveWith<Color?>((states) {
       if (states.contains(WidgetState.disabled)) return c.surface;
@@ -235,25 +291,62 @@ class _ExportScope extends StatelessWidget {
               ),
               if (grouping.root != null) ...[
                 const SizedBox(height: Spacing.sm),
+                Text(
+                  [strings.currentFilter, ...filters].join(' · '),
+                  style: text.bodySmall?.copyWith(color: c.textSecondary),
+                ),
+                if (byShooter || hasOwnership) ...[
+                  const SizedBox(height: Spacing.xs),
+                  Text(
+                    byShooter
+                        ? strings.exportScopeShooterFiles(fileCount)
+                        : strings.exportScopeOwners(
+                            assignedCount,
+                            clips.length - assignedCount,
+                          ),
+                    style: text.bodyMedium,
+                  ),
+                ],
                 if (byShooter) ...[
+                  if (fileCount > 0)
+                    Text(
+                      strings.exportScopeFilename,
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                  const SizedBox(height: Spacing.md),
                   Text(
                     strings.shooterPreviewCount(clips.length),
                     style: text.labelLarge,
                   ),
                   const SizedBox(height: Spacing.sm),
                   clipList,
-                ] else
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    dense: true,
-                    shape: const Border(),
-                    collapsedShape: const Border(),
-                    title: Text(
-                      strings.shooterPreviewCount(clips.length),
-                      style: text.labelLarge,
+                ] else ...[
+                  const SizedBox(height: Spacing.sm),
+                  Theme(
+                    data: Theme.of(context).copyWith(
+                      listTileTheme: ListTileTheme.of(
+                        context,
+                      ).copyWith(shape: headerShape, tileColor: c.surface2),
+                      hoverColor: c.orange.withValues(alpha: .08),
+                      highlightColor: c.orange.withValues(alpha: .22),
+                      focusColor: c.amber.withValues(alpha: .20),
                     ),
-                    children: [clipList],
+                    child: ExpansionTile(
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+                      minTileHeight: 44,
+                      dense: true,
+                      shape: headerShape,
+                      collapsedShape: headerShape,
+                      childrenPadding: const EdgeInsets.only(top: Spacing.sm),
+                      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                      title: Text(
+                        strings.shooterPreviewCount(clips.length),
+                        style: text.labelLarge,
+                      ),
+                      children: [clipList],
+                    ),
                   ),
+                ],
               ],
             ],
           ],
@@ -288,7 +381,26 @@ class _ExportClipList extends StatelessWidget {
         if (v['source_path'] is String)
           v['id']: (v['source_path'] as String).split(RegExp(r'[/\\]')).last,
     };
-    return Container(
+    String? sourceLabel(Map<String, dynamic> clip) {
+      final videoId = clip['video_id'] as String?;
+      final segment = clip['segment'] ?? state.segmentOf(videoId);
+      final source = sources[videoId];
+      final parts = [
+        if (segment != null) context.bheText('第 $segment 段'),
+        if (source?.isNotEmpty ?? false) source!,
+      ];
+      return parts.isEmpty
+          ? null
+          : shooterStrings(context).exportScopeSource(parts.join(' · '));
+    }
+
+    final singleSource = clips.every(
+      (clip) =>
+          clip['video_id'] == clips.first['video_id'] &&
+          clip['segment'] == clips.first['segment'],
+    );
+    final sourceStyle = text.bodySmall?.copyWith(color: c.textSecondary);
+    final list = Container(
       decoration: BoxDecoration(
         color: c.background,
         borderRadius: BorderRadius.circular(CsRadius.md),
@@ -307,9 +419,7 @@ class _ExportClipList extends StatelessWidget {
               clip['event_time_ms'] ??
               clip['review_start_ms'] ??
               clip['default_start_ms'];
-          final segment =
-              clip['segment'] ?? state.segmentOf(clip['video_id'] as String?);
-          final source = sources[clip['video_id']];
+          final source = singleSource ? null : sourceLabel(clip);
           final name = nameOf(clip);
           return Padding(
             key: ValueKey('export-clip-${clip['id']}'),
@@ -328,19 +438,22 @@ class _ExportClipList extends StatelessWidget {
                   ),
                 if (name != null && name.isNotEmpty)
                   Text(name, style: text.bodyMedium),
-                if (segment != null || (source?.isNotEmpty ?? false))
-                  Text(
-                    [
-                      if (segment != null) context.bheText('第 $segment 段'),
-                      if (source?.isNotEmpty ?? false) source,
-                    ].join(' · '),
-                    style: text.bodySmall?.copyWith(color: c.textSecondary),
-                  ),
+                if (source != null) Text(source, style: sourceStyle),
               ],
             ),
           );
         },
       ),
+    );
+    final sharedSource = singleSource ? sourceLabel(clips.first) : null;
+    if (sharedSource == null) return list;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(sharedSource, style: sourceStyle),
+        const SizedBox(height: Spacing.xs),
+        list,
+      ],
     );
   }
 }
