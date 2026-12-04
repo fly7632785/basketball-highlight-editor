@@ -201,7 +201,7 @@ class ProjectSessionScope {
 /// 同一项目的读请求会被引擎直接拒掉。这里静默重试，避免用户一进审核页
 /// 就连续收到「视频预览加载失败」「开始记录审核耗时失败」两个错误通知。
 ///
-/// 只用于读操作（取预览、开始记录审核耗时），不会重放会改数据的命令。
+/// 保存剩余队列也可重试：引擎在写入前返回忙，启动分析独立于这次写入。
 const projectBusyRetryDelays = <Duration>[
   Duration(milliseconds: 300),
   Duration(milliseconds: 700),
@@ -211,9 +211,9 @@ const projectBusyRetryDelays = <Duration>[
   Duration(milliseconds: 5500),
 ];
 
-Future<JsonMap> retryWhileProjectBusy(
+Future<T> retryWhileProjectBusy<T>(
   String command,
-  Future<JsonMap> Function() request, {
+  Future<T> Function() request, {
   List<Duration> delays = projectBusyRetryDelays,
   bool Function()? isCancelled,
 }) async {

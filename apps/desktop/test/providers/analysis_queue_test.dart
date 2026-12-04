@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop/core/app_log.dart';
+import 'package:desktop/core/engine_client.dart';
 import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/project_session.dart';
 import 'package:desktop/core/video_segments.dart';
@@ -41,8 +42,8 @@ void main() {
   ProjectNotifier notifier() => container.read(projectProvider.notifier);
   ProjectState state() => container.read(projectProvider);
 
-  Future<void> settle(bool Function() done) async {
-    for (var i = 0; i < 400 && !done(); i++) {
+  Future<void> settle(bool Function() done, {int attempts = 400}) async {
+    for (var i = 0; i < attempts && !done(); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     expect(done(), isTrue);
@@ -75,6 +76,133 @@ void main() {
     expect(log, contains('[info] [analysis] 队列 移除 id=v2'));
     // 反向断言：不出现完整路径。
     expect(log, isNot(contains(directory.path)));
+  });
+
+  test('#198 retries at successive boundaries without user intervention', () async {
+    for (final id in ['v1', 'v2', 'v3']) {
+      engine.addVideo(id, roi: true);
+    }
+    engine.queueBusyResponses.addAll({'v1': 1, 'v2': 1});
+    await notifier().openProject(directory.path);
+    await notifier().startAnalysisQueue(beforeSeconds: 5, afterSeconds: 2);
+    await settle(() => state().queueFinishedCount == 1);
+    expect(engine.rejectedQueueSaves, 2);
+    expect(engine.started, ['v1', 'v2', 'v3']);
+    expect(engine.queuesAtStart, [['v1', 'v2', 'v3'], ['v2', 'v3'], ['v3']]);
+    expect(engine.queue['video_ids'], isEmpty);
+  });
+
+  test('#198 export finishing during a busy retry cannot restart the old head', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', roi: true);
+    engine.queueBusyResponses['v1'] = 1;
+    await notifier().openProject(directory.path);
+    await notifier().startAnalysisQueue(beforeSeconds: 5, afterSeconds: 2);
+    await settle(() => engine.rejectedQueueSaves == 1);
+    expect(state().analysisQueue, ['v1', 'v2']);
+    await notifier().export('merge', outputPath: '${directory.path}/game.mp4');
+    await settle(() => state().queueFinishedCount == 1 && !state().exportRunning);
+    expect(engine.commands.where((c) => c == 'start_export' || c == 'start_analysis'),
+        ['start_analysis', 'start_export', 'start_analysis']);
+    expect(engine.started, ['v1', 'v2']);
+    expect(engine.queuesAtStart, [['v1', 'v2'], ['v2']]);
+  });
+
+  test('#198 transient busy saves the remaining queue before starting once', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', roi: true);
+    engine.addVideo('v3', roi: true);
+    engine.queueBusyResponses['v1'] = 1;
+    await notifier().openProject(directory.path);
+    await notifier().startAnalysisQueue(beforeSeconds: 5, afterSeconds: 2);
+    await settle(() => engine.rejectedQueueSaves == 1);
+    expect(engine.queue['video_ids'], ['v1', 'v2', 'v3']);
+    expect(engine.started, ['v1']);
+    await notifier().removeFromAnalysisQueue('v3');
+    await notifier().pauseAnalysisQueue();
+    await notifier().resumeAnalysisQueue();
+    await settle(() => state().queueFinishedCount == 1);
+    expect(engine.started, ['v1', 'v2']);
+    expect(engine.queuesAtStart, [['v1', 'v2', 'v3'], ['v2']]);
+    expect(engine.queue['video_ids'], isEmpty);
+  });
+
+  for (final last in [false, true]) {
+    test('#198 refreshes the saved queue after a longer export, last=$last', () async {
+      engine.addVideo('previous', roi: true);
+      engine.videos.first['analysis_job'] = {'state': 'completed'};
+      engine.videos.first['candidate_count'] = 63;
+      engine.addVideo('v1', roi: true);
+      if (!last) engine.addVideo('v2', roi: true);
+      engine.queueBusyResponses['v1'] = 1;
+      engine.exportGate = Completer<void>();
+      await notifier().openProject(directory.path);
+      await notifier().startAnalysisQueue(beforeSeconds: 5, afterSeconds: 2);
+      await settle(() => engine.rejectedQueueSaves == 1);
+      await notifier().export('merge', outputPath: '${directory.path}/game.mp4');
+      await settle(() => engine.refreshBlockedByExport);
+      expect(engine.queue['video_ids'], last ? isEmpty : ['v2']);
+      expect(state().exportRunning, isTrue);
+      expect(engine.started, ['v1']);
+      engine.exportGate!.complete();
+      await settle(() => state().queueFinishedCount == 1 && !state().analysisQueueSettling);
+      expect(state().videos.map(segmentQueueStatus), everyElement(SegmentQueueStatus.completed));
+      await notifier().startAnalysisQueue(beforeSeconds: 5, afterSeconds: 2);
+      expect(engine.started, last ? ['v1'] : ['v1', 'v2']);
+      expect(state().queuePaused, isFalse);
+    });
+  }
+
+  test('#198 persistent busy pauses and can continue in the same session', () async {
+    engine.addVideo('v1', roi: true);
+    engine.addVideo('v2', roi: true);
+    engine.queueBusyResponses['v1'] = projectBusyRetryDelays.length + 1;
+    await notifier().openProject(directory.path);
+    await notifier().startAnalysisQueue(beforeSeconds: 5, afterSeconds: 2);
+    await settle(() => state().queuePaused && !state().analysisQueueSettling,
+        attempts: 2000);
+    expect(engine.rejectedQueueSaves, projectBusyRetryDelays.length + 1);
+    expect(state().analysisRunning, isFalse);
+    expect(state().job?['state'], 'completed');
+    expect(state().queueFinishedCount, 0);
+    expect(state().analysisQueue, engine.queue['video_ids']);
+    expect(state().analysisQueue, ['v1', 'v2']);
+    expect(container.read(noticeProvider).map((item) => item.title),
+        contains('项目正在读取，请稍后重试'));
+    expect(engine.started, ['v1']);
+    await notifier().export('merge', outputPath: '${directory.path}/game.mp4');
+    await settle(() => state().exportJob?['state'] == 'completed');
+    expect(state().queuePaused, isTrue);
+    expect(engine.started, ['v1']);
+    await notifier().resumeAnalysisQueue();
+    await settle(() => state().queueFinishedCount == 1);
+    expect(engine.started, ['v1', 'v2']);
+    expect(engine.queue['video_ids'], isEmpty);
+  });
+
+  test('#198 reopening skips persisted completions and permits manual reanalysis', () async {
+    for (final id in ['v1', 'v2', 'v3']) {
+      engine.addVideo(id, roi: true);
+    }
+    for (final video in [engine.videos.first, engine.videos.last]) {
+      video['analysis_job'] = {'state': 'completed'};
+      video['candidate_count'] = 63;
+    }
+    engine.queue = {'video_ids': ['v1', 'v2', 'v3'], 'before_seconds': 5, 'after_seconds': 2};
+    await notifier().openProject(directory.path);
+    await settle(() => engine.commands.contains('extract_preview'));
+    expect(state().queuePaused, isTrue);
+    expect(engine.started, isEmpty);
+    await notifier().resumeAnalysisQueue();
+    await settle(() => state().queueFinishedCount == 1);
+    expect(engine.started, ['v2']);
+    expect(engine.startPayloads.single['before_seconds'], 5.0);
+    expect(engine.startPayloads.single['after_seconds'], 2.0);
+    expect(engine.queue['video_ids'], isEmpty);
+    notifier().activateVideo('v1');
+    expect(await notifier().startAnalysis(), isTrue);
+    await settle(() => !state().analysisRunning);
+    expect(engine.started, ['v2', 'v1']);
   });
 
   test('analyses every segment with a hoop in order and skips the rest', () async {
@@ -485,6 +613,9 @@ class _GameEngine implements EngineTransport {
   final Map<String, JsonMap> savedRois = {};
   final List<String> commands = [];
   final List<String> started = [];
+  final List<List<String>> queuesAtStart = [];
+  final queueBusyResponses = <String, int>{};
+  int rejectedQueueSaves = 0;
   final List<JsonMap> startPayloads = [];
   final List<String> suggested = [];
   JsonMap queue = {'video_ids': <String>[], 'before_seconds': 6, 'after_seconds': 3};
@@ -493,6 +624,8 @@ class _GameEngine implements EngineTransport {
   /// 卡住读候选 / 刷新列表，模拟一段结束到下一段开始之间的空档。
   Completer<void>? candidatesGate;
   Completer<void>? openGate;
+  Completer<void>? exportGate;
+  bool refreshBlockedByExport = false;
   bool openFails = false;
 
   String _path(String name) => '${directory.path}/$name';
@@ -567,6 +700,10 @@ class _GameEngine implements EngineTransport {
     commands.add(command);
     switch (command) {
       case 'open_project':
+        if (jobs.values.any((j) => j['type'] == 'export' && j['state'] == 'running')) {
+          refreshBlockedByExport = true;
+          throw const EngineException('PROJECT_BUSY', '项目正在导出，请等待完成或取消');
+        }
         if (openGate != null) await openGate!.future;
         if (openFails) throw StateError('ENGINE_TIMEOUT');
         return _context();
@@ -575,6 +712,13 @@ class _GameEngine implements EngineTransport {
         videos[index] = {...videos[index], 'source_exists': true};
         return {'video': {...videos[index]}..remove('roi')};
       case 'set_analysis_queue':
+        final head = started.lastOrNull;
+        final busyResponses = queueBusyResponses[head] ?? 0;
+        if (head != null && busyResponses > 0) {
+          queueBusyResponses[head] = busyResponses - 1;
+          rejectedQueueSaves++;
+          throw const EngineException('PROJECT_BUSY', '项目正在读取，请稍后重试');
+        }
         queue = {
           'video_ids': List<String>.from(payload['video_ids'] as List),
           'before_seconds': payload['before_seconds'],
@@ -595,18 +739,23 @@ class _GameEngine implements EngineTransport {
           'video_id': videoId,
         };
         if (command == 'start_analysis') {
+          queuesAtStart.add(List<String>.from(queue['video_ids'] as List));
           started.add(videoId!);
           startPayloads.add(payload);
         }
         return {'job': {'id': id, 'state': 'queued'}};
       case 'get_job':
         final job = jobs[payload['job_id']]!;
+        if (job['type'] == 'export') await exportGate?.future;
         if (job['type'] == 'export' || hold == null || hold!.isCompleted) {
           final outcome = failing.contains(job['video_id']) ? 'failed' : 'completed';
           job['state'] = outcome;
-          final video = videos.where((item) => item['id'] == job['video_id']);
-          for (final item in video) {
-            item['analysis_job'] = {'id': job['id'], 'state': outcome};
+          final index = videos.indexWhere((item) => item['id'] == job['video_id']);
+          if (index >= 0) {
+            videos[index] = {
+              ...videos[index],
+              'analysis_job': {'id': job['id'], 'state': outcome},
+            };
           }
         }
         return {'job': Map<String, dynamic>.from(job)};

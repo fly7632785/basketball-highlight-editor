@@ -386,7 +386,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
 
   final _reviewHistory = <List<_ReviewSnapshot>>[];
   final Set<String> _pollingJobIds = <String>{};
-  final Set<String> _pollingExportJobIds = <String>{};
+  final _pollingExports = <String, Completer<void>>{};
   Future<void> _reviewQueue = Future<void>.value();
   Future<void> _playerQueue = Future<void>.value();
   Future<void> _busyOperation = Future<void>.value();
@@ -415,7 +415,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
     ref.onDispose(() {
       _disposed = true;
       _pollingJobIds.clear();
-      _pollingExportJobIds.clear();
+      _pollingExports.clear();
     });
     return const ProjectState();
   }
@@ -1216,6 +1216,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
           : _normalizeRoi(storedNetRoi.cast<String, dynamic>(), video);
       final restoredRoiSource = calibration?['source']?.toString() ?? 'manual';
       _applyVideoContext(payload);
+      _queueOutcomes.clear();
       final openedVideos = ((payload['videos'] as List?) ?? const <dynamic>[])
           .whereType<Map>()
           .toList();
@@ -1274,6 +1275,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
         exportQueued: false,
         // 重开项目时队列先暂停，正在跑的那段由下面的任务恢复接上后自动继续。
         queuePaused: state.analysisQueue.isNotEmpty,
+        analysisQueueSettling: false,
       );
       await _rememberProjectsRoot(
         Directory(canonicalProjectPath(root)).parent.path,
@@ -1791,7 +1793,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
   Future<void> resumeAnalysisQueue() async {
     appLog('info', 'analysis', '队列 继续 剩余=${state.analysisQueue.length}');
     state = state.copyWith(queuePaused: false);
-    await _startNextQueued();
+    await _advanceAnalysisQueue();
   }
 
   /// 从队列移除还没开始的视频段；正在分析的那段需要先取消。
@@ -1817,9 +1819,11 @@ class ProjectNotifier extends Notifier<ProjectState> {
   }) async {
     final before = beforeSeconds ?? state.queueBeforeSeconds;
     final after = afterSeconds ?? state.queueAfterSeconds;
+    final generation = _projectLoadGeneration;
     await ref
         .read(projectSessionProvider)
         .setAnalysisQueue(videoIds, beforeSeconds: before, afterSeconds: after);
+    if (_disposed || generation != _projectLoadGeneration) return;
     state = state.copyWith(
       analysisQueue: videoIds,
       queueBeforeSeconds: before,
@@ -1873,17 +1877,82 @@ class ProjectNotifier extends Notifier<ProjectState> {
     if (jobId is String) unawaited(pollJob(jobId));
   }
 
-  /// 一段分析结束后推进队列：完成或失败都移出队列继续下一段，取消则暂停。
-  Future<void> _advanceAnalysisQueue(JsonMap? job) async {
-    final videoId = job?['video_id']?.toString();
-    if (videoId == null || state.analysisQueue.firstOrNull != videoId) return;
-    _queueOutcomes[videoId] = job?['state']?.toString() ?? '';
-    if (job?['state'] == 'cancelled') {
-      state = state.copyWith(queuePaused: true);
-    } else {
-      await _saveAnalysisQueue(state.analysisQueue.skip(1).toList());
+  /// 换段与恢复共用一次出队：失败也出队，取消的段留在原处等待继续。
+  Future<void> _advanceAnalysisQueue({JsonMap? terminalJob}) async {
+    if (terminalJob == null &&
+        (state.queuePaused ||
+            state.analysisQueueSettling ||
+            state.analysisRunning ||
+            state.analysisQueue.isEmpty)) {
+      return;
     }
-    await refreshVideos();
+    if (terminalJob != null) {
+      _queueOutcomes[terminalJob['video_id'].toString()] =
+          terminalJob['state'].toString();
+      if (terminalJob['state'] == 'cancelled') {
+        state = state.copyWith(queuePaused: true);
+      }
+    }
+    // 重开时以各段保存的任务状态为准；当前会话里刚收到的终态比段列表新。
+    final queued = state.analysisQueue.toSet();
+    for (final video in state.videos) {
+      final id = video['id'].toString();
+      if (queued.contains(id) &&
+          segmentQueueStatus(video) == SegmentQueueStatus.completed) {
+        _queueOutcomes.putIfAbsent(id, () => 'completed');
+      }
+    }
+    bool finished(String id) =>
+        _queueOutcomes[id] == 'completed' || _queueOutcomes[id] == 'failed';
+    final needsSave = queued.any(finished);
+    if (terminalJob == null && !needsSave) {
+      await _startNextQueued();
+      return;
+    }
+    final generation = _projectLoadGeneration;
+    bool stale() => _disposed || generation != _projectLoadGeneration;
+    state = state.copyWith(analysisQueueSettling: true);
+    try {
+      if (needsSave) {
+        await retryWhileProjectBusy(
+          'set_analysis_queue',
+          () => _saveAnalysisQueue([
+            for (final id in state.analysisQueue)
+              if (!finished(id)) id,
+          ]),
+          isCancelled: stale,
+        );
+      }
+      if (stale()) return;
+      try {
+        await refreshVideos();
+      } on EngineException catch (error) {
+        if (error.code != 'PROJECT_BUSY' || !error.message.contains('正在导出')) {
+          rethrow;
+        }
+        if (stale()) return;
+        // 队列已经保存。等占用项目的导出结束，只补刷新，不重复出队。
+        await _pollingExports[state.exportJob?['id']]?.future;
+        if (stale()) return;
+        await refreshVideos();
+      }
+      if (stale()) return;
+      await _continueAfterQueueSave();
+    } catch (error) {
+      if (stale()) return;
+      state = state.copyWith(queuePaused: true);
+      _pushNotice(
+        error is EngineException && error.code == 'PROJECT_BUSY'
+            ? error.message
+            : error,
+        NoticeSeverity.error,
+      );
+    } finally {
+      if (!stale()) _endQueueSettling();
+    }
+  }
+
+  Future<void> _continueAfterQueueSave() async {
     if (state.exportQueued) {
       final export = _queuedExport;
       _queuedExport = null;
@@ -2110,6 +2179,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
             nextState == 'cancelled';
         if (terminal &&
             nextState != previousState &&
+            state.analysisQueue.isNotEmpty &&
             state.analysisQueue.firstOrNull ==
                 nextJob?['video_id']?.toString()) {
           settling = true;
@@ -2128,12 +2198,11 @@ class ProjectNotifier extends Notifier<ProjectState> {
           );
           refreshed = true;
         }
-        if (terminal && nextState != previousState) {
+        if (_disposed || projectGeneration != _projectLoadGeneration) return;
+        if (settling) {
           // 推进队列接手，由它在下一段开始或队列停下后清掉 analysisQueueSettling。
           settling = false;
-          unawaited(
-            _advanceAnalysisQueue(nextJob).whenComplete(_endQueueSettling),
-          );
+          unawaited(_advanceAnalysisQueue(terminalJob: nextJob));
         }
         if (nextState != previousState) {
           appLog(
@@ -2209,7 +2278,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
       }
     } finally {
       _pollingJobIds.remove(jobId);
-      if (settling) _endQueueSettling();
+      if (settling && projectGeneration == _projectLoadGeneration) {
+        _endQueueSettling();
+      }
       if (resumedAfterTransportError && !_disposed) {
         final currentJobId = state.job?['id'];
         if (currentJobId is String) {
@@ -3424,13 +3495,11 @@ class ProjectNotifier extends Notifier<ProjectState> {
 
   /// 等价 app.dart:_pollExportJob(644)。Stream 监听逻辑原样迁移。
   Future<void> pollExportJob(String jobId, {ProjectSessionScope? scope}) async {
-    if (_disposed || !_pollingExportJobIds.add(jobId)) return;
+    if (_disposed || _pollingExports.containsKey(jobId)) return;
     final projectGeneration = _projectLoadGeneration;
     final requestScope = scope ?? _captureScope();
-    if (requestScope == null) {
-      _pollingExportJobIds.remove(jobId);
-      return;
-    }
+    if (requestScope == null) return;
+    final done = _pollingExports[jobId] = Completer<void>();
     try {
       await for (final payload in requestScope.pollJob(jobId: jobId)) {
         if (_disposed || projectGeneration != _projectLoadGeneration) return;
@@ -3462,7 +3531,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
             '总时长=${exportedDurationMs == null ? '-' : '${exportedDurationMs}ms'} '
             '耗时=${_exportElapsedMs(jobId)}ms',
       );
-      unawaited(_startNextQueued());
+      unawaited(_advanceAnalysisQueue());
       if (jobState == 'completed') {
         _pushNotice('导出完成', NoticeSeverity.success);
       } else if (jobState == 'cancelled') {
@@ -3479,7 +3548,8 @@ class ProjectNotifier extends Notifier<ProjectState> {
       _markEngineJobRecoverable(error, export: true);
       _pushNotice(error.toString(), NoticeSeverity.error);
     } finally {
-      _pollingExportJobIds.remove(jobId);
+      _pollingExports.remove(jobId);
+      done.complete();
     }
   }
 
