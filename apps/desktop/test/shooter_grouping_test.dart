@@ -445,13 +445,7 @@ void main() {
           await t.enterText(key('shooter-search'), 'Player 20');
           await t.pumpAndSettle();
           expect(key('shooter-person-id-19'), findsOneWidget);
-          expect(
-            find.descendant(
-              of: key('shooter-cap-id-19'),
-              matching: find.text('Unbound'),
-            ),
-            findsOneWidget,
-          );
+          expect(key('shooter-cap-id-19'), findsNothing);
           await harness.screenshot(t, 'search-20-en');
           await _tap(t, key('shooter-person-id-19'));
           expect(transport.owners['c3'], 'id-19');
@@ -524,9 +518,14 @@ void main() {
     },
   );
 
-  testWidgets('rebind, unbind and reuse stable roster IDs across projects', (
+  testWidgets('read-only keycaps use saved roster IDs across projects', (
     t,
   ) async {
+    const saved = '{"one":4,"two":null}';
+    SharedPreferences.setMockInitialValues({
+      onboardingStepsPrefsKey: allOnboardingStepIds,
+      'bhe.shooter_keys.roster.wed': saved,
+    });
     final transport = _Transport()
       ..rosterId = 'wed'
       ..roster.addAll([
@@ -536,22 +535,14 @@ void main() {
     await harness.pump(t, harness.FakeProject(), session: _session(transport));
     await _tap(t, key('shooter-change'));
     await _tap(t, key('shooter-cap-one'));
+    expect(key('shooter-search'), findsNothing);
+    expect(transport.owners, {'c3': 'one'});
     expect(
-      t
-          .widget<PopupMenuItem<int>>(
-            find.widgetWithText(PopupMenuItem<int>, 'S'),
-          )
-          .enabled,
-      isFalse,
+      (await SharedPreferences.getInstance()).getString(
+        'bhe.shooter_keys.roster.wed',
+      ),
+      saved,
     );
-    await harness.screenshot(t, 'rebind-menu-zh');
-    await _tap(t, find.widgetWithText(PopupMenuItem<int>, 'G'));
-    expect(
-      find.descendant(of: key('shooter-cap-one'), matching: find.text('G')),
-      findsOneWidget,
-    );
-    await _tap(t, key('shooter-cap-two'));
-    await _tap(t, find.text('解除绑定'));
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
     transport.roster
@@ -577,15 +568,14 @@ void main() {
     ]) {
       await t.sendKeyEvent(unused);
     }
-    expect(transport.owners, isEmpty);
+    expect(transport.calls.where((c) => c.$1 == 'edit_shooters').length, 1);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await t.pumpAndSettle();
     await t.sendKeyEvent(LogicalKeyboardKey.keyG);
     await t.pumpAndSettle();
-    expect(transport.owners, {'c3': 'one'});
+    expect(transport.owners, {'c3': 'one', 'c4': 'one'});
     await _tap(t, key('shooter-change'));
-    expect(
-      find.descendant(of: key('shooter-cap-two'), matching: find.text('未绑定')),
-      findsOneWidget,
-    );
+    expect(key('shooter-cap-two'), findsNothing);
     expect(
       find.descendant(of: key('shooter-cap-one'), matching: find.text('G')),
       findsOneWidget,

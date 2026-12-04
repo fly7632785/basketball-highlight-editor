@@ -908,40 +908,17 @@ class _ShooterKeycap extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bindings = ref.watch(shooterBindingsProvider);
-    final slots = bindings.asData?.value;
-    if (slots == null || !slots.containsKey(id)) return const SizedBox.shrink();
-    final slot = slots[id];
+    final slot = ref.watch(shooterBindingsProvider).asData?.value[id];
+    if (slot == null) return const SizedBox.shrink();
     final mac = Theme.of(context).platform == TargetPlatform.macOS;
-    String label(int key) => shooterKeyLabel(key, isMac: mac);
-    return PopupMenuButton<int>(
+    return Container(
       key: Key('shooter-cap-$id'),
-      tooltip: context.bheText('修改投篮人快捷键'),
-      enabled: !bindings.isLoading,
-      onSelected: (value) => ref
-          .read(shooterBindingsProvider.notifier)
-          .bind(id, value < 0 ? null : value),
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          value: -1,
-          enabled: slot != null,
-          child: Text(context.bheText('解除绑定')),
-        ),
-        for (var i = 0; i < shooterKeyCount; i++)
-          PopupMenuItem(
-            value: i,
-            enabled: !slots.containsValue(i),
-            child: Text(label(i)),
-          ),
-      ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-        decoration: BoxDecoration(
-          border: Border.all(color: Theme.of(context).dividerColor),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(slot == null ? context.bheText('未绑定') : label(slot)),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).dividerColor),
+        borderRadius: BorderRadius.circular(4),
       ),
+      child: Text(shooterKeyLabel(slot, isMac: mac)),
     );
   }
 }
