@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
+import 'shooter_action_style.dart';
 
 class ShooterPhoto extends StatelessWidget {
   const ShooterPhoto({
@@ -12,11 +13,13 @@ class ShooterPhoto extends StatelessWidget {
     required this.label,
     required this.strings,
     this.width = 86,
-    this.height = 112,
+    this.height = defaultHeight,
     this.onWatch,
     this.pathMissing = false,
     this.showWatchOnMissing = true,
   });
+
+  static const defaultHeight = 112.0;
 
   final String? path;
   final String label;
@@ -59,7 +62,13 @@ class ShooterPhoto extends StatelessWidget {
         ],
       ],
     );
-    return canWatch ? InkWell(onTap: onWatch, child: body) : body;
+    return canWatch
+        ? TextButton(
+            style: shooterActionStyle(context, padding: EdgeInsets.zero),
+            onPressed: onWatch,
+            child: body,
+          )
+        : body;
   }
 
   @override
@@ -70,7 +79,7 @@ class ShooterPhoto extends StatelessWidget {
       height: height,
       child: Material(
         color: AppColors.of(context).surface2,
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: shooterActionRadius,
         clipBehavior: Clip.antiAlias,
         child: file == null || file.isEmpty
             ? _unavailable(
@@ -87,45 +96,45 @@ class ShooterPhoto extends StatelessWidget {
                     _unavailable(ctx, _errorLabel(error)),
                 frameBuilder: (ctx, image, frame, _) {
                   if (frame == null) return const SizedBox.shrink();
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      image,
-                      const Positioned(
-                        bottom: 3,
-                        right: 3,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.black54,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.all(3),
-                            child: Icon(
-                              Icons.zoom_in,
-                              color: Colors.white,
-                              size: 15,
-                            ),
-                          ),
+                  return Tooltip(
+                    message: strings.shooterViewImage,
+                    child: Semantics(
+                      label: '${strings.shooterViewImage} · $label',
+                      child: TextButton(
+                        style: shooterActionStyle(
+                          ctx,
+                          padding: EdgeInsets.zero,
                         ),
-                      ),
-                      Material(
-                        color: Colors.transparent,
-                        child: Tooltip(
-                          message: strings.shooterViewImage,
-                          child: Semantics(
-                            button: true,
-                            label: '${strings.shooterViewImage} · $label',
-                            child: InkWell(
-                              onTap: () => showDialog<void>(
-                                context: ctx,
-                                builder: (_) => _PhotoViewer(photo: this),
+                        onPressed: () => showDialog<void>(
+                          context: ctx,
+                          builder: (_) => _PhotoViewer(photo: this),
+                        ),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            image,
+                            const Positioned(
+                              bottom: 3,
+                              right: 3,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.all(3),
+                                  child: Icon(
+                                    Icons.zoom_in,
+                                    color: Colors.white,
+                                    size: 15,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
-                    ],
+                    ),
                   );
                 },
               ),
@@ -154,6 +163,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
   @override
   Widget build(BuildContext context) {
     final photo = widget.photo, strings = photo.strings;
+    final actionStyle = shooterActionStyle(context);
     final window = MediaQuery.sizeOf(context);
     return Dialog(
       insetPadding: const EdgeInsets.all(20),
@@ -175,6 +185,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   ),
                   IconButton(
                     key: const Key('shooter-image-close'),
+                    style: actionStyle,
                     tooltip: strings.shooterClose,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(context),
@@ -244,6 +255,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
+                                      style: actionStyle,
                                       tooltip: strings.shooterZoomOut,
                                       onPressed: scale <= 1
                                           ? null
@@ -253,10 +265,12 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                                     TextButton(
                                       onPressed: () =>
                                           _transform.value = Matrix4.identity(),
+                                      style: actionStyle,
                                       child: Text(strings.shooterFit),
                                     ),
                                     IconButton(
                                       key: const Key('shooter-image-zoom-in'),
+                                      style: actionStyle,
                                       tooltip: strings.shooterZoomIn,
                                       onPressed: scale >= 5
                                           ? null
@@ -281,6 +295,7 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   padding: const EdgeInsets.all(8),
                   child: TextButton.icon(
                     key: const Key('shooter-image-watch'),
+                    style: actionStyle,
                     icon: const Icon(Icons.play_circle_outline),
                     label: Text(strings.shooterWatch),
                     onPressed: () {

@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'shooter_photo.dart';
+import 'shooter_action_style.dart';
 import 'package:go_router/go_router.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
@@ -1023,6 +1024,7 @@ class _GroupsState extends ConsumerState<_Groups> {
     final reference = rows
         .where((a) => a['preview_path'] is String)
         .firstOrNull;
+    final actionStyle = shooterActionStyle(context);
     Widget groupRow(JsonMap g) {
       final members = g['id'] == null
           ? pending
@@ -1048,14 +1050,21 @@ class _GroupsState extends ConsumerState<_Groups> {
               strings: s,
               onWatch: watchClip(clip),
             ),
+            const SizedBox(width: Spacing.sm),
             Expanded(
-              child: ListTile(
-                title: Text(name),
-                trailing: Text(s.shooterClips(members.length)),
-                onTap: () => setState(() {
-                  selectedGroup = g['id'] ?? '';
-                  selected.clear();
-                }),
+              child: SizedBox(
+                height: ShooterPhoto.defaultHeight,
+                child: TextButton(
+                  style: shooterActionStyle(context, padding: EdgeInsets.zero),
+                  onPressed: () => setState(() {
+                    selectedGroup = g['id'] ?? '';
+                    selected.clear();
+                  }),
+                  child: ListTile(
+                    title: Text(name),
+                    trailing: Text(s.shooterClips(members.length)),
+                  ),
+                ),
               ),
             ),
           ],
@@ -1136,17 +1145,7 @@ class _GroupsState extends ConsumerState<_Groups> {
                   FilledButton.icon(
                     key: const Key('shooter-move'),
                     icon: const Icon(Icons.drive_file_move_outline, size: 17),
-                    style: ButtonStyle(
-                      side: WidgetStateProperty.resolveWith((states) {
-                        if (states.contains(WidgetState.focused)) {
-                          return BorderSide(
-                            color: AppColors.of(context).textPrimary,
-                            width: 2,
-                          );
-                        }
-                        return null;
-                      }),
-                    ),
+                    style: shooterActionStyle(context, filled: true),
                     onPressed: !enabled || selected.isEmpty
                         ? null
                         : () async {
@@ -1173,6 +1172,8 @@ class _GroupsState extends ConsumerState<_Groups> {
                     final member = m.members.any(
                       (p) => p['id'] == a['shooter_id'],
                     );
+                    final canReviewReference =
+                        path is String && member && a['source'] == 'manual';
                     final clip = clips[id];
                     final watch = watchClip(clip);
                     final label = _shotLabel(shooterName(context, group), clip);
@@ -1196,115 +1197,165 @@ class _GroupsState extends ConsumerState<_Groups> {
                             strings: s,
                             onWatch: watch,
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: Spacing.sm),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                InkWell(
-                                  onTap: enabled
+                            flex: 2,
+                            child: Semantics(
+                              checked: selected.contains(id),
+                              child: SizedBox(
+                                height: ShooterPhoto.defaultHeight,
+                                child: TextButton(
+                                  key: Key('shooter-select-$id'),
+                                  isSemanticButton: false,
+                                  style: shooterActionStyle(
+                                    context,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: Spacing.sm,
+                                    ),
+                                  ),
+                                  onPressed: enabled
                                       ? () => select(!selected.contains(id))
                                       : null,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 4,
-                                    ),
-                                    child: Text(
-                                      label,
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
-                                    ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          label,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.titleMedium,
+                                        ),
+                                      ),
+                                      ExcludeSemantics(
+                                        child: ExcludeFocus(
+                                          child: IgnorePointer(
+                                            child: Checkbox(
+                                              value: selected.contains(id),
+                                              onChanged: enabled
+                                                  ? select
+                                                  : null,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                if (watch != null)
-                                  TextButton.icon(
-                                    icon: const Icon(
-                                      Icons.play_circle_outline,
-                                      size: 17,
-                                    ),
-                                    label: Text(s.shooterWatch),
-                                    onPressed: watch,
-                                  ),
-                                if (path is String &&
-                                    member &&
-                                    a['source'] == 'manual')
-                                  TextButton(
-                                    onPressed: !enabled
-                                        ? null
-                                        : () async {
-                                            final ok = await showDialog<bool>(
-                                              context: context,
-                                              builder: (ctx) => AlertDialog(
-                                                title: Text(s.shooterReviewRef),
-                                                scrollable: true,
-                                                content: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    ShooterPhoto(
-                                                      path: path,
-                                                      label: label,
-                                                      strings: s,
-                                                      width: 220,
-                                                      height: 220,
-                                                      onWatch: watch == null
-                                                          ? null
-                                                          : () {
-                                                              Navigator.pop(
-                                                                ctx,
-                                                              );
-                                                              watch();
-                                                            },
-                                                    ),
-                                                    const SizedBox(height: 12),
-                                                    SizedBox(
-                                                      width: 260,
-                                                      child: Text(
-                                                        s.shooterReferenceHint,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                actions: [
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.pop(ctx),
-                                                    child: Text(
-                                                      s.shooterCancel,
-                                                    ),
-                                                  ),
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.pop(
-                                                          ctx,
-                                                          true,
-                                                        ),
-                                                    child: Text(
-                                                      s.shooterSaveRef,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            );
-                                            if (ok == true) {
-                                              await m.edit({
-                                                'op': 'save_reference',
-                                                'candidate_id': id,
-                                              });
-                                            }
-                                          },
-                                    child: Text(s.shooterReviewRef),
-                                  ),
-                              ],
+                              ),
                             ),
                           ),
-                          Checkbox(
-                            key: Key('shooter-select-$id'),
-                            semanticLabel: label,
-                            value: selected.contains(id),
-                            onChanged: enabled ? select : null,
-                          ),
+                          if (watch != null || canReviewReference) ...[
+                            const SizedBox(width: Spacing.sm),
+                            Expanded(
+                              child: SizedBox(
+                                height: ShooterPhoto.defaultHeight,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (watch != null)
+                                      Expanded(
+                                        child: TextButton.icon(
+                                          key: Key('shooter-original-$id'),
+                                          style: shooterActionStyle(
+                                            context,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: Spacing.xs,
+                                            ),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.play_circle_outline,
+                                            size: 17,
+                                          ),
+                                          label: Text(s.shooterWatch),
+                                          onPressed: watch,
+                                        ),
+                                      ),
+                                    if (canReviewReference && watch != null)
+                                      const SizedBox(height: 4),
+                                    if (canReviewReference)
+                                      Expanded(
+                                        child: TextButton(
+                                          style: actionStyle,
+                                          onPressed: !enabled
+                                              ? null
+                                              : () async {
+                                                  final ok = await showDialog<bool>(
+                                                    context: context,
+                                                    builder: (ctx) => AlertDialog(
+                                                      title: Text(
+                                                        s.shooterReviewRef,
+                                                      ),
+                                                      scrollable: true,
+                                                      content: Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          ShooterPhoto(
+                                                            path: path,
+                                                            label: label,
+                                                            strings: s,
+                                                            width: 220,
+                                                            height: 220,
+                                                            onWatch:
+                                                                watch == null
+                                                                ? null
+                                                                : () {
+                                                                    Navigator.pop(
+                                                                      ctx,
+                                                                    );
+                                                                    watch();
+                                                                  },
+                                                          ),
+                                                          const SizedBox(
+                                                            height: 12,
+                                                          ),
+                                                          SizedBox(
+                                                            width: 260,
+                                                            child: Text(
+                                                              s.shooterReferenceHint,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      actions: [
+                                                        TextButton(
+                                                          onPressed: () =>
+                                                              Navigator.pop(
+                                                                ctx,
+                                                              ),
+                                                          child: Text(
+                                                            s.shooterCancel,
+                                                          ),
+                                                        ),
+                                                        TextButton(
+                                                          onPressed: () =>
+                                                              Navigator.pop(
+                                                                ctx,
+                                                                true,
+                                                              ),
+                                                          child: Text(
+                                                            s.shooterSaveRef,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  );
+                                                  if (ok == true) {
+                                                    await m.edit({
+                                                      'op': 'save_reference',
+                                                      'candidate_id': id,
+                                                    });
+                                                  }
+                                                },
+                                          child: Text(s.shooterReviewRef),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     );

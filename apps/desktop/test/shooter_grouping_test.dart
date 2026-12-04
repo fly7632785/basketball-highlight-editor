@@ -9,6 +9,7 @@ import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/player_groups_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -542,7 +543,14 @@ void main() {
         lessThanOrEqualTo(t.getRect(list).bottom),
       );
       expect(t.getCenter(first).dy, t.getCenter(key('shooter-select-c0')).dy);
-      await _tap(t, key('shooter-select-c0'));
+      // The whitespace near the top edge belongs to the same action as the box.
+      final selectionEdge = Offset(
+        t.getRect(key('shooter-select-c0')).right - 3,
+        t.getRect(first).top + 8,
+      );
+      await t.tapAt(selectionEdge);
+      await t.pumpAndSettle();
+      expect(find.text('Move selected clips (1)'), findsOneWidget);
       await _tap(t, key('shooter-select-c1'));
       expect(find.text('Move selected clips (2)'), findsOneWidget);
       expect(player.state.position.inMilliseconds, 2170);
@@ -555,9 +563,22 @@ void main() {
       await mouse.moveTo(t.getCenter(move));
       await t.pumpAndSettle();
       expect(states.value, contains(WidgetState.hovered));
+      // Sample away from the pointer to catch a ripple confined to the icon.
+      final sample = t.getRect(move).topLeft + const Offset(8, 6);
+      Future<int?> sampleBackground() => t.runAsync(() async {
+        final layer = t.binding.renderViews.single.debugLayer! as OffsetLayer;
+        final image = await layer.toImage(sample & const Size(1, 1));
+        try {
+          return (await image.toByteData())!.getUint32(0);
+        } finally {
+          image.dispose();
+        }
+      });
+      final hoveredColor = await sampleBackground();
       await mouse.down(t.getCenter(move));
       await t.pump();
       expect(states.value, contains(WidgetState.pressed));
+      expect(await sampleBackground(), isNot(hoveredColor));
       await mouse.cancel();
       await mouse.removePointer();
       for (
@@ -1002,8 +1023,8 @@ void main() {
       await t.enterText(find.byType(TextFormField), 'AJ');
       await _tap(t, find.text('Done'));
       expect(transport.names['person-22'], 'AJ');
-      await _tap(t, find.byType(Checkbox).first);
-      await _tap(t, find.byType(Checkbox).last);
+      await _tap(t, key('shooter-select-c3'));
+      await _tap(t, key('shooter-select-c4'));
       await _tap(t, find.text('Move selected clips (2)'));
       await _tap(t, key('shooter-person-b'));
       expect(transport.owners.values.toSet(), {'b'});
