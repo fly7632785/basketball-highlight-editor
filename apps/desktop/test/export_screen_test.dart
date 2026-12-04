@@ -881,13 +881,13 @@ Future<void> _pumpFilterExport(
 }
 
 FilterChip _filterChip(WidgetTester tester, String label) =>
-    tester.widget<FilterChip>(find.byWidgetPredicate((w) => w is FilterChip && (w.label is Row ? (w.label as Row).children.whereType<ConstrainedBox>().any((b) => b.child is Text && (b.child as Text).data == label) : false)));
+    tester.widget<FilterChip>(find.widgetWithText(FilterChip, label));
 
 CsButton _mergeButton(WidgetTester tester) =>
     tester.widget<CsButton>(find.byKey(const Key('export-start')));
 
 Future<void> _pickFilter(WidgetTester tester, String label) async {
-  final chip = find.byWidgetPredicate((w) => w is FilterChip && (w.label is Row ? (w.label as Row).children.whereType<ConstrainedBox>().any((b) => b.child is Text && (b.child as Text).data == label) : false));
+  final chip = find.widgetWithText(FilterChip, label);
   await tester.ensureVisible(chip);
   await tester.tap(chip);
   await tester.pumpAndSettle();

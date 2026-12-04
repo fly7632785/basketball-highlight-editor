@@ -544,12 +544,19 @@ class EngineSession {
   Future<JsonMap> startShooterGrouping(String root) =>
       client.request('start_shooter_grouping', {'project_root': root});
 
-  Future<JsonMap> previewShooterExport(String root, String? shooterId) =>
+  Future<JsonMap> previewShooterExport(
+    String root, {
+    List<String>? playerIds,
+    List<String>? tiers,
+    List<String>? tags,
+  }) =>
       client.request('preview_shooter_export', {
         'project_root': root,
         'mode': 'merge_by_player',
         'player_scope': 'shooter',
-        if (shooterId != null) 'player_ids': [shooterId],
+        ...?_optionalEntry('player_ids', playerIds),
+        ...?_optionalEntry('tiers', tiers),
+        ...?_optionalEntry('tags', tags),
       });
 
   Future<JsonMap> startExport({
@@ -572,7 +579,10 @@ class EngineSession {
       'mode': mode,
       if (mode == 'separate' || mode == 'merge_by_player') 'resumable': true,
       ...?_optionalEntry('tiers', tiers),
-      if (tiers != null) 'tags': tags,
+      if (playerScope == 'shooter')
+        ...?_optionalEntry('tags', tags)
+      else if (tiers != null)
+        'tags': tags,
       ...?_optionalEntry('output_dir', outputDir),
       ...?_optionalEntry('output_path', outputPath),
       ...?_optionalEntry('player_scope', playerScope),

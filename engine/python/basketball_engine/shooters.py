@@ -170,11 +170,11 @@ def identities(db):
     return values
 
 
-def export_candidates(store, video_id, tiers, player_ids):
+def export_candidates(store, video_id, tiers, player_ids, tags=None):
     with session(store) as db:
         people = identities(db)
         owners = {row["candidate_id"]: row["shooter_id"] for row in effective_rows(db)}
-        candidates = filter_candidates(store.list_candidates(video_id, connection=db), tiers)
+        candidates = filter_candidates(store.list_candidates(video_id, connection=db), tiers, tags)
         selected = None if player_ids is None else set(player_ids)
         rows = []
         for candidate in candidates:
