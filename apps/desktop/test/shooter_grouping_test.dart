@@ -1461,6 +1461,14 @@ void main() {
           t.getSize(key('shooter-workspace-groups')).width,
           greaterThan(200),
         );
+        final grid = find.byKey(
+          const PageStorageKey('shooter-workspace-clips-a'),
+        );
+        expect(
+          t.getRect(grid).right -
+              t.getRect(key('shooter-workspace-select')).right,
+          closeTo(12, 1),
+        );
         await _tap(t, key('shooter-workspace-more'));
         expect(key('shooter-rerun'), findsOneWidget);
         await t.sendKeyEvent(LogicalKeyboardKey.escape);

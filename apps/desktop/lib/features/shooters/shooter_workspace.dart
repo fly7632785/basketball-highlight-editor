@@ -493,39 +493,48 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     }
     return Row(
       children: [
-        Flexible(
-          child: Text(
-            _groupName(current),
-            style: Theme.of(context).textTheme.titleMedium,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  _groupName(current),
+                  style: Theme.of(context).textTheme.titleMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                s.shooterClips(count),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (_currentId != null && !_choosing)
+                IconButton(
+                  key: const Key('shooter-workspace-rename'),
+                  tooltip: s.shooterRename,
+                  onPressed: !model.editable
+                      ? null
+                      : () => setState(() {
+                          _nameController.text = _groupName(current);
+                          _nameController.selection = TextSelection(
+                            baseOffset: 0,
+                            extentOffset: _nameController.text.length,
+                          );
+                          _renaming = true;
+                        }),
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                ),
+            ],
           ),
         ),
-        const SizedBox(width: 8),
-        Text(
-          s.shooterClips(count),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        if (_currentId != null && !_choosing)
-          IconButton(
-            key: const Key('shooter-workspace-rename'),
-            tooltip: s.shooterRename,
-            onPressed: !model.editable
-                ? null
-                : () => setState(() {
-                    _nameController.text = _groupName(current);
-                    _nameController.selection = TextSelection(
-                      baseOffset: 0,
-                      extentOffset: _nameController.text.length,
-                    );
-                    _renaming = true;
-                  }),
-            icon: const Icon(Icons.edit_outlined, size: 17),
-          ),
-        const Spacer(),
-        TextButton(
+        OutlinedButton(
           key: const Key('shooter-workspace-select'),
-          style: style,
+          style: style.copyWith(
+            side: WidgetStatePropertyAll(
+              BorderSide(color: AppColors.of(context).borderStrong),
+            ),
+          ),
           onPressed: _choosing || !_selecting && (count == 0 || !model.editable)
               ? null
               : () => setState(() {
