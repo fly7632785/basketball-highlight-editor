@@ -29,6 +29,21 @@ void main() {
       onboardingStepsPrefsKey: allOnboardingStepIds,
     }),
   );
+  testWidgets('clicking inside the left edge selects the full candidate row', (tester) async {
+    await _pumpReview(tester, ProjectState(candidates: [
+      for (var i = 1; i <= 2; i++)
+        {'id': 'c$i', 'tier': 'suspect', 'event_time_ms': i * 3000},
+    ]));
+    final row = find.byKey(const ValueKey('candidate-row-c2'));
+    final semantics = find.descendant(of: row, matching: find.byType(Semantics)).first;
+    bool isSelected() => tester.widget<Semantics>(semantics).properties.selected == true;
+    expect(isSelected(), isFalse);
+    final edge = tester.getRect(row).centerLeft + const Offset(2, 0);
+    await tester.tapAt(edge);
+    await tester.pumpAndSettle();
+    expect(isSelected(), isTrue);
+  });
+
   testWidgets('evidence defaults to one line and remembers expanded and collapsed choices', (tester) async {
     final state = ProjectState(job: const {'state': 'completed'}, candidates: [
       {'id': 'c1', 'event_time_ms': 1000, 'default_start_ms': 0, 'default_end_ms': 2000,

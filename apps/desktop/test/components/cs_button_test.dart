@@ -1,5 +1,6 @@
 // test/components/cs_button_test.dart
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -32,6 +33,47 @@ void main() {
     expect((ac.decoration as BoxDecoration).color, darkAppColors.orange);
     expect(find.text('开始分析'), findsOneWidget);
   });
+  testWidgets(
+    'pressing the padded edge gives feedback until release or cancel',
+    (tester) async {
+      var calls = 0;
+      await tester.pumpWidget(
+        _wrapped(
+          CsButton(label: const Text('Review'), onPressed: () => calls++),
+        ),
+      );
+      final button = find.byType(CsButton);
+      final bounds = tester.getRect(button);
+      final edge = bounds.centerLeft + const Offset(2, 0);
+      final surface = find.descendant(
+        of: button,
+        matching: find.byType(AnimatedContainer),
+      );
+      Color? fill() =>
+          (tester.widget<AnimatedContainer>(surface).decoration
+                  as BoxDecoration)
+              .color;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: edge);
+      await tester.pumpAndSettle();
+      final hovered = fill();
+      await mouse.down(edge);
+      await tester.pumpAndSettle();
+      expect(fill(), isNot(hovered));
+      expect(tester.getRect(button), bounds);
+      expect(calls, 0);
+      await mouse.cancel();
+      await tester.pumpAndSettle();
+      expect(fill(), hovered);
+      expect(calls, 0);
+      await mouse.down(edge);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(fill(), hovered);
+      expect(calls, 1);
+      await mouse.removePointer();
+    },
+  );
   testWidgets('disabled when onPressed null', (tester) async {
     await tester.pumpWidget(
       _wrapped(

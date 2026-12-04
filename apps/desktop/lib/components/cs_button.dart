@@ -112,6 +112,18 @@ class _Raw extends StatefulWidget {
 class _RawState extends State<_Raw> {
   bool _hover = false;
   bool _focused = false;
+  bool _pressed = false;
+
+  @override
+  void didUpdateWidget(_Raw oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled) _pressed = false;
+  }
+
+  void _clearPressed() {
+    if (!_pressed) return;
+    setState(() => _pressed = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +133,13 @@ class _RawState extends State<_Raw> {
     if (widget.background == Colors.transparent) {
       // secondary / ghost
       border = widget.onTap == null ? c.border : c.borderStrong;
-      if (_hover && widget.enabled) bg = c.surface2;
+      if (_pressed && widget.enabled) {
+        bg = c.surface3;
+      } else if (_hover && widget.enabled) {
+        bg = c.surface2;
+      }
+    } else if (_pressed && widget.enabled) {
+      bg = Color.alphaBlend(Colors.black.withValues(alpha: .16), bg);
     } else if (_hover && widget.enabled) {
       bg = Color.alphaBlend(
         Colors.white.withValues(alpha: 0.10),
@@ -150,9 +168,16 @@ class _RawState extends State<_Raw> {
           onEnter: (_) => setState(() => _hover = true),
           onExit: (_) => setState(() => _hover = false),
           child: GestureDetector(
+            onTapDown: widget.enabled
+                ? (_) => setState(() => _pressed = true)
+                : null,
+            onTapUp: widget.enabled ? (_) => _clearPressed() : null,
+            onTapCancel: widget.enabled ? _clearPressed : null,
             onTap: widget.enabled ? widget.onTap : null,
             child: AnimatedContainer(
-              duration: DurationD.fast,
+              duration: _pressed || MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : DurationD.fast,
               decoration: BoxDecoration(
                 color: disabled ? c.surface3 : bg,
                 borderRadius: BorderRadius.circular(CsRadius.md),
