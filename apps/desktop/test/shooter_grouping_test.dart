@@ -472,7 +472,7 @@ void main() {
         session: _session(transport),
         size: const Size(1180, 720),
       );
-      expect(find.text('打开分组看每个人的投篮。没认出的球可以手动换人。'), findsOneWidget);
+      expect(find.textContaining('分组可能有误，可以打开核对。'), findsOneWidget);
       expect(find.text('识别投篮人'), findsNothing);
       await _tap(t, find.text('查看分组'));
       await _tap(t, key('shooter-photo-group-a'));
@@ -659,7 +659,37 @@ void main() {
         );
         expect(key('shooter-first-help'), findsOneWidget);
         expect(key('shooter-roster'), findsNothing);
+        final warning = find.textContaining(
+          english ? 'Unclear clips go to Unidentified.' : '看不准的片段会放到待辨认。',
+        );
+        final details = find.textContaining(
+          english ? 'matching jerseys' : '同款球衣',
+        );
+        final toggle = key('shooter-help-details');
+        expect(warning, findsOneWidget);
+        expect(details, findsNothing);
+        await _tap(t, toggle);
+        expect(details.hitTestable(), findsOneWidget);
+        if (english) {
+          for (final text in t.widgetList<Text>(
+            find.descendant(
+              of: key('shooter-first-help'),
+              matching: find.byType(Text),
+            ),
+          )) {
+            expect(text.data, isNot(matches(RegExp(r'[\u4e00-\u9fff]'))));
+          }
+        }
+        await _tap(t, toggle);
+        expect(details, findsNothing);
+        await _tap(t, toggle);
         await _tap(t, key('shooter-help-dismiss'));
+        expect(details, findsNothing);
+        await _tap(t, key('shooter-options'));
+        await _tap(t, key('shooter-help-open'));
+        expect(warning, findsOneWidget);
+        expect(details, findsNothing);
+        await _tap(t, toggle);
         await _tap(t, key('shooter-options'));
         await _tap(t, key('shooter-roster'));
         await _tap(t, key('shooter-roster-photo-AJ-id'));
@@ -672,7 +702,13 @@ void main() {
         await player.play();
         await _tap(t, key('shooter-start'));
         expect(key('shooter-show-groups'), findsNothing);
+        expect(key('shooter-progress'), findsOneWidget);
+        expect(toggle, findsNothing);
+        expect(details, findsNothing);
         await _finish(t);
+        expect(warning, findsOneWidget);
+        expect(details, findsNothing);
+        await _tap(t, key('shooter-help-dismiss'));
         expect(key('shooter-start'), findsNothing);
         await _tap(t, key('shooter-show-groups'));
         expect(key('shooter-rerun'), findsOneWidget);
@@ -943,6 +979,8 @@ void main() {
       await t.enterText(key('shooter-search'), '#22');
       await t.pumpAndSettle();
       final refBox = find.byType(CheckboxListTile).last;
+      final referenceHint = find.textContaining('match their name');
+      expect(referenceHint, findsOneWidget);
       expect(t.widget<CheckboxListTile>(refBox).value, isFalse);
       await _tap(t, refBox);
       await _tap(t, key('shooter-person-person-22'));
@@ -953,6 +991,13 @@ void main() {
       });
       expect(transport.reference, 'c3');
       await _tap(t, find.widgetWithText(ListTile, 'Friend #22'));
+      await _tap(t, find.text('Verify shot image').first);
+      expect(referenceHint, findsOneWidget);
+      await _tap(t, find.text('Cancel').last);
+      expect(
+        transport.calls.where((c) => c.$2['op'] == 'save_reference'),
+        isEmpty,
+      );
       await _tap(t, find.text('Rename'));
       await t.enterText(find.byType(TextFormField), 'AJ');
       await _tap(t, find.text('Done'));

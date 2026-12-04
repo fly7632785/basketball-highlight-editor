@@ -2303,8 +2303,14 @@ abstract class BheLocalizations {
   /// No description provided for @shooterSaveRef.
   ///
   /// In zh, this message translates to:
-  /// **'已认对本人，留此图作本机参考'**
+  /// **'留作参考图'**
   String get shooterSaveRef;
+
+  /// No description provided for @shooterReferenceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'认对本人再留图，供以后在本机匹配名字。'**
+  String get shooterReferenceHint;
 
   /// No description provided for @shooterNoRef.
   ///
@@ -2549,8 +2555,26 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpBody.
   ///
   /// In zh, this message translates to:
-  /// **'把同一个人投的球放在一组。分错了可以换人。'**
+  /// **'按投篮人分组时可能认错人。看不准的片段会放到待辨认。'**
   String get shooterHelpBody;
+
+  /// No description provided for @shooterHelpDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'球员被挡住、穿同款球衣或拍摄角度变了，都可能分错。可查看原片，认出投篮人后再换人。'**
+  String get shooterHelpDetails;
+
+  /// No description provided for @shooterShowDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开分组说明'**
+  String get shooterShowDetails;
+
+  /// No description provided for @shooterHideDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起分组说明'**
+  String get shooterHideDetails;
 
   /// No description provided for @shooterGotIt.
   ///
@@ -2609,7 +2633,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpResults.
   ///
   /// In zh, this message translates to:
-  /// **'打开分组看每个人的投篮。没认出的球可以手动换人。'**
+  /// **'分组可能有误，可以打开核对。看不准的片段会放到待辨认。'**
   String get shooterHelpResults;
 
   /// No description provided for @shooterHelpRunning.

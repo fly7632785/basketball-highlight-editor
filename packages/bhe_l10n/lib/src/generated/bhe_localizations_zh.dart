@@ -1236,7 +1236,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterMerge => '整组换人或合并';
 
   @override
-  String get shooterSaveRef => '已认对本人，留此图作本机参考';
+  String get shooterSaveRef => '留作参考图';
+
+  @override
+  String get shooterReferenceHint => '认对本人再留图，供以后在本机匹配名字。';
 
   @override
   String get shooterNoRef => '没有可用的出手图';
@@ -1383,7 +1386,16 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterHelp => '怎么用';
 
   @override
-  String get shooterHelpBody => '把同一个人投的球放在一组。分错了可以换人。';
+  String get shooterHelpBody => '按投篮人分组时可能认错人。看不准的片段会放到待辨认。';
+
+  @override
+  String get shooterHelpDetails => '球员被挡住、穿同款球衣或拍摄角度变了，都可能分错。可查看原片，认出投篮人后再换人。';
+
+  @override
+  String get shooterShowDetails => '展开分组说明';
+
+  @override
+  String get shooterHideDetails => '收起分组说明';
 
   @override
   String get shooterGotIt => '知道了';
@@ -1413,7 +1425,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterFit => '适合窗口';
 
   @override
-  String get shooterHelpResults => '打开分组看每个人的投篮。没认出的球可以手动换人。';
+  String get shooterHelpResults => '分组可能有误，可以打开核对。看不准的片段会放到待辨认。';
 
   @override
   String get shooterHelpRunning => '可以继续审核片段。';

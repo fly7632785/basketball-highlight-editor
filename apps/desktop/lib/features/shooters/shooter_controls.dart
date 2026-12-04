@@ -203,7 +203,6 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         borderRadius: BorderRadius.circular(CsRadius.sm),
       ),
     );
-    const smallIconBox = BoxConstraints.tightFor(width: 28, height: 22);
     final guidance = canShowHelp && showHelp && !blocked && count > 0;
     final detail = problem == null ? null : context.bheText(problem);
     final note = [
@@ -288,52 +287,26 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                 ),
             ],
           ),
-          if (showProgress || guidance) ...[
+          if (guidance)
+            _GroupingHelp(
+              key: const Key('shooter-first-help'),
+              summary: results ? s.shooterHelpResults : s.shooterHelpBody,
+              style: secondary,
+              onDismiss: _dismissHelp,
+            ),
+          if (showProgress) ...[
             Padding(
-              key: guidance ? const Key('shooter-first-help') : null,
-              padding: const EdgeInsets.only(
-                left: 23,
-                right: 4,
-                top: 2,
-                bottom: 3,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Text(
-                      showProgress
-                          ? s.shooterHelpRunning
-                          : results
-                          ? s.shooterHelpResults
-                          : s.shooterHelpBody,
-                      style: secondary,
-                    ),
-                  ),
-                  if (guidance)
-                    IconButton(
-                      key: const Key('shooter-help-dismiss'),
-                      tooltip: s.shooterGotIt,
-                      onPressed: _dismissHelp,
-                      icon: Icon(Icons.close, size: 13, color: c.textTertiary),
-                      padding: EdgeInsets.zero,
-                      constraints: smallIconBox,
-                      style: IconButton.styleFrom(
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                    ),
-                ],
+              padding: const EdgeInsets.fromLTRB(23, 2, 4, 3),
+              child: Text(s.shooterHelpRunning, style: secondary),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(23, 1, 8, 3),
+              child: CsProgressTrack(
+                key: const Key('shooter-progress'),
+                value: progress / 100,
+                height: 3,
               ),
             ),
-            if (showProgress)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(23, 1, 8, 3),
-                child: CsProgressTrack(
-                  key: const Key('shooter-progress'),
-                  value: progress / 100,
-                  height: 3,
-                ),
-              ),
           ],
           if (detail != null)
             TextButton(
@@ -397,6 +370,77 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                       ),
                 child: Text(s.shooterOrphans(m.orphans.length)),
               ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GroupingHelp extends StatefulWidget {
+  const _GroupingHelp({
+    super.key,
+    required this.summary,
+    required this.style,
+    required this.onDismiss,
+  });
+
+  final String summary;
+  final TextStyle style;
+  final VoidCallback onDismiss;
+
+  @override
+  State<_GroupingHelp> createState() => _GroupingHelpState();
+}
+
+class _GroupingHelpState extends State<_GroupingHelp> {
+  bool expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = shooterStrings(context);
+    final colors = AppColors.of(context);
+    final iconStyle = IconButton.styleFrom(
+      fixedSize: const Size(28, 26),
+      minimumSize: Size.zero,
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      foregroundColor: colors.textSecondary,
+      iconSize: 17,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(23, 2, 0, 3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(widget.summary, style: widget.style)),
+              Semantics(
+                expanded: expanded,
+                child: IconButton(
+                  key: const Key('shooter-help-details'),
+                  tooltip: expanded
+                      ? s.shooterHideDetails
+                      : s.shooterShowDetails,
+                  style: iconStyle,
+                  onPressed: () => setState(() => expanded = !expanded),
+                  icon: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                ),
+              ),
+              IconButton(
+                key: const Key('shooter-help-dismiss'),
+                tooltip: s.shooterGotIt,
+                style: iconStyle,
+                onPressed: widget.onDismiss,
+                icon: Icon(Icons.close, size: 13, color: colors.textTertiary),
+              ),
+            ],
+          ),
+          if (expanded)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 8, 2),
+              child: Text(s.shooterHelpDetails, style: widget.style),
             ),
         ],
       ),
@@ -810,7 +854,8 @@ Future<bool> _assign(
                   onChanged: (v) => update(() => query = v.trim()),
                 ),
                 if (m.members.isNotEmpty &&
-                    reference?['preview_path'] is String)
+                    reference?['preview_path'] is String) ...[
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       ShooterPhoto(
@@ -831,10 +876,13 @@ Future<bool> _assign(
                           value: keep,
                           onChanged: (v) => update(() => keep = v == true),
                           title: Text(s.shooterSaveRef),
+                          subtitle: Text(s.shooterReferenceHint),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                ],
                 Expanded(
                   child: ListView(
                     children: [
@@ -1189,18 +1237,34 @@ class _GroupsState extends ConsumerState<_Groups> {
                                               context: context,
                                               builder: (ctx) => AlertDialog(
                                                 title: Text(s.shooterReviewRef),
-                                                content: ShooterPhoto(
-                                                  path: path,
-                                                  label: label,
-                                                  strings: s,
-                                                  width: 220,
-                                                  height: 220,
-                                                  onWatch: watch == null
-                                                      ? null
-                                                      : () {
-                                                          Navigator.pop(ctx);
-                                                          watch();
-                                                        },
+                                                scrollable: true,
+                                                content: Column(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    ShooterPhoto(
+                                                      path: path,
+                                                      label: label,
+                                                      strings: s,
+                                                      width: 220,
+                                                      height: 220,
+                                                      onWatch: watch == null
+                                                          ? null
+                                                          : () {
+                                                              Navigator.pop(
+                                                                ctx,
+                                                              );
+                                                              watch();
+                                                            },
+                                                    ),
+                                                    const SizedBox(height: 12),
+                                                    SizedBox(
+                                                      width: 260,
+                                                      child: Text(
+                                                        s.shooterReferenceHint,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                                 actions: [
                                                   TextButton(
