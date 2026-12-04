@@ -1593,4 +1593,71 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterErrorDetails => 'View full error';
+
+  @override
+  String get shooterWorkspaceTitle => 'Organize shooter groups';
+
+  @override
+  String get shooterWorkspaceGroups => 'Groups';
+
+  @override
+  String get shooterWorkspaceTarget => 'Target shooter';
+
+  @override
+  String get shooterWorkspaceSelect => 'Select clips';
+
+  @override
+  String get shooterWorkspaceChange => 'Change shooter';
+
+  @override
+  String get shooterWorkspaceConfirm => 'Confirm change';
+
+  @override
+  String get shooterWorkspaceEmpty => 'This group has no clips yet';
+
+  @override
+  String shooterWorkspaceSelected(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String shooterWorkspacePickTarget(int count) {
+    return '$count selected · Choose a shooter on the left';
+  }
+
+  @override
+  String shooterWorkspaceDestination(int count, String name) {
+    return '$count selected · Move to $name';
+  }
+
+  @override
+  String shooterWorkspaceMoved(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Moved $count clips',
+      one: 'Moved 1 clip',
+    );
+    return '$_temp0 to $name';
+  }
+
+  @override
+  String get shooterWorkspaceUndone => 'Change undone';
+
+  @override
+  String get shooterWorkspaceExportGroup => 'Export this group';
+
+  @override
+  String shooterWorkspaceVideo(int number) {
+    return 'Video $number';
+  }
+
+  @override
+  String get shooterWorkspaceUnavailable => 'Source video unavailable';
+
+  @override
+  String get shooterWorkspacePause => 'Pause clip';
+
+  @override
+  String get shooterWorkspacePlay => 'Play clip';
 }

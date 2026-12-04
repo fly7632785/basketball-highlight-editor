@@ -688,5 +688,63 @@
   "shooterHelpRunning": "可以继续审核片段。",
   "shooterHelpRetry": "点「重试」就能重新按人分组。",
   "shooterReadFailed": "暂时读不到投篮人分组",
-  "shooterErrorDetails": "查看完整原因"
+  "shooterErrorDetails": "查看完整原因",
+  "shooterWorkspaceTitle": "整理投篮人分组",
+  "shooterWorkspaceGroups": "分组",
+  "shooterWorkspaceTarget": "目标投篮人",
+  "shooterWorkspaceSelect": "选择片段",
+  "shooterWorkspaceChange": "更改投篮人",
+  "shooterWorkspaceConfirm": "确认更改",
+  "shooterWorkspaceEmpty": "这组还没有片段",
+  "shooterWorkspaceSelected": "已选 {count} 段",
+  "@shooterWorkspaceSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterWorkspacePickTarget": "已选 {count} 段 · 在左边选投篮人",
+  "@shooterWorkspacePickTarget": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterWorkspaceDestination": "已选 {count} 段 · 改到「{name}」",
+  "@shooterWorkspaceDestination": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterWorkspaceMoved": "已将 {count} 段改到「{name}」",
+  "@shooterWorkspaceMoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterWorkspaceUndone": "已撤销更改",
+  "shooterWorkspaceExportGroup": "导出当前分组",
+  "shooterWorkspaceVideo": "视频 {number}",
+  "@shooterWorkspaceVideo": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterWorkspaceUnavailable": "原片无法播放",
+  "shooterWorkspacePause": "暂停片段",
+  "shooterWorkspacePlay": "播放片段"
 }

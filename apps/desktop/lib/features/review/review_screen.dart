@@ -1334,6 +1334,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     analysisCompleted: jobState == 'completed',
                     onSelect: _selectCandidate,
                     onWatchOriginal: _watchOriginalShot,
+                    onPauseForPreview: _videoController.pause,
                     candidateRowContexts: _candidateRowContexts,
                     candidateScrollController: _candidateScrollController,
                     onSetPlayer: (candidate, playerId) =>
@@ -5665,6 +5666,7 @@ class _CandidatePanel extends StatelessWidget {
     required this.onSegmentFilterChanged,
     required this.onClearFilters,
     required this.onWatchOriginal,
+    required this.onPauseForPreview,
     required this.onReanalyze,
     required this.onRetryHydration,
     required this.onEditRange,
@@ -5720,6 +5722,7 @@ class _CandidatePanel extends StatelessWidget {
   final ValueChanged<String> onSegmentFilterChanged;
   final VoidCallback onClearFilters;
   final ValueChanged<Map<String, dynamic>> onWatchOriginal;
+  final Future<void> Function() onPauseForPreview;
   final VoidCallback? onReanalyze;
   final VoidCallback? onRetryHydration;
   final VoidCallback? onEditRange;
@@ -5830,6 +5833,8 @@ class _CandidatePanel extends StatelessWidget {
           ShooterToolbar(
             candidates: allCandidates,
             onWatch: onWatchOriginal,
+            onPause: onPauseForPreview,
+            onLoadCover: onLoadCover,
           ),
           KeyedSubtree(
             key: _reviewGuideFilterKey,

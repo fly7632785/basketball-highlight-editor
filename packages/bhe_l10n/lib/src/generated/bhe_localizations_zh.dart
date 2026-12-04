@@ -1467,4 +1467,65 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterErrorDetails => '查看完整原因';
+
+  @override
+  String get shooterWorkspaceTitle => '整理投篮人分组';
+
+  @override
+  String get shooterWorkspaceGroups => '分组';
+
+  @override
+  String get shooterWorkspaceTarget => '目标投篮人';
+
+  @override
+  String get shooterWorkspaceSelect => '选择片段';
+
+  @override
+  String get shooterWorkspaceChange => '更改投篮人';
+
+  @override
+  String get shooterWorkspaceConfirm => '确认更改';
+
+  @override
+  String get shooterWorkspaceEmpty => '这组还没有片段';
+
+  @override
+  String shooterWorkspaceSelected(int count) {
+    return '已选 $count 段';
+  }
+
+  @override
+  String shooterWorkspacePickTarget(int count) {
+    return '已选 $count 段 · 在左边选投篮人';
+  }
+
+  @override
+  String shooterWorkspaceDestination(int count, String name) {
+    return '已选 $count 段 · 改到「$name」';
+  }
+
+  @override
+  String shooterWorkspaceMoved(int count, String name) {
+    return '已将 $count 段改到「$name」';
+  }
+
+  @override
+  String get shooterWorkspaceUndone => '已撤销更改';
+
+  @override
+  String get shooterWorkspaceExportGroup => '导出当前分组';
+
+  @override
+  String shooterWorkspaceVideo(int number) {
+    return '视频 $number';
+  }
+
+  @override
+  String get shooterWorkspaceUnavailable => '原片无法播放';
+
+  @override
+  String get shooterWorkspacePause => '暂停片段';
+
+  @override
+  String get shooterWorkspacePlay => '播放片段';
 }

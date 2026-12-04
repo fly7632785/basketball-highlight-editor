@@ -6,13 +6,12 @@ import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/project_session.dart';
 import 'package:desktop/features/review/review_screen.dart';
 import 'package:desktop/features/shooters/shooter_controls.dart';
+import 'package:desktop/features/shooters/shooter_photo.dart';
 import 'package:desktop/providers/export_output_picker.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/shooter_grouping.dart';
 import 'package:desktop/providers/player_groups_provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -88,7 +87,7 @@ class _Transport implements EngineTransport {
           },
     ],
     'assignments': [
-      for (final cid in ['c3', 'c4', 'c5'])
+      for (final cid in {'c3', 'c4', 'c5', ...owners.keys})
         {
           'candidate_id': cid,
           'shooter_id': owners[cid],
@@ -202,10 +201,14 @@ class _Transport implements EngineTransport {
         return snapshot();
       case 'preview_shooter_export':
         final selection = TierSelection(
-          tiers: (payload['tiers'] as List?)?.cast<String>().toSet() ?? {'must', 'suspect'},
+          tiers:
+              (payload['tiers'] as List?)?.cast<String>().toSet() ??
+              {'must', 'suspect'},
           tags: (payload['tags'] as List?)?.cast<String>().toSet(),
         );
-        final candidates = {for (final clip in harness.fixture().candidates) clip['id']: clip};
+        final candidates = {
+          for (final clip in harness.fixture().candidates) clip['id']: clip,
+        };
         final clips = [
           for (final e in owners.entries)
             if ((e.value != 'a' || reincluded) &&
@@ -778,6 +781,7 @@ void main() {
       await _finish(t);
       expect(transport.starts, 1);
       await _tap(t, find.text('查看分组'));
+      await _tap(t, key('shooter-workspace-more'));
       await _tap(t, find.text('按投篮人导出'));
       expect(find.text('命中片段 · 3 段'), findsOneWidget);
       expect(key('export-clip-c3'), findsOneWidget);
@@ -1082,7 +1086,13 @@ void main() {
           app.router.go('/export');
           await t.pumpAndSettle();
           await _tap(t, key('shooter-export-scope'));
-          expect(find.descendant(of: key('export-clip-c3'), matching: find.text('AJ')), present ? findsOneWidget : findsNothing);
+          expect(
+            find.descendant(
+              of: key('export-clip-c3'),
+              matching: find.text('AJ'),
+            ),
+            present ? findsOneWidget : findsNothing,
+          );
           app.router.go('/review');
           await t.pumpAndSettle();
         }
@@ -1165,25 +1175,21 @@ void main() {
       expect(find.textContaining('分组可能有误，可以打开核对。'), findsOneWidget);
       expect(find.text('识别投篮人'), findsNothing);
       await _tap(t, find.text('查看分组'));
-      await _tap(t, key('shooter-photo-group-a'));
-      expect(find.text('未生成出手图'), findsWidgets);
+      expect(find.text('整理投篮人分组'), findsOneWidget);
+      expect(key('shooter-workspace-group-a'), findsOneWidget);
+      await _tap(t, key('shooter-workspace-clip-c3'));
+      expect(find.text('原片无法播放'), findsOneWidget);
       expect(key('shooter-image-watch'), findsNothing);
       expect(key('shooter-image-close'), findsNothing);
-      expect(key('shooter-photo-group-a'), findsOneWidget);
+      await _tap(t, key('shooter-preview-close'));
+      expect(key('shooter-workspace-clip-c3'), findsOneWidget);
     },
   );
   testWidgets(
-    'pending shots keep selection, scroll fully and open the original at the event',
+    'workspace keeps the source group through cancel, single and batch corrections',
     (t) async {
-      final dir = Directory.systemTemp.createTempSync('bhe-pending-shots');
-      addTearDown(() => dir.deleteSync(recursive: true));
-      final source = File('${dir.path}/original.mp4')..writeAsBytesSync([0]);
-      final proxy = File('${dir.path}/review.mp4')..writeAsBytesSync([0]);
       final project = harness.FakeProject();
       project.initial = project.initial.copyWith(
-        video: {'id': 'v1', 'source_path': source.path},
-        videoPath: source.path,
-        reviewVideoPath: proxy.path,
         candidates: [
           for (final c in project.initial.candidates)
             {...c, 'tier': 'suspect', 'review_status': 'pending'},
@@ -1193,128 +1199,158 @@ void main() {
         ..state = 'completed'
         ..owners.addAll({'c3': 'a', 'c4': 'b', 'c5': 'c'})
         ..names['c'] = 'C';
-      final player = _SourcePlayback();
       await harness.pump(
         t,
         project,
         session: _session(transport),
         size: const Size(840, 600),
         locale: const Locale('en'),
-        reviewScreen: ReviewScreen(
-          playbackPlayer: Player(platformPlayer: player),
-        ),
       );
-      await player.seek(const Duration(milliseconds: 2170));
       await _tap(t, key('shooter-show-groups'));
-      final list = find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.byType(ListView),
-      );
-      await t.drag(list, const Offset(0, -600));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(ListTile, 'Unidentified'));
-      await t.pumpAndSettle();
-      final scroll = find.descendant(
-        of: list,
-        matching: find.byType(Scrollable),
-      );
-      expect(t.state<ScrollableState>(scroll).position.pixels, 0);
-      final move = key('shooter-move');
-      expect(t.widget<FilledButton>(move).onPressed, isNull);
-      final first = key('shooter-photo-clip-c0');
-      expect(
-        t.getRect(first).top,
-        greaterThanOrEqualTo(t.getRect(move).bottom + 8),
-      );
-      expect(t.getRect(first).top, greaterThanOrEqualTo(t.getRect(list).top));
-      expect(
-        t.getRect(first).bottom,
-        lessThanOrEqualTo(t.getRect(list).bottom),
-      );
-      expect(t.getCenter(first).dy, t.getCenter(key('shooter-select-c0')).dy);
-      // The whitespace near the top edge belongs to the same action as the box.
-      final selectionEdge = Offset(
-        t.getRect(key('shooter-select-c0')).right - 3,
-        t.getRect(first).top + 8,
-      );
-      await t.tapAt(selectionEdge);
-      await t.pumpAndSettle();
-      expect(find.text('Move selected clips (1)'), findsOneWidget);
-      await _tap(t, key('shooter-select-c1'));
-      expect(find.text('Move selected clips (2)'), findsOneWidget);
-      expect(player.state.position.inMilliseconds, 2170);
-      final ink = t.widget<InkWell>(
-        find.descendant(of: move, matching: find.byType(InkWell)),
-      );
-      final states = ink.statesController!;
-      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
-      await mouse.addPointer();
-      await mouse.moveTo(t.getCenter(move));
-      await t.pumpAndSettle();
-      expect(states.value, contains(WidgetState.hovered));
-      // Sample away from the pointer to catch a ripple confined to the icon.
-      final sample = t.getRect(move).topLeft + const Offset(8, 6);
-      Future<int?> sampleBackground() => t.runAsync(() async {
-        final layer = t.binding.renderViews.single.debugLayer! as OffsetLayer;
-        final image = await layer.toImage(sample & const Size(1, 1));
-        try {
-          return (await image.toByteData())!.getUint32(0);
-        } finally {
-          image.dispose();
-        }
-      });
-      final hoveredColor = await sampleBackground();
-      await mouse.down(t.getCenter(move));
-      await t.pump();
-      expect(states.value, contains(WidgetState.pressed));
-      expect(await sampleBackground(), isNot(hoveredColor));
-      await mouse.cancel();
-      await mouse.removePointer();
-      for (
-        var i = 0;
-        i < 30 && !states.value.contains(WidgetState.focused);
-        i++
-      ) {
-        await t.sendKeyEvent(LogicalKeyboardKey.tab);
-        await t.pumpAndSettle();
-      }
-      expect(states.value, contains(WidgetState.focused));
-      await t.sendKeyEvent(LogicalKeyboardKey.enter);
-      await t.pumpAndSettle();
-      expect(key('shooter-search'), findsOneWidget);
-      await t.sendKeyEvent(LogicalKeyboardKey.escape);
-      await t.pumpAndSettle();
-      expect(find.text('Move selected clips (2)'), findsOneWidget);
-      await t.drag(list, const Offset(0, 600));
-      await t.pumpAndSettle();
-      await t.tap(key('shooter-select-c1'));
-      await t.pumpAndSettle();
-      await t.tap(key('shooter-select-c0'));
-      await t.pumpAndSettle();
-      expect(t.widget<FilledButton>(move).onPressed, isNull);
-      await t.drag(list, const Offset(0, -1000));
-      await t.pumpAndSettle();
-      final last = key('shooter-photo-clip-c8');
-      expect(t.getRect(last).bottom, lessThanOrEqualTo(t.getRect(list).bottom));
-      expect(
-        find.descendant(of: last, matching: find.byIcon(Icons.zoom_in)),
-        findsNothing,
-      );
-      final row = find.ancestor(of: last, matching: find.byType(Row)).first;
-      await _tap(
-        t,
-        find.descendant(of: row, matching: find.text('Watch original')),
-      );
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(
-        t.widget<ShooterInline>(find.byType(ShooterInline)).candidateId,
-        'c8',
-      );
-      expect(player.openedUri, endsWith('original.mp4'));
-      expect(player.state.position.inMilliseconds, 81000);
+      await _tap(t, key('shooter-workspace-group-pending'));
+      await _tap(t, key('shooter-workspace-select'));
+      expect(t.widget<FilledButton>(key('shooter-move')).onPressed, isNull);
+      await _tap(t, key('shooter-workspace-clip-c0'));
+      await _tap(t, key('shooter-workspace-clip-c1'));
+      await _tap(t, key('shooter-move'));
+      expect(find.text('Target shooter'), findsOneWidget);
+      await _tap(t, key('shooter-workspace-group-b'));
+      expect(find.text('2 selected · Move to B'), findsOneWidget);
+      await _tap(t, key('shooter-workspace-cancel-target'));
+      expect(find.text('2 selected'), findsOneWidget);
       expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
+      await _tap(t, key('shooter-move'));
+      await _tap(t, key('shooter-workspace-group-b'));
+      await _tap(t, key('shooter-move'));
+      expect(transport.owners['c0'], 'b');
+      expect(transport.owners['c1'], 'b');
+      expect(find.text('Moved 2 clips to B'), findsOneWidget);
+      expect(key('shooter-workspace-clip-c0'), findsNothing);
+      await _tap(t, key('shooter-workspace-undo'));
+      expect(find.text('Change undone'), findsOneWidget);
+      expect(transport.owners['c0'], isNull);
+      expect(transport.owners['c1'], isNull);
+      expect(key('shooter-workspace-clip-c0'), findsOneWidget);
+
+      await _tap(t, key('shooter-workspace-group-a'));
+      await _tap(t, key('shooter-workspace-rename'));
+      await t.enterText(key('shooter-workspace-name'), 'Captain');
+      await _tap(t, find.text('Save'));
+      expect(transport.names['a'], 'Captain');
+      expect(key('shooter-workspace-clip-c3'), findsOneWidget);
+      await _tap(t, key('shooter-workspace-select'));
+      await _tap(t, key('shooter-workspace-clip-c3'));
+      await _tap(t, key('shooter-move'));
+      await _tap(t, key('shooter-workspace-group-b'));
+      await _tap(t, key('shooter-move'));
+      expect(transport.owners['c3'], 'b');
+      expect(find.text('Moved 1 clip to B'), findsOneWidget);
+      expect(find.text('This group has no clips yet'), findsOneWidget);
+      await _tap(t, key('shooter-workspace-undo'));
+      expect(transport.owners['c3'], 'a');
+      expect(key('shooter-workspace-clip-c3'), findsOneWidget);
+      expect(t.takeException(), isNull);
     },
   );
+  testWidgets(
+    '18 groups and 48 clips keep both scroll positions in a narrow workspace',
+    (t) async {
+      final transport = _Transport()..state = 'completed';
+      final candidates = <JsonMap>[];
+      final videos = <JsonMap>[];
+      for (var video = 1; video <= 3; video++) {
+        videos.add({
+          'id': 'v$video',
+          'source_path': '/missing/Court $video.mp4',
+          'source_exists': false,
+        });
+        for (var index = 0; index < 16; index++) {
+          final id = 'clip-$video-$index';
+          transport.owners[id] = 'a';
+          candidates.add({
+            'id': id,
+            'video_id': 'v$video',
+            'event_time_ms': (index + 1) * 1000,
+            'tier': 'must',
+            'review_status': 'included',
+          });
+        }
+      }
+      for (var index = 2; index <= 18; index++) {
+        final id = 'other-$index';
+        transport.owners[id] = 'p$index';
+        transport.names['p$index'] = 'Player $index';
+        candidates.add({
+          'id': id,
+          'video_id': 'v2',
+          'event_time_ms': index * 1000,
+          'tier': 'must',
+          'review_status': 'included',
+        });
+      }
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        video: videos.first,
+        videos: videos,
+        candidates: candidates,
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(520, 570),
+        locale: const Locale('en'),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      final sidebar = key('shooter-workspace-groups');
+      final body = find.byKey(
+        const PageStorageKey('shooter-workspace-clips-a'),
+      );
+      expect(t.getRect(sidebar).right, lessThan(t.getRect(body).left));
+      expect(find.text('48 clips'), findsWidgets);
+      expect(key('shooter-preview-close'), findsNothing);
+      final gridScroll = t
+          .state<ScrollableState>(
+            find.descendant(of: body, matching: find.byType(Scrollable)),
+          )
+          .position;
+      final listScroll = t
+          .state<ScrollableState>(
+            find.descendant(of: sidebar, matching: find.byType(Scrollable)),
+          )
+          .position;
+      gridScroll.jumpTo(gridScroll.maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Video 3').hitTestable(), findsWidgets);
+      final last = key('shooter-workspace-clip-clip-3-15');
+      final lastRect = t.getRect(last);
+      final bottom = gridScroll.pixels;
+      await _tap(t, last);
+      expect(find.text('Source video unavailable'), findsOneWidget);
+      await _tap(t, key('shooter-preview-close'));
+      expect(t.getRect(last), lastRect);
+      expect(gridScroll.pixels, bottom);
+      listScroll.jumpTo(listScroll.maxScrollExtent);
+      await t.pumpAndSettle();
+      await _tap(t, key('shooter-workspace-group-p18'));
+      expect(key('shooter-workspace-clip-other-18'), findsOneWidget);
+      listScroll.jumpTo(0);
+      await t.pumpAndSettle();
+      await _tap(t, key('shooter-workspace-group-a'));
+      expect(
+        key('shooter-workspace-clip-clip-3-15').hitTestable(),
+        findsOneWidget,
+      );
+      final dialog = find.byType(Dialog);
+      for (final text in t.widgetList<Text>(
+        find.descendant(of: dialog, matching: find.byType(Text)),
+      )) {
+        expect(text.data ?? '', isNot(matches(RegExp(r'[\u4e00-\u9fff]'))));
+      }
+      expect(t.takeException(), isNull);
+    },
+  );
+
   for (final size in [const Size(1180, 720), const Size(1440, 900)]) {
     testWidgets(
       'first-use guidance, progressive controls and tall shot zoom at $size',
@@ -1421,10 +1457,22 @@ void main() {
         await _tap(t, key('shooter-help-dismiss'));
         expect(key('shooter-start'), findsNothing);
         await _tap(t, key('shooter-show-groups'));
+        await _tap(t, key('shooter-workspace-more'));
         expect(key('shooter-rerun'), findsOneWidget);
-        final groupPhoto = key('shooter-photo-group-a');
-        expect(t.getSize(groupPhoto).height, greaterThanOrEqualTo(80));
-        await _tap(t, groupPhoto);
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(player.state.playing, isTrue);
+        expect(player.state.position.inMilliseconds, 2170);
+        await _tap(t, key('shooter-workspace-clip-c4'));
+        expect(player.state.playing, isFalse);
+        expect(player.state.position.inMilliseconds, 2170);
+        expect(player.openedUri, endsWith('review.mp4'));
+        await _tap(t, find.text(english ? 'Verify shot image' : '核对出手图'));
+        final shot = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(ShooterPhoto),
+        );
+        await _tap(t, shot);
         final frame = key('shooter-image-viewport');
         final image = t.widget<Image>(
           find.descendant(of: frame, matching: find.byType(Image)),
@@ -1437,11 +1485,6 @@ void main() {
         expect(pixels?.width, 140);
         expect(pixels?.height, 462);
         expect(image.fit, BoxFit.contain);
-        expect(t.getSize(frame).height, greaterThan(350));
-        expect(
-          t.getRect(key('shooter-image-close')).bottom,
-          lessThanOrEqualTo(size.height),
-        );
         await _tap(t, key('shooter-image-zoom-in'));
         final viewer = t.widget<InteractiveViewer>(
           find.byType(InteractiveViewer),
@@ -1452,28 +1495,17 @@ void main() {
         );
         await t.sendKeyEvent(LogicalKeyboardKey.escape);
         await t.pumpAndSettle();
-        expect(frame, findsNothing);
-        expect(groupPhoto, findsOneWidget);
-        await _tap(t, find.widgetWithText(ListTile, 'A'));
-        await _tap(t, key('shooter-photo-clip-c4'));
-        expect(player.state.playing, isTrue);
-        expect(player.state.position.inMilliseconds, 2170);
-        final originalToggle = find
-            .ancestor(
-              of: find.byIcon(Icons.movie_filter_outlined),
-              matching: find.byType(InkWell),
-            )
-            .first;
-        expect(t.widget<InkWell>(originalToggle).onTap, isNotNull);
-        expect(player.openedUri, endsWith('review.mp4'));
-        expect(find.text('A · 0:45').hitTestable(), findsOneWidget);
-        await _tap(t, key('shooter-image-watch'));
-        expect(find.byType(AlertDialog), findsNothing);
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        await _tap(t, key('shooter-preview-close'));
+        expect(key('shooter-workspace-clip-c4'), findsOneWidget);
+        await _tap(t, key('shooter-workspace-clip-c4'));
+        await _tap(t, key('shooter-original-c4'));
+        expect(key('shooter-workspace-close'), findsNothing);
         expect(
           t.widget<ShooterInline>(find.byType(ShooterInline)).candidateId,
           'c4',
         );
-        expect(t.widget<InkWell>(originalToggle).onTap, isNull);
         expect(player.openedUri, endsWith('original.mp4'));
         expect(player.state.position.inMilliseconds, 45000);
         await _tap(t, key('shooter-change'));
@@ -1684,7 +1716,7 @@ void main() {
       await _tap(t, key('shooter-start'));
       await _finish(t);
       await _tap(t, find.text('View groups'));
-      await _tap(t, find.widgetWithText(ListTile, 'A'));
+      await _tap(t, key('shooter-workspace-more'));
       await _tap(t, find.text('Link to roster player'));
       await t.enterText(key('shooter-search'), '#22');
       await t.pumpAndSettle();
@@ -1700,22 +1732,27 @@ void main() {
         'c5': 'b',
       });
       expect(transport.reference, 'c3');
-      await _tap(t, find.widgetWithText(ListTile, 'Friend #22'));
-      await _tap(t, find.text('Verify shot image').first);
+      await _tap(t, key('shooter-workspace-group-person-22'));
+      await _tap(t, key('shooter-workspace-clip-c3'));
+      await _tap(t, find.text('Verify shot image'));
       expect(referenceHint, findsOneWidget);
-      await _tap(t, find.text('Cancel').last);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await _tap(t, key('shooter-preview-close'));
       expect(
         transport.calls.where((c) => c.$2['op'] == 'save_reference'),
         isEmpty,
       );
-      await _tap(t, find.text('Rename'));
-      await t.enterText(find.byType(TextFormField), 'AJ');
-      await _tap(t, find.text('Done'));
+      await _tap(t, key('shooter-workspace-rename'));
+      await t.enterText(key('shooter-workspace-name'), 'AJ');
+      await _tap(t, find.text('Save'));
       expect(transport.names['person-22'], 'AJ');
-      await _tap(t, key('shooter-select-c3'));
-      await _tap(t, key('shooter-select-c4'));
-      await _tap(t, find.text('Move selected clips (2)'));
-      await _tap(t, key('shooter-person-b'));
+      await _tap(t, key('shooter-workspace-select'));
+      await _tap(t, key('shooter-workspace-clip-c3'));
+      await _tap(t, key('shooter-workspace-clip-c4'));
+      await _tap(t, key('shooter-move'));
+      await _tap(t, key('shooter-workspace-group-b'));
+      await _tap(t, key('shooter-move'));
       expect(transport.owners.values.toSet(), {'b'});
       expect(transport.calls.last.$2['candidate_ids'], ['c3', 'c4']);
     },

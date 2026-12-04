@@ -2701,6 +2701,108 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'查看完整原因'**
   String get shooterErrorDetails;
+
+  /// No description provided for @shooterWorkspaceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理投篮人分组'**
+  String get shooterWorkspaceTitle;
+
+  /// No description provided for @shooterWorkspaceGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'分组'**
+  String get shooterWorkspaceGroups;
+
+  /// No description provided for @shooterWorkspaceTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'目标投篮人'**
+  String get shooterWorkspaceTarget;
+
+  /// No description provided for @shooterWorkspaceSelect.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择片段'**
+  String get shooterWorkspaceSelect;
+
+  /// No description provided for @shooterWorkspaceChange.
+  ///
+  /// In zh, this message translates to:
+  /// **'更改投篮人'**
+  String get shooterWorkspaceChange;
+
+  /// No description provided for @shooterWorkspaceConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认更改'**
+  String get shooterWorkspaceConfirm;
+
+  /// No description provided for @shooterWorkspaceEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'这组还没有片段'**
+  String get shooterWorkspaceEmpty;
+
+  /// No description provided for @shooterWorkspaceSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 段'**
+  String shooterWorkspaceSelected(int count);
+
+  /// No description provided for @shooterWorkspacePickTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 段 · 在左边选投篮人'**
+  String shooterWorkspacePickTarget(int count);
+
+  /// No description provided for @shooterWorkspaceDestination.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 段 · 改到「{name}」'**
+  String shooterWorkspaceDestination(int count, String name);
+
+  /// No description provided for @shooterWorkspaceMoved.
+  ///
+  /// In zh, this message translates to:
+  /// **'已将 {count} 段改到「{name}」'**
+  String shooterWorkspaceMoved(int count, String name);
+
+  /// No description provided for @shooterWorkspaceUndone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已撤销更改'**
+  String get shooterWorkspaceUndone;
+
+  /// No description provided for @shooterWorkspaceExportGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出当前分组'**
+  String get shooterWorkspaceExportGroup;
+
+  /// No description provided for @shooterWorkspaceVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频 {number}'**
+  String shooterWorkspaceVideo(int number);
+
+  /// No description provided for @shooterWorkspaceUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'原片无法播放'**
+  String get shooterWorkspaceUnavailable;
+
+  /// No description provided for @shooterWorkspacePause.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂停片段'**
+  String get shooterWorkspacePause;
+
+  /// No description provided for @shooterWorkspacePlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放片段'**
+  String get shooterWorkspacePlay;
 }
 
 class _BheLocalizationsDelegate
