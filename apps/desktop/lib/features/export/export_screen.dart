@@ -170,6 +170,18 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         state.analysisRunning ||
         state.hydrating;
 
+    final canStart = includedCount > 0 && !busy && !state.exportStartUnconfirmed;
+    final String? actionHint;
+    if (_choosingOutput) {
+      actionHint = context.bheText('请在弹出的窗口中选择保存位置');
+    } else if (exportRunning) {
+      actionHint = context.bheText('导出任务在后台运行，返回审核后仍可继续修改候选。');
+    } else if (grouping.running) {
+      actionHint = strings.shooterWaitExport;
+    } else {
+      actionHint = canStart ? context.bheText('下一步选择保存位置。') : null;
+    }
+
     final modes = [
       _ExportChoice(
         'merge',
@@ -381,7 +393,6 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             ),
           ),
         ],
-        if (grouping.running) Text(strings.shooterWaitExport),
         if (state.exportStartUnconfirmed) ...[
           const SizedBox(height: Spacing.sm),
           CsBanner(
@@ -424,26 +435,21 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 icon: LucideIcons.download,
                 size: CsButtonSize.lg,
                 isLoading: busy,
-                onPressed:
-                    includedCount > 0 && !busy && !state.exportStartUnconfirmed
+                onPressed: canStart
                     ? () => _chooseOutput(notifier, mode: byShooter ? 'merge_by_player' : mode, byShooter: byShooter)
                     : null,
               ),
             ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 300),
-              child: Text(
-                _choosingOutput
-                    ? context.bheText('请在弹出的窗口中选择保存位置')
-                    : exportRunning
-                    ? l10n?.text('导出任务在后台运行，返回审核后仍可继续修改候选。') ??
-                          '导出任务在后台运行，返回审核后仍可继续修改候选。'
-                    : context.bheText('下一步选择保存位置。'),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: c.textSecondary,
+            if (actionHint != null)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 300),
+                child: Text(
+                  actionHint,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: c.textSecondary,
+                  ),
                 ),
               ),
-            ),
             if (_choosingOutput && Platform.isMacOS)
               RecoverSaveWindowButton(visible: _choosingOutput),
           ],

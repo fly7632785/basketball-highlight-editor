@@ -2384,12 +2384,6 @@ abstract class BheLocalizations {
   /// **'全部投篮人'**
   String get shooterAll;
 
-  /// No description provided for @shooterNoClips.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有符合范围的片段'**
-  String get shooterNoClips;
-
   /// No description provided for @shooterNoMatches.
   ///
   /// In zh, this message translates to:
@@ -2461,18 +2455,6 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'文件名使用「投篮人姓名.mp4」格式。特殊字符会调整，重名从 _2 起编号。'**
   String get exportScopeFilename;
-
-  /// No description provided for @exportScopeSource.
-  ///
-  /// In zh, this message translates to:
-  /// **'源素材 · {source}'**
-  String exportScopeSource(String source);
-
-  /// No description provided for @shooterPreviewCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'命中片段 · {count} 段'**
-  String shooterPreviewCount(int count);
 
   /// No description provided for @shooterClips.
   ///

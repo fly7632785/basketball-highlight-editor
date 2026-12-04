@@ -1278,9 +1278,6 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterAll => '全部投篮人';
 
   @override
-  String get shooterNoClips => '没有符合范围的片段';
-
-  @override
   String get shooterNoMatches => '没有匹配项';
 
   @override
@@ -1331,16 +1328,6 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get exportScopeFilename => '文件名使用「投篮人姓名.mp4」格式。特殊字符会调整，重名从 _2 起编号。';
-
-  @override
-  String exportScopeSource(String source) {
-    return '源素材 · $source';
-  }
-
-  @override
-  String shooterPreviewCount(int count) {
-    return '命中片段 · $count 段';
-  }
 
   @override
   String shooterClips(int count) {

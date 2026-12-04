@@ -1385,9 +1385,6 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterAll => 'All shooters';
 
   @override
-  String get shooterNoClips => 'No matching clips';
-
-  @override
   String get shooterNoMatches => 'No matches';
 
   @override
@@ -1446,22 +1443,6 @@ class BheLocalizationsEn extends BheLocalizations {
   @override
   String get exportScopeFilename =>
       'Files are named “Shooter name.mp4”. Unsupported characters are cleaned up. Duplicate names are numbered from _2.';
-
-  @override
-  String exportScopeSource(String source) {
-    return 'Source footage · $source';
-  }
-
-  @override
-  String shooterPreviewCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count matching clips',
-      one: '1 matching clip',
-    );
-    return '$_temp0';
-  }
 
   @override
   String shooterClips(int count) {

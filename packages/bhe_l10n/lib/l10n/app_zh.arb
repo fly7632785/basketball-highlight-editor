@@ -548,7 +548,6 @@
   "shooterLegacy": "档位与标签",
   "shooterExportHint": "每位投篮人一个视频，跳过已排除和待辨认片段。",
   "shooterAll": "全部投篮人",
-  "shooterNoClips": "没有符合范围的片段",
   "shooterNoMatches": "没有匹配项",
   "shooterFailed": "识别失败",
   "shooterCancelled": "识别已取消",
@@ -595,20 +594,6 @@
     }
   },
   "exportScopeFilename": "文件名使用「投篮人姓名.mp4」格式。特殊字符会调整，重名从 _2 起编号。",
-  "exportScopeSource": "源素材 · {source}",
-  "@exportScopeSource": {
-    "placeholders": {
-      "source": {"type": "String"}
-    }
-  },
-  "shooterPreviewCount": "命中片段 · {count} 段",
-  "@shooterPreviewCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "shooterClips": "{count} 段",
   "@shooterClips": {
     "placeholders": {

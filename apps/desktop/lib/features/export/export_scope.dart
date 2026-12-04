@@ -55,15 +55,14 @@ class _ExportScope extends StatelessWidget {
     final names = {
       for (final group in groups) group['id']: shooterName(context, group),
     };
-    final owners = {
-      ...ownerByClip,
+    final assignedIds = {
+      ...ownerByClip.keys,
       for (final entry in grouping.assignments)
-        if (entry['shooter_id'] != null)
-          entry['candidate_id']: entry['shooter_id'],
+        if (entry['shooter_id'] != null) entry['candidate_id'],
     };
     final hasOwnership = grouping.data.isNotEmpty && !grouping.needsReload;
     final assignedCount = clips
-        .where((clip) => owners.containsKey(clip['id']))
+        .where((clip) => assignedIds.contains(clip['id']))
         .length;
     final fileCount = clips
         .map((clip) => clip['shooter_id'])
@@ -102,22 +101,6 @@ class _ExportScope extends StatelessWidget {
               ]),
             ),
     ];
-    final clipList = _ExportClipList(
-      clips: clips,
-      state: state,
-      nameOf: (clip) {
-        if (byShooter) {
-          return names[clip['shooter_id']] ?? clip['player_name'] as String?;
-        }
-        final owner = owners[clip['id']];
-        return hasOwnership && owner == null
-            ? strings.shooterPending
-            : names[owner];
-      },
-    );
-    final headerShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(CsRadius.md),
-    );
     final colors = WidgetStateProperty.resolveWith<Color?>((states) {
       if (states.contains(WidgetState.disabled)) return c.surface;
       if (states.contains(WidgetState.pressed)) {
@@ -307,153 +290,16 @@ class _ExportScope extends StatelessWidget {
                     style: text.bodyMedium,
                   ),
                 ],
-                if (byShooter) ...[
-                  if (fileCount > 0)
-                    Text(
-                      strings.exportScopeFilename,
-                      style: text.bodySmall?.copyWith(color: c.textSecondary),
-                    ),
-                  const SizedBox(height: Spacing.md),
+                if (byShooter && fileCount > 0)
                   Text(
-                    strings.shooterPreviewCount(clips.length),
-                    style: text.labelLarge,
+                    strings.exportScopeFilename,
+                    style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
-                  const SizedBox(height: Spacing.sm),
-                  clipList,
-                ] else ...[
-                  const SizedBox(height: Spacing.sm),
-                  Theme(
-                    data: Theme.of(context).copyWith(
-                      listTileTheme: ListTileTheme.of(
-                        context,
-                      ).copyWith(shape: headerShape, tileColor: c.surface2),
-                      hoverColor: c.orange.withValues(alpha: .08),
-                      highlightColor: c.orange.withValues(alpha: .22),
-                      focusColor: c.amber.withValues(alpha: .20),
-                    ),
-                    child: ExpansionTile(
-                      tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-                      minTileHeight: 44,
-                      dense: true,
-                      shape: headerShape,
-                      collapsedShape: headerShape,
-                      childrenPadding: const EdgeInsets.only(top: Spacing.sm),
-                      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-                      title: Text(
-                        strings.shooterPreviewCount(clips.length),
-                        style: text.labelLarge,
-                      ),
-                      children: [clipList],
-                    ),
-                  ),
-                ],
               ],
             ],
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ExportClipList extends StatelessWidget {
-  const _ExportClipList({
-    required this.clips,
-    required this.state,
-    required this.nameOf,
-  });
-  final List<Map<String, dynamic>> clips;
-  final ProjectState state;
-  final String? Function(Map<String, dynamic>) nameOf;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final c = AppColors.of(context);
-    if (clips.isEmpty) {
-      return Text(
-        shooterStrings(context).shooterNoClips,
-        style: text.bodySmall,
-      );
-    }
-    final sources = {
-      for (final v in [if (state.video != null) state.video!, ...state.videos])
-        if (v['source_path'] is String)
-          v['id']: (v['source_path'] as String).split(RegExp(r'[/\\]')).last,
-    };
-    String? sourceLabel(Map<String, dynamic> clip) {
-      final videoId = clip['video_id'] as String?;
-      final segment = clip['segment'] ?? state.segmentOf(videoId);
-      final source = sources[videoId];
-      final parts = [
-        if (segment != null) context.bheText('第 $segment 段'),
-        if (source?.isNotEmpty ?? false) source!,
-      ];
-      return parts.isEmpty
-          ? null
-          : shooterStrings(context).exportScopeSource(parts.join(' · '));
-    }
-
-    final singleSource = clips.every(
-      (clip) =>
-          clip['video_id'] == clips.first['video_id'] &&
-          clip['segment'] == clips.first['segment'],
-    );
-    final sourceStyle = text.bodySmall?.copyWith(color: c.textSecondary);
-    final list = Container(
-      decoration: BoxDecoration(
-        color: c.background,
-        borderRadius: BorderRadius.circular(CsRadius.md),
-        border: Border.all(color: c.border),
-      ),
-      constraints: const BoxConstraints(maxHeight: 180),
-      child: ListView.separated(
-        shrinkWrap: true,
-        primary: false,
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-        itemCount: clips.length,
-        separatorBuilder: (_, _) => Divider(color: c.border, height: 1),
-        itemBuilder: (context, index) {
-          final clip = clips[index];
-          final time =
-              clip['event_time_ms'] ??
-              clip['review_start_ms'] ??
-              clip['default_start_ms'];
-          final source = singleSource ? null : sourceLabel(clip);
-          final name = nameOf(clip);
-          return Padding(
-            key: ValueKey('export-clip-${clip['id']}'),
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (time is num)
-                  Text(
-                    _formatMs(time.toInt()),
-                    style: text.labelMedium?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                if (name != null && name.isNotEmpty)
-                  Text(name, style: text.bodyMedium),
-                if (source != null) Text(source, style: sourceStyle),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-    final sharedSource = singleSource ? sourceLabel(clips.first) : null;
-    if (sharedSource == null) return list;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(sharedSource, style: sourceStyle),
-        const SizedBox(height: Spacing.xs),
-        list,
-      ],
     );
   }
 }
