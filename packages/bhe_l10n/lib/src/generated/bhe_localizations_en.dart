@@ -1458,7 +1458,13 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterClips(int count) {
-    return '$count clips';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips',
+      one: '1 clip',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -127,128 +127,124 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
       insetPadding: const EdgeInsets.all(20),
       clipBehavior: Clip.antiAlias,
       backgroundColor: c.surface,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 710),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  IconButton(
-                    key: const Key('shooter-preview-close'),
-                    tooltip: s.shooterClose,
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Flexible(
-                child: AspectRatio(
-                  aspectRatio: 16 / 9,
-                  child: ClipRRect(
-                    borderRadius: shooterActionRadius,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (!_failed && _ready && player != null) ...[
-                          ColoredBox(
-                            color: Colors.black,
-                            child: OrientedVideo(
-                              controller: _controller,
-                              rotation: _rotation,
-                            ),
-                          ),
-                          StreamBuilder<bool>(
-                            stream: player.stream.playing,
-                            initialData: player.state.playing,
-                            builder: (context, snapshot) {
-                              final playing = snapshot.data == true;
-                              return Align(
-                                alignment: playing
-                                    ? Alignment.bottomCenter
-                                    : Alignment.center,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: IconButton.filledTonal(
-                                    key: const Key('shooter-preview-play'),
-                                    tooltip: playing
-                                        ? s.shooterWorkspacePause
-                                        : s.shooterWorkspacePlay,
-                                    icon: Icon(
-                                      playing ? Icons.pause : Icons.play_arrow,
-                                    ),
-                                    onPressed: () => _toggle(player),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ] else ...[
-                          _WorkspaceCover(
-                            path: _clip.cover,
-                            missingSource: !_clip.hasSource || _failed,
-                          ),
-                          Center(
-                            child: _failed || !_clip.hasSource
-                                ? DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: c.surface,
-                                      borderRadius: shooterActionRadius,
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(8),
-                                      child: Text(
-                                        s.shooterWorkspaceUnavailable,
-                                      ),
-                                    ),
-                                  )
-                                : const CircularProgressIndicator(),
-                          ),
-                        ],
-                      ],
-                    ),
+      constraints: const BoxConstraints(maxWidth: 710),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
-              ),
-              if (_clip.hasSource || reference != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 6,
+                IconButton(
+                  key: const Key('shooter-preview-close'),
+                  tooltip: s.shooterClose,
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Flexible(
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: ClipRRect(
+                  borderRadius: shooterActionRadius,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      if (reference != null)
-                        TextButton(
-                          onPressed: () =>
-                              _showReference(context, reference, label),
-                          child: Text(s.shooterReviewRef),
-                        ),
-                      if (_clip.hasSource)
-                        TextButton(
-                          key: Key('shooter-original-${_clip.id}'),
-                          onPressed: () => Navigator.pop(
-                            context,
-                            _PreviewAction.watchOriginal,
+                      if (!_failed && _ready && player != null) ...[
+                        ColoredBox(
+                          color: Colors.black,
+                          child: OrientedVideo(
+                            controller: _controller,
+                            rotation: _rotation,
                           ),
-                          child: Text(s.shooterWatch),
                         ),
+                        StreamBuilder<bool>(
+                          stream: player.stream.playing,
+                          initialData: player.state.playing,
+                          builder: (context, snapshot) {
+                            final playing = snapshot.data == true;
+                            return Align(
+                              alignment: playing
+                                  ? Alignment.bottomCenter
+                                  : Alignment.center,
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: IconButton.filledTonal(
+                                  key: const Key('shooter-preview-play'),
+                                  tooltip: playing
+                                      ? s.shooterWorkspacePause
+                                      : s.shooterWorkspacePlay,
+                                  icon: Icon(
+                                    playing ? Icons.pause : Icons.play_arrow,
+                                  ),
+                                  onPressed: () => _toggle(player),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ] else ...[
+                        _WorkspaceCover(
+                          path: _clip.cover,
+                          missingSource: !_clip.hasSource || _failed,
+                        ),
+                        Center(
+                          child: _failed || !_clip.hasSource
+                              ? DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: c.surface,
+                                    borderRadius: shooterActionRadius,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Text(s.shooterWorkspaceUnavailable),
+                                  ),
+                                )
+                              : const CircularProgressIndicator(),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-            ],
-          ),
+              ),
+            ),
+            if (_clip.hasSource || reference != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 6,
+                  children: [
+                    if (reference != null)
+                      TextButton(
+                        onPressed: () =>
+                            _showReference(context, reference, label),
+                        child: Text(s.shooterReviewRef),
+                      ),
+                    if (_clip.hasSource)
+                      TextButton(
+                        key: Key('shooter-original-${_clip.id}'),
+                        onPressed: () => Navigator.pop(
+                          context,
+                          _PreviewAction.watchOriginal,
+                        ),
+                        child: Text(s.shooterWatch),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     );

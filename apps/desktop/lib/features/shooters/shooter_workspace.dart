@@ -223,141 +223,134 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         borderRadius: BorderRadius.circular(CsRadius.md),
         side: BorderSide(color: c.borderStrong),
       ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1220, maxHeight: 760),
-        child: LayoutBuilder(
-          builder: (context, bounds) {
-            final compact = bounds.maxWidth < 650;
-            final sidebarWidth = (bounds.maxWidth * .21).clamp(108.0, 242.0);
-            return Column(
-              children: [
-                _WorkspaceHeader(
-                  model: model,
-                  project: project,
-                  onMenu: (action) => _menu(action, model, current, clips),
-                  choosing: _choosing,
-                  currentId: _currentId,
-                  canRerun: widget.onRerun != null,
-                ),
-                if (model.needsReload)
-                  ListTile(
-                    dense: true,
-                    title: Text(s.shooterReadFailed),
-                    subtitle: model.error == null
-                        ? null
-                        : Text(context.bheText('${model.error}')),
-                    trailing: TextButton(
-                      onPressed: model.busy ? null : model.reload,
-                      child: Text(s.shooterReload),
-                    ),
+      constraints: const BoxConstraints(maxWidth: 1220, maxHeight: 760),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final compact = bounds.maxWidth < 650;
+          final sidebarWidth = (bounds.maxWidth * .21).clamp(108.0, 242.0);
+          return Column(
+            children: [
+              _WorkspaceHeader(
+                model: model,
+                project: project,
+                onMenu: (action) => _menu(action, model, current, clips),
+                choosing: _choosing,
+                currentId: _currentId,
+                canRerun: widget.onRerun != null,
+              ),
+              if (model.needsReload)
+                ListTile(
+                  dense: true,
+                  title: Text(s.shooterReadFailed),
+                  subtitle: model.error == null
+                      ? null
+                      : Text(context.bheText('${model.error}')),
+                  trailing: TextButton(
+                    onPressed: model.busy ? null : model.reload,
+                    child: Text(s.shooterReload),
                   ),
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        width: sidebarWidth,
-                        child: ColoredBox(
-                          color: c.surface,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  14,
-                                  12,
-                                  8,
-                                  8,
-                                ),
-                                child: Text(
-                                  _choosing
-                                      ? s.shooterWorkspaceTarget
-                                      : s.shooterWorkspaceGroups,
-                                  style: Theme.of(context).textTheme.labelLarge,
-                                ),
-                              ),
-                              Expanded(
-                                child: Scrollbar(
-                                  controller: _groupScroll,
-                                  thumbVisibility: true,
-                                  child: ListView(
-                                    key: const Key('shooter-workspace-groups'),
-                                    controller: _groupScroll,
-                                    padding: const EdgeInsets.fromLTRB(
-                                      7,
-                                      0,
-                                      9,
-                                      8,
-                                    ),
-                                    children: [
-                                      for (final group in groups.values)
-                                        _groupRow(
-                                          group,
-                                          grouped[group['id']] ?? [],
-                                          enabled,
-                                          compact,
-                                        ),
-                                      if (_choosing)
-                                        TextButton.icon(
-                                          onPressed: enabled
-                                              ? _chooseNewPerson
-                                              : null,
-                                          icon: const Icon(
-                                            Icons.person_add_alt_outlined,
-                                            size: 16,
-                                          ),
-                                          label: Text(
-                                            s.shooterNew,
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          style: style,
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      VerticalDivider(width: 1, color: c.borderStrong),
-                      Expanded(
+                ),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: sidebarWidth,
+                      child: ColoredBox(
+                        color: c.surface,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              child: _groupHeader(
-                                model,
-                                current,
-                                clips.length,
-                                style,
-                                compact,
+                              padding: const EdgeInsets.fromLTRB(14, 12, 8, 8),
+                              child: Text(
+                                _choosing
+                                    ? s.shooterWorkspaceTarget
+                                    : s.shooterWorkspaceGroups,
+                                style: Theme.of(context).textTheme.labelLarge,
                               ),
                             ),
-                            Divider(height: 1, color: c.border),
                             Expanded(
-                              child: PageStorage(
-                                bucket: _clipOffsets,
-                                child: _clipGrid(model, clips),
+                              child: Scrollbar(
+                                controller: _groupScroll,
+                                thumbVisibility: true,
+                                child: ListView(
+                                  key: const Key('shooter-workspace-groups'),
+                                  controller: _groupScroll,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    7,
+                                    0,
+                                    9,
+                                    8,
+                                  ),
+                                  children: [
+                                    for (final group in groups.values)
+                                      _groupRow(
+                                        group,
+                                        grouped[group['id']] ?? [],
+                                        enabled,
+                                        compact,
+                                      ),
+                                    if (_choosing)
+                                      TextButton.icon(
+                                        onPressed: enabled
+                                            ? _chooseNewPerson
+                                            : null,
+                                        icon: const Icon(
+                                          Icons.person_add_alt_outlined,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          s.shooterNew,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        style: style,
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
-                            if (_selecting || _notice != null)
-                              _footer(model, count, currentIds, style),
                           ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    VerticalDivider(width: 1, color: c.borderStrong),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            child: _groupHeader(
+                              model,
+                              current,
+                              clips.length,
+                              style,
+                              compact,
+                            ),
+                          ),
+                          Divider(height: 1, color: c.border),
+                          Expanded(
+                            child: PageStorage(
+                              bucket: _clipOffsets,
+                              child: _clipGrid(model, clips),
+                            ),
+                          ),
+                          if (_selecting || _notice != null)
+                            _footer(model, count, currentIds, style),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            );
-          },
-        ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

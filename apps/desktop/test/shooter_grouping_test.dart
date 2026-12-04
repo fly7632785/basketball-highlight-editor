@@ -1457,6 +1457,10 @@ void main() {
         await _tap(t, key('shooter-help-dismiss'));
         expect(key('shooter-start'), findsNothing);
         await _tap(t, key('shooter-show-groups'));
+        expect(
+          t.getSize(key('shooter-workspace-groups')).width,
+          greaterThan(200),
+        );
         await _tap(t, key('shooter-workspace-more'));
         expect(key('shooter-rerun'), findsOneWidget);
         await t.sendKeyEvent(LogicalKeyboardKey.escape);
