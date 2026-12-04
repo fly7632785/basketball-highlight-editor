@@ -377,6 +377,39 @@ void main() {
     expect(key('export-clip-c3'), findsNothing);
   });
 
+  testWidgets('Tab reveals the next shooter after scrolling away', (t) async {
+    final transport = _Transport()
+      ..state = 'completed'
+      ..owners.addAll({'c0': 'a', 'c1': 'b'});
+    await harness.pump(
+      t,
+      harness.FakeProject(),
+      session: _session(transport),
+      path: '/export',
+      size: const Size(1180, 720),
+    );
+    await _tap(t, key('shooter-export-scope'));
+    final first = key('export-person-a');
+    final next = key('export-person-b');
+    final firstLabel = find.descendant(of: first, matching: find.text('A'));
+    Focus.of(t.element(firstLabel)).requestFocus();
+    await t.pumpAndSettle();
+    final scroll = Scrollable.of(t.element(first)).position;
+    scroll.jumpTo(scroll.maxScrollExtent);
+    await t.pumpAndSettle();
+    expect(next.hitTestable(), findsNothing);
+
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pumpAndSettle();
+    final nextLabel = find.descendant(of: next, matching: find.text('B'));
+    expect(Focus.of(t.element(nextLabel)).hasPrimaryFocus, isTrue);
+    expect(next.hitTestable(), findsOneWidget);
+    expect(t.widget<FilterChip>(next).selected, isFalse);
+    await t.sendKeyEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(t.widget<FilterChip>(next).selected, isTrue);
+  });
+
   testWidgets(
     'shooter scope intersects tiers and tags, including empty people and review',
     (t) async {

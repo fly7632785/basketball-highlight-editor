@@ -117,9 +117,7 @@ class _ExportScope extends StatelessWidget {
             ),
             if (grouping.root != null) ...[
               const SizedBox(height: Spacing.md),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              _ScopeChoices(
                 children: [
                   ChoiceChip(
                     label: Text(strings.shooterLegacy),
@@ -374,6 +372,37 @@ class _ScopeSummary extends StatelessWidget {
   );
 }
 
+class _ScopeChoices extends StatelessWidget {
+  const _ScopeChoices({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final chip in children)
+        Focus(
+          key: chip.key == null ? null : ValueKey(chip.key),
+          canRequestFocus: false,
+          includeSemantics: false,
+          onFocusChange: (focused) {
+            // After wheel scrolling, the next chip may be off either edge,
+            // independently of the direction of keyboard traversal.
+            if (focused) {
+              final target = FocusManager.instance.primaryFocus?.context
+                  ?.findRenderObject();
+              target?.showOnScreen(
+                rect: target.paintBounds.inflate(Spacing.xs),
+              );
+            }
+          },
+          child: chip,
+        ),
+    ],
+  );
+}
+
 class _ScopeFilterRow extends StatelessWidget {
   const _ScopeFilterRow({required this.label, required this.children});
   final String label;
@@ -387,7 +416,7 @@ class _ScopeFilterRow extends StatelessWidget {
         color: AppColors.of(context).textSecondary,
       ),
     );
-    final choices = Wrap(spacing: 8, runSpacing: 8, children: children);
+    final choices = _ScopeChoices(children: children);
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < 380) {
