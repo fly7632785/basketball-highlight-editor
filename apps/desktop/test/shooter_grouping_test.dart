@@ -34,6 +34,16 @@ class _DirectoryPicker extends ExportOutputPicker {
       '/synthetic/output';
 }
 
+class _SwitchingProject extends harness.FakeProject {
+  void beginSwitch() => state = state.copyWith(busy: true);
+  void openSecondProject() => state = state.copyWith(
+    busy: false,
+    hydrating: true,
+    reviewSessionRevision: state.reviewSessionRevision + 1,
+  );
+  void finishHydrating() => state = state.copyWith(hydrating: false);
+}
+
 /// A fixture at the JSON boundary. The review and export screens, router,
 /// project export coordinator, and scoped engine client are real.
 class _Transport implements EngineTransport {
@@ -490,6 +500,46 @@ void main() {
   );
 
   testWidgets(
+    'first shooter key after switching projects targets the visible clip',
+    (t) async {
+      final transport = _Transport()..owners.addAll({'c3': 'a', 'c4': 'b'});
+      final project = _SwitchingProject();
+      final session = _session(transport);
+      final app = await harness.pump(t, project, session: session);
+      final edits = transport.calls.where((c) => c.$1 == 'edit_shooters');
+      project.beginSwitch();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.keyS);
+      app.router.go('/home');
+      await t.pumpAndSettle();
+      session.restore(
+        const ProjectSessionCheckpoint(
+          projectRoot: '/second',
+          projectId: 'p2',
+          videoId: 'v1',
+        ),
+      );
+      project.openSecondProject();
+      app.router.go('/review');
+      await t.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.keyS);
+      expect(edits, isEmpty);
+      project.finishHydrating();
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await t.pumpAndSettle();
+      expect(edits.single.$2, {
+        'op': 'assign',
+        'candidate_ids': ['c3'],
+        'shooter_id': 'b',
+        'project_root': '/second',
+      });
+    },
+  );
+
+  testWidgets(
     'confirm an automatic owner once and preserve the last manual undo',
     (t) async {
       final transport = _Transport()..owners.addAll({'c3': 'a', 'c4': 'b'});
@@ -500,11 +550,11 @@ void main() {
       );
       int writes() =>
           transport.calls.where((c) => c.$1 == 'edit_shooters').length;
+      // Select the automatic match explicitly in the picker.
+      await _tap(t, key('shooter-change'));
+      await _tap(t, key('shooter-person-a'));
+      expect(writes(), 1);
       for (final (key, expected) in [
-        (
-          LogicalKeyboardKey.keyA,
-          1,
-        ), // Explicit confirmation of an automatic match.
         (LogicalKeyboardKey.keyA, 1),
         (LogicalKeyboardKey.keyS, 2),
         (LogicalKeyboardKey.keyS, 2),
@@ -513,6 +563,9 @@ void main() {
         await t.pumpAndSettle();
         expect(writes(), expected);
       }
+      await _tap(t, key('shooter-change'));
+      await _tap(t, key('shooter-cap-b'));
+      expect(writes(), 2);
       await _tap(t, key('shooter-undo'));
       expect(transport.owners['c3'], 'a');
     },

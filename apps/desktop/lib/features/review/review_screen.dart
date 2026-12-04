@@ -96,6 +96,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   final FocusNode _shortcutFocusNode = FocusNode(
     debugLabel: 'review-shortcut-focus',
   );
+  int? _shortcutSessionRevision;
   final Map<String, Future<String?>> _coverCache = <String, Future<String?>>{};
   final Map<String, BuildContext> _candidateRowContexts =
       <String, BuildContext>{};
@@ -544,9 +545,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       state.exportRunning;
 
   KeyEventResult _assignShooterSlot(int slot, JsonMap? selected) {
+    final state = ref.read(projectProvider);
     final model = ref.read(shooterGroupingProvider);
     final bindings = ref.read(shooterBindingsProvider);
-    if (_shortcutLocked(ref.read(projectProvider)) ||
+    if (_shortcutLocked(state) ||
+        state.reviewSessionRevision != _shortcutSessionRevision ||
         !model.editable ||
         bindings.isLoading ||
         selected == null ||
@@ -1116,8 +1119,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ? originalVideoPath
         : reviewVideoPath;
     final reviewLocked = state.busy || state.hydrating;
+    final active = TickerMode.valuesOf(context).enabled;
+    if (!active) _shortcutSessionRevision = null;
     if (!reviewLocked && selectedId != null && selectedId.isNotEmpty) {
       _ensureReviewStarted(selectedId);
+      final revision = state.reviewSessionRevision;
+      if (active && _shortcutSessionRevision != revision) {
+        _shortcutSessionRevision = revision;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              _shortcutSessionRevision == revision &&
+              ref.read(projectProvider).reviewSessionRevision == revision &&
+              !_shortcutFocusBlocked) {
+            _focusReviewShortcuts();
+          }
+        });
+      }
     }
     final includedCount = allCandidates
         .where((candidate) => candidateTier(candidate) == 'must')

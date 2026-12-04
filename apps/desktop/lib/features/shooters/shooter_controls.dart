@@ -899,7 +899,13 @@ Future<void> _assign(
       },
     ),
   );
-  if (edit != null) await m.edit({'op': 'assign', ...source, ...edit});
+  if (edit == null) return;
+  if (source['candidate_ids'] case [final String id]
+      when edit.length == 1 && edit.containsKey('shooter_id')) {
+    await m.assignClip(id, edit['shooter_id'] as String?);
+  } else {
+    await m.edit({'op': 'assign', ...source, ...edit});
+  }
 }
 
 class _ShooterKeycap extends ConsumerWidget {
