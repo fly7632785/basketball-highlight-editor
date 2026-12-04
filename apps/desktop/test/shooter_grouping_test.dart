@@ -518,69 +518,143 @@ void main() {
     },
   );
 
-  testWidgets('read-only keycaps use saved roster IDs across projects', (
-    t,
-  ) async {
-    const saved = '{"one":4,"two":null}';
-    SharedPreferences.setMockInitialValues({
-      onboardingStepsPrefsKey: allOnboardingStepIds,
-      'bhe.shooter_keys.roster.wed': saved,
-    });
-    final transport = _Transport()
-      ..rosterId = 'wed'
-      ..roster.addAll([
-        {'id': 'one', 'name': 'One'},
-        {'id': 'two', 'name': 'Two'},
+  testWidgets(
+    'legacy unbound Blair regains A while Alex keeps S across projects',
+    (t) async {
+      const prefKey = 'bhe.shooter_keys.roster.wed';
+      final saved = <String, int?>{
+        'alex': 1,
+        'blair': null,
+        for (var i = 2; i < 20; i++) 'id-$i': i < 18 ? i : null,
+      };
+      final expected = {...saved, 'blair': 0};
+      final transport = _Transport()..rosterId = 'wed';
+      final members = [
+        {'id': 'alex', 'name': 'Alex'},
+        {'id': 'blair', 'name': 'Blair'},
+        for (var i = 2; i < 20; i++) {'id': 'id-$i', 'name': 'Player ${i + 1}'},
+      ];
+      // The picker order already differs from the order stored by the old version.
+      transport.roster.addAll([members.last, ...members.take(19)]);
+      var stored = jsonEncode(saved);
+      for (final reopen in [false, true]) {
+        SharedPreferences.setMockInitialValues({
+          onboardingStepsPrefsKey: allOnboardingStepIds,
+          prefKey: stored,
+        });
+        final session = _session(transport);
+        if (reopen) {
+          members[1]['name'] = 'Blair Renamed';
+          transport.roster
+            ..clear()
+            ..addAll(members.reversed);
+          session.restore(
+            const ProjectSessionCheckpoint(
+              projectRoot: '/other',
+              projectId: 'p2',
+              videoId: 'v1',
+            ),
+          );
+        }
+        final project = harness.FakeProject();
+        await harness.pump(
+          t,
+          project,
+          session: session,
+          locale: const Locale('en'),
+        );
+        await _tap(t, key('shooter-change'));
+        if (!reopen) await harness.screenshot(t, 'legacy-roster');
+        for (final (id, label) in [('alex', 'S'), ('blair', 'A')]) {
+          await t.enterText(key('shooter-search'), id);
+          await t.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: key('shooter-cap-$id'),
+              matching: find.text(label),
+            ),
+            findsOneWidget,
+          );
+        }
+        await _tap(t, key('shooter-cap-blair'));
+        expect(key('shooter-search'), findsNothing);
+        expect(transport.owners['c3'], 'blair');
+        final edits = transport.calls.where(
+          (call) => call.$1 == 'edit_shooters',
+        );
+        final beforeUnusedKeys = edits.length;
+        await t.sendKeyEvent(LogicalKeyboardKey.keyV);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyB);
+        await t.pumpAndSettle();
+        expect(edits.length, beforeUnusedKeys);
+        for (final (button, id) in [
+          (LogicalKeyboardKey.keyS, 'alex'),
+          (LogicalKeyboardKey.keyA, 'blair'),
+          (LogicalKeyboardKey.keyA, 'blair'),
+        ]) {
+          await t.sendKeyEvent(button);
+          await t.pumpAndSettle();
+          expect(transport.owners['c3'], id);
+        }
+        await _tap(t, key('shooter-undo'));
+        expect(transport.owners['c3'], 'alex');
+        final originalTags = project.current.candidates[3]['tags'];
+        await t.sendKeyEvent(LogicalKeyboardKey.digit2);
+        await t.pumpAndSettle();
+        expect(
+          project.current.candidates[3]['tags'],
+          isNot(equals(originalTags)),
+        );
+        await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+        await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await t.pumpAndSettle();
+        expect(project.current.candidates[3]['tags'], originalTags);
+        expect(transport.owners['c3'], 'alex');
+        await _tap(t, key('shooter-change'));
+        for (final i in [18, 19]) {
+          await t.enterText(key('shooter-search'), 'Player ${i + 1}');
+          await t.pumpAndSettle();
+          expect(key('shooter-person-id-$i'), findsOneWidget);
+          expect(key('shooter-cap-id-$i'), findsNothing);
+        }
+        stored = (await SharedPreferences.getInstance()).getString(prefKey)!;
+        expect(jsonDecode(stored), expected);
+        await t.pumpWidget(const SizedBox());
+        await t.pumpAndSettle();
+      }
+    },
+  );
+
+  testWidgets(
+    'legacy unbound members recover free defaults before fallback slots',
+    (t) async {
+      const prefKey = 'bhe.shooter_keys.roster.wed';
+      final saved = <String, int?>{
+        for (var i = 0; i < 20; i++) 'p$i': i < 18 ? i : null,
+      };
+      // A and D are held by other identities, including a player past the first 18.
+      saved.addAll({'p0': 2, 'p1': null, 'p2': null, 'p3': null, 'p18': 0});
+      SharedPreferences.setMockInitialValues({
+        onboardingStepsPrefsKey: allOnboardingStepIds,
+        prefKey: jsonEncode(saved),
+      });
+      final transport = _Transport()..rosterId = 'wed';
+      transport.roster.addAll([
+        for (final id in saved.keys) {'id': id, 'name': id},
       ]);
-    await harness.pump(t, harness.FakeProject(), session: _session(transport));
-    await _tap(t, key('shooter-change'));
-    await _tap(t, key('shooter-cap-one'));
-    expect(key('shooter-search'), findsNothing);
-    expect(transport.owners, {'c3': 'one'});
-    expect(
-      (await SharedPreferences.getInstance()).getString(
-        'bhe.shooter_keys.roster.wed',
-      ),
-      saved,
-    );
-    await t.pumpWidget(const SizedBox());
-    await t.pumpAndSettle();
-    transport.roster
-      ..clear()
-      ..addAll([
-        {'id': 'two', 'name': 'Second'},
-        {'id': 'one', 'name': 'Renamed'},
-      ]);
-    final session = ProjectSession(EngineSession(transport))
-      ..restore(
-        const ProjectSessionCheckpoint(
-          projectRoot: '/other',
-          projectId: 'p2',
-          videoId: 'v1',
-        ),
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
       );
-    await harness.pump(t, harness.FakeProject(), session: session);
-    for (final unused in [
-      LogicalKeyboardKey.keyA,
-      LogicalKeyboardKey.keyS,
-      LogicalKeyboardKey.keyV,
-      LogicalKeyboardKey.keyB,
-    ]) {
-      await t.sendKeyEvent(unused);
-    }
-    expect(transport.calls.where((c) => c.$1 == 'edit_shooters').length, 1);
-    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
-    await t.pumpAndSettle();
-    await t.sendKeyEvent(LogicalKeyboardKey.keyG);
-    await t.pumpAndSettle();
-    expect(transport.owners, {'c3': 'one', 'c4': 'one'});
-    await _tap(t, key('shooter-change'));
-    expect(key('shooter-cap-two'), findsNothing);
-    expect(
-      find.descendant(of: key('shooter-cap-one'), matching: find.text('G')),
-      findsOneWidget,
-    );
-  });
+      final stored = (await SharedPreferences.getInstance()).getString(
+        prefKey,
+      )!;
+      // S and F return to their original owners. No free slot remains for p2.
+      expect(jsonDecode(stored), {...saved, 'p1': 1, 'p3': 3});
+    },
+  );
 
   testWidgets('no roster keys survive group reorder, obey job locks and undo', (
     t,

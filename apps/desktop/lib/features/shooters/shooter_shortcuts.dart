@@ -38,16 +38,30 @@ final shooterBindingsProvider = FutureProvider<Map<String, int?>>((ref) async {
   final slots = raw == null
       ? <String, int?>{}
       : Map<String, int?>.from(jsonDecode(raw) as Map);
+  final capacity = _keycaps.length * 2;
+  // The old writer appended identities in first-seen order. Only those in
+  // its first 18 could have a null from unbinding a default shortcut.
+  final unbound = [
+    for (final (index, entry) in slots.entries.take(capacity).indexed)
+      if (entry.value == null) (index, entry.key),
+  ];
   final fresh = ids.where((id) => !slots.containsKey(id)).toList();
-  if (fresh.isNotEmpty) {
-    // Keep absent identities reserved: undo or re-inclusion can bring them back.
-    final used = slots.values.toSet();
-    final free = List.generate(
-      _keycaps.length * 2,
-      (i) => i,
-    ).where((slot) => !used.contains(slot)).iterator;
-    for (final id in fresh) {
-      slots[id] = free.moveNext() ? free.current : null;
+  // Reserve every saved slot, including absent identities and custom bindings.
+  final free = {for (var i = 0; i < capacity; i++) i}
+    ..removeAll(slots.values.nonNulls);
+  if (fresh.isNotEmpty || (unbound.isNotEmpty && free.isNotEmpty)) {
+    final displaced = <String>[];
+    for (final (index, id) in unbound) {
+      if (free.remove(index)) {
+        slots[id] = index;
+      } else {
+        displaced.add(id);
+      }
+    }
+    for (final id in [...displaced, ...fresh]) {
+      final slot = free.firstOrNull;
+      slots[id] = slot;
+      free.remove(slot);
     }
     await prefs.setString(key, jsonEncode(slots));
   }
