@@ -6,6 +6,7 @@ import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/components/cs_button.dart';
 import 'package:desktop/components/cs_card.dart';
 import 'package:desktop/theme/tokens.dart';
+import 'package:desktop/theme/app_colors.dart';
 import 'package:desktop/core/project_session.dart';
 import 'package:desktop/features/review/review_screen.dart';
 import 'package:desktop/features/shooters/shooter_controls.dart';
@@ -1041,6 +1042,24 @@ void main() {
       );
       await _tap(t, key('shooter-export-scope'));
       final start = key('export-start');
+      final disabledColor = AppColors.of(t.element(start)).textTertiary;
+      void expectDisabledLabel() {
+        final label = find.byWidget(t.widget<CsButton>(start).label);
+        expect(
+          DefaultTextStyle.of(t.element(label)).style.color,
+          disabledColor,
+        );
+        expect(
+          find.descendant(
+            of: start,
+            matching: find.byWidgetPredicate(
+              (w) => w is Opacity && w.opacity < 1,
+            ),
+          ),
+          findsNothing,
+        );
+      }
+
       final location = find.text('下一步选择保存位置。');
       final wait = find.text('识别完成后可开始导出');
       expect(t.widget<CsButton>(start).onPressed, isNotNull);
@@ -1050,6 +1069,12 @@ void main() {
       await model.reload();
       await t.pump();
       expect(t.widget<CsButton>(start).onPressed, isNull);
+      expectDisabledLabel();
+      final spinner = find.descendant(
+        of: start,
+        matching: find.byType(CircularProgressIndicator),
+      );
+      expect(t.widget<CircularProgressIndicator>(spinner).color, disabledColor);
       expect(wait, findsOneWidget);
       expect(location, findsNothing);
       final actions = find
@@ -1068,6 +1093,9 @@ void main() {
       expect(location, findsOneWidget);
       await _tap(t, key('export-tier-must'));
       expect(t.widget<CsButton>(start).onPressed, isNull);
+      expectDisabledLabel();
+      final icon = find.descendant(of: start, matching: find.byType(Icon));
+      expect(t.widget<Icon>(icon).color, disabledColor);
       expect(wait, findsNothing);
       expect(location, findsNothing);
     },

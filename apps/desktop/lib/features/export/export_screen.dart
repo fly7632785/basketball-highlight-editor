@@ -426,6 +426,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               key: _guideStartKey,
               child: CsButton(
                 key: const Key('export-start'),
+                disabledForegroundColor: c.textTertiary,
                 label: Text(
                   hasPartialExport
                       ? l10n?.exportStartNew ?? '开始新的导出'

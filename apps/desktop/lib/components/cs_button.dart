@@ -16,6 +16,7 @@ class CsButton extends StatelessWidget {
     this.size = CsButtonSize.md,
     this.icon,
     this.isLoading = false,
+    this.disabledForegroundColor,
     super.key,
   });
 
@@ -26,18 +27,22 @@ class CsButton extends StatelessWidget {
   final Widget label;
   final bool isLoading;
 
+  /// When supplied, paint disabled content in this color without further dimming.
+  final Color? disabledForegroundColor;
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final fg = _foreground(c);
-    final bg = _background(c);
     final enabled = onPressed != null && !isLoading;
+    final disabledFg = enabled ? null : disabledForegroundColor;
+    final fg = disabledFg ?? _foreground(c);
+    final bg = _background(c);
     final padding = _padding();
     final fontSize = size == CsButtonSize.sm ? 13.0 : 14.0;
 
     return _Raw(
       background: bg,
-      foreground: fg,
+      contentOpacity: !enabled && disabledFg == null ? 0.5 : 1,
       enabled: enabled,
       onTap: onPressed,
       child: Padding(
@@ -48,7 +53,11 @@ class CsButton extends StatelessWidget {
             if (isLoading)
               CsSpinner(size: size == CsButtonSize.sm ? 14 : 16, color: fg)
             else if (icon != null)
-              Icon(icon, size: size == CsButtonSize.sm ? 15 : 17),
+              Icon(
+                icon,
+                size: size == CsButtonSize.sm ? 15 : 17,
+                color: disabledFg,
+              ),
             if (isLoading || icon != null) const SizedBox(width: Spacing.sm),
             DefaultTextStyle.merge(
               style: TextStyle(
@@ -97,12 +106,13 @@ class _Raw extends StatefulWidget {
   const _Raw({
     required this.child,
     required this.background,
-    required this.foreground,
+    required this.contentOpacity,
     required this.enabled,
     required this.onTap,
   });
   final Widget child;
-  final Color background, foreground;
+  final Color background;
+  final double contentOpacity;
   final bool enabled;
   final VoidCallback? onTap;
   @override
@@ -186,7 +196,10 @@ class _RawState extends State<_Raw> {
                     : Border.all(color: border),
               ),
               foregroundDecoration: _focusRing(c),
-              child: Opacity(opacity: disabled ? 0.5 : 1, child: widget.child),
+              child: Opacity(
+                opacity: widget.contentOpacity,
+                child: widget.child,
+              ),
             ),
           ),
         ),
