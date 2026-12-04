@@ -44,6 +44,21 @@ void main() {
   });
 
   group('CsScaffold responsive', () {
+    testWidgets('the basketball inside the collapsed sidebar expands it', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1180, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpHarness(tester);
+      await tester.tap(find.byTooltip('收缩侧栏'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('展开侧栏'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.sports_basketball_rounded));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('收缩侧栏'), findsOneWidget);
+    });
+
     testWidgets(
       'more menu groups settings, help and feedback; logs live in feedback',
       (tester) async {

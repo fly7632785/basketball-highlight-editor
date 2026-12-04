@@ -6,6 +6,7 @@ import 'package:bhe_l10n/bhe_l10n.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/tokens.dart';
+import 'cs_action_ink.dart';
 
 /// 桌面侧栏:`≥ md(900)` 时显示；展开/收缩由用户控制，宽度不足时自动使用折叠态。
 ///
@@ -110,9 +111,9 @@ class _SidebarBrand extends StatelessWidget {
     final c = AppColors.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final theme = Theme.of(context);
-    final brand = Container(
+    final brand = Ink(
       height: 46,
-      padding: EdgeInsets.symmetric(horizontal: extended ? 10 : 6),
+      padding: EdgeInsets.symmetric(horizontal: extended ? 10 : 4),
       decoration: BoxDecoration(
         color: c.surface2,
         borderRadius: BorderRadius.circular(CsRadius.md),
@@ -122,8 +123,8 @@ class _SidebarBrand extends StatelessWidget {
         mainAxisSize: MainAxisSize.max,
         children: [
           Container(
-            width: extended ? 30 : 32,
-            height: extended ? 30 : 32,
+            width: extended ? 30 : 26,
+            height: extended ? 30 : 26,
             decoration: BoxDecoration(
               color: c.orange.withValues(alpha: .12),
               borderRadius: BorderRadius.circular(CsRadius.sm),
@@ -167,24 +168,7 @@ class _SidebarBrand extends StatelessWidget {
             ),
           ] else ...[
             const SizedBox(width: 2),
-            Expanded(
-              child: Tooltip(
-                message: l10n?.expandSidebar ?? '展开侧栏',
-                child: InkWell(
-                  hoverColor: Colors.transparent,
-                  splashColor: Colors.transparent,
-                  highlightColor: Colors.transparent,
-                  onTap: onToggle,
-                  borderRadius: BorderRadius.circular(CsRadius.sm),
-                  child: const SizedBox(
-                    height: 32,
-                    child: Center(
-                      child: Icon(LucideIcons.chevronRight, size: 14),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            const Expanded(child: Icon(LucideIcons.chevronRight, size: 14)),
           ],
         ],
       ),
@@ -193,7 +177,17 @@ class _SidebarBrand extends StatelessWidget {
       // 顶部留出与自绘标题栏的呼吸空间;折叠态同样保留左右内边距,
       // 避免品牌块贴住窗口边缘。
       padding: const EdgeInsets.fromLTRB(10, 16, 10, 4),
-      child: extended ? brand : Center(child: brand),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(CsRadius.md),
+        clipBehavior: Clip.antiAlias,
+        child: extended
+            ? brand
+            : Tooltip(
+                message: l10n?.expandSidebar ?? '展开侧栏',
+                child: CsActionInk(onTap: onToggle, child: brand),
+              ),
+      ),
     );
   }
 }
@@ -234,11 +228,7 @@ class CsSidebarItem extends StatelessWidget {
       child: Material(
         color: selected ? c.orange.withValues(alpha: 0.10) : Colors.transparent,
         borderRadius: BorderRadius.circular(CsRadius.sm),
-        child: InkWell(
-          hoverColor: Colors.transparent,
-          splashColor: Colors.transparent,
-          highlightColor: Colors.transparent,
-          borderRadius: BorderRadius.circular(CsRadius.sm),
+        child: CsActionInk(
           onTap: onTap,
           child: SizedBox(
             height: extended ? 38 : 36,

@@ -23,6 +23,7 @@ import '../../core/engine_session.dart' show JsonMap;
 import '../../core/player_audio_settings.dart';
 
 import '../feedback/feedback_dialog.dart';
+import '../../components/cs_action_ink.dart';
 import '../../components/cs_button.dart';
 import '../../components/cs_empty_state.dart';
 import '../../components/cs_progress_track.dart';
@@ -7070,10 +7071,8 @@ class _CandidateRow extends StatelessWidget {
           child: AnimatedContainer(
             height: 80,
             duration: DurationD.fast,
-            padding: const EdgeInsets.symmetric(
-              horizontal: Spacing.xs,
-              vertical: 2,
-            ),
+            padding: const EdgeInsets.only(right: Spacing.xs),
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: selected
                   ? c.orange.withValues(alpha: 0.09)
@@ -7091,18 +7090,11 @@ class _CandidateRow extends StatelessWidget {
                 Expanded(
                   child: Material(
                     color: Colors.transparent,
-                    child: InkWell(
+                    child: CsActionInk(
                       onTap: onTap,
-                      focusColor: Colors.transparent,
-                      hoverColor: Colors.transparent,
-                      splashColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      overlayColor: const WidgetStatePropertyAll(
-                        Colors.transparent,
-                      ),
-                      borderRadius: BorderRadius.circular(CsRadius.sm),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
+                      child: Container(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.fromLTRB(Spacing.xs + 6, 6, 6, 6),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
