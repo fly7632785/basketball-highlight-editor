@@ -127,6 +127,32 @@ void main() {
     expect(engine.queue['video_ids'], isEmpty);
   });
 
+  for (final last in [false, true]) {
+    test('#198 refreshes the saved queue after a longer export, last=$last', () async {
+      engine.addVideo('previous', roi: true);
+      engine.videos.first['analysis_job'] = {'state': 'completed'};
+      engine.videos.first['candidate_count'] = 63;
+      engine.addVideo('v1', roi: true);
+      if (!last) engine.addVideo('v2', roi: true);
+      engine.queueBusyResponses['v1'] = 1;
+      engine.exportGate = Completer<void>();
+      await notifier().openProject(directory.path);
+      await notifier().startAnalysisQueue(beforeSeconds: 5, afterSeconds: 2);
+      await settle(() => engine.rejectedQueueSaves == 1);
+      await notifier().export('merge', outputPath: '${directory.path}/game.mp4');
+      await settle(() => engine.refreshBlockedByExport);
+      expect(engine.queue['video_ids'], last ? isEmpty : ['v2']);
+      expect(state().exportRunning, isTrue);
+      expect(engine.started, ['v1']);
+      engine.exportGate!.complete();
+      await settle(() => state().queueFinishedCount == 1 && !state().analysisQueueSettling);
+      expect(state().videos.map(segmentQueueStatus), everyElement(SegmentQueueStatus.completed));
+      await notifier().startAnalysisQueue(beforeSeconds: 5, afterSeconds: 2);
+      expect(engine.started, last ? ['v1'] : ['v1', 'v2']);
+      expect(state().queuePaused, isFalse);
+    });
+  }
+
   test('#198 persistent busy pauses and can continue in the same session', () async {
     engine.addVideo('v1', roi: true);
     engine.addVideo('v2', roi: true);
@@ -598,6 +624,8 @@ class _GameEngine implements EngineTransport {
   /// 卡住读候选 / 刷新列表，模拟一段结束到下一段开始之间的空档。
   Completer<void>? candidatesGate;
   Completer<void>? openGate;
+  Completer<void>? exportGate;
+  bool refreshBlockedByExport = false;
   bool openFails = false;
 
   String _path(String name) => '${directory.path}/$name';
@@ -672,6 +700,10 @@ class _GameEngine implements EngineTransport {
     commands.add(command);
     switch (command) {
       case 'open_project':
+        if (jobs.values.any((j) => j['type'] == 'export' && j['state'] == 'running')) {
+          refreshBlockedByExport = true;
+          throw const EngineException('PROJECT_BUSY', '项目正在导出，请等待完成或取消');
+        }
         if (openGate != null) await openGate!.future;
         if (openFails) throw StateError('ENGINE_TIMEOUT');
         return _context();
@@ -714,6 +746,7 @@ class _GameEngine implements EngineTransport {
         return {'job': {'id': id, 'state': 'queued'}};
       case 'get_job':
         final job = jobs[payload['job_id']]!;
+        if (job['type'] == 'export') await exportGate?.future;
         if (job['type'] == 'export' || hold == null || hold!.isCompleted) {
           final outcome = failing.contains(job['video_id']) ? 'failed' : 'completed';
           job['state'] = outcome;

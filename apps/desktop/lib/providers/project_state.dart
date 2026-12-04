@@ -386,7 +386,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
 
   final _reviewHistory = <List<_ReviewSnapshot>>[];
   final Set<String> _pollingJobIds = <String>{};
-  final Set<String> _pollingExportJobIds = <String>{};
+  final _pollingExports = <String, Completer<void>>{};
   Future<void> _reviewQueue = Future<void>.value();
   Future<void> _playerQueue = Future<void>.value();
   Future<void> _busyOperation = Future<void>.value();
@@ -415,7 +415,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
     ref.onDispose(() {
       _disposed = true;
       _pollingJobIds.clear();
-      _pollingExportJobIds.clear();
+      _pollingExports.clear();
     });
     return const ProjectState();
   }
@@ -1924,7 +1924,18 @@ class ProjectNotifier extends Notifier<ProjectState> {
         );
       }
       if (stale()) return;
-      await refreshVideos();
+      try {
+        await refreshVideos();
+      } on EngineException catch (error) {
+        if (error.code != 'PROJECT_BUSY' || !error.message.contains('正在导出')) {
+          rethrow;
+        }
+        if (stale()) return;
+        // 队列已经保存。等占用项目的导出结束，只补刷新，不重复出队。
+        await _pollingExports[state.exportJob?['id']]?.future;
+        if (stale()) return;
+        await refreshVideos();
+      }
       if (stale()) return;
       await _continueAfterQueueSave();
     } catch (error) {
@@ -3484,13 +3495,11 @@ class ProjectNotifier extends Notifier<ProjectState> {
 
   /// 等价 app.dart:_pollExportJob(644)。Stream 监听逻辑原样迁移。
   Future<void> pollExportJob(String jobId, {ProjectSessionScope? scope}) async {
-    if (_disposed || !_pollingExportJobIds.add(jobId)) return;
+    if (_disposed || _pollingExports.containsKey(jobId)) return;
     final projectGeneration = _projectLoadGeneration;
     final requestScope = scope ?? _captureScope();
-    if (requestScope == null) {
-      _pollingExportJobIds.remove(jobId);
-      return;
-    }
+    if (requestScope == null) return;
+    final done = _pollingExports[jobId] = Completer<void>();
     try {
       await for (final payload in requestScope.pollJob(jobId: jobId)) {
         if (_disposed || projectGeneration != _projectLoadGeneration) return;
@@ -3539,7 +3548,8 @@ class ProjectNotifier extends Notifier<ProjectState> {
       _markEngineJobRecoverable(error, export: true);
       _pushNotice(error.toString(), NoticeSeverity.error);
     } finally {
-      _pollingExportJobIds.remove(jobId);
+      _pollingExports.remove(jobId);
+      done.complete();
     }
   }
 
