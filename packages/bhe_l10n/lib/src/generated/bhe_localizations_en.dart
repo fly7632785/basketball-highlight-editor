@@ -1340,8 +1340,11 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterMerge => 'Reassign or merge group';
 
   @override
-  String get shooterSaveRef =>
-      'Verified shooter: keep this image as a local reference';
+  String get shooterSaveRef => 'Save reference image';
+
+  @override
+  String get shooterReferenceHint =>
+      'If you recognize the shooter, save this image to match their name on this device later.';
 
   @override
   String get shooterNoRef => 'No shot image available';
@@ -1444,7 +1447,7 @@ class BheLocalizationsEn extends BheLocalizations {
       'Export is available when identification finishes';
 
   @override
-  String get shooterWatch => 'Watch clip';
+  String get shooterWatch => 'Watch original';
 
   @override
   String get shooterSourceMissing => 'Some source videos could not be read';
@@ -1494,7 +1497,17 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpBody =>
-      'Group shots by player. You can fix a wrong match.';
+      'Shots can be grouped under the wrong player. Unclear clips go to Unidentified.';
+
+  @override
+  String get shooterHelpDetails =>
+      'A blocked view, matching jerseys or a different camera angle can lead to a mix-up. Watch the original clip, then assign it to the player who took the shot.';
+
+  @override
+  String get shooterShowDetails => 'Show grouping details';
+
+  @override
+  String get shooterHideDetails => 'Hide grouping details';
 
   @override
   String get shooterGotIt => 'Got it';
@@ -1506,7 +1519,13 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterViewImage => 'View full image';
 
   @override
-  String get shooterImageMissing => 'No shot image available';
+  String get shooterImageMissing => 'Not generated';
+
+  @override
+  String get shooterImageFileMissing => 'Image file missing';
+
+  @override
+  String get shooterImageUnreadable => 'Unreadable image';
 
   @override
   String get shooterZoomIn => 'Zoom in';
@@ -1519,7 +1538,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpResults =>
-      'Open a group to see its shots. You can assign the rest by hand.';
+      'Open a group to check for wrong matches. Unclear clips go to Unidentified.';
 
   @override
   String get shooterHelpRunning => 'You can keep reviewing clips.';

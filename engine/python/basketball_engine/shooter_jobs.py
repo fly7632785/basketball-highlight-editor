@@ -73,7 +73,8 @@ def pinned_previews(store, db):
     rows = db.execute("""SELECT a.candidate_id,a.preview FROM shooter_auto a
                        JOIN shooter_manual m ON m.candidate_id=a.candidate_id WHERE a.preview IS NOT NULL""")
     for cid, preview in rows.fetchall():
-        if (store.root / preview).is_file():
+        path = shooters.shot_image_path(store, preview)
+        if path is not None and path.is_file():
             pinned.add(cid)
         else:
             db.execute("UPDATE shooter_auto SET preview=NULL WHERE candidate_id=?", (cid,))
@@ -278,10 +279,7 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
     current = {c["id"]: c for c in store.list_candidates(connection=db) if shooters.eligible(c)}
     known = {r["shooter_id"] for r in refs}
     roster_unchanged = shooters.settings(db)["roster_id"] == rid and shooters.references(db) == refs
-    old_dirs = {
-        (store.root / row[0]).parent
-        for row in db.execute("SELECT DISTINCT preview FROM shooter_auto WHERE preview IS NOT NULL")
-    }
+    old_dirs = preview_directories(store, db)
     previous_groups = {}
     for row in db.execute("SELECT shooter_id,candidate_id FROM shooter_auto WHERE shooter_id LIKE 'anon_%'"):
         previous_groups.setdefault(row["shooter_id"], set()).add(row["candidate_id"])
@@ -320,7 +318,7 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
             path = Path(preview).resolve()
             if not path.is_relative_to(directory) or not path.is_file():
                 raise ValueError("识别返回了无效的出手图")
-            preview = str(path.relative_to(store.root))
+            preview = path.relative_to(store.root).as_posix()
         evidence = {k: result[k] for k in ("bbox_xyxy", "frame_time_ms", "reason") if k in result}
         pending.append((cid, sid, key, preview, json.dumps(evidence)))
     by_key = {}
@@ -352,8 +350,12 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
     )
     if updated.rowcount != 1:
         raise PipelineCancelled("JOB_CANCELLED")
-    retained_dirs = {
-        (store.root / row[0]).parent
+    return old_dirs - preview_directories(store, db)
+
+
+def preview_directories(store, db):
+    return {
+        path.parent
         for row in db.execute("SELECT DISTINCT preview FROM shooter_auto WHERE preview IS NOT NULL")
+        if (path := shooters.shot_image_path(store, row[0])) is not None
     }
-    return old_dirs - retained_dirs

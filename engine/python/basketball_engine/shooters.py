@@ -192,6 +192,20 @@ def export_candidates(store, video_id, tiers, player_ids):
         return rows
 
 
+def shot_image_path(store, stored):
+    """Resolve the project's stored crop on either desktop platform."""
+    if not stored:
+        return None
+    recorded = Path(stored.replace("\\", "/"))
+    if ".." in recorded.parts:
+        return None
+    try:
+        path = (store.root / recorded).resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
+    return path if path.is_relative_to(store.root / "artifacts/shooter/runs") else None
+
+
 def snapshot(store, db, candidates=None):
     if candidates is None:
         candidates = store.list_candidates(connection=db)
@@ -202,7 +216,8 @@ def snapshot(store, db, candidates=None):
         row = rows[candidate["id"]]
         sid = row["shooter_id"]
         prior = row["previous_shooter_id"]
-        preview = store.root / row["preview"] if row["preview"] else None
+        preview = shot_image_path(store, row["preview"])
+        has_image = preview is not None and preview.is_file()
         assignment = {
             "candidate_id": candidate["id"],
             "shooter_id": sid,
@@ -211,7 +226,8 @@ def snapshot(store, db, candidates=None):
             "previous_shooter_id": prior,
             "previous_shooter_name": people.get(prior, {}).get("name"),
             "eligible": eligible(candidate),
-            "preview_path": str(preview) if preview and preview.is_file() else None,
+            "preview_path": str(preview) if has_image else None,
+            **({"preview_missing": True} if row["preview"] and not has_image else {}),
             **json.loads(row["evidence"] or "{}"),
         }
         assignments.append(assignment)
@@ -309,9 +325,9 @@ def save_reference(store, db, cid, sid):
         (cid,),
     ).fetchone()
     require(row and row["preview"], "该片段没有可留存的出手图", "SHOOTER_PREVIEW_UNAVAILABLE")
-    path = (store.root / row["preview"]).resolve()
+    path = shot_image_path(store, row["preview"])
     require(
-        path.is_relative_to((store.root / "artifacts/shooter/runs").resolve()) and path.is_file(),
+        path is not None and path.is_file(),
         "出手图已失效",
         "SHOOTER_PREVIEW_UNAVAILABLE",
     )
