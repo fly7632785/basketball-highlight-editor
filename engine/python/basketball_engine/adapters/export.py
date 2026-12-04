@@ -11,7 +11,7 @@ import tempfile
 import threading
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, Dict
@@ -592,6 +592,7 @@ def _merge_frame_rate(candidates: list[Dict[str, Any]], candidate: Dict[str, Any
 
 MERGE_VIDEO_TIMESCALE = 60000
 MERGE_AUDIO_RATE = 48000
+WINDOWS_COMMAND_LIMIT = 32_767  # CreateProcessW, including the terminating NUL.
 _VIDEO_FORMAT_FIELDS = (
     "codec_name", "codec_tag_string", "profile", "width", "height", "pix_fmt", "sample_aspect_ratio",
     "time_base", "color_range", "color_space", "color_transfer", "color_primaries", "extradata_hash",
@@ -697,9 +698,28 @@ def _seconds(time: Fraction) -> str:
     return f"{float(time):.6f}"
 
 
+class _WindowsCommandTooLong(OSError):
+    pass
+
+
+def _merge_video_fit(clips: list[MergeClip], normalize_color: bool) -> str:
+    width, height, _ = clips[0].geometry
+    if any(clip.geometry != clips[0].geometry for clip in clips[1:]):
+        # Fit displayed shape before declaring square pixels.
+        scale = (f"scale=w='max(2,2*round(min({width},{height}*dar)/2))':"
+                 f"h='max(2,2*round(min({height},{width}/dar)/2))'")
+        if normalize_color:
+            scale += ":in_range=auto:out_range=tv,format=yuv420p"
+        return f"{scale},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
+    if normalize_color:
+        return "scale=in_range=auto:out_range=tv,format=yuv420p,"
+    return ""
+
+
 def _merge_command(
     clips: list[MergeClip], offsets: list[Fraction], output: Path, manifest: Path | None,
     audio: tuple[int, str] | None, normalize_color: bool, codec: str | None,
+    *, fit: str | None = None, pcm: bool = False,
 ) -> list[str]:
     command = [resolve_media_tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error", "-copyts"]
     graph = []
@@ -713,18 +733,7 @@ def _merge_command(
         elif audio:
             command += ["-i", str(clip.path)]
     if manifest is None:
-        width, height, _ = clips[0].geometry
-        fit = ""
-        if any(clip.geometry != clips[0].geometry for clip in clips[1:]):
-            # Fit the displayed shape into the common canvas before declaring
-            # square pixels. Replacing only SAR would stretch anamorphic media.
-            fit = (f"scale=w='max(2,2*round(min({width},{height}*dar)/2))':"
-                   f"h='max(2,2*round(min({height},{width}/dar)/2))'")
-            if normalize_color:
-                fit += ":in_range=auto:out_range=tv,format=yuv420p"
-            fit += f",pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,"
-        elif normalize_color:
-            fit = "scale=in_range=auto:out_range=tv,format=yuv420p,"
+        fit = _merge_video_fit(clips, normalize_color) if fit is None else fit
         for index in range(len(clips)):
             # Interleave uses AVTB and rescales PTS only. Match its clock for
             # both timestamps and durations before feeding it frames.
@@ -753,7 +762,10 @@ def _merge_command(
         command += ["-filter_complex", ";".join(graph)]
     command += ["-map", "0:v:0" if manifest else "[video]"]
     if audio:
-        command += ["-map", "[audio]", "-c:a", "aac", "-b:a", "128k"]
+        # Keep batch audio free of AAC priming and encode AAC once at delivery.
+        command += ["-map", "[audio]", "-c:a", "pcm_s24le"] if pcm else [
+            "-map", "[audio]", "-c:a", "aac", "-b:a", "128k",
+        ]
     if manifest is not None:
         command += ["-c:v", "copy"]
     else:
@@ -766,6 +778,169 @@ def _merge_command(
             "-movflags", "+faststart", str(output)]
 
 
+def _merge_offsets(clips: list[MergeClip]) -> tuple[list[Fraction], Fraction]:
+    offsets = []
+    end = Fraction(0)
+    for clip in clips:
+        offsets.append(end)
+        end += clip.duration
+    return offsets, end
+
+
+def _can_copy_merge_video(clips: list[MergeClip]) -> bool:
+    return all(clip.starts_with_keyframe and clip.video_format == clips[0].video_format for clip in clips)
+
+
+def _write_merge_manifest(manifest: Path, clips: list[MergeClip], *, round_timeline: bool = False) -> None:
+    validate_windows_export_paths((manifest,))
+    durations = [clip.duration for clip in clips]
+    if round_timeline:
+        offsets, end = _merge_offsets(clips)
+        rounded = [Fraction(_seconds(offset)) for offset in [*offsets, end]]
+        durations = [right - left for left, right in zip(rounded, rounded[1:])]
+    # Use video PTS at both ends. Automatic duration can include audio padding.
+    manifest.write_text(
+        "".join(concat_manifest_entry(clip.path) + f"inpoint {_seconds(clip.pts[0])}\n"
+                f"duration {_seconds(duration)}\n" for clip, duration in zip(clips, durations)),
+        encoding="utf-8",
+    )
+
+
+def _validate_merge_timing(path, clips, offsets, end, audio, probe_options, *, copied=False, batched=False):
+    finished = _probe_merge_clip(path, **probe_options)
+    audio_tolerance = Fraction(1024, audio[0]) if audio else 0
+    if (len(finished.pts) != sum(len(clip.pts) for clip in clips)
+            or abs(finished.end - end) > clips[-1].end - clips[-1].pts[-1]
+            or (audio and (finished.audio is None
+                           or abs(Fraction(finished.audio["start_time"])) > audio_tolerance
+                           or abs(Fraction(finished.audio["duration"]) - end) > audio_tolerance))):
+        raise MergeTimingError()
+
+    rounded_offset = Fraction(0)
+    actual_pts = iter(finished.pts)
+    muxer_time_base = finished.time_base
+    for clip, offset in zip(clips, offsets):
+        _check_export_cancelled(probe_options["cancel_check"])
+        shift = offset - clip.pts[0]
+        if copied:
+            # FFconcat adds microsecond durations before rescaling to the packet clock.
+            if batched:
+                rounded_offset = Fraction(_seconds(offset))
+            manifest_shift = rounded_offset - Fraction(_seconds(clip.pts[0]))
+            tolerance = abs(manifest_shift - shift) + clip.time_base / 2
+            if clip.time_base != muxer_time_base:
+                tolerance += muxer_time_base / 2
+            rounded_offset += Fraction(_seconds(clip.duration))
+        else:
+            tolerance = Fraction(1, 2 * MERGE_VIDEO_TIMESCALE) + muxer_time_base / 2
+            if batched:
+                # Allow the additional rounding at each batch's local clock.
+                tolerance += Fraction(1, MERGE_VIDEO_TIMESCALE)
+        if any(abs(next(actual_pts) - pts - shift) > tolerance for pts in clip.pts):
+            raise MergeTimingError()
+
+
+def _run_merge_group(
+    clips, output, codecs, audio, normalize_color, copy_video, probe_options,
+    *, publication=None, fit=None, pcm=False,
+):
+    offsets, end = _merge_offsets(clips)
+    options = {**probe_options, **(publication or {})}
+
+    def validate(path, copied=False):
+        _validate_merge_timing(path, clips, offsets, end, audio, probe_options, copied=copied, batched=copied and pcm)
+
+    if copy_video:
+        manifest = output.parent / f".bhe-concat-{uuid4().hex}.txt"
+        try:
+            _write_merge_manifest(manifest, clips, round_timeline=pcm)
+            run_atomic_ffmpeg(
+                _merge_command(clips, offsets, output, manifest, audio, False, None, pcm=pcm),
+                output, validate_output=lambda path: validate(path, copied=True), **options,
+            )
+        except MergeTimingError as exc:
+            log_diagnostic(f"merge copy failed timing validation, re-encoding: {exc}")
+        else:
+            return None
+        finally:
+            manifest.unlink(missing_ok=True)
+
+    return run_encoded_ffmpeg(
+        lambda codec: _merge_command(clips, offsets, output, None, audio, normalize_color, codec, fit=fit, pcm=pcm),
+        output, codecs, validate_output=validate, **options,
+    )
+
+
+def _merge_in_batches(clips, output, codecs, audio, normalize_color, copy_video, probe_options, publication):
+    log_diagnostic(f"Windows command length requires batching {len(clips)} merge clips")
+    offsets, end = _merge_offsets(clips)
+    fit = _merge_video_fit(clips, normalize_color)
+    codecs = list(codecs)
+
+    with tempfile.TemporaryDirectory(prefix="bhe-merge-") as scratch:
+        directory = Path(scratch)
+
+        def stage(group, *, may_copy, normalize, video_fit):
+            _check_export_cancelled(probe_options["cancel_check"])
+            path = directory / f"{uuid4().hex}.mp4"
+            try:
+                codec = _run_merge_group(
+                    group, path, codecs, audio, normalize, may_copy, probe_options, fit=video_fit, pcm=True,
+                )
+            except _WindowsCommandTooLong:
+                if len(group) == 1:
+                    raise
+                middle = len(group) // 2
+                return (stage(group[:middle], may_copy=may_copy, normalize=normalize, video_fit=video_fit)
+                        + stage(group[middle:], may_copy=may_copy, normalize=normalize, video_fit=video_fit))
+            if codec is not None:
+                codecs.remove(codec)
+                codecs.insert(0, codec)
+            part = _probe_merge_clip(path, **probe_options)
+            return [replace(part, end=part.pts[0] + sum(clip.duration for clip in group))]
+
+        middle = len(clips) // 2
+        parts = (
+            stage(clips[:middle], may_copy=copy_video, normalize=normalize_color, video_fit=fit)
+            + stage(clips[middle:], may_copy=copy_video, normalize=normalize_color, video_fit=fit)
+        )
+        manifest = directory / "parts.txt"
+        while True:
+            if _can_copy_merge_video(parts):
+                _write_merge_manifest(manifest, parts, round_timeline=True)
+                command = [
+                    resolve_media_tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error", "-copyts",
+                    "-f", "concat", "-safe", "0", "-i", str(manifest), "-map", "0:v:0", "-c:v", "copy",
+                    "-avoid_negative_ts", "disabled", "-video_track_timescale", str(MERGE_VIDEO_TIMESCALE),
+                    "-movflags", "+faststart",
+                ]
+                if audio:
+                    # Batch PCM already contains trims and silence. Keep its samples consecutive.
+                    command += ["-map", "0:a:0", "-af", "asetpts=N/SR/TB", "-c:a", "aac", "-b:a", "128k"]
+                try:
+                    run_atomic_ffmpeg(
+                        [*command, str(output)], output, **probe_options, **publication,
+                        validate_output=lambda path: _validate_merge_timing(
+                            path, clips, offsets, end, audio, probe_options, batched=True,
+                        ),
+                    )
+                except MergeTimingError:
+                    if len(parts) == 1:
+                        raise
+                    log_diagnostic("merge batch copy failed timing validation, re-encoding")
+                else:
+                    return
+
+            # Encoders can produce different stream parameters across batches.
+            # Re-encode only when the batch outputs cannot be copied together.
+            combined = stage(parts, may_copy=False, normalize=normalize_color, video_fit=None)
+            if len(combined) >= len(parts):
+                raise MergeTimingError()
+            for part in parts:
+                part.path.unlink()
+            parts = combined
+
+
 def _merge_encoded_clips(
     files: list[Path], output: Path, codecs: list[str], normalize_color: bool,
     cancel_check, process_callback, *, publish_output=None,
@@ -773,76 +948,20 @@ def _merge_encoded_clips(
     probe_options = dict(cancel_check=cancel_check, process_callback=process_callback)
     publication = {"publish_output": publish_output} if publish_output else {}
     clips = [_probe_merge_clip(path, **probe_options) for path in files]
-    offsets = []
-    end = Fraction(0)
-    for clip in clips:
-        offsets.append(end)
-        end += clip.duration
     layouts = {(int(clip.audio["sample_rate"]), clip.audio.get("channel_layout")) if clip.audio else None
                for clip in clips}
     audio = None
     if layouts != {None}:
         same_layout = next(iter(layouts)) if len(layouts) == 1 else None
         audio = same_layout if same_layout and same_layout[1] else (MERGE_AUDIO_RATE, "stereo")
-    copy_video = not normalize_color and all(
-        clip.starts_with_keyframe and clip.video_format == clips[0].video_format for clip in clips
-    )
-
-    def validate(path: Path, copied: bool = False) -> None:
-        finished = _probe_merge_clip(path, **probe_options)
-        audio_tolerance = Fraction(1024, audio[0]) if audio else 0
-        if (len(finished.pts) != sum(len(clip.pts) for clip in clips)
-                or abs(finished.end - end) > clips[-1].end - clips[-1].pts[-1]
-                or (audio and (finished.audio is None
-                               or abs(Fraction(finished.audio["start_time"])) > audio_tolerance
-                               or abs(Fraction(finished.audio["duration"]) - end) > audio_tolerance))):
-            raise MergeTimingError()
-
-        rounded_offset = Fraction(0)
-        actual_pts = iter(finished.pts)
-        muxer_time_base = finished.time_base
-        for clip, offset in zip(clips, offsets):
-            _check_export_cancelled(cancel_check)
-            shift = offset - clip.pts[0]
-            if copied:
-                # FFconcat sums the microsecond duration literals, subtracts
-                # the rounded inpoint and then rescales to the packet clock.
-                manifest_shift = rounded_offset - Fraction(_seconds(clip.pts[0]))
-                tolerance = abs(manifest_shift - shift) + clip.time_base / 2
-                if clip.time_base != muxer_time_base:
-                    tolerance += muxer_time_base / 2
-                rounded_offset += Fraction(_seconds(clip.duration))
-            else:
-                # A re-encoded clip's input clock and the muxer round to their nearest tick.
-                tolerance = Fraction(1, 2 * MERGE_VIDEO_TIMESCALE) + muxer_time_base / 2
-            if any(abs(next(actual_pts) - pts - shift) > tolerance for pts in clip.pts):
-                raise MergeTimingError()
-
-    if copy_video:
-        manifest = output.parent / f".bhe-concat-{uuid4().hex}.txt"
-        validate_windows_export_paths((manifest,))
-        try:
-            # Use video PTS at both ends. The demuxer's automatic file duration
-            # otherwise includes audio padding and leaves a hole at the seam.
-            manifest.write_text(
-                "".join(concat_manifest_entry(clip.path) + f"inpoint {_seconds(clip.pts[0])}\n"
-                        f"duration {_seconds(clip.duration)}\n" for clip in clips), encoding="utf-8",
-            )
-            run_atomic_ffmpeg(
-                _merge_command(clips, offsets, output, manifest, audio, False, None), output,
-                validate_output=lambda path: validate(path, copied=True), **probe_options, **publication,
-            )
-        except MergeTimingError as exc:
-            log_diagnostic(f"merge copy failed timing validation, re-encoding: {exc}")
-        else:
-            return end
-        finally:
-            manifest.unlink(missing_ok=True)
-    run_encoded_ffmpeg(
-        lambda codec: _merge_command(clips, offsets, output, None, audio, normalize_color, codec),
-        output, codecs, validate_output=validate, **probe_options, **publication,
-    )
-    return end
+    copy_video = not normalize_color and _can_copy_merge_video(clips)
+    try:
+        _run_merge_group(clips, output, codecs, audio, normalize_color, copy_video, probe_options, publication=publication)
+    except _WindowsCommandTooLong:
+        if len(clips) == 1:
+            raise
+        _merge_in_batches(clips, output, codecs, audio, normalize_color, copy_video, probe_options, publication)
+    return sum(clip.duration for clip in clips)
 
 
 def validate_media_file(path: Path, **probe_options) -> None:
@@ -887,6 +1006,12 @@ def run_atomic_ffmpeg(
     validate_windows_export_paths((output_path, temporary))
     # 临时文件名之外再显式指定封装格式，双保险。
     atomic_command = [*command[:-1], "-f", CONTAINER_BY_SUFFIX[suffix], str(temporary)]
+    if os.name == "nt":
+        length = len(subprocess.list2cmdline(atomic_command).encode("utf-16-le", errors="surrogatepass")) // 2 + 1
+        if length > WINDOWS_COMMAND_LIMIT:
+            raise _WindowsCommandTooLong(
+                f"Windows FFmpeg 命令长度 {length} 超过 {WINDOWS_COMMAND_LIMIT} 个 UTF-16 单元"
+            )
     try:
         _check_export_cancelled(cancel_check)
         popen_kwargs = {
