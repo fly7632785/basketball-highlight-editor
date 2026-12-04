@@ -5,6 +5,7 @@ import 'package:desktop/features/import_video/import_video_screen.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -202,14 +203,22 @@ void main() {
   });
 
   testWidgets('第 3 段在跑、第 4 段排队时，第 2 段为什么没排上仍然看得到', (tester) async {
-    final notifier = await _pump(
-      tester,
-      _PartsNotifier(
-        _screenshotParts(),
-        queue: const ['v3', 'v4'],
-        job: const {'id': 'job-3', 'video_id': 'v3', 'state': 'running', 'progress': .4},
-      ),
+    final notifier = await _pump(tester, _PartsNotifier(_screenshotParts()));
+    final edit = find.byKey(const ValueKey('video-segment-edit-v2'));
+    final mouse = await tester.startGesture(
+      tester.getCenter(edit),
+      kind: PointerDeviceKind.mouse,
     );
+    await tester.pump(const Duration(milliseconds: 220));
+    notifier.state = notifier.state.copyWith(
+      analysisQueue: const ['v3', 'v4'],
+      job: const {'id': 'job-3', 'video_id': 'v3', 'state': 'running', 'progress': .4},
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await mouse.up();
+    await tester.pump();
+    expect(notifier.activated, isEmpty);
 
     expect(_noteText(tester), '第 2 段待确认篮筐，本次暂不分析\n本轮分析结束后可确认第 2 段');
     expect(find.byKey(_action), findsNothing, reason: '分析中进入配置会卡在下一步/返回都灰掉的页面');
@@ -225,7 +234,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.byKey(const ValueKey('video-segment-edit-v2')));
+    await tester.tap(edit);
     await tester.pumpAndSettle();
     expect(notifier.activated, isEmpty);
 

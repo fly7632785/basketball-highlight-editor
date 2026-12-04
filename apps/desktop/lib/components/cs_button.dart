@@ -120,6 +120,11 @@ class _RawState extends State<_Raw> {
     if (!widget.enabled) _pressed = false;
   }
 
+  void _clearPressed() {
+    if (!_pressed) return;
+    setState(() => _pressed = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -166,12 +171,8 @@ class _RawState extends State<_Raw> {
             onTapDown: widget.enabled
                 ? (_) => setState(() => _pressed = true)
                 : null,
-            onTapUp: widget.enabled
-                ? (_) => setState(() => _pressed = false)
-                : null,
-            onTapCancel: widget.enabled
-                ? () => setState(() => _pressed = false)
-                : null,
+            onTapUp: widget.enabled ? (_) => _clearPressed() : null,
+            onTapCancel: widget.enabled ? _clearPressed : null,
             onTap: widget.enabled ? widget.onTap : null,
             child: AnimatedContainer(
               duration: _pressed || MediaQuery.disableAnimationsOf(context)
