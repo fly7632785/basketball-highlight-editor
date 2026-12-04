@@ -72,6 +72,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     });
   }
 
+  void _cancelRename() => setState(() => _renaming = false);
+
   Future<void> _move(ShooterGrouping model, Set<String> currentIds) async {
     final target = _target;
     final ids = _picks.where(currentIds.contains).toList();
@@ -215,7 +217,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     );
     final enabled = model.editable;
 
-    return Dialog(
+    final dialog = Dialog(
       insetPadding: const EdgeInsets.all(14),
       backgroundColor: c.background,
       clipBehavior: Clip.antiAlias,
@@ -353,6 +355,13 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         },
       ),
     );
+    return CallbackShortcuts(
+      bindings: {
+        if (_renaming && !model.busy)
+          const SingleActivator(LogicalKeyboardKey.escape): _cancelRename,
+      },
+      child: dialog,
+    );
   }
 
   Widget _groupRow(
@@ -483,9 +492,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           ),
           IconButton(
             tooltip: s.shooterCancel,
-            onPressed: model.busy
-                ? null
-                : () => setState(() => _renaming = false),
+            onPressed: model.busy ? null : _cancelRename,
             icon: const Icon(Icons.close, size: 18),
           ),
         ],

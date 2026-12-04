@@ -1319,10 +1319,41 @@ void main() {
             find.descendant(of: sidebar, matching: find.byType(Scrollable)),
           )
           .position;
+      await _tap(t, key('shooter-workspace-select'));
+      await _tap(t, key('shooter-workspace-clip-clip-1-0'));
+      listScroll.jumpTo(listScroll.maxScrollExtent);
       gridScroll.jumpTo(gridScroll.maxScrollExtent);
       await t.pumpAndSettle();
       expect(find.textContaining('Video 3').hitTestable(), findsWidgets);
       final last = key('shooter-workspace-clip-clip-3-15');
+      await _tap(t, last);
+      final sidebarBottom = listScroll.pixels;
+      final clipBottom = gridScroll.pixels;
+      expect(sidebarBottom, greaterThan(0));
+      expect(clipBottom, greaterThan(0));
+      expect(find.text('2 selected'), findsOneWidget);
+
+      final rename = key('shooter-workspace-rename');
+      final name = key('shooter-workspace-name');
+      await _tap(t, rename);
+      await t.enterText(name, 'Discard this draft');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(body, findsOneWidget);
+      expect(name, findsNothing);
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(listScroll.pixels, sidebarBottom);
+      expect(gridScroll.pixels, clipBottom);
+      expect(
+        transport.calls.where((call) => call.$1 == 'edit_shooters'),
+        isEmpty,
+      );
+
+      await _tap(t, rename);
+      expect(t.widget<TextField>(name).controller!.text, 'A');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await _tap(t, key('shooter-workspace-select'));
       final lastRect = t.getRect(last);
       final bottom = gridScroll.pixels;
       await _tap(t, last);
@@ -1347,6 +1378,9 @@ void main() {
       )) {
         expect(text.data ?? '', isNot(matches(RegExp(r'[\u4e00-\u9fff]'))));
       }
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(body, findsNothing);
       expect(t.takeException(), isNull);
     },
   );
