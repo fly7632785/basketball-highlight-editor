@@ -1338,6 +1338,66 @@ void main() {
     },
   );
   testWidgets(
+    'workspace reveals the next suggested clip before a second Enter',
+    (t) async {
+      const first = 'pending-0';
+      const next = 'pending-8';
+      const people = [
+        {'id': 'a', 'name': 'Alex'},
+      ];
+      final transport = _Transport()
+        ..state = 'completed'
+        ..names['a'] = 'Alex'
+        ..suggestions.addAll({first: people, next: people});
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        candidates: [
+          for (var i = 0; i < 36; i++)
+            {
+              'id': 'pending-$i',
+              'event_time_ms': (i + 1) * 1000,
+              'tier': 'must',
+              'review_status': 'pending',
+            },
+        ],
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1180, 720),
+        locale: const Locale('en'),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      final nextButton = key('shooter-suggestion-$next-0');
+      expect(nextButton.hitTestable(), findsNothing);
+
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(transport.owners[first], 'a');
+      expect(transport.owners[next], isNull);
+      final grid = find.byKey(
+        const PageStorageKey('shooter-workspace-clips-null'),
+      );
+      final nextWasVisible =
+          nextButton.hitTestable().evaluate().isNotEmpty &&
+          t.getRect(nextButton).bottom <= t.getRect(grid).bottom;
+
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(
+        transport.owners[next],
+        nextWasVisible ? equals('a') : isNull,
+        reason: 'Enter may only confirm a visible card',
+      );
+      expect(
+        nextWasVisible,
+        isTrue,
+        reason: 'Focus should reveal the next card',
+      );
+    },
+  );
+  testWidgets(
     'workspace keeps the source group through cancel, single and batch corrections',
     (t) async {
       final project = harness.FakeProject();

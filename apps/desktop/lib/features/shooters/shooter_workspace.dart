@@ -1099,6 +1099,7 @@ class _WorkspaceCard extends StatefulWidget {
 
 class _WorkspaceCardState extends State<_WorkspaceCard> {
   Future<String?>? _cover;
+  final _focus = FocusNode(canRequestFocus: false);
 
   @override
   void initState() {
@@ -1116,12 +1117,48 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
     }
   }
 
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
   void _loadVisibleCover() {
     final clip = widget.clip;
     // Constructed by the viewport's sliver, so unopened groups and distant rows never request frames.
     _cover = clip.cover == null && clip.hasSource
         ? widget.onLoadCover?.call(clip.id, clip.eventMs)
         : null;
+  }
+
+  bool _showCard({bool scroll = false}) {
+    final card = context.findRenderObject();
+    if (card is! RenderBox || !card.hasSize) return false;
+    final viewport = RenderAbstractViewport.of(card);
+    final top = card.localToGlobal(Offset.zero, ancestor: viewport).dy;
+    final overflow = top < -.5
+        ? top
+        : top + card.size.height - viewport.paintBounds.bottom;
+    if (top >= -.5 && overflow <= .5) return true;
+    if (scroll) {
+      // Use the laid-out bounds: ensureVisible leaves the bottom clipped by
+      // the pinned header's height inside a SliverMainAxisGroup.
+      final position = Scrollable.of(context).position;
+      position.jumpTo(
+        (position.pixels + overflow).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+    }
+    return false;
+  }
+
+  void _revealAfterLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _focus.hasFocus) _showCard(scroll: true);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -1227,17 +1264,22 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
             )
           : preview;
     }
-    void confirmFirst() => widget.onConfirm?.call(first);
-    return Column(
+    void confirm(JsonMap person) {
+      // Focus can change before the scroll has painted the next card.
+      if (_showCard()) widget.onConfirm?.call(person);
+    }
+
+    final card = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
           child: CallbackShortcuts(
             bindings: {
               if (widget.onConfirm != null) ...{
-                const SingleActivator(LogicalKeyboardKey.enter): confirmFirst,
-                const SingleActivator(LogicalKeyboardKey.numpadEnter):
-                    confirmFirst,
+                const SingleActivator(LogicalKeyboardKey.enter): () =>
+                    confirm(first),
+                const SingleActivator(LogicalKeyboardKey.numpadEnter): () =>
+                    confirm(first),
               },
             },
             child: preview,
@@ -1286,7 +1328,7 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                             ),
                         onPressed: widget.onConfirm == null
                             ? null
-                            : () => widget.onConfirm!(person),
+                            : () => confirm(person),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -1315,6 +1357,14 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
           ),
         ),
       ],
+    );
+    return Focus(
+      focusNode: _focus,
+      includeSemantics: false,
+      onFocusChange: (focused) {
+        if (focused) _revealAfterLayout();
+      },
+      child: card,
     );
   }
 }
