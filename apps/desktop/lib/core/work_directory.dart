@@ -10,7 +10,8 @@ const workDirectoryPrefsKey = 'bhe.work_directory';
 const _workDirectoryHistoryKey = 'bhe.work_directory_history';
 const recentProjectRootsPrefsKey = 'basketball_recent_project_roots';
 const workDirectoryUnavailable = '工作目录无法访问或写入，请在偏好设置中重新选择文件夹。';
-const workDirectorySaveFailed = '无法保存工作目录设置，请重试。';
+const workDirectoryInsideProject = '工作目录位于已有项目内，请重新选择项目之外的文件夹。';
+const workDirectorySaveFailed = '无法保存工作目录设置，请重新选择文件夹。';
 
 String _child(String parent, String leaf) =>
     parent.endsWith(Platform.pathSeparator)
@@ -137,7 +138,10 @@ class WorkDirectories {
   Future<String?> get selected async =>
       (await _preferences()).getString(workDirectoryPrefsKey);
 
-  Future<WorkDirectory> resolve() async {
+  Future<WorkDirectory> resolve() async =>
+      _resolve(hasOverride ? null : await selected);
+
+  Future<WorkDirectory> _resolve(String? chosen) async {
     final override = _override;
     if (override != null) {
       return WorkDirectory(
@@ -146,7 +150,6 @@ class WorkDirectories {
         overridden: true,
       );
     }
-    final chosen = await selected;
     if (chosen != null) {
       final location = _under(chosen, manual: true);
       await _validate(location);
@@ -165,8 +168,10 @@ class WorkDirectories {
     return _system;
   }
 
-  Future<String> exportTemp() async {
-    final location = await resolve();
+  Future<String?> exportTemp({bool usesTemp = true}) async {
+    final chosen = hasOverride ? null : await selected;
+    if (!usesTemp && !hasOverride && chosen == null) return null;
+    final location = await _resolve(chosen);
     if (location.root == null) {
       try {
         if (!location.overridden) await _checkLocation([location.temp]);
@@ -246,6 +251,13 @@ class WorkDirectories {
       if (location.manual && !await base.exists()) {
         throw FileSystemException('Selected folder is missing', base.path);
       }
+      if (location.manual) {
+        await _checkProjectAncestors([
+          base.path,
+          location.projects,
+          location.temp,
+        ]);
+      }
       await _checkLocation([
         location.projects,
         location.temp,
@@ -256,6 +268,31 @@ class WorkDirectories {
     } on FileSystemException catch (error) {
       appLog('warn', 'storage', '无法写入工作目录 ${base.path}: $error');
       throw const SessionStateException(workDirectoryUnavailable);
+    }
+  }
+
+  Future<void> _checkProjectAncestors(List<String> folders) async {
+    final checked = <String>{};
+    Future<void> walk(Directory directory) async {
+      while (checked.add(directory.path)) {
+        if (await File(_child(directory.path, 'project.db')).exists()) {
+          throw const SessionStateException(workDirectoryInsideProject);
+        }
+        final parent = directory.parent;
+        if (parent.path == directory.path) break;
+        directory = parent;
+      }
+    }
+
+    for (final path in folders) {
+      var directory = Directory(path).absolute;
+      await walk(directory);
+      // Projects or Temp may already be a symlink or Windows junction.
+      while (!await directory.exists() &&
+          directory.parent.path != directory.path) {
+        directory = directory.parent;
+      }
+      await walk(Directory(await directory.resolveSymbolicLinks()));
     }
   }
 

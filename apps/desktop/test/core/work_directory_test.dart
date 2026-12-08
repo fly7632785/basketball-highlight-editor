@@ -85,7 +85,7 @@ void main() {
         nativePath('${custom.path}/Projects'),
       );
       expect(
-        nativePath(await restarted.exportTemp()),
+        nativePath((await restarted.exportTemp())!),
         nativePath('${custom.path}/Temp'),
       );
       expect(
@@ -113,6 +113,55 @@ void main() {
       expect(prefs.containsKey(recentProjectRootsPrefsKey), isFalse);
       final remembered = (await restarted.discoveryRoots()).map(nativePath);
       expect(remembered, contains(nativePath('${custom.path}/Projects')));
+    },
+  );
+
+  test(
+    'rejects project folders and descendants before changing the setting',
+    () async {
+      final work = directories();
+      final safe = await Directory('${sandbox.path}/workspace').create();
+      await work.choose(safe.path);
+      final project = await Directory('${sandbox.path}/project').create();
+      await File(
+        '${project.path}/project.db',
+      ).writeAsString('synthetic marker');
+      final child = await Directory('${project.path}/child').create();
+      for (final path in [project.path, child.path]) {
+        await expectLater(
+          work.choose(path),
+          throwsA(isA<SessionStateException>()),
+        );
+        expect(await work.selected, safe.path);
+        expect(await Directory('$path/Projects').exists(), isFalse);
+        expect(await Directory('$path/Temp').exists(), isFalse);
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(workDirectoryPrefsKey, child.path);
+      await expectLater(work.resolve(), throwsA(isA<SessionStateException>()));
+      expect(await Directory('${child.path}/Projects').exists(), isFalse);
+      if (!Platform.isWindows) {
+        final alias = await Directory('${sandbox.path}/linked-work').create();
+        await Link('${alias.path}/Projects').create(child.path);
+        await expectLater(
+          work.choose(alias.path),
+          throwsA(isA<SessionStateException>()),
+        );
+        expect(await Directory('${alias.path}/Temp').exists(), isFalse);
+      }
+    },
+  );
+
+  test(
+    'Windows portable separate export skips the automatic Temp probe',
+    () async {
+      final work = directories();
+      final location = await work.resolve();
+      await Directory(location.temp).rename('${location.temp}-unavailable');
+      final blocked = await File(location.temp).writeAsString('existing file');
+      expect(await work.exportTemp(usesTemp: false), isNull);
+      expect(await blocked.readAsString(), 'existing file');
     },
   );
 

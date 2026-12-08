@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
-from stat import S_ISREG
+from stat import FILE_ATTRIBUTE_REPARSE_POINT, S_ISREG
 from typing import Any, Dict
 
 from . import __version__, ANALYSIS_ALGORITHM_VERSION
@@ -369,6 +369,7 @@ class EngineService:
                 )
 
         try:
+            self._reject_nested_projects(root)
             shutil.rmtree(root)
         except OSError as exc:
             raise ProtocolError("PROJECT_DELETE_FAILED", f"项目删除失败: {exc}") from exc
@@ -380,6 +381,26 @@ class EngineService:
             "project_root": str(root),
             "project_id": project_id,
         }
+
+    @staticmethod
+    def _reject_nested_projects(root: Path) -> None:
+        # Match rmtree's boundaries: never descend into symlinks or junctions.
+        pending = [str(root)]
+        while pending:
+            directory = pending.pop()
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    if entry.is_dir(follow_symlinks=False):
+                        if os.name != "nt" or not (
+                            entry.stat(follow_symlinks=False).st_file_attributes & FILE_ATTRIBUTE_REPARSE_POINT
+                        ):
+                            pending.append(entry.path)
+                    elif (directory != str(root) and os.path.normcase(entry.name) == "project.db"
+                          and entry.is_file()):
+                        raise ProtocolError(
+                            "PROJECT_HAS_NESTED_PROJECTS",
+                            "该项目文件夹内还有其他项目，已取消删除以保护其中的数据。",
+                        )
 
     def update_project_settings(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         store = self._require_store(payload)
@@ -1581,7 +1602,8 @@ class EngineService:
         for key in ("player_ids", "player_scope", "include_unassigned", "effect", "framing", "tiers", "tags", "tier_rule_version"):
             if key in checkpoint:
                 retry_payload[key] = checkpoint[key]
-        if (temp_dir := export_temp_directory(payload.get("temp_dir", checkpoint.get("temp_dir")))) is not None:
+        previous_temp = checkpoint.get("temp_dir") if retry_payload["mode"] != "separate" else None
+        if (temp_dir := export_temp_directory(payload.get("temp_dir", previous_temp))) is not None:
             retry_payload["temp_dir"] = str(temp_dir)
         if "recovery" in checkpoint:
             retry_payload["resumable"] = True
@@ -3315,9 +3337,12 @@ class EngineService:
                 raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
             if any(item["id"] != job_id for item in self._unfinished_heavy_jobs(store, job["project_id"])):
                 raise ProtocolError("JOB_RECOVERY_REQUIRED", "项目存在其他未完成任务")
-            temp_dir = export_temp_directory(payload.get("temp_dir", checkpoint.get("temp_dir")))
+            previous_temp = checkpoint.get("temp_dir") if checkpoint.get("mode") != "separate" else None
+            temp_dir = export_temp_directory(payload.get("temp_dir", previous_temp))
             if temp_dir is not None:
                 checkpoint["temp_dir"] = str(temp_dir)
+            elif checkpoint.get("mode") == "separate":
+                checkpoint.pop("temp_dir", None)
             if payload.get("skip") is True:
                 failed = recovery["failed_index"]
                 if job["state"] != "failed" or failed is None:

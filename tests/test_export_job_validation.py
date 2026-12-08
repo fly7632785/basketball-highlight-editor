@@ -55,6 +55,8 @@ def test_resume_export_keeps_original_job_and_delivered_output(tmp_path, monkeyp
         'review_start_ms': 1000, 'review_end_ms': 2000,
     }])
     payload = {**payload, 'mode': 'separate', 'output_path': None, 'resumable': True}
+    old_temp = tmp_path / "previous" / "Temp"
+    old_temp.mkdir(parents=True)
     monkeypatch.setattr(service, 'inspect_video', lambda _: {})
     attempted = []
     second_entered, release = threading.Event(), threading.Event()
@@ -77,7 +79,7 @@ def test_resume_export_keeps_original_job_and_delivered_output(tmp_path, monkeyp
 
     monkeypatch.setattr(module, 'export_goal_clips', encode)
     try:
-        job_id = service.handle('start_export', payload)['job']['id']
+        job_id = service.handle('start_export', {**payload, 'temp_dir': str(old_temp)})['job']['id']
         if cancel:
             assert second_entered.wait(4)
             service.handle('cancel_job', {**payload, 'job_id': job_id})
@@ -85,7 +87,12 @@ def test_resume_export_keeps_original_job_and_delivered_output(tmp_path, monkeyp
         assert wait_job(store, job_id)['state'] == ('cancelled' if cancel else 'failed')
         original = store.list_exports(store.project()['id'])[0]
         store.replace_candidates(video_id, [])
+        old_temp.rmdir()
+        old_temp.write_text("blocked")
         recovery = {**payload, 'job_id': job_id, 'revision': 0}
+        with pytest.raises(ProtocolError) as error:
+            service.handle('resume_export', {**recovery, 'temp_dir': str(old_temp)})
+        assert error.value.code == 'WORK_DIRECTORY_UNAVAILABLE'
         assert service.handle('resume_export', recovery)['job']['id'] == job_id
         assert service.handle('resume_export', {**recovery, 'skip': True})['job']['id'] == job_id
         assert wait_job(store, job_id)['state'] == 'completed'
@@ -93,6 +100,7 @@ def test_resume_export_keeps_original_job_and_delivered_output(tmp_path, monkeyp
         assert final['id'] == original['id']
         assert final['metadata']['files'][0] == original['output_path']
         assert Path(original['output_path']).read_bytes() == b'delivered'
+        assert old_temp.read_text() == "blocked"
         assert attempted == ['c1', 'c2', 'c2']
     finally:
         release.set()

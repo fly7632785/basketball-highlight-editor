@@ -226,6 +226,7 @@ class _StandalonePortraitScreenState
           EngineException(:final code)
               when code.startsWith('VIDEO_') || code == 'WORK_DIRECTORY_UNAVAILABLE' => code,
           _ when error.toString() == workDirectoryUnavailable => 'WORK_DIRECTORY_UNAVAILABLE',
+          _ when error.toString() == workDirectoryInsideProject => 'WORK_DIRECTORY_INSIDE_PROJECT',
           _ => fallback,
         },
       );
@@ -243,6 +244,7 @@ class _StandalonePortraitScreenState
       'PORTRAIT_LANDSCAPE_REQUIRED' => l10n.portraitLandscapeRequired,
       'PORTRAIT_SAVE_FAILED' => l10n.portraitSaveFailed,
       'WORK_DIRECTORY_UNAVAILABLE' => l10n.workDirectoryUnavailable,
+      'WORK_DIRECTORY_INSIDE_PROJECT' => l10n.workDirectoryInsideProject,
       String code when code.startsWith('VIDEO_') => l10n.portraitReadFailed,
       _ => l10n.portraitPrepareFailed,
     };

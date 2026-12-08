@@ -105,6 +105,50 @@ void main() {
     )));
   });
 
+  test('automatic separate export does not need Temp; unavailable manual selection blocks it', () async {
+    final sandbox = Directory.systemTemp.createTempSync('bhe-separate-');
+    addTearDown(() => sandbox.deleteSync(recursive: true));
+    final directories = WorkDirectories(
+      environment: {'HOME': sandbox.path},
+      executable: Platform.resolvedExecutable,
+      isWindows: false,
+    );
+    final temp = File('${Directory(directories.fallbackProjects).parent.path}/Temp')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('existing file');
+    final fake = _FakeProjectSession()
+      ..restore(ProjectSessionCheckpoint(
+        projectRoot: '${sandbox.path}/existing-project',
+        projectId: 'proj-1',
+      ));
+    final container = ProviderContainer(overrides: [
+      workDirectoriesProvider.overrideWithValue(directories),
+      projectSessionProvider.overrideWithValue(fake),
+      engineBootstrapProvider.overrideWith(_StubEngineBootstrap.new),
+    ]);
+    addTearDown(container.dispose);
+    final project = container.read(projectProvider.notifier);
+    await project.export('separate', outputDir: '${sandbox.path}/output');
+    expect(fake.exportCalls, 1);
+    expect(fake.exportTempDir, isNull);
+    expect(temp.readAsStringSync(), 'existing file');
+
+    SharedPreferences.setMockInitialValues({
+      workDirectoryPrefsKey: '${sandbox.path}/disconnected',
+    });
+    final blocked = _FakeProjectSession()..restore(fake.checkpoint());
+    final other = ProviderContainer(overrides: [
+      workDirectoriesProvider.overrideWithValue(directories),
+      projectSessionProvider.overrideWithValue(blocked),
+      engineBootstrapProvider.overrideWith(_StubEngineBootstrap.new),
+    ]);
+    addTearDown(other.dispose);
+    await other.read(projectProvider.notifier).export('separate', outputDir: '${sandbox.path}/output');
+    expect(blocked.exportCalls, 0);
+    expect(other.read(noticeProvider).map((notice) => notice.title),
+        contains(workDirectoryUnavailable));
+  });
+
   group('ProjectNotifier.startReview', () {
     ProviderContainer containerFor(_FakeProjectSession session) {
       final container = ProviderContainer(

@@ -8,5 +8,5 @@ class FixedExportTemp extends WorkDirectories {
   static const path = '/synthetic/Temp';
 
   @override
-  Future<String> exportTemp() async => path;
+  Future<String> exportTemp({bool usesTemp = true}) async => path;
 }

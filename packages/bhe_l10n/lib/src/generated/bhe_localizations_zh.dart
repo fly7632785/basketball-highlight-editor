@@ -104,7 +104,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get workDirectoryUnavailable => '工作目录无法访问或写入，请在偏好设置中重新选择文件夹。';
 
   @override
-  String get workDirectorySaveFailed => '无法保存工作目录设置，请重试。';
+  String get workDirectoryInsideProject => '工作目录位于已有项目内，请重新选择项目之外的文件夹。';
+
+  @override
+  String get workDirectorySaveFailed => '无法保存工作目录设置，请重新选择文件夹。';
+
+  @override
+  String get deleteProjectNested => '该项目文件夹内还有其他项目，已取消删除以保护其中的数据。';
 
   @override
   String get workDirectoryPickerFailed => '无法打开文件夹选择窗口，请重试。';

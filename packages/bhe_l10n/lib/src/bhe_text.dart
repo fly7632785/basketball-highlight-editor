@@ -10,6 +10,12 @@ extension BheLocalizedText on BheLocalizations {
     if (source == '工作目录无法访问或写入，请在偏好设置中重新选择文件夹。') {
       return workDirectoryUnavailable;
     }
+    if (source == '工作目录位于已有项目内，请重新选择项目之外的文件夹。') {
+      return workDirectoryInsideProject;
+    }
+    if (source == '该项目文件夹内还有其他项目，已取消删除以保护其中的数据。') {
+      return deleteProjectNested;
+    }
     final direct = _englishText[source];
     if (direct != null) return direct;
     final exceptionPrefix = 'Exception: ';

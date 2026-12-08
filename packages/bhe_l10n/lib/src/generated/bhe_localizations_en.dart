@@ -109,8 +109,16 @@ class BheLocalizationsEn extends BheLocalizations {
       'The work folder is unavailable or cannot be written to. Choose another folder in Preferences.';
 
   @override
+  String get workDirectoryInsideProject =>
+      'This folder is inside an existing project. Choose a folder outside the project.';
+
+  @override
   String get workDirectorySaveFailed =>
-      'Could not save the work folder setting. Try again.';
+      'Could not save the work folder setting. Choose a folder again.';
+
+  @override
+  String get deleteProjectNested =>
+      'This project folder contains other projects. Deletion was cancelled to protect their data.';
 
   @override
   String get workDirectoryPickerFailed =>

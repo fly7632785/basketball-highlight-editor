@@ -278,11 +278,23 @@ abstract class BheLocalizations {
   /// **'工作目录无法访问或写入，请在偏好设置中重新选择文件夹。'**
   String get workDirectoryUnavailable;
 
+  /// No description provided for @workDirectoryInsideProject.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作目录位于已有项目内，请重新选择项目之外的文件夹。'**
+  String get workDirectoryInsideProject;
+
   /// No description provided for @workDirectorySaveFailed.
   ///
   /// In zh, this message translates to:
-  /// **'无法保存工作目录设置，请重试。'**
+  /// **'无法保存工作目录设置，请重新选择文件夹。'**
   String get workDirectorySaveFailed;
+
+  /// No description provided for @deleteProjectNested.
+  ///
+  /// In zh, this message translates to:
+  /// **'该项目文件夹内还有其他项目，已取消删除以保护其中的数据。'**
+  String get deleteProjectNested;
 
   /// No description provided for @workDirectoryPickerFailed.
   ///

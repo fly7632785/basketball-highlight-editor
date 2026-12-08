@@ -34,6 +34,10 @@ const projectNameMaxLength = 60;
   if (raw.startsWith('WORK_DIRECTORY_UNAVAILABLE:')) {
     return (title: workDirectoryUnavailable, description: null);
   }
+  const nestedProjects = 'PROJECT_HAS_NESTED_PROJECTS: ';
+  if (raw.startsWith(nestedProjects)) {
+    return (title: raw.substring(nestedProjects.length), description: null);
+  }
   if (raw.contains('ROI_COORDINATES_INVALID')) {
     return (title: '检测区域无法保存', description: '请从左上向右下拖出一个有效矩形，再松开鼠标。');
   }
@@ -2377,18 +2381,21 @@ class ProjectNotifier extends Notifier<ProjectState> {
     });
   }
 
-  String? _jobAnalysisMode(JsonMap? job) {
+  String? _jobAnalysisMode(JsonMap? job) =>
+      _jobMode(job, const {'fast', 'standard'});
+
+  String? _jobMode(JsonMap? job, Set<String> modes) {
     final checkpoint = job?['checkpoint'];
     if (checkpoint is Map) {
       final mode = checkpoint['mode']?.toString();
-      if (mode == 'fast' || mode == 'standard') return mode;
+      if (modes.contains(mode)) return mode;
     }
     final raw = job?['checkpoint_json']?.toString();
     if (raw == null || raw.isEmpty) return null;
     try {
       final decoded = jsonDecode(raw);
       final mode = decoded is Map ? decoded['mode']?.toString() : null;
-      return mode == 'fast' || mode == 'standard' ? mode : null;
+      return modes.contains(mode) ? mode : null;
     } on FormatException {
       return null;
     }
@@ -3449,7 +3456,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
       }
       await flushReviewQueue();
       if (_disposed || generation != _projectLoadGeneration) return;
-      final tempDir = await ref.read(workDirectoriesProvider).exportTemp();
+      final tempDir = await ref.read(workDirectoriesProvider).exportTemp(
+        usesTemp: mode != 'separate',
+      );
       if (_disposed || generation != _projectLoadGeneration) return;
       _uncertainExportStarts[projectKey] = (
         startedAt: startedAt,
@@ -3631,7 +3640,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
     state = state.copyWith(busy: true);
     try {
       await ref.read(engineBootstrapProvider.notifier).ensure();
-      final tempDir = await ref.read(workDirectoriesProvider).exportTemp();
+      final tempDir = await ref.read(workDirectoriesProvider).exportTemp(
+        usesTemp: _exportMode(jobId) != 'separate',
+      );
       if (_disposed || generation != _projectLoadGeneration) return;
       final result = await ref
           .read(projectSessionProvider)
@@ -3668,7 +3679,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
     state = state.copyWith(busy: true);
     try {
       await ref.read(engineBootstrapProvider.notifier).ensure();
-      final tempDir = await ref.read(workDirectoriesProvider).exportTemp();
+      final tempDir = await ref.read(workDirectoriesProvider).exportTemp(
+        usesTemp: _exportMode(jobId) != 'separate',
+      );
       if (_disposed || generation != _projectLoadGeneration) return;
       final result = await session.resumeExport(
         jobId: jobId,
@@ -3694,6 +3707,18 @@ class ProjectNotifier extends Notifier<ProjectState> {
         state = state.copyWith(busy: false);
       }
     }
+  }
+
+  String? _exportMode(String jobId) {
+    if (state.exportJob?['id'] == jobId) {
+      final mode = _jobMode(state.exportJob, const {'separate', 'merge', 'merge_by_player'});
+      if (mode != null) return mode;
+    }
+    final delivered = state.exportHistory.where((item) {
+      final metadata = item['metadata'];
+      return metadata is Map && metadata['task_id'] == jobId;
+    }).firstOrNull;
+    return delivered?['mode']?.toString();
   }
 
   /// 等价 app.dart:_refreshExportHistory(686)。

@@ -26,19 +26,25 @@ class _WorkDirectoryDialog extends ConsumerStatefulWidget {
 }
 
 class _WorkDirectoryDialogState extends ConsumerState<_WorkDirectoryDialog> {
-  late Future<({WorkDirectory? location, String? selected})> _value = _load();
+  late Future<({WorkDirectory? location, String? selected, String? issue})>
+  _value = _load();
   bool _busy = false;
   String? _error;
 
-  Future<({WorkDirectory? location, String? selected})> _load() async {
+  Future<({WorkDirectory? location, String? selected, String? issue})>
+  _load() async {
     final directories = ref.read(workDirectoriesProvider);
     final selected = directories.hasOverride
         ? null
         : await directories.selected;
     try {
-      return (location: await directories.resolve(), selected: selected);
-    } on SessionStateException {
-      return (location: null, selected: selected);
+      return (
+        location: await directories.resolve(),
+        selected: selected,
+        issue: null,
+      );
+    } on SessionStateException catch (error) {
+      return (location: null, selected: selected, issue: error.message);
     }
   }
 
@@ -73,9 +79,13 @@ class _WorkDirectoryDialogState extends ConsumerState<_WorkDirectoryDialog> {
       setState(
         () => _error = picking
             ? l10n.workDirectoryPickerFailed
-            : error.toString() == workDirectoryUnavailable
-            ? l10n.workDirectoryUnavailable
-            : l10n.workDirectorySaveFailed,
+            : switch (error) {
+                SessionStateException(:final message)
+                    when message == workDirectoryInsideProject ||
+                        message == workDirectoryUnavailable =>
+                  l10n.text(message),
+                _ => l10n.workDirectorySaveFailed,
+              },
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -98,9 +108,9 @@ class _WorkDirectoryDialogState extends ConsumerState<_WorkDirectoryDialog> {
             _error ??
             (snapshot.hasError
                 ? l10n.workDirectorySaveFailed
-                : !loading && location == null
-                ? l10n.workDirectoryUnavailable
-                : null);
+                : snapshot.data?.issue == null
+                ? null
+                : l10n.text(snapshot.data!.issue!));
         return AlertDialog(
           scrollable: true,
           title: Text(l10n.workDirectory),

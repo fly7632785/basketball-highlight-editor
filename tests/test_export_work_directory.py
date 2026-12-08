@@ -53,3 +53,24 @@ def test_missing_explicit_work_volume_is_not_created_or_replaced(tmp_path):
         assert not Path(request["output_path"]).exists()
     finally:
         service.shutdown()
+
+
+def test_retry_separate_export_does_not_require_old_temp(tmp_path, monkeypatch):
+    service, store, _, request = setup_export(tmp_path)
+    previous_temp = tmp_path / "unavailable"
+    job = store.create_job(store.project()["id"], request["video_id"], "export", {
+        "mode": "separate", "temp_dir": str(previous_temp),
+    })
+    store.update_job(job["id"], state="failed")
+    monkeypatch.setattr(service, "start_export", lambda payload: payload)
+    retry = {"project_root": str(store.root), "job_id": job["id"]}
+    try:
+        with pytest.raises(ProtocolError) as error:
+            service.retry_export({**retry, "temp_dir": str(previous_temp)})
+        assert error.value.code == "WORK_DIRECTORY_UNAVAILABLE"
+        restarted = service.retry_export(retry)
+        assert restarted["mode"] == "separate"
+        assert "temp_dir" not in restarted
+        assert not previous_temp.exists()
+    finally:
+        service.shutdown()
