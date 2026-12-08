@@ -1708,6 +1708,20 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterWorkspacePlay => 'Play clip';
 
   @override
+  String get shooterConfirmPerson => 'Confirm shooter';
+
+  @override
+  String get shooterRejectReference => 'Wrong person in photo';
+
+  @override
+  String get shooterRestoreReference => 'Use this photo again';
+
+  @override
+  String shooterSuggestionEnter(String name) {
+    return '$name · Press Enter to confirm';
+  }
+
+  @override
   String get exportPreviewChoose => 'Preview and select clips';
 
   @override

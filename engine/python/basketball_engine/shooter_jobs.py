@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import sqlite3
+import struct
 import threading
 import time
 from contextlib import closing
@@ -319,8 +320,8 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
             if not path.is_relative_to(directory) or not path.is_file():
                 raise ValueError("识别返回了无效的出手图")
             preview = path.relative_to(store.root).as_posix()
-        evidence = {k: result[k] for k in ("bbox_xyxy", "frame_time_ms", "reason") if k in result}
-        pending.append((cid, sid, key, preview, json.dumps(evidence)))
+        evidence = {k: result[k] for k in ("bbox_xyxy", "frame_time_ms", "reason", "multiple_people") if k in result}
+        pending.append((cid, sid, key, preview, json.dumps(evidence), result.get("appearance")))
     by_key = {}
     count = db.execute("SELECT COUNT(*) FROM shooter_identities WHERE id LIKE 'anon_%'").fetchone()[0]
     for key, members in clusters.items():
@@ -335,12 +336,15 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
             shooters.remember_identity(db, sid, f"球员 {count}", True)
         by_key[key] = sid
     people = shooters.identities(db)
-    for cid, sid, key, preview, evidence in pending:
+    for cid, sid, key, preview, evidence, appearance in pending:
         if sid:
             shooters.remember_identity(db, sid, people[sid]["name"])
         db.execute(
             "INSERT INTO shooter_auto VALUES(?,?,?,?)", (cid, sid or by_key.get(key), preview, evidence)
         )
+        if preview and appearance is not None:
+            db.execute("INSERT INTO shooter_appearance(candidate_id,vector) VALUES(?,?)",
+                       (cid, struct.pack("<256f", *appearance)))
     checkpoint["processed"] = checkpoint["total"]
     updated = db.execute(
         """UPDATE jobs SET state='completed',stage='published',progress=1,

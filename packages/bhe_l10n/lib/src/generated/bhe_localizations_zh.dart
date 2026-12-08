@@ -1567,6 +1567,20 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterWorkspacePlay => '播放片段';
 
   @override
+  String get shooterConfirmPerson => '确认投篮人';
+
+  @override
+  String get shooterRejectReference => '图不是他';
+
+  @override
+  String get shooterRestoreReference => '恢复使用这张图';
+
+  @override
+  String shooterSuggestionEnter(String name) {
+    return '$name · 按 Enter 确认';
+  }
+
+  @override
   String get exportPreviewChoose => '预览并挑选片段';
 
   @override

@@ -3,6 +3,7 @@ part of 'shooter_controls.dart';
 class _ShooterWorkspace extends ConsumerStatefulWidget {
   const _ShooterWorkspace({
     required this.model,
+    required this.openPending,
     required this.onWatch,
     required this.onPause,
     required this.onLoadCover,
@@ -11,6 +12,7 @@ class _ShooterWorkspace extends ConsumerStatefulWidget {
   });
 
   final ShooterGrouping model;
+  final bool openPending;
   final ValueChanged<JsonMap> onWatch;
   final Future<void> Function() onPause;
   final Future<String?> Function(String, int)? onLoadCover;
@@ -22,7 +24,9 @@ class _ShooterWorkspace extends ConsumerStatefulWidget {
 }
 
 class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
-  late JsonMap _current = widget.model.groups.firstOrNull ?? {'id': null};
+  late JsonMap _current =
+      (widget.openPending ? null : widget.model.groups.firstOrNull) ??
+      {'id': null};
   String? get _currentId => _current['id'] as String?;
   final _picks = <String>{};
   final _groupScroll = ScrollController();
@@ -138,6 +142,22 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     });
   }
 
+  Future<void> _confirmSuggestion(
+    _WorkspaceClip clip,
+    ShooterGrouping model,
+    JsonMap person,
+  ) async {
+    if (!model.editable) return;
+    await model.assignClip(clip.id, person['id'] as String);
+    if (!mounted || model.error != null) return;
+    setState(() {
+      _notice = shooterStrings(
+        context,
+      ).shooterWorkspaceMoved(1, shooterName(context, person));
+      _canUndoMove = true;
+    });
+  }
+
   static const _newPerson = '__new_person__';
 
   Future<void> _chooseNewPerson() async {
@@ -150,9 +170,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   Future<void> _preview(_WorkspaceClip clip, ShooterGrouping model) async {
     await widget.onPause();
     if (!mounted) return;
-    final reference = clip.assignment?['preview_path'] as String?;
     final canSaveReference =
-        reference != null &&
+        clip.crop != null &&
+        clip.usableReference &&
         clip.assignment?['source'] == 'manual' &&
         model.members.any((p) => p['id'] == clip.assignment?['shooter_id']);
     final result = await showDialog<_PreviewAction>(
@@ -160,6 +180,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       builder: (_) => _ShooterClipPreview(
         clip: clip,
         canSaveReference: canSaveReference && model.editable,
+        canMarkReference: model.editable,
+        canConfirm:
+            clip.assignment?['can_confirm_reference'] == true && model.editable,
       ),
     );
     if (!mounted) return;
@@ -167,16 +190,28 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       case _PreviewAction.watchOriginal:
         Navigator.pop(context);
         widget.onWatch(clip.candidate);
+        return;
+      case _PreviewAction.confirmShooter:
+        await model.assignClip(
+          clip.id,
+          clip.assignment!['shooter_id'] as String,
+        );
+      case _PreviewAction.toggleReference:
+        await model.edit({
+          'op': 'reject_reference',
+          'candidate_id': clip.id,
+          'rejected': !clip.referenceRejected,
+        });
       case _PreviewAction.saveReference:
         await model.edit({'op': 'save_reference', 'candidate_id': clip.id});
-        if (mounted && model.error == null) {
-          setState(() {
-            _notice = null;
-            _canUndoMove = false;
-          });
-        }
       case null:
-        break;
+        return;
+    }
+    if (mounted && model.error == null) {
+      setState(() {
+        _notice = null;
+        _canUndoMove = false;
+      });
     }
   }
 
@@ -219,6 +254,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       (grouped[assignment?['shooter_id'] as String?] ??= []).add(clip);
     }
     final groups = {
+      null: <String, dynamic>{'id': null},
       for (final group in model.groups) group['id'] as String?: group,
     };
     // A group can disappear from the snapshot when its last clip moves away.
@@ -229,7 +265,6 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         groups.putIfAbsent(member['id'] as String, () => member);
       }
     }
-    groups[null] = {'id': null};
     final current = groups[_currentId]!;
     final clips = (grouped[_currentId] ?? [])
       ..sort((a, b) {
@@ -415,12 +450,14 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     final current = id == _currentId;
     final target = _choosing && _target != null && _target!['id'] == id;
     final canTarget = _choosing && enabled && !current;
-    final picture =
-        clips
-            .map((clip) => clip.assignment?['preview_path'])
-            .whereType<String>()
-            .firstOrNull ??
-        group['reference_path'] as String?;
+    final picture = id == null
+        ? null
+        : clips
+                  .where((clip) => clip.usableReference)
+                  .map((clip) => clip.crop)
+                  .whereType<String>()
+                  .firstOrNull ??
+              group['reference_path'] as String?;
     final avatar = Icon(
       id == null ? Icons.person_search_outlined : Icons.person_outline,
       size: 16,
@@ -441,7 +478,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                       ? c.textSecondary
                       : c.textPrimary,
                 ),
-                minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+                minimumSize: WidgetStatePropertyAll(Size(0, compact ? 40 : 48)),
                 backgroundColor: WidgetStatePropertyAll(
                   current || target
                       ? c.orange.withValues(alpha: .11)
@@ -478,13 +515,14 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                   child: ColoredBox(
                     color: c.surface3,
                     child: SizedBox.square(
-                      dimension: 25,
+                      dimension: 40,
                       child: picture == null
                           ? avatar
                           : Image.file(
                               File(picture),
-                              cacheWidth: 64,
+                              cacheWidth: 120,
                               fit: BoxFit.cover,
+                              alignment: const Alignment(0, -.35),
                               errorBuilder: (_, _, _) => avatar,
                             ),
                     ),
@@ -621,6 +659,10 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
 
   Widget _clipGrid(ShooterGrouping model, List<_WorkspaceClip> clips) {
     final s = shooterStrings(context);
+    final showSuggestions = !_selecting && _currentId == null;
+    final firstSuggestion = showSuggestions
+        ? clips.where((clip) => clip.suggestions.isNotEmpty).firstOrNull
+        : null;
     final sections = <int, List<_WorkspaceClip>>{};
     for (final clip in clips) {
       (sections[clip.sourceNumber] ??= []).add(clip);
@@ -689,7 +731,12 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                         crossAxisCount: columns,
                         crossAxisSpacing: gap,
                         mainAxisSpacing: gap,
-                        mainAxisExtent: tileWidth * 9 / 16 + 30,
+                        mainAxisExtent:
+                            tileWidth * 9 / 16 +
+                            30 +
+                            (firstSuggestion == null
+                                ? 0
+                                : _WorkspaceCard.suggestionHeight),
                       ),
                       itemCount: section.length,
                       itemBuilder: (_, i) {
@@ -699,6 +746,15 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                           clip: clip,
                           selecting: _selecting,
                           picked: _picks.contains(clip.id),
+                          suggestions: showSuggestions
+                              ? clip.suggestions
+                              : const [],
+                          reserveSuggestions: firstSuggestion != null,
+                          autofocusSuggestion: identical(clip, firstSuggestion),
+                          onConfirm: model.editable
+                              ? (person) =>
+                                    _confirmSuggestion(clip, model, person)
+                              : null,
                           onLoadCover: widget.onLoadCover,
                           onPressed: !_selecting
                               ? () => _preview(clip, model)
@@ -845,7 +901,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         await _undo(model);
       case 'merge':
         final reference = clips
-            .where((clip) => clip.assignment?['preview_path'] is String)
+            .where((clip) => clip.crop != null && clip.usableReference)
             .firstOrNull;
         final changed = await _assign(
           context,
@@ -993,9 +1049,13 @@ class _WorkspaceClip {
   String? get sourcePath => video?['source_path'] as String?;
   bool get hasSource =>
       sourcePath?.isNotEmpty == true && video?['source_exists'] != false;
-  String? get cover =>
-      candidate['preview_path'] as String? ??
-      assignment?['preview_path'] as String?;
+  String? get crop => assignment?['preview_path'] as String?;
+  String? get fullCover => candidate['preview_path'] as String?;
+  String? get cover => crop ?? fullCover;
+  bool get referenceRejected => assignment?['reference_rejected'] == true;
+  bool get usableReference =>
+      !referenceRejected && assignment?['multiple_people'] != true;
+  List<JsonMap> get suggestions => shooterRows(assignment?['suggestions']);
   String get time => _clipTime(candidate) ?? '0:00';
 
   String sourceLabel(BheLocalizations s) {
@@ -1008,11 +1068,17 @@ class _WorkspaceClip {
 }
 
 class _WorkspaceCard extends StatefulWidget {
+  static const suggestionHeight = 36.0;
+
   const _WorkspaceCard({
     super.key,
     required this.clip,
     required this.selecting,
     required this.picked,
+    required this.suggestions,
+    required this.reserveSuggestions,
+    required this.autofocusSuggestion,
+    required this.onConfirm,
     required this.onLoadCover,
     required this.onPressed,
   });
@@ -1020,6 +1086,10 @@ class _WorkspaceCard extends StatefulWidget {
   final _WorkspaceClip clip;
   final bool selecting;
   final bool picked;
+  final List<JsonMap> suggestions;
+  final bool reserveSuggestions;
+  final bool autofocusSuggestion;
+  final ValueChanged<JsonMap>? onConfirm;
   final Future<String?> Function(String, int)? onLoadCover;
   final VoidCallback? onPressed;
 
@@ -1059,7 +1129,8 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
     final clip = widget.clip;
     final c = AppColors.of(context);
     final s = shooterStrings(context);
-    return Semantics(
+    final first = widget.suggestions.firstOrNull;
+    final preview = Semantics(
       label: '${clip.sourceLabel(s)} · ${clip.time}',
       checked: widget.selecting ? widget.picked : null,
       child: TextButton(
@@ -1091,6 +1162,7 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                       builder: (_, shot) => _WorkspaceCover(
                         path: clip.cover ?? shot.data,
                         missingSource: !clip.hasSource,
+                        isCrop: clip.crop != null,
                       ),
                     ),
                     if (widget.selecting)
@@ -1145,14 +1217,118 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
         ),
       ),
     );
+    if (first == null) {
+      return widget.reserveSuggestions
+          ? Padding(
+              padding: const EdgeInsets.only(
+                bottom: _WorkspaceCard.suggestionHeight,
+              ),
+              child: preview,
+            )
+          : preview;
+    }
+    void confirmFirst() => widget.onConfirm?.call(first);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: CallbackShortcuts(
+            bindings: {
+              if (widget.onConfirm != null) ...{
+                const SingleActivator(LogicalKeyboardKey.enter): confirmFirst,
+                const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                    confirmFirst,
+              },
+            },
+            child: preview,
+          ),
+        ),
+        SizedBox(
+          height: _WorkspaceCard.suggestionHeight,
+          child: Row(
+            children: [
+              for (final (index, person) in widget.suggestions.indexed)
+                Flexible(
+                  child: Padding(
+                    padding: EdgeInsets.only(left: index == 0 ? 0 : 4),
+                    child: Tooltip(
+                      message: index == 0
+                          ? s.shooterSuggestionEnter(
+                              shooterName(context, person),
+                            )
+                          : shooterName(context, person),
+                      child: TextButton(
+                        key: Key('shooter-suggestion-${clip.id}-$index'),
+                        autofocus: index == 0 && widget.autofocusSuggestion,
+                        style:
+                            shooterActionStyle(
+                              context,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                            ).copyWith(
+                              minimumSize: const WidgetStatePropertyAll(
+                                Size(0, 30),
+                              ),
+                              foregroundColor: WidgetStatePropertyAll(
+                                c.textPrimary,
+                              ),
+                              backgroundColor: WidgetStatePropertyAll(
+                                c.surface,
+                              ),
+                              side: WidgetStatePropertyAll(
+                                BorderSide(
+                                  color: index == 0
+                                      ? c.orange.withValues(alpha: .65)
+                                      : c.borderStrong,
+                                ),
+                              ),
+                            ),
+                        onPressed: widget.onConfirm == null
+                            ? null
+                            : () => widget.onConfirm!(person),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                shooterName(context, person),
+                                style: Theme.of(context).textTheme.labelMedium,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (index == 0) ...[
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.keyboard_return,
+                                size: 12,
+                                color: c.textSecondary,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
 class _WorkspaceCover extends StatelessWidget {
-  const _WorkspaceCover({required this.path, required this.missingSource});
+  const _WorkspaceCover({
+    required this.path,
+    required this.missingSource,
+    this.isCrop = false,
+  });
 
   final String? path;
   final bool missingSource;
+  final bool isCrop;
 
   @override
   Widget build(BuildContext context) {
@@ -1168,11 +1344,14 @@ class _WorkspaceCover extends StatelessWidget {
       ),
     );
     if (path == null || path!.isEmpty) return placeholder;
-    return Image.file(
-      File(path!),
-      fit: BoxFit.cover,
-      cacheWidth: 640,
-      errorBuilder: (_, _, _) => placeholder,
+    return ColoredBox(
+      color: c.surface3,
+      child: Image.file(
+        File(path!),
+        fit: isCrop ? BoxFit.contain : BoxFit.cover,
+        cacheWidth: 640,
+        errorBuilder: (_, _, _) => placeholder,
+      ),
     );
   }
 }

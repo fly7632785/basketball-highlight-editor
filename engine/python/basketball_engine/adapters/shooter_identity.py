@@ -71,6 +71,19 @@ def independent(a, b):
     return True
 
 
+def rank_feedback(shot, references):
+    """Rank confirmed identities by the average of their two closest crops."""
+    scores = defaultdict(list)
+    for reference in references:
+        if independent(shot, reference):
+            scores[reference["shooter_id"]].append(float(shot["appearance"] @ reference["appearance"]))
+    ranked = []
+    for sid, values in scores.items():
+        best = sorted(values, reverse=True)[:2]
+        ranked.append((sum(best) / len(best), sid))
+    return sorted(ranked, reverse=True)[:3]
+
+
 _GROUP_AGREEMENT = .60
 _RIVAL_MARGIN = .08
 

@@ -126,6 +126,42 @@ def test_partial_source_and_real_crop(tmp_path, monkeypatch):
     assert str(tmp_path) in item["preview_path"] and ".." not in item["preview_path"]
     assert lost == {"candidate_id": "lost"} and events == [(1, 2), (2, 2)]
 
+
+@pytest.mark.parametrize("other_class", [4, 8])
+def test_overlapping_player_keeps_crop_out_of_grouping(tmp_path, monkeypatch, other_class):
+    class Detector:
+        def run(self, _outputs, _feed):
+            return (np.array([[6, 6, other_class]]),
+                    np.array([[[10, 30, 60, 130], [11, 31, 60, 130], [36, 35, 85, 135]]]),
+                    np.array([[.9, .8, .9]]))
+
+    (best,) = vision._observations(Detector(), np.zeros((180, 320, 3), np.uint8), 500, [])
+    assert best["multiple_people"]
+
+    class Capture:
+        def isOpened(self):
+            return True
+
+        def get(self, _):
+            return 30
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(cv2, "VideoCapture", lambda _: Capture())
+    monkeypatch.setattr(vision, "_sessions", lambda: (None, None))
+    monkeypatch.setattr(vision, "_locate", lambda *_: best)
+    monkeypatch.setattr(vision, "describe", lambda *_: feature())
+    monkeypatch.setattr(vision, "identify", lambda rows, *_: pytest.fail("overlapping crop used") if rows else None)
+    (result,) = vision.group_shooters(
+        videos=[{"id": "v", "source_path": "test"}],
+        candidates=[{"id": "shot", "video_id": "v", "event_time_ms": 1500}],
+        references=[], output_dir=tmp_path, progress=None, cancel_check=None,
+    )
+    assert result["multiple_people"] and cv2.imread(result["preview_path"]) is not None
+    assert "appearance" in result
+
+
 def test_reciprocal_unambiguous_pair_and_competing_candidate():
     # A reliable isolated pair just below the original seed threshold.
     data = [row("a"), row("b", 46)]

@@ -121,6 +121,41 @@ def group(call, store):
     return call("list_shooters")
 
 
+def test_feedback_uses_confirmed_crops_and_preserves_manual_assignments(project, monkeypatch):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    alex, ben = pick_roster(call)
+
+    def adapter(**kwargs):
+        results = fake_adapter(**kwargs)
+        for row in results:
+            if row["candidate_id"] in ("c1000", "c3000", "c5000"):
+                row.pop("group_key", None)
+                row["appearance"] = [1.] + [0.] * 255
+        return results
+
+    def assignment(state, cid):
+        return next(a for a in state["assignments"] if a["candidate_id"] == cid)
+
+    monkeypatch.setattr(shooter_jobs, "run_adapter", adapter)
+    initial = group(call, store)
+    assert assignment(initial, "c5000").get("suggestions", []) == []
+    confirmed = call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c1000"])
+    proposed = assignment(confirmed, "c5000")
+    assert [p["name"] for p in proposed["suggestions"]] == ["Alex"]
+    assert proposed["shooter_id"] is None and "appearance" not in proposed
+    assert assignment(confirmed, "c3000").get("suggestions", []) == []
+    rejected = call("edit_shooters", op="reject_reference", candidate_id="c1000", rejected=True)
+    assert assignment(rejected, "c1000")["reference_rejected"]
+    assert assignment(rejected, "c5000").get("suggestions", []) == []
+    restored = call("edit_shooters", op="undo")
+    assert assignment(restored, "c5000")["suggestions"] == proposed["suggestions"]
+    manual = call("edit_shooters", op="assign", shooter_id=ben, candidate_ids=["c5000"])
+    assert assignment(manual, "c5000")["shooter_id"] == ben
+    assert assignment(manual, "c5000").get("suggestions", []) == []
+
+
 def _group_in_other_process(root, messages, release):
     from engine.python.basketball_engine import shooter_jobs
 

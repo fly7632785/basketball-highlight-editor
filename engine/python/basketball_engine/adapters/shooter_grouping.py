@@ -42,14 +42,29 @@ def _iou(a, b):
     return x * y / max(1, area(a) + area(b) - x * y)
 
 
-def _observations(model, frame, ms, trajectory):
+def _detections(model, frame):
     h, w = frame.shape[:2]
     rgb = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)).resize((640, 640), Image.Resampling.BILINEAR)
     images = np.asarray(rgb, dtype=np.float32).transpose(2, 0, 1)[None] / 255
-    labels, boxes, scores = (v[0] for v in model.run(["labels", "boxes", "scores"], {
+    return tuple(v[0] for v in model.run(["labels", "boxes", "scores"], {
         "images": images, "orig_target_sizes": np.array([[w, h]], dtype=np.int64)}))
+
+
+def _multiple_people(box, actors, blocks):
+    # Reuse the locator's cutoffs for duplicate action boxes. Partial overlap
+    # with a distinct shooter or blocker can contaminate the appearance crop.
+    return (any(.20 <= _iou(box, actor) < .45 for actor in actors)
+            or any(.20 <= _iou(box, block) < .50 for block in blocks))
+
+
+def _observations(model, frame, ms, trajectory):
+    h, w = frame.shape[:2]
+    labels, boxes, scores = _detections(model, frame)
     idx = np.flatnonzero(np.isin(labels, [6, 7]) & (scores >= .25))
     blocks = boxes[(labels == 8) & (scores >= .4)]
+    # Nearby players can be detected without a shooting or blocking action.
+    other_actors = boxes[np.isin(labels, [4, 5]) & (scores >= .36)]
+    actors = np.clip(np.rint(np.concatenate([boxes[idx], other_actors])), [0, 0, 0, 0], [w, h, w, h])
     balls = [((x + r) / 2, (y + b) / 2) for x, y, r, b in boxes[(labels == 1) & (scores >= .35)]]
     balls.extend((p["x"], p["y"]) for p in trajectory if abs(p["time"] * 1000 - ms) <= 65)
     kept = []
@@ -62,7 +77,7 @@ def _observations(model, frame, ms, trajectory):
             continue
         near = any(x-.35*(r-x) <= bx <= r+.35*(r-x) and y-.30*(b-y) <= by <= y+.55*(b-y) for bx, by in balls)
         kept.append({"ms": ms, "box": box, "score": float(scores[i]), "near": near,
-                     "crop": frame[y:b, x:r].copy()})
+                     "crop": frame[y:b, x:r].copy(), "multiple_people": _multiple_people(box, actors, blocks)})
     return kept
 
 
@@ -143,6 +158,10 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
                             path.write_bytes(jpg.tobytes())
                             row.update(preview_path=str(path), bbox_xyxy=list(best["box"]), digest=hashlib.sha256(jpg).digest(),
                                        frame_time_ms=best["ms"], feature=describe(encoder, best["crop"]))
+                            if best.get("multiple_people"):
+                                row["multiple_people"] = True
+                            if row["feature"] is not None:
+                                row["appearance"] = row["feature"][0].tolist()
                 rows.append(row)
                 processed += 1
                 if progress:
@@ -164,6 +183,7 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
         feature = describe(encoder, cv2.imdecode(np.frombuffer(content, np.uint8), cv2.IMREAD_COLOR))
         if feature is not None:
             refs.append(dict(ref, feature=feature, digest=hashlib.sha256(content).digest()))
-    identify([r for r in rows if r.get("feature") is not None and r["video_id"] not in failed], refs, check)
+    identify([r for r in rows if r.get("feature") is not None and not r.get("multiple_people")
+              and r["video_id"] not in failed], refs, check)
     results = [{k: v for k, v in r.items() if k not in ("feature", "digest", "event_time_ms", "video_id")} for r in rows]
     return {"results": results, "failed_sources": sorted(failed)} if failed else results

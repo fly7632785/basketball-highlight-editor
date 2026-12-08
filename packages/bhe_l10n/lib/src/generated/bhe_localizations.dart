@@ -2888,6 +2888,30 @@ abstract class BheLocalizations {
   /// **'播放片段'**
   String get shooterWorkspacePlay;
 
+  /// No description provided for @shooterConfirmPerson.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认投篮人'**
+  String get shooterConfirmPerson;
+
+  /// No description provided for @shooterRejectReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'图不是他'**
+  String get shooterRejectReference;
+
+  /// No description provided for @shooterRestoreReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复使用这张图'**
+  String get shooterRestoreReference;
+
+  /// No description provided for @shooterSuggestionEnter.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · 按 Enter 确认'**
+  String shooterSuggestionEnter(String name);
+
   /// No description provided for @exportPreviewChoose.
   ///
   /// In zh, this message translates to:

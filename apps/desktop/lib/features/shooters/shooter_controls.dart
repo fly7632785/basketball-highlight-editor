@@ -176,6 +176,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
       context: context,
       builder: (_) => _ShooterWorkspace(
         model: m,
+        openPending: pending > 0,
         onWatch: widget.onWatch,
         onPause: widget.onPause,
         onLoadCover: widget.onLoadCover,
@@ -700,12 +701,10 @@ class _RecoverShooter extends ConsumerStatefulWidget {
 class _RecoverShooterState extends ConsumerState<_RecoverShooter> {
   String? _selectedOrigin;
   static String _event(JsonMap row) {
-    final ms = row['event_time_ms'];
-    final id = row['id'] ?? row['candidate_id'];
-    if (ms is! int) return id.toString();
+    final ms = (row['event_time_ms'] as num?)?.toInt() ?? 0;
     final seconds = (ms ~/ 1000 % 60).toString().padLeft(2, '0');
     final millis = (ms % 1000).toString().padLeft(3, '0');
-    return '${ms ~/ 60000}:$seconds.$millis · $id';
+    return '${ms ~/ 60000}:$seconds.$millis';
   }
 
   @override
@@ -722,15 +721,16 @@ class _RecoverShooterState extends ConsumerState<_RecoverShooter> {
     };
     final project = ref.watch(projectProvider);
     String oldClip(JsonMap row) {
-      final time = _event({...row, 'id': row['candidate_id']});
+      final time = _event(row);
       final video = project.videos
           .where((v) => v['id'] == row['video_id'])
           .firstOrNull;
       final source = video?['source_path'] as String?;
-      final label = source == null
-          ? row['video_id']
-          : source.split(RegExp(r'[/\\]')).last;
-      return s.shooterOldClip('$label · $time');
+      return s.shooterOldClip(
+        source == null
+            ? time
+            : '${source.split(RegExp(r"[/\\]")).last} · $time',
+      );
     }
 
     final targets = origin == null
@@ -915,6 +915,8 @@ Future<bool> _assign(
                   onChanged: (v) => update(() => query = v.trim()),
                 ),
                 if (m.members.isNotEmpty &&
+                    reference?['reference_rejected'] != true &&
+                    reference?['multiple_people'] != true &&
                     reference?['preview_path'] is String) ...[
                   const SizedBox(height: 8),
                   Row(
