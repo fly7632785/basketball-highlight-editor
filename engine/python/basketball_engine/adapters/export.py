@@ -1014,6 +1014,7 @@ def run_atomic_ffmpeg(
     process_callback=None,
     validate_output=None,
     publish_output=None,
+    allow_filter_file: bool = False,
 ) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     # 后缀不可信：漏写扩展名、"BHE.highlights-261003" 这类带点的名字都会让临时
@@ -1025,14 +1026,29 @@ def run_atomic_ffmpeg(
     validate_windows_export_paths((output_path, temporary))
     # 临时文件名之外再显式指定封装格式，双保险。
     atomic_command = [*command[:-1], "-f", CONTAINER_BY_SUFFIX[suffix], str(temporary)]
-    if os.name == "nt":
-        length = len(subprocess.list2cmdline(atomic_command).encode("utf-16-le", errors="surrogatepass")) // 2 + 1
-        if length > WINDOWS_COMMAND_LIMIT:
-            raise _WindowsCommandTooLong(
-                f"Windows FFmpeg 命令长度 {length} 超过 {WINDOWS_COMMAND_LIMIT} 个 UTF-16 单元"
-            )
+    filter_file = None
     try:
         _check_export_cancelled(cancel_check)
+        if os.name == "nt":
+            length = _windows_command_units(atomic_command)
+            if length > WINDOWS_COMMAND_LIMIT and allow_filter_file:
+                # A portrait clip can repeat the full tracking expression for
+                # each effect stage. Load the same graph without changing it.
+                option = "-filter_complex" if "-filter_complex" in atomic_command else "-vf"
+                if option in atomic_command:
+                    index = atomic_command.index(option)
+                    with tempfile.NamedTemporaryFile(
+                        mode="w", encoding="utf-8", newline="\n", dir=output_path.parent,
+                        prefix=".bhe-filter-", suffix=".txt", delete=False,
+                    ) as script:
+                        filter_file = Path(script.name)
+                        script.write(atomic_command[index + 1])
+                    atomic_command[index:index + 2] = [f"-/{option[1:]}", str(filter_file)]
+                    length = _windows_command_units(atomic_command)
+            if length > WINDOWS_COMMAND_LIMIT:
+                raise _WindowsCommandTooLong(
+                    f"Windows FFmpeg 命令长度 {length} 超过 {WINDOWS_COMMAND_LIMIT} 个 UTF-16 单元"
+                )
         popen_kwargs = {
             "stdin": subprocess.DEVNULL,
             "stderr": subprocess.PIPE,
@@ -1087,11 +1103,19 @@ def run_atomic_ffmpeg(
             publish_output(temporary)
         else:
             temporary.replace(output_path)
+    except _WindowsCommandTooLong:
+        raise
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         log_failed_command("media command failed", atomic_command, getattr(exc, "returncode", None))
         raise
     finally:
         temporary.unlink(missing_ok=True)
+        if filter_file is not None:
+            filter_file.unlink(missing_ok=True)
+
+
+def _windows_command_units(command: list[str]) -> int:
+    return len(subprocess.list2cmdline(command).encode("utf-16-le", errors="surrogatepass")) // 2 + 1
 
 
 def merge_overlapping_candidates(candidates, *, keep_portrait_events=False, preview_candidate_id=None):
@@ -1296,6 +1320,7 @@ def export_goal_clips(
                 cancel_check=cancel_check,
                 process_callback=process_callback,
                 publish_output=publish_clip,
+                **({"allow_filter_file": True} if mode == "separate" and portrait else {}),
             )
             path = published
             # Later clips start with the encoder that worked, so they skip the
