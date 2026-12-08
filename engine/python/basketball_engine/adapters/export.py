@@ -1468,7 +1468,7 @@ def export_goal_clips(
                 cancel_check=cancel_check,
                 process_callback=process_callback,
                 publish_output=publish_clip,
-                **({"allow_filter_file": True} if mode == "separate" and portrait else {}),
+                **({"allow_filter_file": True} if portrait else {}),
             )
             path = published
             # Later clips start with the encoder that worked, so they skip the
