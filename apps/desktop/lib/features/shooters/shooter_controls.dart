@@ -916,7 +916,6 @@ Future<bool> _assign(
                 ),
                 if (m.members.isNotEmpty &&
                     reference?['reference_rejected'] != true &&
-                    reference?['multiple_people'] != true &&
                     reference?['preview_path'] is String) ...[
                   const SizedBox(height: 8),
                   Row(

@@ -70,11 +70,11 @@ def test_copied_project_shot_paths(project, tmp_path):
     image.write_bytes(b"original shot")
     with store.connect() as db:
         db.executemany(
-            "INSERT INTO shooter_auto(candidate_id, preview) VALUES (?, ?)",
+            "INSERT INTO shooter_auto(candidate_id, preview, evidence) VALUES (?, ?, ?)",
             [
-                ("c1000", str(relative).replace("/", "\\")),
-                ("c3000", "artifacts/shooter/runs/job_copy/missing.jpg"),
-                ("c5000", None),
+                ("c1000", str(relative).replace("/", "\\"), json.dumps({"multiple_people": True})),
+                ("c3000", "artifacts/shooter/runs/job_copy/missing.jpg", None),
+                ("c5000", None, None),
             ],
         )
     rows = {a["candidate_id"]: a for a in call("list_shooters")["assignments"]}
@@ -121,7 +121,8 @@ def group(call, store):
     return call("list_shooters")
 
 
-def test_feedback_uses_confirmed_crops_and_preserves_manual_assignments(project, monkeypatch):
+@pytest.mark.parametrize("legacy_overlap", [False, True])
+def test_feedback_uses_confirmed_crops_and_preserves_manual_assignments(project, monkeypatch, legacy_overlap):
     from engine.python.basketball_engine import shooter_jobs
 
     call, _, store, _ = project
@@ -140,6 +141,10 @@ def test_feedback_uses_confirmed_crops_and_preserves_manual_assignments(project,
 
     monkeypatch.setattr(shooter_jobs, "run_adapter", adapter)
     initial = group(call, store)
+    if legacy_overlap:
+        with store.connect() as db:
+            db.execute("UPDATE shooter_auto SET evidence=? WHERE candidate_id IN ('c1000', 'c5000')",
+                       (json.dumps({"multiple_people": True}),))
     assert assignment(initial, "c5000").get("suggestions", []) == []
     confirmed = call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c1000"])
     proposed = assignment(confirmed, "c5000")

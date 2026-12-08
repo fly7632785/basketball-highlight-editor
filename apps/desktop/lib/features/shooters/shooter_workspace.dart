@@ -172,7 +172,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     if (!mounted) return;
     final canSaveReference =
         clip.crop != null &&
-        clip.usableReference &&
+        !clip.referenceRejected &&
         clip.assignment?['source'] == 'manual' &&
         model.members.any((p) => p['id'] == clip.assignment?['shooter_id']);
     final result = await showDialog<_PreviewAction>(
@@ -453,7 +453,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     final picture = id == null
         ? null
         : clips
-                  .where((clip) => clip.usableReference)
+                  .where((clip) => !clip.referenceRejected)
                   .map((clip) => clip.crop)
                   .whereType<String>()
                   .firstOrNull ??
@@ -901,7 +901,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         await _undo(model);
       case 'merge':
         final reference = clips
-            .where((clip) => clip.crop != null && clip.usableReference)
+            .where((clip) => clip.crop != null && !clip.referenceRejected)
             .firstOrNull;
         final changed = await _assign(
           context,
@@ -1053,8 +1053,6 @@ class _WorkspaceClip {
   String? get fullCover => candidate['preview_path'] as String?;
   String? get cover => crop ?? fullCover;
   bool get referenceRejected => assignment?['reference_rejected'] == true;
-  bool get usableReference =>
-      !referenceRejected && assignment?['multiple_people'] != true;
   List<JsonMap> get suggestions => shooterRows(assignment?['suggestions']);
   String get time => _clipTime(candidate) ?? '0:00';
 

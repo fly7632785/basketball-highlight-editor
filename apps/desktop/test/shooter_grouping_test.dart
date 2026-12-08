@@ -66,6 +66,7 @@ class _Transport implements EngineTransport {
   int starts = 0;
   String? reference;
   String? imagePath;
+  final legacyOverlap = <String>{};
   final suggestions = <String, List<JsonMap>>{};
   bool reincluded = true;
   bool recheck = false;
@@ -110,6 +111,7 @@ class _Transport implements EngineTransport {
           },
           'eligible': cid != 'c3' || reincluded,
           'preview_path': imagePath,
+          if (legacyOverlap.contains(cid)) 'multiple_people': true,
           if (owners[cid] == null && suggestions.containsKey(cid))
             'suggestions': suggestions[cid],
         },
@@ -2040,7 +2042,9 @@ void main() {
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2X8AAAAASUVORK5CYII=',
           ),
         );
-      final transport = _Transport()..imagePath = image.path;
+      final transport = _Transport()
+        ..imagePath = image.path
+        ..legacyOverlap.addAll(['c3', 'c4']);
       await harness.pump(
         t,
         harness.FakeProject(),

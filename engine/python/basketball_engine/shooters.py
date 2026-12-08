@@ -224,9 +224,7 @@ def snapshot(store, db, candidates=None):
         prior = row["previous_shooter_id"]
         preview = shot_image_path(store, row["preview"])
         has_image = preview is not None and preview.is_file()
-        evidence = json.loads(row["evidence"] or "{}")
-        can_use_appearance = (has_image and row["vector"] is not None
-                              and not row["rejected"] and not evidence.get("multiple_people"))
+        can_use_appearance = has_image and row["vector"] is not None and not row["rejected"]
         assignment = {
             "candidate_id": candidate["id"],
             "shooter_id": sid,
@@ -239,7 +237,7 @@ def snapshot(store, db, candidates=None):
             **({"preview_missing": True} if row["preview"] and not has_image else {}),
             **({"reference_rejected": True} if row["rejected"] else {}),
             **({"can_confirm_reference": True} if can_use_appearance and sid and not row["confirmed"] else {}),
-            **evidence,
+            **json.loads(row["evidence"] or "{}"),
         }
         assignments.append(assignment)
         if can_use_appearance and assignment["eligible"]:
@@ -366,14 +364,13 @@ def save_reference(store, db, cid, sid):
         "请先关联到本场名单中的球友",
     )
     row = db.execute(
-        """SELECT a.preview,a.evidence,f.rejected,c.video_id,c.event_time_ms FROM candidates c
+        """SELECT a.preview,f.rejected,c.video_id,c.event_time_ms FROM candidates c
                        LEFT JOIN shooter_auto a ON c.id=a.candidate_id
                        LEFT JOIN shooter_appearance f ON c.id=f.candidate_id WHERE c.id=?""",
         (cid,),
     ).fetchone()
     require(row and row["preview"], "该片段没有可留存的出手图", "SHOOTER_PREVIEW_UNAVAILABLE")
-    require(not row["rejected"] and not json.loads(row["evidence"] or "{}").get("multiple_people"),
-            "该出手图不能作为参考", "SHOOTER_PREVIEW_UNAVAILABLE")
+    require(not row["rejected"], "该出手图不能作为参考", "SHOOTER_PREVIEW_UNAVAILABLE")
     path = shot_image_path(store, row["preview"])
     require(
         path is not None and path.is_file(),

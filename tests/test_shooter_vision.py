@@ -128,7 +128,7 @@ def test_partial_source_and_real_crop(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("other_class", [4, 8])
-def test_overlapping_player_keeps_crop_out_of_grouping(tmp_path, monkeypatch, other_class):
+def test_overlapping_player_crop_can_be_grouped(tmp_path, monkeypatch, other_class):
     class Detector:
         def run(self, _outputs, _feed):
             return (np.array([[6, 6, other_class]]),
@@ -136,7 +136,6 @@ def test_overlapping_player_keeps_crop_out_of_grouping(tmp_path, monkeypatch, ot
                     np.array([[.9, .8, .9]]))
 
     (best,) = vision._observations(Detector(), np.zeros((180, 320, 3), np.uint8), 500, [])
-    assert best["multiple_people"]
 
     class Capture:
         def isOpened(self):
@@ -150,16 +149,22 @@ def test_overlapping_player_keeps_crop_out_of_grouping(tmp_path, monkeypatch, ot
 
     monkeypatch.setattr(cv2, "VideoCapture", lambda _: Capture())
     monkeypatch.setattr(vision, "_sessions", lambda: (None, None))
-    monkeypatch.setattr(vision, "_locate", lambda *_: best)
+    def locate(_cap, _fps, candidate, _detector, _cancel):
+        if candidate["id"] == "shot":
+            return best
+        return {**best, "crop": np.full_like(best["crop"], 150)}
+
+    monkeypatch.setattr(vision, "_locate", locate)
     monkeypatch.setattr(vision, "describe", lambda *_: feature())
-    monkeypatch.setattr(vision, "identify", lambda rows, *_: pytest.fail("overlapping crop used") if rows else None)
-    (result,) = vision.group_shooters(
+    first, second = vision.group_shooters(
         videos=[{"id": "v", "source_path": "test"}],
-        candidates=[{"id": "shot", "video_id": "v", "event_time_ms": 1500}],
+        candidates=[{"id": "shot", "video_id": "v", "event_time_ms": 1500},
+                    {"id": "later", "video_id": "v", "event_time_ms": 6000}],
         references=[], output_dir=tmp_path, progress=None, cancel_check=None,
     )
-    assert result["multiple_people"] and cv2.imread(result["preview_path"]) is not None
-    assert "appearance" in result
+    assert first["group_key"] == second["group_key"]
+    assert all(cv2.imread(row["preview_path"]) is not None and "appearance" in row
+               for row in (first, second))
 
 
 def test_reciprocal_unambiguous_pair_and_competing_candidate():

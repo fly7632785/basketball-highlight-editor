@@ -320,7 +320,7 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
             if not path.is_relative_to(directory) or not path.is_file():
                 raise ValueError("识别返回了无效的出手图")
             preview = path.relative_to(store.root).as_posix()
-        evidence = {k: result[k] for k in ("bbox_xyxy", "frame_time_ms", "reason", "multiple_people") if k in result}
+        evidence = {k: result[k] for k in ("bbox_xyxy", "frame_time_ms", "reason") if k in result}
         pending.append((cid, sid, key, preview, json.dumps(evidence), result.get("appearance")))
     by_key = {}
     count = db.execute("SELECT COUNT(*) FROM shooter_identities WHERE id LIKE 'anon_%'").fetchone()[0]
