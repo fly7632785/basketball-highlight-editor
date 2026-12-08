@@ -34,9 +34,13 @@ const projectNameMaxLength = 60;
   if (raw.startsWith('WORK_DIRECTORY_UNAVAILABLE:')) {
     return (title: workDirectoryUnavailable, description: null);
   }
-  const nestedProjects = 'PROJECT_HAS_NESTED_PROJECTS: ';
-  if (raw.startsWith(nestedProjects)) {
-    return (title: raw.substring(nestedProjects.length), description: null);
+  for (final prefix in const [
+    'PROJECT_HAS_NESTED_PROJECTS: ',
+    'PROJECT_PATH_REDIRECTED: ',
+  ]) {
+    if (raw.startsWith(prefix)) {
+      return (title: raw.substring(prefix.length), description: null);
+    }
   }
   if (raw.contains('ROI_COORDINATES_INVALID')) {
     return (title: '检测区域无法保存', description: '请从左上向右下拖出一个有效矩形，再松开鼠标。');
@@ -1183,8 +1187,10 @@ class ProjectNotifier extends Notifier<ProjectState> {
     String root, {
     String? relinkVideoButtonLabel,
     String? videoTypeLabel,
+    bool rememberLibrary = true,
   }) async {
     var opened = false;
+    final originLibrary = Directory(root).absolute.parent.path;
     appLog('info', 'project', '打开项目');
     // 会话身份一变，排在导入页队列里的草稿就成了过期写入；先等它写完（超时 2 秒放行）。
     await flushDraftBeforeShutdown();
@@ -1274,7 +1280,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
       }
       state = state.copyWith(
         reviewSessionRevision: generation,
-        knownProjectsRoot: Directory(canonicalProjectPath(root)).parent.path,
+        knownProjectsRoot: rememberLibrary
+            ? originLibrary
+            : state.knownProjectsRoot,
         video: video,
         videoPath: sourceMissing ? null : _playbackVideoPath(video),
         reviewVideoPath: null,
@@ -1306,9 +1314,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
         queuePaused: state.analysisQueue.isNotEmpty,
         analysisQueueSettling: false,
       );
-      await _rememberProjectsRoot(
-        Directory(canonicalProjectPath(root)).parent.path,
-      );
+      if (rememberLibrary) await _rememberProjectsRoot(originLibrary);
       opened = true;
       _reviewHistory.clear();
       if (sourceMissing) {
@@ -1475,12 +1481,21 @@ class ProjectNotifier extends Notifier<ProjectState> {
     try {
       await ref.read(engineBootstrapProvider.notifier).ensure();
       final directories = ref.read(workDirectoriesProvider);
-      final roots = <String>{
-        ...await directories.discoveryRoots(),
+      final workRoots = await directories.discoveryRoots();
+      final remembered = directories.hasOverride
+          ? null
+          : await _recentProjectRoots();
+      final trustedRoots = <String>{
+        ...workRoots.trusted,
         ?state.knownProjectsRoot,
-        if (!directories.hasOverride) ...await _recentProjectRoots(),
+        ...?remembered?.trusted,
       };
-      final projectsByPath = <String, JsonMap>{};
+      final roots = <String>{
+        ...trustedRoots,
+        ...workRoots.legacy,
+        ...?remembered?.legacy,
+      };
+      final projectsByPath = <String, ({JsonMap project, int priority})>{};
       for (final root in roots) {
         List<JsonMap> projects;
         try {
@@ -1494,13 +1509,32 @@ class ProjectNotifier extends Notifier<ProjectState> {
         for (final project in projects) {
           final projectRoot = project['project_root']?.toString();
           if (projectRoot == null || projectRoot.isEmpty) continue;
-          projectsByPath[canonicalProjectPath(projectRoot)] = project;
+          final identity =
+              project['canonical_project_root']?.toString() ??
+              canonicalProjectPath(projectRoot);
+          final key = Platform.isWindows ? identity.toLowerCase() : identity;
+          // An old resolved history entry cannot prove independent discovery.
+          final priority = project['project_path_redirected'] == true
+              ? 1
+              : (trustedRoots.contains(root) ? 2 : 0);
+          final previous = projectsByPath[key];
+          if (previous == null || priority > previous.priority) {
+            projectsByPath[key] = (project: project, priority: priority);
+          }
         }
         if (_disposed || generation != _recentLoadGeneration) return;
       }
-      final projects = projectsByPath.values.toList()
-        ..sort((a, b) => (b['last_modified_at']?.toString() ?? '')
-            .compareTo(a['last_modified_at']?.toString() ?? ''));
+      final projects = [
+        for (final entry in projectsByPath.values)
+          if (entry.priority == 0)
+            {...entry.project, 'project_origin_unverified': true}
+          else
+            entry.project,
+      ]..sort(
+        (a, b) => (b['last_modified_at']?.toString() ?? '').compareTo(
+          a['last_modified_at']?.toString() ?? '',
+        ),
+      );
       state = state.copyWith(recentProjects: projects.take(20).toList());
       appLog('info', 'home', '最近项目加载结束 共=${state.recentProjects.length}');
     } catch (error) {
@@ -3821,16 +3855,18 @@ class ProjectNotifier extends Notifier<ProjectState> {
         );
   }
 
-  Future<List<String>> _recentProjectRoots() async {
+  Future<({List<String> trusted, List<String> legacy})> _recentProjectRoots() async {
     try {
       final preferences = await SharedPreferences.getInstance().timeout(
         const Duration(milliseconds: 250),
       );
-      return preferences.getStringList(recentProjectRootsPrefsKey) ??
-          const <String>[];
+      return (
+        trusted: preferences.getStringList(recentProjectOriginsPrefsKey) ?? [],
+        legacy: preferences.getStringList(recentProjectRootsPrefsKey) ?? [],
+      );
     } catch (error) {
       appLog('warn', 'project_state', '_recentProjectRoots 忽略了错误: $error');
-      return const <String>[];
+      return (trusted: <String>[], legacy: <String>[]);
     }
   }
 

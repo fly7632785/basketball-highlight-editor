@@ -269,6 +269,10 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
+  String get deleteProjectRedirected =>
+      'This folder is linked or its path cannot be verified. Open the project from its original location to delete it.';
+
+  @override
   String get noProjects => 'No projects yet';
 
   @override

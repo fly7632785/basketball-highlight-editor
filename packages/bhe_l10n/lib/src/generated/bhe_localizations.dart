@@ -572,6 +572,12 @@ abstract class BheLocalizations {
   /// **'将删除“{name}”的项目数据库、分析缓存和导出文件，原始视频不会被删除。'**
   String deleteProjectDescription(Object name);
 
+  /// No description provided for @deleteProjectRedirected.
+  ///
+  /// In zh, this message translates to:
+  /// **'此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。'**
+  String get deleteProjectRedirected;
+
   /// No description provided for @noProjects.
   ///
   /// In zh, this message translates to:

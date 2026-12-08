@@ -255,6 +255,9 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
+  String get deleteProjectRedirected => '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。';
+
+  @override
   String get noProjects => '还没有项目';
 
   @override

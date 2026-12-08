@@ -8,7 +8,9 @@ import 'project_session.dart';
 
 const workDirectoryPrefsKey = 'bhe.work_directory';
 const _workDirectoryHistoryKey = 'bhe.work_directory_history';
+const _workDirectoryOriginsKey = 'bhe.work_directory_origins';
 const recentProjectRootsPrefsKey = 'basketball_recent_project_roots';
+const recentProjectOriginsPrefsKey = 'basketball_recent_project_origins';
 const workDirectoryUnavailable = '工作目录无法访问或写入，请在偏好设置中重新选择文件夹。';
 const workDirectoryInsideProject = '工作目录位于已有项目内，请重新选择项目之外的文件夹。';
 const workDirectorySaveFailed = '无法保存工作目录设置，请重新选择文件夹。';
@@ -28,10 +30,10 @@ final workDirectoriesProvider = Provider(
 
 Future<bool> rememberProjectRoot(SharedPreferences prefs, String root) =>
     prefs.setStringList(
-      recentProjectRootsPrefsKey,
+      recentProjectOriginsPrefsKey,
       {
-        canonicalProjectPath(root),
-        ...?prefs.getStringList(recentProjectRootsPrefsKey),
+        Directory(root).absolute.path,
+        ...?prefs.getStringList(recentProjectOriginsPrefsKey),
       }.toList(),
     );
 
@@ -184,26 +186,32 @@ class WorkDirectories {
     return location.temp;
   }
 
-  Future<Set<String>> discoveryRoots() async {
+  Future<({Set<String> trusted, Set<String> legacy})> discoveryRoots() async {
     final override = _override;
-    if (override != null) return {override};
+    if (override != null) return (trusted: {override}, legacy: <String>{});
     String? chosen;
-    List<String>? history;
+    List<String>? origins;
+    List<String>? legacy;
     try {
       final prefs = await _preferences();
       chosen = prefs.getString(workDirectoryPrefsKey);
-      history = prefs.getStringList(_workDirectoryHistoryKey);
+      origins = prefs.getStringList(_workDirectoryOriginsKey);
+      legacy = prefs.getStringList(_workDirectoryHistoryKey);
     } on Object catch (error) {
       appLog('warn', 'storage', '读取工作目录设置失败: $error');
     }
     final portable = await _portableRootIfPresent();
-    return {
-      if (chosen != null) _under(chosen, manual: true).projects,
-      ...?history,
-      if (portable != null) _under(portable).projects,
-      legacyProjects,
-      fallbackProjects,
-    };
+    return (
+      trusted: {
+        if (chosen != null) _under(chosen, manual: true).projects,
+        ...?origins,
+        if (portable != null) _under(portable).projects,
+        legacyProjects,
+        fallbackProjects,
+      },
+      // Previous versions resolved links before recording these roots.
+      legacy: {...?legacy},
+    );
   }
 
   Future<void> choose(String path) async {
@@ -224,11 +232,11 @@ class WorkDirectories {
     try {
       if (location != null) {
         final history = {
-          canonicalProjectPath(location.projects),
-          ...?prefs.getStringList(_workDirectoryHistoryKey),
+          location.projects,
+          ...?prefs.getStringList(_workDirectoryOriginsKey),
         };
         if (!await prefs.setStringList(
-          _workDirectoryHistoryKey,
+          _workDirectoryOriginsKey,
           history.toList(),
         )) {
           throw const SessionStateException(workDirectorySaveFailed);

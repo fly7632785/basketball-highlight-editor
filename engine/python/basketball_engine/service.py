@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
-from stat import FILE_ATTRIBUTE_REPARSE_POINT, S_ISREG
+from stat import FILE_ATTRIBUTE_REPARSE_POINT, S_ISLNK, S_ISREG
 from typing import Any, Dict
 
 from . import __version__, ANALYSIS_ALGORITHM_VERSION
@@ -65,6 +65,54 @@ from basketball_highlight.rim_experiments import load_config as load_rim_experim
 from basketball_highlight.tracking import link_ball_detections
 
 
+
+
+if sys.platform == "win32":
+    from ctypes import WinDLL, WinError, get_last_error
+    from ctypes.wintypes import DWORD, LPCWSTR
+
+    _get_file_attributes = WinDLL("kernel32", use_last_error=True).GetFileAttributesW
+    _get_file_attributes.argtypes = (LPCWSTR,)
+    _get_file_attributes.restype = DWORD
+
+    def _windows_file_attributes(path: Path) -> int:
+        attributes = _get_file_attributes(os.fspath(path))
+        if attributes == 0xFFFFFFFF:
+            raise WinError(get_last_error())
+        return attributes
+else:
+    _windows_file_attributes = None
+
+
+def _component_redirects(path: Path) -> bool:
+    # Inspect the reparse point itself, even for tags that lstat follows.
+    # Use lstat for the anchor because Win32 cannot query a bare UNC share this way.
+    if _windows_file_attributes is not None and path != path.parent:
+        return bool(_windows_file_attributes(path) & FILE_ATTRIBUTE_REPARSE_POINT)
+    info = path.lstat()
+    return S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def _path_redirects(path: Path) -> bool:
+    if not path.is_absolute():
+        return True
+    return any(_component_redirects(component) for component in (*reversed(path.parents), path))
+
+
+def _check_project_delete_path(path: Path) -> None:
+    try:
+        if not _path_redirects(path):
+            return
+    except FileNotFoundError as exc:
+        raise ProtocolError("PROJECT_NOT_FOUND", f"项目不存在: {path}") from exc
+    except OSError:
+        pass  # If the original path cannot be verified, deletion must stay disabled.
+    raise ProtocolError(
+        "PROJECT_PATH_REDIRECTED",
+        "此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。",
+    )
 
 
 class EngineService:
@@ -327,9 +375,8 @@ class EngineService:
         raw_root = payload.get("project_root") or payload.get("root_path")
         if not isinstance(raw_root, str) or not raw_root.strip():
             raise ProtocolError("INVALID_REQUEST", "缺少 project_root")
-        candidate = Path(raw_root).expanduser()
-        if candidate.is_symlink():
-            raise ProtocolError("PROJECT_INVALID", "不允许删除符号链接项目")
+        candidate = Path(raw_root).expanduser().absolute()
+        _check_project_delete_path(candidate)
         root = candidate.resolve()
         if root == root.parent or not root.is_dir() or not (root / "project.db").is_file():
             raise ProtocolError("PROJECT_NOT_FOUND", f"项目不存在: {root}")
@@ -370,6 +417,9 @@ class EngineService:
 
         try:
             self._reject_nested_projects(root)
+            _check_project_delete_path(candidate)
+            if root != candidate:
+                _check_project_delete_path(root)
             shutil.rmtree(root)
         except OSError as exc:
             raise ProtocolError("PROJECT_DELETE_FAILED", f"项目删除失败: {exc}") from exc
@@ -472,29 +522,45 @@ class EngineService:
             raise ProtocolError("INVALID_REQUEST", "limit 必须在 1 到 100 之间")
 
         scanned_roots: list[str] = []
-        project_roots: list[Path] = []
-        seen_roots: set[str] = set()
+        project_paths: dict[Path, tuple[Path, bool]] = {}
         for raw_root in roots:
             if not isinstance(raw_root, str) or not raw_root.strip():
                 raise ProtocolError("INVALID_REQUEST", "roots 中的目录必须是非空字符串")
-            root = Path(raw_root).expanduser().resolve()
-            scanned_roots.append(str(root))
+            root = Path(raw_root).expanduser().absolute()
+            try:
+                root_redirected = _path_redirects(root)
+            except OSError:
+                root_redirected = True
+            try:
+                scanned_roots.append(str(root.resolve()))
+            except (OSError, RuntimeError):
+                scanned_roots.append(str(root))
+                continue
             if not root.is_dir():
                 continue
             candidates = [root] if (root / "project.db").is_file() else []
             candidates.extend(
                 child
                 for child in root.iterdir()
-                if child.is_dir() and not child.is_symlink() and (child / "project.db").is_file()
+                if child.is_dir() and (child / "project.db").is_file()
             )
             for candidate in candidates:
-                key = str(candidate.resolve())
-                if key not in seen_roots:
-                    seen_roots.add(key)
-                    project_roots.append(candidate.resolve())
+                try:
+                    redirected = root_redirected or (
+                        candidate != root and _component_redirects(candidate)
+                    )
+                except OSError:
+                    redirected = True
+                try:
+                    resolved = candidate.resolve()
+                except (OSError, RuntimeError):
+                    continue
+                previous = project_paths.get(resolved)
+                if previous is None or (previous[1] and not redirected):
+                    project_paths[resolved] = (candidate, redirected)
 
         projects = []
-        for project_root in project_roots:
+        for project_root, (origin, redirected) in project_paths.items():
             try:
                 store = ProjectStore(project_root)
                 context, preview_candidates = store.recent_context()
@@ -506,6 +572,9 @@ class EngineService:
                 continue
             projects.append({
                 **context,
+                "project_root": str(origin),
+                "canonical_project_root": str(project_root),
+                "project_path_redirected": redirected,
                 "last_modified_at": modified_at,
                 "cover_path": self._project_cover(store, context.get("video"), preview_candidates),
             })

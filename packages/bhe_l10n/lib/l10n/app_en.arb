@@ -80,6 +80,7 @@
   "refreshRecentProjects": "Refresh recent projects",
   "deleteProjectQuestion": "Delete project?",
   "deleteProjectDescription": "This deletes the project database, analysis cache, and exports for “{name}”. The source video will not be deleted.",
+  "deleteProjectRedirected": "This folder is linked or its path cannot be verified. Open the project from its original location to delete it.",
   "noProjects": "No projects yet",
   "recentProjectsLoadFailed": "Could not load recent projects",
   "noProjectsDescription": "Create a project to see its analysis records and export history here.",

@@ -89,7 +89,7 @@ void main() {
         nativePath('${custom.path}/Temp'),
       );
       expect(
-        await restarted.discoveryRoots(),
+        (await restarted.discoveryRoots()).trusted,
         contains(restarted.legacyProjects),
       );
       await custom.rename('${sandbox.path}/disconnected');
@@ -111,7 +111,7 @@ void main() {
       );
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.containsKey(recentProjectRootsPrefsKey), isFalse);
-      final remembered = (await restarted.discoveryRoots()).map(nativePath);
+      final remembered = (await restarted.discoveryRoots()).trusted.map(nativePath);
       expect(remembered, contains(nativePath('${custom.path}/Projects')));
     },
   );
@@ -194,7 +194,9 @@ void main() {
       final injected = directories();
       expect((await injected.resolve()).projects, override);
       expect(await injected.exportTemp(), nativePath('$override/Temp'));
-      expect(await injected.discoveryRoots(), {override});
+      final roots = await injected.discoveryRoots();
+      expect(roots.trusted, {override});
+      expect(roots.legacy, isEmpty);
     },
   );
 

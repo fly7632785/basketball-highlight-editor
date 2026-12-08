@@ -100,9 +100,9 @@ void main() {
     expect(fake.exportTempDir, '${second.path}${Platform.pathSeparator}Temp');
     await project.selectVideo('${sandbox.path}/second-source.mp4');
     expect(fake.createdProjectRoots.last, startsWith('${second.path}${Platform.pathSeparator}Projects'));
-    expect(fake.scannedProjectRoots, contains(canonicalProjectPath(
+    expect(fake.scannedProjectRoots, contains(
       '${first.path}${Platform.pathSeparator}Projects',
-    )));
+    ));
   });
 
   test('automatic separate export does not need Temp; unavailable manual selection blocks it', () async {
@@ -353,8 +353,8 @@ void main() {
       expect(container.read(projectProvider).knownProjectsRoot, root);
       final prefs = await SharedPreferences.getInstance();
       expect(
-        prefs.getStringList('basketball_recent_project_roots'),
-        contains(canonicalProjectPath(root)),
+        prefs.getStringList(recentProjectOriginsPrefsKey),
+        contains(Directory(root).absolute.path),
       );
       expect(fake.loadRecentProjectsCalls, greaterThan(0));
     });
@@ -1180,6 +1180,76 @@ void main() {
     });
   });
 
+  test('linked recent projects survive deduplication and opening preserves their origin', () async {
+    final sandbox = Directory.systemTemp.createTempSync('bhe-link-origins-');
+    addTearDown(() => sandbox.deleteSync(recursive: true));
+    final directories = WorkDirectories(
+      environment: {'HOME': sandbox.path},
+      executable: Platform.resolvedExecutable,
+      isWindows: false,
+    );
+    final originalLibrary = '${sandbox.path}/outside';
+    final original = '$originalLibrary/game';
+    final linked = '${directories.legacyProjects}/link';
+    final fakeSession = _FakeProjectSession()
+      ..recentProjectsByRoot[directories.legacyProjects] = [
+        {
+          'project_root': linked,
+          'canonical_project_root': original,
+          'project_path_redirected': true,
+        },
+      ]
+      ..recentProjectsByRoot[originalLibrary] = [
+        {
+          'project_root': original,
+          'canonical_project_root': original,
+          'project_path_redirected': false,
+        },
+      ];
+    SharedPreferences.setMockInitialValues({
+      recentProjectRootsPrefsKey: [originalLibrary],
+    });
+    final container = ProviderContainer(
+      overrides: [
+        projectSessionProvider.overrideWithValue(fakeSession),
+        engineBootstrapProvider.overrideWith(_StubEngineBootstrap.new),
+        workDirectoriesProvider.overrideWithValue(directories),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(projectProvider.notifier);
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_root'], linked);
+
+    expect(await notifier.openProject(linked), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList(recentProjectOriginsPrefsKey), [Directory(linked).parent.path]);
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_root'], linked);
+
+    // Legacy preferences could have been written by opening an alias that is no longer visible.
+    fakeSession.recentProjectsByRoot.remove(directories.legacyProjects);
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_origin_unverified'], isTrue);
+    expect(await notifier.openProject(original, rememberLibrary: false), isTrue);
+    expect(prefs.getStringList(recentProjectOriginsPrefsKey), [Directory(linked).parent.path]);
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_origin_unverified'], isTrue);
+
+    // An explicitly opened original directory is independent of the linked discovery.
+    expect(await notifier.openProject(original), isTrue);
+    fakeSession.recentProjectsByRoot[directories.legacyProjects] = [
+      {
+        'project_root': linked,
+        'canonical_project_root': original,
+        'project_path_redirected': true,
+      },
+    ];
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_root'], original);
+    expect(container.read(projectProvider).recentProjects.single['project_origin_unverified'], isNull);
+  });
+
   group('ProjectNotifier player changes', () {
     ProviderContainer playerContainer(
       _FakeProjectSession session, {
@@ -1580,6 +1650,7 @@ class _FakeProjectSession extends ProjectSession {
   bool returnRoiSuggestion = false;
   int loadRecentProjectsCalls = 0;
   List<JsonMap> recentProjects = <JsonMap>[];
+  final recentProjectsByRoot = <String, List<JsonMap>>{};
   final List<String> createdProjectRoots = <String>[];
   final List<EngineException> createProjectErrors = <EngineException>[];
   EngineException? linkError;
@@ -1634,7 +1705,7 @@ class _FakeProjectSession extends ProjectSession {
   }) async {
     loadRecentProjectsCalls++;
     scannedProjectRoots.add(knownRoot);
-    return recentProjects;
+    return recentProjectsByRoot[knownRoot] ?? recentProjects;
   }
 
   @override

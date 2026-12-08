@@ -81,6 +81,7 @@
   "refreshRecentProjects": "刷新最近项目",
   "deleteProjectQuestion": "删除项目？",
   "deleteProjectDescription": "将删除“{name}”的项目数据库、分析缓存和导出文件，原始视频不会被删除。",
+  "deleteProjectRedirected": "此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。",
   "noProjects": "还没有项目",
   "recentProjectsLoadFailed": "加载最近项目失败",
   "noProjectsDescription": "新建一个项目后，分析记录和导出历史会显示在这里。",

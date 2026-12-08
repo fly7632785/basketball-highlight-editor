@@ -16,6 +16,9 @@ extension BheLocalizedText on BheLocalizations {
     if (source == '该项目文件夹内还有其他项目，已取消删除以保护其中的数据。') {
       return deleteProjectNested;
     }
+    if (source == '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。') {
+      return deleteProjectRedirected;
+    }
     final direct = _englishText[source];
     if (direct != null) return direct;
     final exceptionPrefix = 'Exception: ';
