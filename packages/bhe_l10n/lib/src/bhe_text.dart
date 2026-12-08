@@ -7,6 +7,9 @@ import 'package:flutter/widgets.dart';
 extension BheLocalizedText on BheLocalizations {
   String text(String source) {
     if (!localeName.startsWith('en')) return source;
+    if (source == '工作目录无法访问或写入，请在偏好设置中重新选择文件夹。') {
+      return workDirectoryUnavailable;
+    }
     final direct = _englishText[source];
     if (direct != null) return direct;
     final exceptionPrefix = 'Exception: ';

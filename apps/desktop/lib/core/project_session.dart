@@ -14,9 +14,12 @@ String canonicalProjectPath(String path) {
 }
 
 /// 默认项目目录建不了项目时的备用目录，放在应用数据目录里，不受「受控文件夹访问」保护。
-String fallbackProjectsRoot(Map<String, String> env) {
+String fallbackProjectsRoot(Map<String, String> env, {bool? isWindows}) {
   final home = env['HOME'] ?? env['USERPROFILE'] ?? Directory.systemTemp.path;
-  if (Platform.isWindows) return '${env['LOCALAPPDATA'] ?? home}\\BHE\\Projects';
+  if (isWindows ?? Platform.isWindows) {
+    final separator = Platform.pathSeparator;
+    return '${env['LOCALAPPDATA'] ?? home}${separator}BHE${separator}Projects';
+  }
   if (Platform.isMacOS) return '$home/Library/Application Support/BHE/Projects';
   return '${env['XDG_DATA_HOME'] ?? '$home/.local/share'}/bhe/projects';
 }
@@ -570,19 +573,25 @@ class ProjectSession {
     );
   }
 
-  Future<JsonMap> retryExport({required String jobId}) {
-    return engine.retryExport(projectRoot: _requireProjectRoot(), jobId: jobId);
+  Future<JsonMap> retryExport({required String jobId, String? tempDir}) {
+    return engine.retryExport(
+      projectRoot: _requireProjectRoot(),
+      jobId: jobId,
+      tempDir: tempDir,
+    );
   }
 
   Future<JsonMap> resumeExport({
     required String jobId,
     required int revision,
     required bool skip,
+    String? tempDir,
   }) => engine.resumeExport(
     projectRoot: _requireProjectRoot(),
     jobId: jobId,
     revision: revision,
     skip: skip,
+    tempDir: tempDir,
   );
 
   Stream<JsonMap> pollJob({
@@ -747,6 +756,7 @@ class ProjectSession {
     String mode = 'separate',
     String? outputDir,
     String? outputPath,
+    String? tempDir,
     String? playerScope,
     List<String>? playerIds,
     List<String>? tiers,
@@ -760,6 +770,7 @@ class ProjectSession {
       mode: mode,
       outputDir: outputDir,
       outputPath: outputPath,
+      tempDir: tempDir,
       playerScope: playerScope,
       playerIds: playerIds,
       tiers: tiers,

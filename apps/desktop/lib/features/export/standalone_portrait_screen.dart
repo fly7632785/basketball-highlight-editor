@@ -18,6 +18,7 @@ import '../../core/app_log.dart';
 import '../../core/engine_client.dart';
 import '../../core/engine_session.dart';
 import '../../core/native_file_dialog.dart';
+import '../../core/work_directory.dart';
 import '../../core/video_orientation.dart';
 import '../../providers/export_output_picker.dart';
 import '../../providers/session_provider.dart';
@@ -142,10 +143,17 @@ class _StandalonePortraitScreenState
       _errorCode = null;
     });
     try {
+      final tempDir = preparing
+          ? await ref.read(workDirectoriesProvider).exportTemp()
+          : null;
+      if (!mounted) return;
       final engine = await ref.read(portraitEngineProvider)();
       if (!mounted) return;
       _engine = engine;
-      var job = await engine.request(command, args);
+      var job = await engine.request(command, {
+        ...args,
+        'temp_dir': ?tempDir,
+      });
       if (!mounted) {
         if (preparing) await _release(engine, job['id'] as String?, null);
         return;
@@ -214,10 +222,12 @@ class _StandalonePortraitScreenState
     appLog('warn', 'portrait', '$error');
     if (mounted) {
       setState(
-        () => _errorCode =
-            error is EngineException && error.code.startsWith('VIDEO_')
-            ? error.code
-            : fallback,
+        () => _errorCode = switch (error) {
+          EngineException(:final code)
+              when code.startsWith('VIDEO_') || code == 'WORK_DIRECTORY_UNAVAILABLE' => code,
+          _ when error.toString() == workDirectoryUnavailable => 'WORK_DIRECTORY_UNAVAILABLE',
+          _ => fallback,
+        },
       );
     }
   }
@@ -232,6 +242,7 @@ class _StandalonePortraitScreenState
       null => null,
       'PORTRAIT_LANDSCAPE_REQUIRED' => l10n.portraitLandscapeRequired,
       'PORTRAIT_SAVE_FAILED' => l10n.portraitSaveFailed,
+      'WORK_DIRECTORY_UNAVAILABLE' => l10n.workDirectoryUnavailable,
       String code when code.startsWith('VIDEO_') => l10n.portraitReadFailed,
       _ => l10n.portraitPrepareFailed,
     };

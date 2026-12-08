@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart' show Rect, Locale;
 import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/engine_client.dart';
 import 'package:desktop/core/project_session.dart';
+import 'package:desktop/core/work_directory.dart';
 import 'package:desktop/providers/notice_provider.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/providers/session_provider.dart';
@@ -59,6 +60,49 @@ void main() {
       userFacingNotice(const EngineException('DISK_FULL', '[Errno 28] No space left on device')),
       (title: '磁盘空间不足', description: '请清理磁盘空间后再试。'),
     );
+  });
+
+  test('changing work folder affects new projects and exports, and keeps the old session', () async {
+    final sandbox = Directory.systemTemp.createTempSync('bhe-work-projects-');
+    addTearDown(() => sandbox.deleteSync(recursive: true));
+    final first = Directory('${sandbox.path}/first')..createSync();
+    final second = Directory('${sandbox.path}/second')..createSync();
+    final directories = WorkDirectories(
+      environment: {'HOME': sandbox.path},
+      executable: Platform.resolvedExecutable,
+      isWindows: false,
+    );
+    final fake = _FakeProjectSession();
+    final container = ProviderContainer(
+      overrides: [
+        projectSessionProvider.overrideWithValue(fake),
+        engineBootstrapProvider.overrideWith(_StubEngineBootstrap.new),
+        workDirectoriesProvider.overrideWithValue(directories),
+      ],
+    );
+    addTearDown(container.dispose);
+    final project = container.read(projectProvider.notifier);
+
+    await directories.choose(first.path);
+    await project.selectVideo('${sandbox.path}/first-source.mp4');
+    final original = fake.createdProjectRoots.single;
+    expect(original, startsWith('${first.path}${Platform.pathSeparator}Projects'));
+    fake.restore(ProjectSessionCheckpoint(
+      projectRoot: original,
+      projectId: 'proj-1',
+      videoId: 'vid-1',
+    ));
+
+    await directories.choose(second.path);
+    expect(fake.projectRoot, original);
+    await project.export('merge', outputPath: '${sandbox.path}/result.mp4');
+    expect(fake.exportProjectRoot, original);
+    expect(fake.exportTempDir, '${second.path}${Platform.pathSeparator}Temp');
+    await project.selectVideo('${sandbox.path}/second-source.mp4');
+    expect(fake.createdProjectRoots.last, startsWith('${second.path}${Platform.pathSeparator}Projects'));
+    expect(fake.scannedProjectRoots, contains(canonicalProjectPath(
+      '${first.path}${Platform.pathSeparator}Projects',
+    )));
   });
 
   group('ProjectNotifier.startReview', () {
@@ -1497,6 +1541,9 @@ class _FakeProjectSession extends ProjectSession {
   EngineException? linkError;
   EngineException? exportError;
   int exportCalls = 0;
+  String? exportProjectRoot;
+  String? exportTempDir;
+  final scannedProjectRoots = <String>[];
   Completer<void>? linkGate;
   int linkCalls = 0;
 
@@ -1542,6 +1589,7 @@ class _FakeProjectSession extends ProjectSession {
     int limit = 20,
   }) async {
     loadRecentProjectsCalls++;
+    scannedProjectRoots.add(knownRoot);
     return recentProjects;
   }
 
@@ -1754,6 +1802,7 @@ class _FakeProjectSession extends ProjectSession {
     String mode = 'separate',
     String? outputDir,
     String? outputPath,
+    String? tempDir,
     String? playerScope,
     List<String>? playerIds,
     List<String>? tiers,
@@ -1763,6 +1812,8 @@ class _FakeProjectSession extends ProjectSession {
     String framing = 'original',
   }) async {
     exportCalls++;
+    exportProjectRoot = projectRoot;
+    exportTempDir = tempDir;
     if (exportError != null) throw exportError!;
     return <String, dynamic>{'job': <String, dynamic>{'id': 'export-1', 'state': 'running'}};
   }

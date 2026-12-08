@@ -13,6 +13,7 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
 from datetime import datetime, timezone
 from pathlib import Path
 from stat import S_ISREG
@@ -39,6 +40,7 @@ from .adapters.export import (
     available_output_path,
     ensure_writable_directory,
     export_goal_clips,
+    export_temp_directory,
     merge_overlapping_candidates,
     normalize_output_path,
     publish_unique_output,
@@ -1579,6 +1581,8 @@ class EngineService:
         for key in ("player_ids", "player_scope", "include_unassigned", "effect", "framing", "tiers", "tags", "tier_rule_version"):
             if key in checkpoint:
                 retry_payload[key] = checkpoint[key]
+        if (temp_dir := export_temp_directory(payload.get("temp_dir", checkpoint.get("temp_dir")))) is not None:
+            retry_payload["temp_dir"] = str(temp_dir)
         if "recovery" in checkpoint:
             retry_payload["resumable"] = True
         # Check what start_export would reject before ending the old job, so a
@@ -2711,7 +2715,12 @@ class EngineService:
             raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可导出的候选片段")
         if progress_callback:
             progress_callback("validate_source", 0.01)
-        videos = self._export_videos(store, candidates, payload.get("source_snapshot"), prepared_videos)
+        use_work_directory = payload.get("temp_dir") is not None
+        scratch = payload.get("_export_scratch")
+        videos = self._export_videos(
+            store, candidates, payload.get("source_snapshot"), prepared_videos,
+            check_project_space=not use_work_directory,
+        )
         source_unverified = any(not video.get("source_fingerprint") for video in videos.values())
         color_warnings = set()
         for video in videos.values():
@@ -2781,7 +2790,8 @@ class EngineService:
         # 导出前自检：路径写错、目录没权限、漏写扩展名，都在编码开始前说清楚，
         # 不要让用户等编码跑起来再从 FFmpeg 的 muxer 报错里猜（issue #8）。
         try:
-            ensure_writable_directory(output_dir)
+            if scratch is None or mode != "merge" or merged_output is None:
+                ensure_writable_directory(output_dir)
             if merged_output is not None:
                 merged_output = validate_output_file(merged_output)
         except OSError as exc:
@@ -2789,6 +2799,9 @@ class EngineService:
         final_output = merged_output
         if staged_output is not None:
             merged_output = staged_output
+        if scratch is not None:
+            for video in videos.values():
+                self._ensure_disk_space(scratch, video["source"])
         try:
             if mode == "merge_by_player":
                 result = self._export_merged_per_player(
@@ -2801,6 +2814,7 @@ class EngineService:
                     process_callback=process_callback,
                     effect=effect,
                     **({"framing": framing} if framing != "original" else {}),
+                    **({"temp_dir": scratch} if scratch is not None else {}),
                 )
             else:
                 result = export_goal_clips(
@@ -2813,6 +2827,7 @@ class EngineService:
                     process_callback=process_callback,
                     effect=effect,
                     **({"framing": framing} if framing != "original" else {}),
+                    **({"temp_dir": scratch} if scratch is not None else {}),
                     **({"clip_number": output_index + 1, "target_size": payload["target_size"]}
                        if output_index is not None and mode == "separate" else {}),
                 )
@@ -2867,7 +2882,7 @@ class EngineService:
                 "algorithm_version": ANALYSIS_ALGORITHM_VERSION,
                 "metadata": {
                     "files": result["files"],
-                    "clip_files": result["clip_files"],
+                    "clip_files": [] if scratch is not None else result["clip_files"],
                     "merged_overlap_count": result["merged_overlap_count"],
                     **self._shooter_manifest(candidates),
                     **({"color_warnings": sorted(color_warnings)} if color_warnings else {}),
@@ -2939,8 +2954,9 @@ class EngineService:
         process_callback=None,
         effect: str = "none",
         framing: str = "original",
+        temp_dir: Path | None = None,
     ) -> Dict[str, Any]:
-        """每个标签各合成一个视频，文件名用标签名；中间片段放在项目缓存里。"""
+        """每个标签各合成一个视频，文件名用标签名。"""
         groups = self._export_player_groups(candidates)
         work_root = store.root / "artifacts" / "exports" / f"by_player_{int(time.time() * 1000)}"
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -2979,6 +2995,7 @@ class EngineService:
                         process_callback=process_callback,
                         effect=effect,
                         **({"framing": framing} if framing != "original" else {}),
+                        **({"temp_dir": temp_dir} if temp_dir is not None else {}),
                     )
                     files.extend(
                         str(publish_unique_output(Path(file), preferred))
@@ -3031,6 +3048,8 @@ class EngineService:
         candidates: list[Dict[str, Any]],
         source_snapshot=None,
         prepared=None,
+        *,
+        check_project_space=True,
     ) -> Dict[str, Dict[str, Any]]:
         videos: Dict[str, Dict[str, Any]] = {}
         for video_id in dict.fromkeys(candidate.get("video_id") for candidate in candidates):
@@ -3053,7 +3072,8 @@ class EngineService:
             identity = self._source_identity(source) if source.is_file() else None
             source = self._validated_source(video)
             self._check_source_identity(source, identity)
-            self._ensure_disk_space(store.root, source)
+            if check_project_space:
+                self._ensure_disk_space(store.root, source)
             videos[video_id] = {**video, "source": source, "identity": identity}
             if prepared is not None:
                 prepared[video_id] = videos[video_id]
@@ -3164,6 +3184,7 @@ class EngineService:
             raise ProtocolError("INVALID_REQUEST", "effect 必须是 none、approach 或 replay")
         if payload.get("mode", "separate") not in {"separate", "merge", "merge_by_player"}:
             raise ProtocolError("INVALID_REQUEST", "导出方式无效")
+        temp_dir = export_temp_directory(payload.get("temp_dir"))
         store = self._require_store(payload)
         project = store.project()
         video_id = payload.get("video_id")
@@ -3194,6 +3215,7 @@ class EngineService:
                 "mode": payload.get("mode", "separate"),
                 "output_dir": payload.get("output_dir"),
                 "output_path": payload.get("output_path"),
+                **({"temp_dir": str(temp_dir)} if temp_dir is not None else {}),
                 "player_ids": sorted(selected_players) if requested_player_ids is not None else None,
                 "include_unassigned": include_unassigned,
                 **({"player_scope": "shooter"} if payload.get("player_scope") == "shooter" else {}),
@@ -3293,6 +3315,9 @@ class EngineService:
                 raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
             if any(item["id"] != job_id for item in self._unfinished_heavy_jobs(store, job["project_id"])):
                 raise ProtocolError("JOB_RECOVERY_REQUIRED", "项目存在其他未完成任务")
+            temp_dir = export_temp_directory(payload.get("temp_dir", checkpoint.get("temp_dir")))
+            if temp_dir is not None:
+                checkpoint["temp_dir"] = str(temp_dir)
             if payload.get("skip") is True:
                 failed = recovery["failed_index"]
                 if job["state"] != "failed" or failed is None:
@@ -3441,6 +3466,8 @@ class EngineService:
                 stage = Path(tempfile.mkdtemp(prefix=".bhe-export-", dir=output_dir))
                 if name is None:
                     unit_dir, output_path, mode = stage, None, "separate"
+                elif payload.get("_export_scratch") is not None:
+                    unit_dir, output_path, mode = output_dir, str(stage / "group.mp4"), "merge"
                 else:
                     work = store.root / "artifacts" / "exports" / f"{job_id}_groups" / f"group_{index + 1}"
                     unit_dir = work / new_id("attempt")
@@ -3525,6 +3552,7 @@ class EngineService:
         initial_checkpoint = {}
         project_identity = payload.get("_project_identity")
         export_started = time.perf_counter()
+        cleanup = ExitStack()
         label = f"export job={job_id}"
         last_stage = {"name": "validate_source"}
 
@@ -3563,6 +3591,14 @@ class EngineService:
             self._check_project_identity(store, payload["_project_identity"])
             initial_checkpoint = self._decode_checkpoint(store.get_job(job_id) or {})
             store.update_job(job_id, state="running", stage="validate_source", progress=0.0)
+            if payload.get("temp_dir") is not None:
+                temp_dir = export_temp_directory(payload["temp_dir"])
+                if payload.get("mode") != "separate":
+                    log_diagnostic(f"{label} temp_dir={temp_dir}")
+                    scratch = cleanup.enter_context(tempfile.TemporaryDirectory(
+                        prefix="bhe-export-", dir=temp_dir, ignore_cleanup_errors=True,
+                    ))
+                    payload = {**payload, "_export_scratch": Path(scratch)}
             if "recovery" in initial_checkpoint:
                 self._run_export_batch(
                     store, job_id, initial_checkpoint, payload, on_progress,
@@ -3613,6 +3649,7 @@ class EngineService:
             except (ProtocolError, OSError, sqlite3.Error, ValueError):
                 log_diagnostic(f"{label} could not persist terminal state in original project")
         finally:
+            cleanup.close()
             set_cancel_event(None)
             with self._job_lock:
                 self._job_threads.pop(job_id, None)

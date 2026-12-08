@@ -92,10 +92,11 @@ def normalize_output_path(path: Path) -> Path:
     return path.with_name(f"{path.name}{DEFAULT_CONTAINER_SUFFIX}")
 
 
-def ensure_writable_directory(directory: Path) -> None:
+def ensure_writable_directory(directory: Path, *, create: bool = True) -> None:
     """导出前自检：目录能建、能写。失败时给一句人话，而不是等编码跑完再猜 muxer 报错。"""
     try:
-        directory.mkdir(parents=True, exist_ok=True)
+        if create:
+            directory.mkdir(parents=True, exist_ok=True)
         handle, probe = tempfile.mkstemp(prefix=".bhe-export-probe-", dir=str(directory))
         os.close(handle)
     except OSError as exc:
@@ -105,6 +106,23 @@ def ensure_writable_directory(directory: Path) -> None:
     except OSError:
         # 探针删不掉不影响导出，别把它当成"位置不可用"。
         pass
+
+
+def export_temp_directory(raw) -> Path | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or not Path(raw).is_absolute():
+        raise ProtocolError("INVALID_REQUEST", "temp_dir 必须是绝对路径")
+    try:
+        directory = Path(raw).resolve(strict=True)
+        ensure_writable_directory(directory, create=False)
+    except OSError as exc:
+        log_diagnostic(f"export workspace {raw} unavailable: {exc}")
+        raise ProtocolError(
+            "WORK_DIRECTORY_UNAVAILABLE",
+            "工作目录无法访问或写入，请在偏好设置中重新选择文件夹。",
+        ) from exc
+    return directory
 
 
 def validate_output_file(path: Path) -> Path:
@@ -871,18 +889,19 @@ def _run_merge_group(
     )
 
 
-def _merge_in_batches(clips, output, codecs, audio, normalize_color, copy_video, probe_options, publication):
+def _merge_in_batches(clips, output, codecs, audio, normalize_color, copy_video, probe_options, publication, temp_dir):
     log_diagnostic(f"Windows command length requires batching {len(clips)} merge clips")
     offsets, end = _merge_offsets(clips)
     fit = _merge_video_fit(clips, normalize_color)
     codecs = list(codecs)
 
-    with tempfile.TemporaryDirectory(prefix="bhe-merge-") as scratch:
+    with tempfile.TemporaryDirectory(prefix="bhe-merge-", dir=temp_dir) as scratch:
         directory = Path(scratch)
 
         def stage(group, *, may_copy, normalize, video_fit):
             _check_export_cancelled(probe_options["cancel_check"])
             path = directory / f"{uuid4().hex}.mp4"
+            validate_windows_export_paths([path, _atomic_output_path(path, path.suffix)])
             try:
                 codec = _run_merge_group(
                     group, path, codecs, audio, normalize, may_copy, probe_options, fit=video_fit, pcm=True,
@@ -943,7 +962,7 @@ def _merge_in_batches(clips, output, codecs, audio, normalize_color, copy_video,
 
 def _merge_encoded_clips(
     files: list[Path], output: Path, codecs: list[str], normalize_color: bool,
-    cancel_check, process_callback, *, publish_output=None,
+    cancel_check, process_callback, *, publish_output=None, temp_dir=None,
 ) -> Fraction:
     probe_options = dict(cancel_check=cancel_check, process_callback=process_callback)
     publication = {"publish_output": publish_output} if publish_output else {}
@@ -960,7 +979,7 @@ def _merge_encoded_clips(
     except _WindowsCommandTooLong:
         if len(clips) == 1:
             raise
-        _merge_in_batches(clips, output, codecs, audio, normalize_color, copy_video, probe_options, publication)
+        _merge_in_batches(clips, output, codecs, audio, normalize_color, copy_video, probe_options, publication, temp_dir)
     return sum(clip.duration for clip in clips)
 
 
@@ -1154,6 +1173,7 @@ def export_goal_clips(
     framing: str = "original",
     clip_number: int = 1,
     target_size: tuple | None = None,
+    temp_dir: Path | None = None,
 ) -> Dict[str, Any]:
     # Old export checkpoints may still carry the retired layout identifier.
     if framing == "portrait_blur":
@@ -1167,9 +1187,10 @@ def export_goal_clips(
         merged = merge_overlapping_candidates(candidates, keep_portrait_events=framing == "portrait_916")
         merged_overlap_count = len(candidates) - len(merged)
         candidates = merged
+    clip_dir = temp_dir if mode == "merge" and temp_dir is not None else output_dir
     if mode == "merge" and candidates and os.name == "nt":
         clips = [
-            available_output_path(output_dir / clip_file_name(index, candidate))
+            available_output_path(clip_dir / clip_file_name(index, candidate))
             for index, candidate in enumerate(candidates, clip_number)
         ]
         target = output_path or available_output_path(output_dir / "highlights.mp4")
@@ -1179,7 +1200,7 @@ def export_goal_clips(
         ])
     started = time.perf_counter()
     probe_options = dict(cancel_check=cancel_check, process_callback=process_callback)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    clip_dir.mkdir(parents=True, exist_ok=True)
     files: list[Path] = []
     created_files: list[Path] = []
     total_ms = 0
@@ -1210,7 +1231,7 @@ def export_goal_clips(
     try:
         for index, candidate in enumerate(candidates, 1):
             candidate_size = (candidate.get("width"), candidate.get("height"))
-            preferred = output_dir / clip_file_name(clip_number + index - 1, candidate)
+            preferred = clip_dir / clip_file_name(clip_number + index - 1, candidate)
             path = available_output_path(preferred)
             def tracking_progress(stage, fraction):
                 if progress_callback:
@@ -1281,6 +1302,7 @@ def export_goal_clips(
 
             duration = _merge_encoded_clips(
                 files, merged_path, codecs, normalize_color, cancel_check, process_callback,
+                temp_dir=temp_dir,
                 **({"publish_output": publish_merge} if output_path is None else {}),
             )
             total_ms = round(duration * 1000)

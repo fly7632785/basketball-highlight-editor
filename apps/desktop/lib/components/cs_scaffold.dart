@@ -22,6 +22,7 @@ import '../providers/theme_provider.dart';
 import '../theme/app_colors.dart';
 import '../theme/tokens.dart';
 import '../features/about/about_dialog.dart';
+import '../features/settings/work_directory_dialog.dart';
 import '../features/feedback/feedback_dialog.dart';
 import '../features/feedback/feedback_guide.dart';
 import 'cs_bottom_nav.dart';
@@ -330,6 +331,13 @@ class _MoreMenuState extends ConsumerState<_MoreMenu> {
                 ),
             ],
             child: Text(context.bheText('主题')),
+          ),
+          MenuItemButton(
+            key: const Key('work-directory-settings'),
+            style: item,
+            leadingIcon: const Icon(LucideIcons.folder, size: 15),
+            onPressed: () => _run(() => showWorkDirectoryDialog(context)),
+            child: Text(l10n?.workDirectory ?? '工作目录'),
           ),
           const Divider(height: 9, indent: 12, endIndent: 12),
           const _MenuGroupLabel('帮助'),

@@ -76,6 +76,47 @@ class BheLocalizationsEn extends BheLocalizations {
   String get close => 'Close';
 
   @override
+  String get workDirectory => 'Work folder';
+
+  @override
+  String get workDirectoryChoose => 'Choose folder';
+
+  @override
+  String get workDirectoryAutomatic => 'Restore automatic';
+
+  @override
+  String get workDirectoryCurrent => 'Current location';
+
+  @override
+  String get workDirectorySelected => 'Selected folder';
+
+  @override
+  String get workDirectoryProjects => 'Projects and analysis cache';
+
+  @override
+  String get workDirectoryTemp => 'Temporary export files';
+
+  @override
+  String get workDirectoryTiming =>
+      'Applies to new projects and exports started from now on. Existing projects and their analysis caches stay where they are. Running tasks keep their original paths. Finished videos go to the location you choose when exporting.';
+
+  @override
+  String get workDirectoryLocked =>
+      'BHE_PROJECTS_ROOT is controlling the project folder.';
+
+  @override
+  String get workDirectoryUnavailable =>
+      'The work folder is unavailable or cannot be written to. Choose another folder in Preferences.';
+
+  @override
+  String get workDirectorySaveFailed =>
+      'Could not save the work folder setting. Try again.';
+
+  @override
+  String get workDirectoryPickerFailed =>
+      'Could not open the folder picker. Try again.';
+
+  @override
   String get openFolder => 'Open folder';
 
   @override

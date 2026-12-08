@@ -202,6 +202,12 @@ public static class BheUpdateDirectoryLock {
             # Include spaces, Unicode and PowerShell metacharacters in every path.
             $case = Join-Path $Temp ($scenario + ' ' + [char]0x4e2d + '[test]$')
             $installed = Join-Path $case 'BHE'
+            $work = Join-Path $case ('BHE ' + [char]0x6570 + [char]0x636e)
+            $workFiles = @((Join-Path $work 'Projects/synthetic/project.db'), (Join-Path $work 'Temp/probe'))
+            foreach ($file in $workFiles) {
+                [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
+                [IO.File]::WriteAllText($file, 'storage stays beside the release', $Utf8)
+            }
             New-Release $installed '1.0.0'
             Copy-Item -LiteralPath $fixtureExe -Destination (Join-Path $installed 'BHE.exe') -Force
             $packageRoot = Join-Path $case 'package'
@@ -263,6 +269,9 @@ public static class BheUpdateDirectoryLock {
                 $actual = Get-Content -LiteralPath (Join-Path $installed 'version.txt') -Raw
                 Assert ($actual -eq $(if ($scenario -eq 'success') { '2.0.0' } else { '1.0.0' })) "Wrong installed version: $scenario"
                 Assert (($helperProcess.ExitCode -eq 0) -eq ($scenario -eq 'success')) "Unexpected helper exit: $scenario"
+                foreach ($file in $workFiles) {
+                    Assert ([IO.File]::ReadAllText($file, $Utf8) -eq 'storage stays beside the release') "Sibling work data changed: $scenario"
+                }
                 if ($scenario -eq 'success') {
                     $backups = @(Get-ChildItem -LiteralPath $case -Directory | Where-Object { $_.Name -like 'BHE.previous-*' })
                     Assert ($backups.Count -eq 1) 'Previous release was not retained'

@@ -3,6 +3,7 @@ import 'package:desktop/features/review/review_shortcuts.dart';
 import 'dart:convert';
 import 'package:desktop/components/cs_scaffold.dart';
 import 'package:desktop/core/project_session.dart';
+import 'package:desktop/core/work_directory.dart';
 import 'package:desktop/providers/session_provider.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -21,6 +22,8 @@ import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/export_output_picker.dart';
 import 'package:desktop/theme/app_theme.dart';
+
+import 'fixed_export_temp.dart';
 
 // Deliberately synthetic project. No user media or original database is opened.
 ProjectState fixture() => ProjectState(
@@ -212,6 +215,7 @@ Future<({GoRouter router, ProviderContainer container})> pump(
       if (outputPicker != null) exportOutputPickerProvider.overrideWithValue(outputPicker),
       if (session != null) projectSessionProvider.overrideWithValue(session),
       engineBootstrapProvider.overrideWith(_ReadyEngine.new),
+      workDirectoriesProvider.overrideWithValue(FixedExportTemp()),
     ],
   );
   addTearDown(container.dispose);

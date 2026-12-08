@@ -1,6 +1,7 @@
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:desktop/components/cs_button.dart';
 import 'package:desktop/core/engine_session.dart';
+import 'package:desktop/core/work_directory.dart';
 import 'package:desktop/features/export/standalone_portrait_screen.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/router/app_router.dart';
@@ -10,6 +11,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fixed_export_temp.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -145,7 +148,10 @@ Future<void> _pump(
   addTearDown(() => FileSelectorPlatform.instance = previous);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [portraitEngineProvider.overrideWithValue(() async => engine)],
+      overrides: [
+        portraitEngineProvider.overrideWithValue(() async => engine),
+        workDirectoriesProvider.overrideWithValue(FixedExportTemp()),
+      ],
       child: MaterialApp(
         locale: Locale(locale),
         localizationsDelegates: BheLocalizations.localizationsDelegates,
@@ -191,7 +197,8 @@ class _Engine implements EngineTransport {
   Future<JsonMap> request(String command, JsonMap payload) async {
     commands.add(command);
     if (command == 'start_portrait') {
-      expect(payload.keys, ['video_path']);
+      expect(payload.keys, ['video_path', 'temp_dir']);
+      expect(payload['temp_dir'], FixedExportTemp.path);
       return job;
     }
     expect(payload['job_id'], 'portrait-job');

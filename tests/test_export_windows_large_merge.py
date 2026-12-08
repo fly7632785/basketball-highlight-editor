@@ -41,6 +41,9 @@ def synthetic_merge_sources(tmp_path_factory):
 def test_large_windows_merge(tmp_path, monkeypatch, synthetic_merge_sources, effect):
     ffmpeg, codec, sources = synthetic_merge_sources
     output_dir = tmp_path / ("临时 片段 🏀 " + "x" * max(0, 100 - len(str(tmp_path))))
+    work_dir = tmp_path / ("工作 Temp 🏀 " + "x" * max(0, 100 - len(str(tmp_path))))
+    output_dir.mkdir()
+    work_dir.mkdir()
     candidates = []
     for i in range(152):
         source, has_audio = sources[i % 14]
@@ -75,7 +78,7 @@ def test_large_windows_merge(tmp_path, monkeypatch, synthetic_merge_sources, eff
     monkeypatch.setattr(export, "run_atomic_ffmpeg", trace)
     monkeypatch.setattr(subprocess, "Popen", guarded_popen)
 
-    result = export.export_goal_clips(candidates, output_dir, "merge", effect=effect)
+    result = export.export_goal_clips(candidates, output_dir, "merge", effect=effect, temp_dir=work_dir)
     assert len(result["clip_files"]) == 152
     assert len(result["files"]) == 1
     expected_branch = "-safe" if effect == "none" else "-itsoffset"
@@ -85,8 +88,13 @@ def test_large_windows_merge(tmp_path, monkeypatch, synthetic_merge_sources, eff
     assert submitted[-1].count("-i") == 1
     assert submitted[-1][submitted[-1].index("-c:v") + 1] == "copy"
     assert any("pcm_s24le" in argv for argv in submitted[:-1])
+    assert all(Path(path).parent == work_dir for path in result["clip_files"])
+    batch_paths = [Path(argv[-1]) for argv in submitted[:-1]]
+    assert batch_paths and all(path.is_relative_to(work_dir) for path in batch_paths)
+    assert not list(work_dir.glob("bhe-merge-*"))
 
     actual_path = Path(result["files"][0])
+    assert actual_path.parent == output_dir
     actual = export._probe_merge_clip(actual_path)
     expected_pts = []
     elapsed = Fraction(0)
