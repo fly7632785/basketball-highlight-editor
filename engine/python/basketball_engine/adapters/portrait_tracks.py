@@ -79,14 +79,20 @@ def game_ball_path(frames, width, crop, period):
             end = min(times[-1] + period, start + window * period)
             threshold = max(3, math.ceil(.35 * (end - start) / period))
             support = set()
+            stationary = set()
             for nearby in neighbours:
                 first = bisect_left(nearby, start, key=lambda p: p.time)
                 for other in nearby[first:bisect_left(nearby, end, lo=first, key=lambda p: p.time)]:
-                    if math.hypot(ball.x - other.ball.x, ball.y - other.ball.y) < radius:
+                    distance = math.hypot(ball.x - other.ball.x, ball.y - other.ball.y)
+                    if distance < radius:
                         support.add(other.time)
-                if len(support) >= threshold:
+                    # Brief, nearly pixel-stable clutter can take over a gap
+                    # even when it is missing for most of the clip.
+                    if distance < radius / 3 and abs(time - other.time) <= 1000:
+                        stationary.add(other.time)
+                if len(support) >= threshold or len(stationary) >= 12:
                     break
-            if len(support) < threshold:
+            else:
                 moving.append(point)
 
     moving.sort(key=lambda p: (p.time, p.ball.x, p.ball.y, p.ball.confidence))

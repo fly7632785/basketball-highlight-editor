@@ -17,11 +17,12 @@ def _ball(x):
     return [x-10, 400, x+10, 420]
 
 
-def test_portrait_follows_play_across_a_short_gap_with_a_stationary_decoy():
+@pytest.mark.parametrize("decoy_frames", [range(70), range(23, 41)])
+def test_portrait_follows_play_across_a_short_gap_with_a_stationary_decoy(decoy_frames):
     rim = [1230, 365, 1270, 400]
     observations = []
     for i in range(70):
-        balls = [Ball(1600, 600, 20, 20, .99)]
+        balls = [Ball(1600, 600, 20, 20, .99)] if i in decoy_frames else []
         if i not in range(25, 36):
             balls.append(Ball(340 + 13 * i, 465, 20, 20, .55))
         observations.append(balls)
