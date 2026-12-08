@@ -13,6 +13,13 @@ from engine.python.basketball_engine.adapters import export
 from engine.python.basketball_engine.protocol import ProtocolError
 
 
+@pytest.fixture
+def stub_source_timing(monkeypatch):
+    timing = export.SourceVideoTiming(Fraction(1, 600), Fraction(0), None, None,
+                                     export.SourceFrameRate(Fraction(30), True))
+    monkeypatch.setattr(export, '_source_video_timing', lambda *args, **kwargs: timing)
+
+
 def test_libx264_clip_command_contains_one_video_codec():
     command = build_clip_command(Path("source.mp4"), 0, 1000, Path("out.mp4"), "libx264")
     assert command.count("-c:v") == 1
@@ -56,7 +63,7 @@ def test_clip_command_rejects_invalid_range():
 
 
 @pytest.mark.parametrize("mode", ["separate", "merge"])
-def test_export_without_h264_encoders_falls_back_for_clips_and_merge(tmp_path, monkeypatch, mode):
+def test_export_without_h264_encoders_falls_back_for_clips_and_merge(tmp_path, monkeypatch, mode, stub_source_timing):
     monkeypatch.setattr(export, '_probe_merge_clip', lambda path, **kwargs: export.MergeClip(
         path, {'codec_name': 'mpeg4', 'time_base': '1/60000'}, (Fraction(0),), Fraction(1), None, False,
     ))
@@ -100,7 +107,7 @@ def test_hardware_encoders_get_a_bitrate():
 
 
 @pytest.mark.parametrize("mode", ["separate", "merge"])
-def test_windows_tries_gpu_encoders_and_keeps_the_one_that_works(tmp_path, monkeypatch, mode):
+def test_windows_tries_gpu_encoders_and_keeps_the_one_that_works(tmp_path, monkeypatch, mode, stub_source_timing):
     monkeypatch.setattr(export, '_probe_merge_clip', lambda path, **kwargs: export.MergeClip(
         path, {'codec_name': 'mpeg4', 'time_base': '1/60000'}, (Fraction(0),), Fraction(1), None, False,
     ))
@@ -458,7 +465,7 @@ def test_validate_output_file_rejects_a_directory_target(tmp_path: Path):
         export.validate_output_file(tmp_path)
 
 
-def test_merge_writes_mp4_when_the_saved_name_has_no_extension(tmp_path: Path, monkeypatch):
+def test_merge_writes_mp4_when_the_saved_name_has_no_extension(tmp_path: Path, monkeypatch, stub_source_timing):
     monkeypatch.setattr(export, '_probe_merge_clip', lambda path, **kwargs: export.MergeClip(
         path, {'codec_name': 'mpeg4', 'time_base': '1/60000'}, (Fraction(0),), Fraction(1), None, True,
     ))
@@ -644,12 +651,10 @@ def test_merge_never_touches_a_concat_txt_from_the_user(tmp_path: Path, monkeypa
 
 
 def test_mixed_rates_repeat_only_clips_below_the_highest_rate():
-    slow, nt, high = ({"fps": rate} for rate in (30.0, 59.94, 60.0))
-    clips = [slow, nt, high]
-    assert export._merge_frame_rate(clips, slow) == "60/1"
-    assert export._merge_frame_rate(clips, nt) is None
-    assert export._merge_frame_rate(clips, high) is None
-    assert export._merge_frame_rate([slow, nt], slow) == "60000/1001"
+    assert export._merge_frame_rate(30., 60.) == "60/1"
+    assert export._merge_frame_rate(59.94, 60.) is None
+    assert export._merge_frame_rate(60., 60.) is None
+    assert export._merge_frame_rate(30., 59.94) == "60000/1001"
     command = build_clip_command(Path("s.mp4"), 0, 1000, Path("o.mp4"), "libx264", frame_rate="60/1")
     assert command[-3:] == ["-r", "60/1", "o.mp4"]
     assert "-r" not in build_clip_command(Path("s.mp4"), 0, 1000, Path("o.mp4"), "libx264")

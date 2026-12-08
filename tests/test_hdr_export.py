@@ -8,6 +8,7 @@ import sys
 import pytest
 
 from engine.python.basketball_engine.adapters import hdr, export
+from tests.test_export_adapter import stub_source_timing
 
 
 @pytest.fixture
@@ -94,7 +95,7 @@ def test_capability_check_cached_and_missing_filter_is_safe(monkeypatch):
     hdr._filters_available.cache_clear()
 
 
-def test_mixed_incompatible_streams_force_reencode_without_second_tonemap(monkeypatch,tmp_path):
+def test_mixed_incompatible_streams_force_reencode_without_second_tonemap(monkeypatch, tmp_path, stub_source_timing):
     monkeypatch.setattr(export, '_probe_merge_clip', lambda path, **kwargs: export.MergeClip(
         path, {'codec_name': 'mpeg4', 'time_base': '1/60000'}, (Fraction(0),), Fraction(1), None, False,
     ))

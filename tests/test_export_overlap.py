@@ -99,9 +99,18 @@ def test_groups_preserve_first_input_position_and_metadata():
 
 
 @pytest.mark.parametrize('cancel', [False, True])
-def test_failed_or_cancelled_merge_cleans_outputs(sources, tmp_path, cancel):
-    clips = [candidate(sources[0], 0, 1000), candidate(sources[0] if cancel else tmp_path / 'missing.mp4', 2000, 3000)]
+def test_failed_or_cancelled_merge_cleans_outputs(sources, tmp_path, monkeypatch, cancel):
+    clips = [candidate(sources[0], 0, 1000), candidate(sources[0], 2000, 3000)]
     cancelled = False
+    if not cancel:
+        real_run = export.run_atomic_ffmpeg
+
+        def fail_second(command, path, **kwargs):
+            if path.name.startswith('goal_002'):
+                raise subprocess.CalledProcessError(1, command)
+            return real_run(command, path, **kwargs)
+
+        monkeypatch.setattr(export, 'run_atomic_ffmpeg', fail_second)
 
     def progress(stage, value):
         nonlocal cancelled

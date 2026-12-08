@@ -163,6 +163,13 @@ void main() {
       'Export something once and its history will appear here.',
     );
     expect(
+      english.text('「camera.mp4」在 0.000–0.020 秒的视频时间戳无法用于合并。'
+          '请选择有画面的时间段，或从原设备重新导出该视频后再试。'),
+      'Video timing in “camera.mp4” at 0.000–0.020 seconds cannot be used '
+      'for this merge. Choose a range with playable video or export the '
+      'video again from its original device.',
+    );
+    expect(
       english.text('2026-09-14 12:00 · 处理 1.5 秒'),
       '2026-09-14 12:00 · Processing 1.5 sec',
     );

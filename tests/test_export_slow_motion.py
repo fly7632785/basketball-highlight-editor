@@ -1,5 +1,7 @@
 import json
+import math
 import shutil
+import struct
 import subprocess
 from pathlib import Path
 
@@ -169,6 +171,39 @@ def test_merge_mixes_effect_and_plain_clips_with_one_audio_format(tmp_path: Path
     assert (audio["sample_rate"], audio["channels"]) == ("48000", 2)
     assert float(info["format"]["duration"]) == pytest.approx(5.3 + 2.0, abs=0.3)
     assert result["duration_ms"] == 5300 + 2000
+
+
+def test_merge_approach_keeps_selected_variable_rate_tail_audio(tmp_path: Path):
+    ffmpeg, _ = _tools_or_skip()
+    variable = tmp_path / "variable.mp4"
+    high = tmp_path / "high.mp4"
+    subprocess.run([
+        ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=red:s=160x96:r=30:d=3",
+        "-f", "lavfi", "-i", r"aevalsrc=0.18*sin(2*PI*440*t)+0.45*sin(2*PI*1320*t)*between(t\,1.371\,1.395):s=48000:d=3",
+        "-vf", r"select=not(eq(mod(n\,5)\,1)+eq(mod(n\,5)\,2))", "-fps_mode", "vfr",
+        "-c:v", "libx264", "-bf", "0", "-c:a", "aac", "-video_track_timescale", "90000", str(variable),
+    ], check=True)
+    subprocess.run([
+        ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=blue:s=160x96:r=60000/1001:d=2",
+        "-f", "lavfi", "-i", "sine=frequency=880:sample_rate=48000:duration=2",
+        "-c:v", "libx264", "-c:a", "aac", "-video_track_timescale", "90000", str(high),
+    ], check=True)
+    clips = [
+        {**_clip(variable, event_ms=800, start_ms=0, end_ms=1400), "width": 160, "height": 96},
+        {**_clip(high, event_ms=500, start_ms=0, end_ms=1000, manual=True), "width": 160, "height": 96},
+    ]
+    result = export.export_goal_clips(clips, tmp_path / "out", "merge", effect="approach")
+    pcm = subprocess.check_output([
+        ffmpeg, "-v", "error", "-i", result["files"][0], "-map", "0:a:0", "-ac", "1",
+        "-ar", "48000", "-f", "s16le", "-",
+    ])
+    # The marker follows the slowed portion and must still be audible before the cut.
+    start = round(2.462 * 48000) * 2
+    region = pcm[start:start + 864 * 2]
+    frequency = 2 * math.pi * 1320 / 48000
+    magnitude = abs(sum(sample * complex(math.cos(i * frequency), math.sin(i * frequency))
+                        for i, (sample,) in enumerate(struct.iter_unpack("<h", region)))) / 864
+    assert magnitude > 3000
 
 
 @pytest.mark.parametrize("mode", ["separate", "merge"])

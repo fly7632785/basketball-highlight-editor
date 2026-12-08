@@ -592,29 +592,165 @@ def _run_export_probe(command: list[str], timeout: int, cancel_check=None, proce
                     process_callback(None)
 
 
-def _source_frame_rate(path: Path, **probe_options) -> float:
-    stream = _run_export_probe(
-        [resolve_media_tool("ffprobe"), "-v", "error", "-select_streams", "v:0",
-         "-show_entries", "stream=r_frame_rate", "-of", "default=nw=1:nk=1", str(path)],
-        timeout=15, **probe_options,
-    ).strip()
-    return float(Fraction(stream))
-
-
-def _merge_frame_rate(candidates: list[Dict[str, Any]], candidate: Dict[str, Any]) -> str | None:
-    fps = float(candidate["fps"])
-    target = max(float(item["fps"]) for item in candidates)
-    same_60fps_group = abs(target - 60) < .02 and abs(fps - 60000 / 1001) < .02
-    return _frame_rate_text(target) if target - fps > .005 and not same_60fps_group else None
-
-
 MERGE_VIDEO_TIMESCALE = 60000
 MERGE_AUDIO_RATE = 48000
+# Keep faster material on its own timestamps instead of multiplying frames
+# from every other source. This is a limit on upsampling, not on source fps.
+MAX_MERGE_UPSAMPLE_FPS = 1000
 WINDOWS_COMMAND_LIMIT = 32_767  # CreateProcessW, including the terminating NUL.
 _VIDEO_FORMAT_FIELDS = (
     "codec_name", "codec_tag_string", "profile", "width", "height", "pix_fmt", "sample_aspect_ratio",
     "time_base", "color_range", "color_space", "color_transfer", "color_primaries", "extradata_hash",
 )
+
+
+@dataclass(frozen=True)
+class SourceFrameRate:
+    average: Fraction | None
+    constant: bool
+    tail: tuple[int, int] | None = None
+    nominal: Fraction | None = None
+
+
+@dataclass(frozen=True)
+class SourceVideoTiming:
+    time_base: Fraction
+    origin: Fraction
+    start: Fraction | None
+    end: Fraction | None
+    rate: SourceFrameRate
+
+
+def _timing_fraction(value) -> Fraction | None:
+    try:
+        return Fraction(value)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return None
+
+
+def _source_timing_probe(path: Path, entries: str, *, interval=None, **probe_options) -> dict:
+    return json.loads(_run_export_probe(
+        [resolve_media_tool("ffprobe"), "-v", "error", "-select_streams", "v:0",
+         *(["-read_intervals", interval] if interval is not None else []),
+         "-show_entries", entries, "-of", "json", str(path)],
+        timeout=15, **probe_options,
+    ))
+
+
+def _source_video_timing(path: Path, **probe_options) -> SourceVideoTiming:
+    probe = _source_timing_probe(
+        path, "stream=r_frame_rate,avg_frame_rate,time_base,start_pts,duration_ts:format=start_time",
+        **probe_options,
+    )
+    stream = probe["streams"][0]
+    average = _timing_fraction(stream.get("avg_frame_rate"))
+    nominal = _timing_fraction(stream.get("r_frame_rate"))
+    base = _timing_fraction(stream["time_base"])
+    if not base or base <= 0:
+        raise ValueError("Invalid video time base")
+    origin = _timing_fraction(probe.get("format", {}).get("start_time")) or Fraction(0)
+    start = int(stream["start_pts"]) * base - origin if "start_pts" in stream else None
+    end = (start + int(stream["duration_ts"]) * base
+           if start is not None and "duration_ts" in stream else None)
+    # r_frame_rate can describe the timestamp grid. Require independent
+    # agreement with the average before treating it as a camera cadence.
+    # AVI can use exactly one clock tick per frame at an ordinary rate.
+    if nominal is not None and not (0 < nominal <= MAX_MERGE_UPSAMPLE_FPS and nominal * base <= 1):
+        nominal = None
+    consistent = bool(average and nominal and abs(average - nominal) <= nominal / 200)
+    return SourceVideoTiming(base, origin, start, end, SourceFrameRate(average, consistent, nominal=nominal))
+
+
+def _window_frame_rate(path, start, end, timing, **probe_options) -> SourceFrameRate:
+    start += timing.origin
+    end += timing.origin
+    # Read past both cut points to account for keyframe seeking and packets
+    # arriving out of presentation order.
+    probe = _source_timing_probe(
+        path, "packet=pts,duration,flags",
+        interval=f"{_seconds(max(timing.origin, start - 1))}%{_seconds(end + 1)}", **probe_options,
+    )
+    start_tick, end_tick = start / timing.time_base, end / timing.time_base
+    packets = [packet for packet in probe.get("packets", []) if "D" not in packet["flags"]]
+    timed = sorted((int(packet["pts"]), int(packet.get("duration", 0)))
+                   for packet in packets if "pts" in packet)
+    selected = [(pts, duration) for pts, duration in timed if start_tick <= pts < end_tick]
+    # Some decodable formats only supply decode timestamps. A short cut can
+    # also fall between two display timestamps. Let the decoder handle both.
+    if not selected:
+        return timing.rate if timing.rate.constant else SourceFrameRate(None, False)
+
+    intervals = [right[0] - left[0] for left, right in zip(selected, selected[1:])]
+    duration = selected[0][1]
+    if not intervals and duration <= 0:
+        return SourceFrameRate(None, False)
+    if min(intervals, default=duration) * timing.time_base < Fraction(1, MERGE_VIDEO_TIMESCALE):
+        raise ValueError("Selected presentation timestamps cannot be represented on the merge timeline")
+    if len(timed) != len(packets):
+        return timing.rate if timing.rate.constant else SourceFrameRate(None, False)
+
+    average = timing.rate.average
+    measured = (Fraction(len(intervals), sum(intervals)) if intervals else Fraction(1, duration)) / timing.time_base
+    # One picture can corroborate the average using its duration; it cannot
+    # establish a cadence on its own.
+    constant = bool(intervals and max(intervals) - min(intervals) <= 1)
+    if average and average > 0 and abs(measured - average) <= average / 200:
+        measured = average
+        constant = constant or not intervals
+    tail = None
+    if not constant and intervals:
+        last_pts, duration = selected[-1]
+        # A gap up to the next presentation time belongs to the last picture.
+        # At EOF, use the last packet's own duration.
+        next_pts = next((pts for pts, _ in timed if pts >= end_tick), last_pts + duration)
+        ticks = round((min(end_tick, next_pts) - last_pts) * timing.time_base * MERGE_VIDEO_TIMESCALE)
+        if ticks > 0:
+            tail = (len(selected) - 1, ticks)
+    return SourceFrameRate(measured, constant, tail, nominal=timing.rate.nominal)
+
+
+def _source_timing_error(path, start_ms, end_ms, exc) -> ProtocolError:
+    log_diagnostic(f"merge source timing probe failed for {path.name} [{start_ms}, {end_ms}]: {exc}")
+    return ProtocolError(
+        "EXPORT_FAILED",
+        f"「{path.name}」在 {start_ms / 1000:.3f}–{end_ms / 1000:.3f} 秒的视频时间戳无法用于合并。"
+        "请选择有画面的时间段，或从原设备重新导出该视频后再试。",
+    )
+
+
+def _merge_source_rates(candidates, **probe_options) -> list[SourceFrameRate]:
+    ranges = [(Path(item["source_path"]), int(item["review_start_ms"]), int(item["review_end_ms"]))
+              for item in candidates]
+    headers = {}
+    for path, start_ms, end_ms in ranges:
+        if path not in headers:
+            try:
+                headers[path] = _source_video_timing(path, **probe_options)
+            except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError) as exc:
+                raise _source_timing_error(path, start_ms, end_ms, exc) from exc
+
+    windows = {}
+    rates = []
+    for path, start_ms, end_ms in ranges:
+        timing = headers[path]
+        start, end = Fraction(start_ms, 1000), Fraction(end_ms, 1000)
+        if (timing.rate.constant and (timing.end is None or start < timing.end)
+                and (timing.start is None or timing.start < end)):
+            rates.append(timing.rate)
+            continue
+        key = path, start_ms, end_ms
+        if key not in windows:
+            try:
+                windows[key] = _window_frame_rate(path, start, end, timing, **probe_options)
+            except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError, TypeError) as exc:
+                raise _source_timing_error(path, start_ms, end_ms, exc) from exc
+        rates.append(windows[key])
+    return rates
+
+
+def _merge_frame_rate(fps: float, target: float) -> str | None:
+    same_60fps_group = abs(target - 60) < .02 and abs(fps - 60000 / 1001) < .02
+    return _frame_rate_text(target) if target - fps > .005 and not same_60fps_group else None
 
 
 @dataclass(frozen=True)
@@ -685,18 +821,21 @@ def _probe_merge_clip(path: Path, *, video_only=False, **probe_options) -> Merge
     )
 
 
+def _with_video_tail(command: list[str], last_index: int, tail_ticks: int) -> list[str]:
+    # MP4 writes the tail on the last packet in decoding order. Encode in
+    # presentation order so that packet is also the final displayed frame.
+    tail_filter = rf"setts=duration=if(eq(N\,{last_index})\,{tail_ticks}\,DURATION)"
+    return [*command[:-1], "-bf", "0", "-bsf:v", tail_filter, command[-1]]
+
+
 def run_whole_video_encode(source, command_builder, output, codecs, *, cancel_check=None):
     probe_options = dict(video_only=True, cancel_check=cancel_check)
     original = _probe_merge_clip(source, **probe_options)
     last_index = len(original.pts) - 1
     tail_ticks = max(1, round((original.end - original.pts[-1]) * MERGE_VIDEO_TIMESCALE))
-    tail_filter = rf"setts=duration=if(eq(N\,{last_index})\,{tail_ticks}\,DURATION)"
 
     def timed_command(codec):
-        command = command_builder(codec)
-        # MP4 writes the tail on the last packet in decoding order. Encode
-        # in presentation order so that packet is also the final displayed frame.
-        return [*command[:-1], "-bf", "0", "-bsf:v", tail_filter, command[-1]]
+        return _with_video_tail(command_builder(codec), last_index, tail_ticks)
 
     def validate(path):
         encoded = _probe_merge_clip(path, **probe_options)
@@ -1255,23 +1394,15 @@ def export_goal_clips(
         if not model.is_file():
             model = repo_root / "third_party" / "basketball-shot-detection" / "bball_model.pt"
         tracker = PortraitTracker(model)
-    if mode == "merge" and len({candidate["source_path"] for candidate in candidates}) > 1:
-        source_rates = {}
-        for candidate in candidates:
-            path = candidate["source_path"]
-            if candidate.get("fps"):
-                source_rates[path] = candidate["fps"]
-        for path in {candidate["source_path"] for candidate in candidates} - source_rates.keys():
-            source_rates[path] = _source_frame_rate(Path(path), **probe_options)
-        candidates = [{**candidate, "fps": source_rates[candidate["source_path"]]} for candidate in candidates]
-    else:
-        source_rates = {}
+    frame_rates = _merge_source_rates(candidates, **probe_options) if mode == "merge" else []
+    target_fps = max((float(rate.average) for rate in frame_rates
+                      if rate.constant and rate.average and rate.average <= MAX_MERGE_UPSAMPLE_FPS), default=0.)
+    mixed_sources = len({candidate["source_path"] for candidate in candidates}) > 1
     first = candidates[0] if candidates else {}
     target_size = target_size or (first.get("width"), first.get("height"))
-    if preview is not None and source_rates:
-        preview = {**preview, "fps": source_rates[preview["source_path"]]}
+    selected = enumerate(candidates) if preview is None else [(candidates.index(preview), preview)]
     try:
-        for index, candidate in enumerate(candidates if preview is None else [preview], 1):
+        for index, (source_index, candidate) in enumerate(selected, 1):
             candidate_size = (candidate.get("width"), candidate.get("height"))
             preferred = clip_dir / clip_file_name(clip_number + index - 1, candidate)
             path = available_output_path(preferred)
@@ -1281,7 +1412,20 @@ def export_goal_clips(
                 if progress_callback:
                     progress_callback(stage, ((index - 1) + fraction) / max(1, len(candidates)))
 
+            rate = frame_rates[source_index] if frame_rates else None
+            if rate is not None:
+                candidate = {**candidate, "fps": rate.average}
             spec = effect_spec(candidate, effect)
+            frame_rate = None
+            if mixed_sources and rate is not None:
+                fps = rate.average if rate.constant else None
+                if not rate.constant and spec and spec["slow"]:
+                    # Use the existing mixed-rate slow-motion path to keep the
+                    # filtered tail on the same timeline as the selected audio.
+                    fps = rate.nominal
+                if fps:
+                    frame_rate = _merge_frame_rate(float(fps), target_fps)
+            video_tail = rate.tail if rate is not None else None
             start_ms = int(candidate["review_start_ms"])
             video_start_ms = candidate.get("video_start_ms", 0)
             portrait = None
@@ -1298,8 +1442,8 @@ def export_goal_clips(
                 nonlocal published
                 published = publish_unique_output(temporary, preferred, before_publish=check_output_path)
 
-            codec = run_encoded_ffmpeg(
-                lambda codec: build_clip_command(
+            def clip_command(codec):
+                command = build_clip_command(
                     Path(candidate["source_path"]),
                     start_ms,
                     int(candidate["review_end_ms"]),
@@ -1310,11 +1454,15 @@ def export_goal_clips(
                     uniform_audio=effect != "none",
                     has_audio=bool(candidate.get("has_audio", True)),
                     tonemap=bool(candidate.get("tonemap")),
-                    frame_rate=_merge_frame_rate(candidates, candidate) if source_rates else None,
+                    frame_rate=frame_rate,
                     merge=mode == "merge",
                     seek_after_input=not spec and start_ms < video_start_ms,
                     **({"portrait": portrait} if portrait else {}),
-                ),
+                )
+                return _with_video_tail(command, *video_tail) if video_tail and not spec else command
+
+            codec = run_encoded_ffmpeg(
+                clip_command,
                 path,
                 codecs,
                 cancel_check=cancel_check,
