@@ -182,6 +182,27 @@ void main() {
     await _exportFiltered(tester, picker);
     expect(notifier.exportedFraming, 'portrait_916');
     expect(notifier.exportedEffect, 'none');
+    expect(notifier.exportedExclusions, isNull);
+  });
+
+  testWidgets('finishing the picker confirms an unchanged selection', (tester) async {
+    tester.view.physicalSize = const Size(710, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = _FilterExportNotifier(_filterState());
+    final picker = _TestOutputPicker();
+    await _pumpExport(tester, PlaybackCoordinator(), picker, notifier, localized: true);
+    await _openExportSetting(tester, 'framing');
+    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+    await tester.pumpAndSettle();
+    final preview = find.byKey(const Key('export-preview-select'));
+    await tester.ensureVisible(preview);
+    await tester.tap(preview);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('export-preview-done')));
+    await tester.pumpAndSettle();
+    await _exportFiltered(tester, picker);
+    expect(notifier.exportedExclusions, isEmpty);
   });
 
   testWidgets('portrait draft follows the export range and clears on project switch', (

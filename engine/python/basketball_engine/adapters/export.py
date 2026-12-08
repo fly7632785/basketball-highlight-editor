@@ -1159,6 +1159,7 @@ def export_goal_clips(
     clip_number: int = 1,
     target_size: tuple | None = None,
     preview_candidate_id: str | None = None,
+    check_output_path=None,
 ) -> Dict[str, Any]:
     # Old export checkpoints may still carry the retired layout identifier.
     if framing == "portrait_blur":
@@ -1179,12 +1180,15 @@ def export_goal_clips(
         candidates = merged
     elif preview_candidate_id is not None:
         preview = next(candidate for candidate in candidates if candidate["id"] == preview_candidate_id)
+    preferred_merge = output_dir / "highlights.mp4"
+    if check_output_path and preview is None and mode == "merge" and candidates:
+        check_output_path(output_path or available_output_path(preferred_merge))
     if preview is None and mode == "merge" and candidates and os.name == "nt":
         clips = [
             available_output_path(output_dir / clip_file_name(index, candidate))
             for index, candidate in enumerate(candidates, clip_number)
         ]
-        target = output_path or available_output_path(output_dir / "highlights.mp4")
+        target = output_path or available_output_path(preferred_merge)
         validate_windows_export_paths([
             *clips, _atomic_output_path(clips[0], ".mp4"), target,
             _atomic_output_path(target, target.suffix),
@@ -1226,6 +1230,8 @@ def export_goal_clips(
             candidate_size = (candidate.get("width"), candidate.get("height"))
             preferred = output_dir / clip_file_name(clip_number + index - 1, candidate)
             path = available_output_path(preferred)
+            if check_output_path:
+                check_output_path(path)
             def tracking_progress(stage, fraction):
                 if progress_callback:
                     progress_callback(stage, ((index - 1) + fraction) / max(1, len(candidates)))
@@ -1245,7 +1251,7 @@ def export_goal_clips(
 
             def publish_clip(temporary):
                 nonlocal published
-                published = publish_unique_output(temporary, preferred)
+                published = publish_unique_output(temporary, preferred, before_publish=check_output_path)
 
             codec = run_encoded_ffmpeg(
                 lambda codec: build_clip_command(
@@ -1280,11 +1286,12 @@ def export_goal_clips(
                 progress_callback("export_clips", index / max(1, len(candidates)))
         merged_path = None
         if preview is None and mode == "merge" and files:
-            preferred_merge = output_dir / "highlights.mp4"
             merged_path = (
                 validate_output_file(output_path) if output_path
                 else available_output_path(preferred_merge)
             )
+            if check_output_path:
+                check_output_path(merged_path)
             merged_existed = merged_path.exists()
             mixed_color = any(c.get("tonemap") for c in candidates) and any(
                 not c.get("tonemap") for c in candidates
@@ -1292,7 +1299,7 @@ def export_goal_clips(
             normalize_color = mixed_color and not _compatible_color_streams(files, **probe_options)
             def publish_merge(temporary):
                 nonlocal merged_path
-                merged_path = publish_unique_output(temporary, preferred_merge)
+                merged_path = publish_unique_output(temporary, preferred_merge, before_publish=check_output_path)
 
             duration = _merge_encoded_clips(
                 files, merged_path, codecs, normalize_color, cancel_check, process_callback,

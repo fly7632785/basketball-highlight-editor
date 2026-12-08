@@ -38,12 +38,12 @@ final exportDialogLogProvider = Provider<void Function(String, String, String)>(
   (ref) => appLog,
 );
 
-final _exportExclusionsProvider = StateProvider<Set<String>>((ref) {
+final _exportDraftProvider = StateProvider<({Set<String> excluded, bool confirmed})>((ref) {
   ref.watch(projectProvider.select((state) => (
     state.reviewSessionRevision,
     state.statistics?['project']?['id'],
   )));
-  return const {};
+  return const (excluded: <String>{}, confirmed: false);
 });
 
 /// Export 屏:汇总当前保留片段 + 合并/分别导出 CTA + 历史。
@@ -161,7 +161,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         : preview.isLoading
         ? <Map<String, dynamic>>[]
         : preview.asData?.value ?? <Map<String, dynamic>>[];
-    final exclusions = ref.watch(_exportExclusionsProvider);
+    final draft = ref.watch(_exportDraftProvider);
+    final exclusions = draft.excluded;
     final includedCandidates = scopeCandidates
         .where((clip) => !exclusions.contains(clip['id']))
         .toList();
@@ -200,8 +201,13 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         clips: scopeCandidates,
         state: state,
         excluded: exclusions,
-        onExcludedChanged: (value) => ref.read(_exportExclusionsProvider.notifier).state = value,
-        onDone: () => setState(() => _previewProject = null),
+        onExcludedChanged: (value) => ref.read(_exportDraftProvider.notifier).state =
+            (excluded: value, confirmed: draft.confirmed),
+        onDone: () {
+          final draftState = ref.read(_exportDraftProvider.notifier);
+          draftState.state = (excluded: draftState.state.excluded, confirmed: true);
+          setState(() => _previewProject = null);
+        },
         options: {
           'mode': outputMode,
           'effect': _effect,
@@ -687,7 +693,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       log('info', '选择输出位置开始 mode=$mode');
       final revision = ref.read(projectProvider).reviewSessionRevision;
       final previousJobId = ref.read(projectProvider).exportJob?['id'];
-      final exclusions = ref.read(_exportExclusionsProvider);
+      final draft = ref.read(_exportDraftProvider);
       final effect = _effect;
       final framing = _framing;
       final shooterIds = ref.read(shooterExportScopeProvider).ids;
@@ -741,11 +747,13 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         playerIds: byShooter ? shooterIds?.toList() : null,
         tiers: selection.tiers.toList(),
         tags: selection.tags?.toList(),
-        excludeCandidateIds: exclusions.isEmpty ? null : exclusions.toList(),
+        excludeCandidateIds: draft.confirmed || draft.excluded.isNotEmpty
+            ? draft.excluded.toList()
+            : null,
       );
       if (mounted && ref.read(projectProvider).reviewSessionRevision == revision) {
         final id = ref.read(projectProvider).exportJob?['id'];
-        if (id != null && id != previousJobId) ref.invalidate(_exportExclusionsProvider);
+        if (id != null && id != previousJobId) ref.invalidate(_exportDraftProvider);
       }
     } catch (error) {
       try {

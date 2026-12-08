@@ -104,6 +104,45 @@ def test_retry_export_preserves_player_filter_with_latest_reviews(
         assert (snapshot[0]["review_start_ms"], snapshot[0]["review_end_ms"]) == (500, 1500)
 
 
+@pytest.mark.parametrize("exclude_ids", [[], ["candidate-1"]])
+def test_retry_confirmed_selection_reuses_the_original_snapshot(project, monkeypatch, exclude_ids):
+    service, store, _, rows = project
+    store.review_candidate(rows[0]["id"], "goal")
+    if exclude_ids:
+        store.review_candidate(rows[1]["id"], "goal")
+    captured = []
+
+    def export(payload, **_kwargs):
+        captured.append(payload)
+        if len(captured) == 1:
+            raise ProtocolError("VIDEO_NOT_FOUND", "Fixture source temporarily unavailable")
+        return {"export": {"id": "export-test"}, "files": []}
+
+    monkeypatch.setattr(service, "_execute_export", export)
+    request = {"project_root": str(store.root), "mode": "merge", "framing": "portrait_916",
+               "tiers": ["must"], "tags": None, "effect": "replay",
+               "output_path": str(store.root / "highlights.mp4"), "exclude_candidate_ids": exclude_ids}
+
+    def finish(job):
+        thread = service._job_threads.get(job["id"])
+        if thread is not None:
+            thread.join(timeout=2)
+            assert not thread.is_alive()
+        return store.get_job(job["id"])
+
+    first = finish(service.start_export(request)["job"])
+    assert first["state"] == "failed"
+    assert [row["id"] for row in captured[0]["candidate_snapshot"]] == [rows[0]["id"]]
+    store.review_candidate(rows[2]["id"], "goal")
+    store.update_clip_range(rows[0]["id"], 500, 1500)
+    second = finish(service.retry_export({"project_root": str(store.root), "job_id": first["id"]})["job"])
+    assert second["id"] != first["id"]
+    assert second["state"] == "completed"
+    assert captured[1]["candidate_snapshot"] == captured[0]["candidate_snapshot"]
+    for key in ("mode", "framing", "effect", "tiers", "tags", "output_path", "exclude_candidate_ids"):
+        assert captured[1][key] == captured[0][key]
+
+
 @pytest.mark.parametrize("manual_range,event_time_ms,duration_ms,expected", [
     (None, 8500, 20_000, (7000, 10_000)),
     ((8000, 9900), 8500, 20_000, (8000, 9900)),
