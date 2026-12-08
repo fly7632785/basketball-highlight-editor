@@ -2321,8 +2321,20 @@ abstract class BheLocalizations {
   /// No description provided for @shooterRerun.
   ///
   /// In zh, this message translates to:
-  /// **'重新识别'**
+  /// **'重新分析投篮人'**
   String get shooterRerun;
+
+  /// No description provided for @shooterRerunTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新分析投篮人？'**
+  String get shooterRerunTitle;
+
+  /// No description provided for @shooterRerunImpact.
+  ///
+  /// In zh, this message translates to:
+  /// **'成功后会更新自动分组。候选片段和已手动指定的投篮人会保留。'**
+  String get shooterRerunImpact;
 
   /// No description provided for @shooterRetry.
   ///
@@ -2753,8 +2765,8 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspacePickTarget.
   ///
   /// In zh, this message translates to:
-  /// **'已选 {count} 段 · 在左边选投篮人'**
-  String shooterWorkspacePickTarget(int count);
+  /// **'在左侧选择目标投篮人'**
+  String get shooterWorkspacePickTarget;
 
   /// No description provided for @shooterWorkspaceDestination.
   ///

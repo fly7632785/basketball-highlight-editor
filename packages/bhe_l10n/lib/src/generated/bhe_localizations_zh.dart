@@ -1245,7 +1245,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterNoRef => '没有可用的出手图';
 
   @override
-  String get shooterRerun => '重新识别';
+  String get shooterRerun => '重新分析投篮人';
+
+  @override
+  String get shooterRerunTitle => '重新分析投篮人？';
+
+  @override
+  String get shooterRerunImpact => '成功后会更新自动分组。候选片段和已手动指定的投篮人会保留。';
 
   @override
   String get shooterRetry => '重试';
@@ -1495,9 +1501,7 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String shooterWorkspacePickTarget(int count) {
-    return '已选 $count 段 · 在左边选投篮人';
-  }
+  String get shooterWorkspacePickTarget => '在左侧选择目标投篮人';
 
   @override
   String shooterWorkspaceDestination(int count, String name) {

@@ -1349,6 +1349,54 @@ void main() {
         isEmpty,
       );
 
+      await _tap(t, key('shooter-move'));
+      expect(
+        find.text('Choose the target shooter on the left').hitTestable(),
+        findsOneWidget,
+      );
+      expect(listScroll.pixels, sidebarBottom);
+      expect(gridScroll.pixels, clipBottom);
+      final focusedTarget = FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<TextButton>();
+      expect(
+        focusedTarget?.key.toString(),
+        contains('shooter-workspace-group-p'),
+      );
+      expect(find.byKey(focusedTarget!.key!).hitTestable(), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('2 selected · Move to Player').hitTestable(),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.pumpAndSettle();
+      expect(
+        t.widget<FilledButton>(key('shooter-move')).focusNode!.hasPrimaryFocus,
+        isTrue,
+      );
+      await _tap(t, key('shooter-workspace-cancel-target'));
+
+      for (final dismissal in ['cancel', 'escape', 'close']) {
+        await _tap(t, key('shooter-workspace-more'));
+        await _tap(t, key('shooter-rerun'));
+        expect(
+          find.text('Run shooter recognition again?').hitTestable(),
+          findsOneWidget,
+        );
+        if (dismissal == 'escape') {
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+        } else {
+          await _tap(t, key('shooter-rerun-$dismissal'));
+        }
+        expect(body, findsOneWidget);
+        expect(find.text('2 selected'), findsOneWidget);
+        expect(listScroll.pixels, sidebarBottom);
+        expect(gridScroll.pixels, clipBottom);
+        expect(transport.starts, 0);
+      }
+
       await _tap(t, rename);
       expect(t.widget<TextField>(name).controller!.text, 'A');
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -1384,6 +1432,39 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+
+  for (final retry in [false, true]) {
+    testWidgets(
+      'rerunning with results confirms once and sends one request, retry=$retry',
+      (t) async {
+        final transport = _Transport()
+          ..state = retry ? 'failed' : 'completed'
+          ..owners['c3'] = 'a';
+        await harness.pump(
+          t,
+          harness.FakeProject(),
+          session: _session(transport),
+        );
+        if (retry) {
+          await _tap(t, key('shooter-start'));
+        } else {
+          await _tap(t, key('shooter-show-groups'));
+          await _tap(t, key('shooter-workspace-more'));
+          await _tap(t, key('shooter-rerun'));
+        }
+        expect(key('shooter-rerun-confirm'), findsOneWidget);
+        expect(transport.starts, 0);
+        await _tap(t, key('shooter-rerun-confirm'));
+        expect(key('shooter-rerun-confirm'), findsNothing);
+        expect(
+          transport.calls.where((call) => call.$1 == 'start_shooter_grouping'),
+          hasLength(1),
+        );
+        await _finish(t);
+        expect(transport.starts, 1);
+      },
+    );
+  }
 
   for (final size in [const Size(1180, 720), const Size(1440, 900)]) {
     testWidgets(

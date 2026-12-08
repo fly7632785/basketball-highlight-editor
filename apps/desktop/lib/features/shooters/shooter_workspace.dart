@@ -26,6 +26,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   String? get _currentId => _current['id'] as String?;
   final _picks = <String>{};
   final _groupScroll = ScrollController();
+  final _targetListFocus = FocusNode(canRequestFocus: false);
+  final _moveFocus = FocusNode();
   final _clipOffsets = PageStorageBucket();
   final _nameController = TextEditingController();
   bool _selecting = false;
@@ -38,6 +40,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   @override
   void dispose() {
     _groupScroll.dispose();
+    _targetListFocus.dispose();
+    _moveFocus.dispose();
     _nameController.dispose();
     super.dispose();
   }
@@ -73,6 +77,32 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   }
 
   void _cancelRename() => setState(() => _renaming = false);
+
+  void _beginChoosingTarget() {
+    setState(() {
+      _renaming = false;
+      _choosing = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_choosing || !_groupScroll.hasClients) return;
+      // The list also builds cached rows outside the viewport. Focus one the
+      // user can already see so switching modes does not move either pane.
+      final position = _groupScroll.position;
+      for (final node in _targetListFocus.traversalDescendants) {
+        final target = node.context?.findRenderObject();
+        if (target is! RenderBox || !target.hasSize) continue;
+        final viewport = RenderAbstractViewport.maybeOf(target);
+        if (viewport == null) continue;
+        final top = viewport.getOffsetToReveal(target, 0).offset;
+        if (top >= position.pixels - .5 &&
+            top + target.size.height <=
+                position.pixels + position.viewportDimension + .5) {
+          node.requestFocus();
+          break;
+        }
+      }
+    });
+  }
 
   Future<void> _move(ShooterGrouping model, Set<String> currentIds) async {
     final target = _target;
@@ -269,47 +299,56 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                 _choosing
                                     ? s.shooterWorkspaceTarget
                                     : s.shooterWorkspaceGroups,
-                                style: Theme.of(context).textTheme.labelLarge,
+                                style: Theme.of(context).textTheme.labelLarge
+                                    ?.copyWith(
+                                      color: _choosing ? c.orange : null,
+                                      fontWeight: _choosing
+                                          ? FontWeight.w700
+                                          : null,
+                                    ),
                               ),
                             ),
                             Expanded(
-                              child: Scrollbar(
-                                controller: _groupScroll,
-                                thumbVisibility: true,
-                                child: ListView(
-                                  key: const Key('shooter-workspace-groups'),
+                              child: Focus(
+                                focusNode: _targetListFocus,
+                                child: Scrollbar(
                                   controller: _groupScroll,
-                                  padding: const EdgeInsets.fromLTRB(
-                                    7,
-                                    0,
-                                    9,
-                                    8,
+                                  thumbVisibility: true,
+                                  child: ListView(
+                                    key: const Key('shooter-workspace-groups'),
+                                    controller: _groupScroll,
+                                    padding: const EdgeInsets.fromLTRB(
+                                      7,
+                                      0,
+                                      9,
+                                      8,
+                                    ),
+                                    children: [
+                                      for (final group in groups.values)
+                                        _groupRow(
+                                          group,
+                                          grouped[group['id']] ?? [],
+                                          enabled,
+                                          compact,
+                                        ),
+                                      if (_choosing)
+                                        TextButton.icon(
+                                          onPressed: enabled
+                                              ? _chooseNewPerson
+                                              : null,
+                                          icon: const Icon(
+                                            Icons.person_add_alt_outlined,
+                                            size: 16,
+                                          ),
+                                          label: Text(
+                                            s.shooterNew,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          style: style,
+                                        ),
+                                    ],
                                   ),
-                                  children: [
-                                    for (final group in groups.values)
-                                      _groupRow(
-                                        group,
-                                        grouped[group['id']] ?? [],
-                                        enabled,
-                                        compact,
-                                      ),
-                                    if (_choosing)
-                                      TextButton.icon(
-                                        onPressed: enabled
-                                            ? _chooseNewPerson
-                                            : null,
-                                        icon: const Icon(
-                                          Icons.person_add_alt_outlined,
-                                          size: 16,
-                                        ),
-                                        label: Text(
-                                          s.shooterNew,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        style: style,
-                                      ),
-                                  ],
                                 ),
                               ),
                             ),
@@ -385,7 +424,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       id == null ? Icons.person_search_outlined : Icons.person_outline,
       size: 16,
     );
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Semantics(
         selected: _choosing ? target : current,
@@ -396,7 +435,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                 context,
                 padding: const EdgeInsets.symmetric(horizontal: 7),
               ).copyWith(
-                foregroundColor: WidgetStatePropertyAll(c.textPrimary),
+                foregroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.disabled)
+                      ? c.textSecondary
+                      : c.textPrimary,
+                ),
                 minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
                 backgroundColor: WidgetStatePropertyAll(
                   current || target
@@ -450,10 +493,26 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                 compact ? '${clips.length}' : s.shooterClips(clips.length),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+              if (_choosing && enabled && !current) ...[
+                const SizedBox(width: 5),
+                Icon(
+                  target ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: target ? c.orange : c.textSecondary,
+                  size: 15,
+                ),
+              ],
             ],
           ),
         ),
       ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        if (target && enabled)
+          const SingleActivator(LogicalKeyboardKey.tab):
+              _moveFocus.requestFocus,
+      },
+      child: row,
     );
   }
 
@@ -676,7 +735,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         ? _notice!
         : _choosing
         ? target == null
-              ? s.shooterWorkspacePickTarget(count)
+              ? s.shooterWorkspacePickTarget
               : s.shooterWorkspaceDestination(count, _groupName(target))
         : s.shooterWorkspaceSelected(count);
     return Container(
@@ -690,7 +749,23 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           Expanded(
             child: Semantics(
               liveRegion: true,
-              child: Text(status, style: Theme.of(context).textTheme.bodySmall),
+              child: Row(
+                children: [
+                  if (_choosing) ...[
+                    Icon(Icons.arrow_back, color: c.orange, size: 18),
+                    const SizedBox(width: 7),
+                  ],
+                  Expanded(
+                    child: Text(
+                      status,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: _choosing ? c.orange : null,
+                        fontWeight: _choosing ? FontWeight.w700 : null,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           if (_choosing)
@@ -708,6 +783,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           if (_selecting)
             FilledButton(
               key: const Key('shooter-move'),
+              focusNode: _moveFocus,
               style: shooterActionStyle(
                 context,
                 filled: true,
@@ -720,10 +796,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                       if (_choosing) {
                         unawaited(_move(model, ids));
                       } else {
-                        setState(() {
-                          _renaming = false;
-                          _choosing = true;
-                        });
+                        _beginChoosingTarget();
                       }
                     },
               child: Text(
@@ -757,6 +830,12 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         Navigator.pop(context);
         widget.onExport(action == 'export-all' ? null : _currentId);
       case 'rerun':
+        if (!await _confirmShooterRerun(context) ||
+            !mounted ||
+            !identical(ref.read(shooterGroupingProvider), model) ||
+            !model.editable) {
+          return;
+        }
         Navigator.pop(context);
         widget.onRerun?.call();
       case 'undo':

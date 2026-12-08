@@ -8,7 +8,8 @@ import 'shooter_shortcuts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, ScrollCacheExtent;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -31,6 +32,41 @@ part 'shooter_clip_preview.dart';
 BheLocalizations shooterStrings(BuildContext context) =>
     Localizations.of<BheLocalizations>(context, BheLocalizations) ??
     lookupBheLocalizations(Localizations.localeOf(context));
+
+Future<bool> _confirmShooterRerun(BuildContext context) async {
+  final s = shooterStrings(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Row(
+            children: [
+              Expanded(child: Text(s.shooterRerunTitle)),
+              IconButton(
+                key: const Key('shooter-rerun-close'),
+                tooltip: s.shooterClose,
+                onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          content: Text(s.shooterRerunImpact),
+          actions: [
+            TextButton(
+              key: const Key('shooter-rerun-cancel'),
+              autofocus: true,
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(s.shooterCancel),
+            ),
+            FilledButton(
+              key: const Key('shooter-rerun-confirm'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(s.redoAnalysis),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
 
 String shooterName(BuildContext context, JsonMap person) {
   final name = person['name']?.toString() ?? '';
@@ -125,8 +161,17 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     final results = m.hasResults;
     final pending = results ? _pending(m, widget.candidates).length : 0;
     final canStart = m.editable && !blocked && count > 0;
-    void start() =>
-        m.start(ref.read(projectProvider.notifier).flushReviewQueue);
+    void start() {
+      if (!mounted || !identical(ref.read(shooterGroupingProvider), m)) return;
+      final project = ref.read(projectProvider);
+      if (project.analysisRunning || project.exportRunning) return;
+      unawaited(m.start(ref.read(projectProvider.notifier).flushReviewQueue));
+    }
+
+    Future<void> retry() async {
+      if (!results || await _confirmShooterRerun(context)) start();
+    }
+
     void groups() => showDialog<void>(
       context: context,
       builder: (_) => _ShooterWorkspace(
@@ -175,7 +220,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         failed ? c.error : c.textSecondary,
         s.shooterRetry,
         'shooter-start',
-        canStart ? start : null,
+        canStart ? retry : null,
       ),
       _ when results => (
         s.shooterGroupSummary(m.groups.length, pending),

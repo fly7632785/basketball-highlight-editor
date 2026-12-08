@@ -537,7 +537,9 @@
   "shooterSaveRef": "留作参考图",
   "shooterReferenceHint": "认对本人再留图，供以后在本机匹配名字。",
   "shooterNoRef": "没有可用的出手图",
-  "shooterRerun": "重新识别",
+  "shooterRerun": "重新分析投篮人",
+  "shooterRerunTitle": "重新分析投篮人？",
+  "shooterRerunImpact": "成功后会更新自动分组。候选片段和已手动指定的投篮人会保留。",
   "shooterRetry": "重试",
   "shooterCancel": "取消",
   "shooterClose": "关闭",
@@ -704,14 +706,7 @@
       }
     }
   },
-  "shooterWorkspacePickTarget": "已选 {count} 段 · 在左边选投篮人",
-  "@shooterWorkspacePickTarget": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "shooterWorkspacePickTarget": "在左侧选择目标投篮人",
   "shooterWorkspaceDestination": "已选 {count} 段 · 改到「{name}」",
   "@shooterWorkspaceDestination": {
     "placeholders": {

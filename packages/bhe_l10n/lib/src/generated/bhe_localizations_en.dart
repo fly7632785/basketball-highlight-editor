@@ -1350,7 +1350,14 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterNoRef => 'No shot image available';
 
   @override
-  String get shooterRerun => 'Run again';
+  String get shooterRerun => 'Run shooter recognition again';
+
+  @override
+  String get shooterRerunTitle => 'Run shooter recognition again?';
+
+  @override
+  String get shooterRerunImpact =>
+      'A successful run updates automatic groups. Your clips and manual shooter assignments are kept.';
 
   @override
   String get shooterRetry => 'Retry';
@@ -1627,9 +1634,8 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
-  String shooterWorkspacePickTarget(int count) {
-    return '$count selected · Choose a shooter on the left';
-  }
+  String get shooterWorkspacePickTarget =>
+      'Choose the target shooter on the left';
 
   @override
   String shooterWorkspaceDestination(int count, String name) {
