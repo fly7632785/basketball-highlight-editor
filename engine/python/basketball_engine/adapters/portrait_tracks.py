@@ -2,9 +2,12 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_left
+from collections import defaultdict
 from dataclasses import dataclass
 
 MAX_TRACK_GAP_MS = 2000
+GAME_BALL_GAP_MS = 3000
 EVENT_WINDOW_MS = 650
 CROSSING_WINDOW_MS = 450
 RIM_GUARD_LEAD_MS = 1500
@@ -53,6 +56,73 @@ def _unique_balls(balls):
             continue
         kept.append(ball)
     return kept
+
+
+def game_ball_path(frames, width, crop, period):
+    """Join the strongest moving-ball detections offline across short gaps."""
+    radius = .006 * width
+    # Bound the static-ball vote to the local 10 seconds on long videos.
+    window = 10000 // period
+    times = [time for time, _ in frames]
+    cells = defaultdict(list)
+    for time, balls in frames:
+        for ball in _unique_balls(balls):
+            cells[int(ball.x // radius), int(ball.y // radius)].append(TrackPoint(time, ball))
+
+    moving = []
+    for (col, row), points in cells.items():
+        neighbours = [cells.get((col + dx, row + dy), ())
+                      for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
+        for point in points:
+            time, ball = point.time, point.ball
+            start = max(times[0], min(time - window // 2 * period, times[-1] - (window - 1) * period))
+            end = min(times[-1] + period, start + window * period)
+            threshold = max(3, math.ceil(.35 * (end - start) / period))
+            support = set()
+            for nearby in neighbours:
+                first = bisect_left(nearby, start, key=lambda p: p.time)
+                for other in nearby[first:bisect_left(nearby, end, lo=first, key=lambda p: p.time)]:
+                    if math.hypot(ball.x - other.ball.x, ball.y - other.ball.y) < radius:
+                        support.add(other.time)
+                if len(support) >= threshold:
+                    break
+            if len(support) < threshold:
+                moving.append(point)
+
+    moving.sort(key=lambda p: (p.time, p.ball.x, p.ball.y, p.ball.confidence))
+    starts = [0] + [i for i in range(1, len(moving))
+                    if moving[i].time - moving[i - 1].time > GAME_BALL_GAP_MS]
+    path = [None] * len(frames)
+    for left, right in zip(starts, starts[1:] + [len(moving)]):
+        nodes = moving[left:right]
+        if len(nodes) < 2:
+            continue
+        scores = [1 + .5 * p.ball.confidence for p in nodes]
+        previous = [-1] * len(nodes)
+        for i, point in enumerate(nodes):
+            reward = scores[i]
+            for j in range(i - 1, -1, -1):
+                other = nodes[j]
+                gap = (point.time - other.time) // period
+                if gap * period > GAME_BALL_GAP_MS:
+                    break
+                if gap == 0:
+                    continue
+                distance = math.hypot(point.ball.x - other.ball.x, point.ball.y - other.ball.y)
+                relative = distance / (crop * (.12 + .25 * gap))
+                score = scores[j] + reward - relative**2 - .15 * (gap - 1)
+                if relative <= 1 and score > scores[i]:
+                    scores[i], previous[i] = score, j
+        track = []
+        i = max(range(len(nodes)), key=scores.__getitem__)
+        while i >= 0:
+            track.append(nodes[i])
+            i = previous[i]
+        if (max(p.ball.x for p in track) - min(p.ball.x for p in track) >= radius
+                or max(p.ball.y for p in track) - min(p.ball.y for p in track) >= radius):
+            for point in track:
+                path[point.time // period] = point.ball
+    return path
 
 
 def _tracks(frames, crop):
