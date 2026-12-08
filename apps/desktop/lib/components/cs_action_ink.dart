@@ -7,7 +7,7 @@ import '../theme/tokens.dart';
 class CsActionInk extends StatelessWidget {
   const CsActionInk({required this.onTap, required this.child, super.key});
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Widget child;
 
   @override

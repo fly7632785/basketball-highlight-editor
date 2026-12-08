@@ -1,5 +1,7 @@
 """导出永远不能覆盖原视频：保存名不写扩展名、或经过符号链接时，补全后的最终路径也要检查。"""
 
+import hashlib
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -19,6 +21,75 @@ def _ffmpeg_or_skip() -> str:
     if not shutil.which(ffmpeg):
         pytest.skip("需要 ffmpeg")
     return ffmpeg
+
+
+@pytest.mark.parametrize(("registered", "requested"), [
+    ("HIGHLIGHTS.MP4", "highlights.mp4"),
+    ("café.mp4", "cafe\u0301.mp4"),
+    ("MÉDIA/HIGHLIGHTS.MP4", "me\u0301dia/highlights.mp4"),
+    ("registered.mp4", "unrelated.mp4"),
+])
+def test_offline_source_path_uses_destination_filesystem(tmp_path, registered, requested):
+    source = tmp_path / registered
+    target = tmp_path / requested
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(b"original")
+    same_name = target.exists() and target.samefile(source)
+    if source.parent == tmp_path:
+        held = source.rename(tmp_path / "held")
+    else:
+        held = source.parent.rename(tmp_path / "held") / source.name
+
+    if same_name:
+        with pytest.raises(ProtocolError) as error:
+            EngineService._check_export_target(target, (source,))
+        assert error.value.code == "EXPORT_SOURCE_CONFLICT"
+        assert error.value.details["source_path"] == str(source.resolve())
+    else:
+        EngineService._check_export_target(target, (source,))
+
+    assert held.read_bytes() == b"original"
+    assert not source.exists()
+    assert not target.exists()
+    assert not list(tmp_path.glob(".bhe-export-probe-*"))
+
+
+@pytest.mark.parametrize("alias_kind", ["path", "hard_link", "missing_path"])
+def test_merge_protects_linked_source_outside_snapshot(tmp_path, alias_kind):
+    source = tmp_path / "unselected.mp4"
+    subprocess.run([
+        _ffmpeg_or_skip(), "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=160x120:r=10:d=1",
+        "-c:v", "mpeg4", str(source),
+    ], check=True)
+    kept = tmp_path / "kept.mp4"
+    shutil.copyfile(source, kept)
+    before = hashlib.sha256(source.read_bytes()).digest()
+    output = source
+    if alias_kind == "hard_link":
+        output = tmp_path / "alias.mp4"
+        os.link(source, output)
+    service = EngineService()
+    project = tmp_path / "project"
+    service.create_project({"name": "source protection", "root_path": str(project)})
+    store = ProjectStore(project)
+    store.link_video(service.inspect_video({"video_path": str(source)}))
+    video = store.link_video(service.inspect_video({"video_path": str(kept)}))
+    if alias_kind == "missing_path":
+        source.rename(tmp_path / "temporarily-missing.mp4")
+    try:
+        with pytest.raises(ProtocolError) as error:
+            service._execute_export({
+                "project_root": str(project), "mode": "merge", "output_path": str(output),
+                "output_dir": str(tmp_path / "exports"),
+                "candidate_snapshot": [{"id": "kept", "video_id": video["id"],
+                                        "event_time_ms": 500, "review_start_ms": 0, "review_end_ms": 700}],
+            })
+        assert error.value.code == "EXPORT_SOURCE_CONFLICT"
+        preserved = tmp_path / "temporarily-missing.mp4" if alias_kind == "missing_path" else source
+        assert hashlib.sha256(preserved.read_bytes()).digest() == before
+        assert not (tmp_path / "exports").exists()
+    finally:
+        service.shutdown()
 
 
 @pytest.mark.parametrize(

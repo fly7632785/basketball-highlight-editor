@@ -27,9 +27,13 @@ def begin_commit() -> None:
         check_cancelled()
 
 
-def check_cancelled() -> None:
+def request_cancelled() -> bool:
     event = getattr(_local, 'cancel_event', None)
-    if event is not None and event.is_set():
+    return event is not None and event.is_set()
+
+
+def check_cancelled() -> None:
+    if request_cancelled():
         raise ProtocolError('REQUEST_CANCELLED', '请求已取消')
 
 

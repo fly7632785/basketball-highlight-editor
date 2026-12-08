@@ -574,6 +574,7 @@ class EngineSession {
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,
+    List<String>? excludeCandidateIds,
     bool? includeUnassigned,
     String effect = 'none',
     String framing = 'original',
@@ -584,6 +585,7 @@ class EngineSession {
       'mode': mode,
       if (mode == 'separate' || mode == 'merge_by_player') 'resumable': true,
       ...?_optionalEntry('tiers', tiers),
+      ...?_optionalEntry('exclude_candidate_ids', excludeCandidateIds),
       if (playerScope == 'shooter')
         ...?_optionalEntry('tags', tags)
       else if (tiers != null)

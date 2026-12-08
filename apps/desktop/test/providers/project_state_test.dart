@@ -1922,6 +1922,7 @@ class _FakeProjectSession extends ProjectSession {
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,
+    List<String>? excludeCandidateIds,
     bool? includeUnassigned,
     String effect = 'none',
     String framing = 'original',

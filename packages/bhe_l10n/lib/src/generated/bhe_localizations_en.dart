@@ -1706,4 +1706,60 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterWorkspacePlay => 'Play clip';
+
+  @override
+  String get exportPreviewChoose => 'Preview and select clips';
+
+  @override
+  String get exportPreviewDone => 'Done';
+
+  @override
+  String get exportPreviewUndo => 'Undo removal';
+
+  @override
+  String get exportPreviewRemove => 'Remove from this export';
+
+  @override
+  String exportPreviewIncluded(int included, int total) {
+    return '$included of $total clips selected';
+  }
+
+  @override
+  String get exportPreviewReady => '9:16 export framing';
+
+  @override
+  String get exportPreviewLoading => 'Preparing the export framing…';
+
+  @override
+  String get exportPreviewFailed => 'Could not play this export preview.';
+
+  @override
+  String get exportPreviewRetry => 'Retry';
+
+  @override
+  String get exportPreviewEmpty => 'Select a clip to preview';
+
+  @override
+  String exportPreviewSegment(int number) {
+    return 'Video $number';
+  }
+
+  @override
+  String exportPreviewFileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count MP4 files',
+      one: '1 MP4 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get exportPreviewUntagged => 'Untagged';
+
+  @override
+  String exportPreviewOverlapping(String range) {
+    return 'Merged range $range';
+  }
 }

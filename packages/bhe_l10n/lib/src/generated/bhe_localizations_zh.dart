@@ -1565,4 +1565,54 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterWorkspacePlay => '播放片段';
+
+  @override
+  String get exportPreviewChoose => '预览并挑选片段';
+
+  @override
+  String get exportPreviewDone => '完成';
+
+  @override
+  String get exportPreviewUndo => '撤销移除';
+
+  @override
+  String get exportPreviewRemove => '从本次导出移除';
+
+  @override
+  String exportPreviewIncluded(int included, int total) {
+    return '已选 $included / $total 段';
+  }
+
+  @override
+  String get exportPreviewReady => '9:16 导出取景';
+
+  @override
+  String get exportPreviewLoading => '正在准备这段的导出取景…';
+
+  @override
+  String get exportPreviewFailed => '无法播放这段的导出预览。';
+
+  @override
+  String get exportPreviewRetry => '重试';
+
+  @override
+  String get exportPreviewEmpty => '请勾选片段后预览';
+
+  @override
+  String exportPreviewSegment(int number) {
+    return '视频 $number';
+  }
+
+  @override
+  String exportPreviewFileCount(int count) {
+    return '$count 个 MP4';
+  }
+
+  @override
+  String get exportPreviewUntagged => '未标记';
+
+  @override
+  String exportPreviewOverlapping(String range) {
+    return '合集时间 $range';
+  }
 }

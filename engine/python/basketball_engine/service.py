@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import traceback
+from collections.abc import Collection
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
 from datetime import datetime, timezone
@@ -38,6 +39,7 @@ from .adapters.analysis import (
 from .adapters.export import (
     EFFECTS,
     available_output_path,
+    clip_file_name,
     ensure_writable_directory,
     export_goal_clips,
     export_temp_directory,
@@ -54,7 +56,7 @@ from .adapters.runtime_preflight import DetectorPreflight, runtime_error
 from .adapters.standalone_portrait import StandalonePortrait
 from basketball_highlight.runtime_errors import is_runtime_failure
 from .protocol import ProtocolError
-from .request_control import fingerprint, check_cancelled, begin_commit, set_cancel_event
+from .request_control import fingerprint, check_cancelled, request_cancelled, begin_commit, set_cancel_event
 from .tiers import filter_candidates
 from .storage import ProjectStore, new_id
 from . import shooters, shooter_jobs
@@ -234,6 +236,7 @@ class EngineService:
             "update_clip_range": self.update_clip_range,
             "update_clip_ranges": self.update_clip_ranges,
             "start_export": self.start_export,
+            "preview_export_clip": self.preview_export_clip,
             "list_exports": self.list_exports,
             "get_statistics": self.get_statistics,
             "set_telemetry_consent": self.set_telemetry_consent,
@@ -1656,9 +1659,18 @@ class EngineService:
             job = self._reconcile_export_job(store, job)
             if job.get("state") not in {"failed", "cancelled", "running", "queued"}:
                 raise ProtocolError("INVALID_REQUEST", "当前导出任务不可重试")
-        checkpoint = self._decode_checkpoint(job)
-        if checkpoint.get("recovery", {}).get("outputs"):
-            raise ProtocolError("INVALID_REQUEST", "请继续原导出任务，或明确开始一次新导出")
+            checkpoint = self._decode_checkpoint(job)
+            if checkpoint.get("recovery", {}).get("outputs"):
+                raise ProtocolError("INVALID_REQUEST", "请继续原导出任务，或明确开始一次新导出")
+            # The picker submits an exclusions list even when every clip was kept.
+            if "exclude_candidate_ids" in checkpoint:
+                if not checkpoint.get("candidate_snapshot"):
+                    raise ProtocolError("EXPORT_SNAPSHOT_MISSING", "导出任务缺少候选快照")
+                self._check_export_available(store, job["project_id"], replacing_job_id=job_id)
+                if "recovery" in checkpoint:
+                    checkpoint["recovery"] = self._initial_export_recovery(checkpoint)
+                self._end_interrupted_export_for_retry(store, job)
+                return {"job": self._launch_export(store, job["project_id"], job["video_id"], checkpoint)}
         retry_payload = {
             "project_root": str(store.root),
             "video_id": job.get("video_id"),
@@ -1682,16 +1694,20 @@ class EngineService:
         if not store.project() or (video_id is not None and not store.video(video_id)):
             raise ProtocolError("VIDEO_NOT_FOUND", "导出任务缺少有效视频")
         self._export_candidate_snapshot(store, video_id, retry_payload)
+        self._end_interrupted_export_for_retry(store, job)
+        return self.start_export(retry_payload)
+
+    @staticmethod
+    def _end_interrupted_export_for_retry(store, job):
         if job.get("state") in {"running", "queued"}:
             store.update_job(
-                job_id,
+                job["id"],
                 state="cancelled",
                 stage="replaced_for_retry",
                 error_code="JOB_RETRIED",
                 error_message="用户发起重试，旧任务已结束",
                 allow_terminal_transition=True,
             )
-        return self.start_export(retry_payload)
 
     @staticmethod
     def _refined_fallback_overlay(
@@ -2776,6 +2792,74 @@ class EngineService:
             raise ProtocolError("INVALID_REQUEST", str(exc)) from exc
         return result
 
+    @staticmethod
+    def _linked_export_sources(store: ProjectStore) -> tuple[Path, ...]:
+        return tuple(Path(video["source_path"]).resolve() for video in store.list_videos())
+
+    @staticmethod
+    def _offline_export_source(target: Path, sources: Collection[Path]) -> Path | None:
+        # Probe beneath the destination's closest existing directory, including
+        # any missing parent components in the comparison. The volume compares
+        # the names itself, without occupying the requested destination.
+        for depth, directory in enumerate(target.parents):
+            if directory.is_dir():
+                break
+        else:
+            return None
+        matches = []
+        for source in sources:
+            if len(source.parents) <= depth:
+                continue
+            ancestor = source.parents[depth]
+            try:
+                same_directory = directory.samefile(ancestor)
+            except OSError:
+                continue
+            if same_directory and not source.exists():
+                matches.append((source, source.relative_to(ancestor)))
+        if not matches:
+            return None
+
+        with tempfile.TemporaryDirectory(prefix=".bhe-export-probe-", dir=directory) as probe:
+            root = Path(probe)
+            marker = root / target.relative_to(directory)
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.touch(exist_ok=False)
+            for source, name in matches:
+                if (root / name).is_file():
+                    return source
+        return None
+
+    @staticmethod
+    def _check_export_target(target: Path, sources: Collection[Path]) -> None:
+        resolved = target.resolve()
+        spelling = str(resolved)
+        original = next((source for source in sources if str(source) == spelling), None)
+        if original is None:
+            try:
+                target_stat = resolved.stat()
+            except FileNotFoundError:
+                try:
+                    original = EngineService._offline_export_source(resolved, sources)
+                except OSError as exc:
+                    raise ProtocolError("EXPORT_PATH_INVALID", str(exc)) from exc
+            except OSError:
+                return
+            else:
+                for source in sources:
+                    try:
+                        same_file = os.path.samestat(target_stat, source.stat())
+                    except OSError:
+                        continue
+                    if same_file:
+                        original = source
+                        break
+        if original is not None:
+            raise ProtocolError(
+                "EXPORT_SOURCE_CONFLICT", "导出目标不能覆盖原始视频",
+                {"source_path": str(original)},
+            )
+
     def _execute_export(
         self,
         payload: Dict[str, Any],
@@ -2813,32 +2897,7 @@ class EngineService:
             check_project_space=not use_work_directory,
         )
         source_unverified = any(not video.get("source_fingerprint") for video in videos.values())
-        color_warnings = set()
-        for video in videos.values():
-            if "tonemap" not in video:
-                try:
-                    source_info = self.inspect_video({"video_path": str(video["source"])})
-                    video["tonemap"], video["color_warning"] = color_plan(source_info)
-                    video["video_start_ms"] = source_info.get("video_start_ms", 0)
-                    video["pixel_aspect_ratio"] = source_info.get("pixel_aspect_ratio", 1.)
-                except (ProtocolError, OSError) as exc:
-                    video["tonemap"], video["color_warning"] = False, HDR_UNKNOWN
-                    log_diagnostic(f"export HDR probe failed: {exc}")
-                if video["color_warning"]:
-                    log_diagnostic(f"export color warning: {video['color_warning']}")
-            warning = video["color_warning"]
-            if warning:
-                color_warnings.add(warning)
-        for candidate in candidates:
-            video = videos[candidate["video_id"]]
-            candidate["source_path"] = str(video["source"])
-            candidate["width"] = video.get("width")
-            candidate["height"] = video.get("height")
-            candidate["fps"] = video.get("fps")
-            candidate["has_audio"] = bool(video.get("audio_codec"))
-            candidate["tonemap"] = video.get("tonemap", False)
-            candidate["video_start_ms"] = video.get("video_start_ms", 0)
-            candidate["pixel_aspect_ratio"] = video.get("pixel_aspect_ratio", 1.)
+        color_warnings = self._prepare_export_candidates(candidates, videos)
         framing = payload.get("framing", "original")
         if framing not in {"original", "portrait_916", "portrait_blur"}:
             raise ProtocolError("INVALID_REQUEST", "画面格式无效")
@@ -2854,6 +2913,11 @@ class EngineService:
             output_dir = store.root / output_dir
         output_dir = output_dir.resolve()
         output_path = payload.get("output_path")
+        linked_sources = self._linked_export_sources(store)
+
+        def check_target(target):
+            self._check_export_target(target, linked_sources)
+
         merged_output = None
         if isinstance(output_path, str) and output_path.strip():
             merged_output = Path(output_path).expanduser()
@@ -2862,13 +2926,7 @@ class EngineService:
             # 先补全扩展名再比较：保存成 "game" 时最终写的是 "game.mp4"，可能正是原视频。
             # 待写路径不换成解析后的路径：alias.mp4 -> game 解析后再补全会变成 game.mp4。
             merged_output = normalize_output_path(merged_output)
-        for video in videos.values():
-            if merged_output is not None and merged_output.resolve() == video["source"].resolve():
-                raise ProtocolError(
-                    "EXPORT_SOURCE_CONFLICT",
-                    "导出目标不能覆盖原始视频",
-                    {"source_path": str(video["source"].resolve())},
-                )
+            check_target(merged_output)
         staged_output = None
         backup_path = None
         if merged_output is not None and mode == "merge":
@@ -2899,7 +2957,7 @@ class EngineService:
                     store,
                     candidates,
                     output_dir,
-                    {video["source"].resolve() for video in videos.values()},
+                    linked_sources,
                     progress_callback=progress_callback,
                     cancel_check=cancel_check,
                     process_callback=process_callback,
@@ -2917,6 +2975,7 @@ class EngineService:
                     cancel_check=cancel_check,
                     process_callback=process_callback,
                     effect=effect,
+                    check_output_path=check_target,
                     **({"framing": framing} if framing != "original" else {}),
                     **({"temp_dir": scratch} if scratch is not None else {}),
                     **({"clip_number": output_index + 1, "target_size": payload["target_size"]}
@@ -2985,6 +3044,7 @@ class EngineService:
                 published = False
                 try:
                     if final_output is not None and merged_output != final_output and mode == "merge":
+                        check_target(final_output)
                         if publish_output is None:
                             if final_output.exists() or final_output.is_symlink():
                                 final_output.replace(backup_path)
@@ -3039,7 +3099,7 @@ class EngineService:
         store: ProjectStore,
         candidates: list[Dict[str, Any]],
         output_dir: Path,
-        sources: set[Path],
+        sources: Collection[Path],
         progress_callback=None,
         cancel_check=None,
         process_callback=None,
@@ -3058,18 +3118,17 @@ class EngineService:
         merged_overlap_count = 0
         sizes = [len(merge_overlapping_candidates(group)) if effect == "none" else len(group) for group in groups.values()]
         done = 0
+
+        def check_target(target):
+            self._check_export_target(target, sources)
+
         try:
             for index, (name, group) in enumerate(groups.items()):
                 if "shooter_id" in group[0]:
                     name = group[0]["player_name"]
                 preferred = output_dir / f"{safe_file_stem(name) or '未标记'}.mp4"
                 merged = available_output_path(preferred)
-                if merged.resolve() in sources:
-                    raise ProtocolError(
-                        "EXPORT_SOURCE_CONFLICT",
-                        "导出目标不能覆盖原始视频",
-                        {"source_path": str(merged.resolve())},
-                    )
+                check_target(merged)
 
                 def on_progress(stage: str, fraction: float, offset: int = done, size: int = sizes[index]) -> None:
                     if progress_callback:
@@ -3085,11 +3144,12 @@ class EngineService:
                         cancel_check=cancel_check,
                         process_callback=process_callback,
                         effect=effect,
+                        check_output_path=check_target,
                         **({"framing": framing} if framing != "original" else {}),
                         **({"temp_dir": temp_dir} if temp_dir is not None else {}),
                     )
                     files.extend(
-                        str(publish_unique_output(Path(file), preferred))
+                        str(publish_unique_output(Path(file), preferred, before_publish=check_target))
                         for file in result["files"]
                     )
                 clip_files.extend(result["clip_files"])
@@ -3133,6 +3193,35 @@ class EngineService:
                 groups.setdefault(name, []).append(candidate)
         return groups
 
+    def _prepare_export_candidates(self, candidates, videos):
+        color_warnings = set()
+        for video in videos.values():
+            if "tonemap" not in video:
+                try:
+                    source_info = self.inspect_video({"video_path": str(video["source"])})
+                    video["tonemap"], video["color_warning"] = color_plan(source_info)
+                    video["video_start_ms"] = source_info.get("video_start_ms", 0)
+                    video["pixel_aspect_ratio"] = source_info.get("pixel_aspect_ratio", 1.)
+                except (ProtocolError, OSError) as exc:
+                    video["tonemap"], video["color_warning"] = False, HDR_UNKNOWN
+                    log_diagnostic(f"export HDR probe failed: {exc}")
+                if video["color_warning"]:
+                    log_diagnostic(f"export color warning: {video['color_warning']}")
+            warning = video["color_warning"]
+            if warning:
+                color_warnings.add(warning)
+        for candidate in candidates:
+            video = videos[candidate["video_id"]]
+            candidate["source_path"] = str(video["source"])
+            candidate["width"] = video.get("width")
+            candidate["height"] = video.get("height")
+            candidate["fps"] = video.get("fps")
+            candidate["has_audio"] = bool(video.get("audio_codec"))
+            candidate["tonemap"] = video.get("tonemap", False)
+            candidate["video_start_ms"] = video.get("video_start_ms", 0)
+            candidate["pixel_aspect_ratio"] = video.get("pixel_aspect_ratio", 1.)
+        return color_warnings
+
     def _export_videos(
         self,
         store: ProjectStore,
@@ -3141,6 +3230,7 @@ class EngineService:
         prepared=None,
         *,
         check_project_space=True,
+        preview=False,
     ) -> Dict[str, Dict[str, Any]]:
         videos: Dict[str, Dict[str, Any]] = {}
         for video_id in dict.fromkeys(candidate.get("video_id") for candidate in candidates):
@@ -3161,9 +3251,9 @@ class EngineService:
                     raise ProtocolError("VIDEO_SOURCE_CHANGED", "原导出任务的视频已变化")
             source = Path(video["source_path"])
             identity = self._source_identity(source) if source.is_file() else None
-            source = self._validated_source(video)
+            source = self._validated_source(video, verify_content=False) if preview else self._validated_source(video)
             self._check_source_identity(source, identity)
-            if check_project_space:
+            if check_project_space and not preview:
                 self._ensure_disk_space(store.root, source)
             videos[video_id] = {**video, "source": source, "identity": identity}
             if prepared is not None:
@@ -3237,6 +3327,11 @@ class EngineService:
         if scope != "shooter" and "tags" not in payload and requested_player_ids is not None:
             candidates = [c for c in candidates if selected_players.intersection(t["id"] for t in c["tags"])
                           or (include_unassigned and not c["tags"])]
+        exclusions = payload.get("exclude_candidate_ids", [])
+        if not isinstance(exclusions, list) or not all(isinstance(item, str) and item for item in exclusions):
+            raise ProtocolError("INVALID_REQUEST", "exclude_candidate_ids 必须是字符串列表")
+        excluded = set(exclusions)
+        candidates = [candidate for candidate in candidates if candidate["id"] not in excluded]
         requested_tags = payload.get("tags") if "tags" in payload else requested_player_ids
         rule_version = (store.project() or {})["tier_rule_version"]
         candidate_snapshot = [
@@ -3266,6 +3361,77 @@ class EngineService:
             raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可导出的候选片段")
         return requested_player_ids, include_unassigned, candidate_snapshot
 
+    def preview_export_clip(self, payload):
+        """Render just the output interval containing the selected candidate."""
+        mode = payload.get("mode", "merge")
+        effect = payload.get("effect", "none")
+        candidate_id = payload.get("candidate_id")
+        raw_directory = payload.get("preview_directory")
+        if (mode not in {"merge", "separate", "merge_by_player"} or effect not in EFFECTS
+                or not isinstance(candidate_id, str) or not candidate_id
+                or not isinstance(raw_directory, str) or not Path(raw_directory).is_absolute()):
+            raise ProtocolError("INVALID_REQUEST", "导出预览参数无效")
+        output = Path(raw_directory) / "preview.mp4"
+        store = self._require_store(payload)
+        identity = self._project_identity(store)
+        _, _, candidates = self._export_candidate_snapshot(store, None, payload)
+        group_names = []
+        if mode == "merge_by_player":
+            groups = [group for group in self._batch_export_units({
+                "candidate_snapshot": candidates, "mode": mode,
+            }) if any(item["id"] == candidate_id for item in group[1])]
+            group_names = [name for name, _ in groups]
+            group_index = payload.get("group_index", 0)
+            if type(group_index) is not int or not 0 <= group_index < len(groups):
+                raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可预览的片段")
+            candidates = groups[group_index][1]
+            mode = "merge"
+        if mode == "separate":
+            candidates = [item for item in candidates if item["id"] == candidate_id]
+        if not any(item["id"] == candidate_id for item in candidates):
+            raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可预览的片段")
+        try:
+            videos = self._export_videos(store, candidates, preview=True)
+            self._prepare_export_candidates(candidates, videos)
+            with tempfile.TemporaryDirectory(prefix=".bhe-preview-", dir=output.parent.parent) as staging:
+                result = export_goal_clips(
+                    candidates, Path(staging), mode, effect=effect, framing="portrait_916",
+                    cancel_check=request_cancelled, preview_candidate_id=candidate_id,
+                )
+                for video in videos.values():
+                    self._check_source_identity(video["source"], video["identity"])
+                self._check_project_identity(store, identity)
+                begin_commit()
+                Path(result["files"][0]).replace(output)
+        except PipelineCancelled:
+            check_cancelled()
+            raise
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            raise ProtocolError("EXPORT_PREVIEW_FAILED", "无法准备导出预览") from exc
+        return {
+            "path": str(output), "start_ms": result["preview_start_ms"],
+            "end_ms": result["preview_end_ms"], "no_tracking": result["no_tracking"],
+            "group_names": group_names,
+        }
+
+    def _check_export_available(self, store, project_id, *, replacing_job_id=None):
+        # Called under _job_lock for both fresh starts and retries of confirmed snapshots.
+        self._job_threads = {
+            job_id: thread for job_id, thread in self._job_threads.items() if thread.is_alive()
+        }
+        if self._job_threads:
+            raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
+        active = [
+            item for item in self._unfinished_heavy_jobs(store, project_id)
+            if item["id"] != replacing_job_id
+        ]
+        if active:
+            raise ProtocolError(
+                "JOB_RECOVERY_REQUIRED",
+                "项目存在未完成的分析或导出任务，请先恢复、重试或取消该任务",
+                {"job_ids": [item["id"] for item in active]},
+            )
+
     def start_export(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         if payload.get("player_scope") == "shooter" and "mode" not in payload:
             payload = {**payload, "mode": "merge_by_player"}
@@ -3284,20 +3450,7 @@ class EngineService:
         if payload.get("tier_rule_version", project["tier_rule_version"]) != project["tier_rule_version"]:
             raise ProtocolError("TIER_RULE_VERSION_CHANGED", "分档规则已变化，请刷新导出范围")
         with self._job_lock:
-            self._job_threads = {
-                job_id: thread
-                for job_id, thread in self._job_threads.items()
-                if thread.is_alive()
-            }
-            if self._job_threads:
-                raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
-            active = self._unfinished_heavy_jobs(store, project["id"])
-            if active:
-                raise ProtocolError(
-                    "JOB_RECOVERY_REQUIRED",
-                    "项目存在未完成的分析或导出任务，请先恢复、重试或取消该任务",
-                    {"job_ids": [item["id"] for item in active]},
-                )
+            self._check_export_available(store, project["id"])
             requested_player_ids, include_unassigned, candidate_snapshot = (
                 self._export_candidate_snapshot(store, video_id, payload)
             )
@@ -3313,24 +3466,30 @@ class EngineService:
                 "effect": payload.get("effect", "none"),
                 **({"tiers":payload["tiers"]} if "tiers" in payload else {}),
                 **({"tags":payload["tags"]} if "tags" in payload else {}),
+                **({"exclude_candidate_ids": payload["exclude_candidate_ids"]} if "exclude_candidate_ids" in payload else {}),
                 "tier_rule_version": project["tier_rule_version"],
                 "framing": payload.get("framing", "original"),
                 "candidate_snapshot": candidate_snapshot,
                 "candidate_count": len(candidate_snapshot),
             }
-            if payload.get("resumable") is True and checkpoint["mode"] != "merge":
+            resumable = payload.get("resumable") is True and checkpoint["mode"] != "merge"
+            if resumable or "exclude_candidate_ids" in checkpoint:
                 source_ids = dict.fromkeys(candidate["video_id"] for candidate in candidate_snapshot)
                 fields = ("source_fingerprint", "source_path", "source_size_bytes", "source_mtime_ns", "width", "height")
                 checkpoint["source_snapshot"] = {
                     key: {field: video[field] for field in fields}
                     for key in source_ids if (video := store.video(key)) is not None
                 }
-                checkpoint["recovery"] = {
-                    "revision": 0, "outputs": {}, "skipped": [], "failed_index": None,
-                    "planned": len(self._batch_export_units(checkpoint)),
-                }
+            if resumable:
+                checkpoint["recovery"] = self._initial_export_recovery(checkpoint)
             job = self._launch_export(store, project["id"], video_id, checkpoint)
         return {"job": job}
+
+    def _initial_export_recovery(self, checkpoint):
+        return {
+            "revision": 0, "outputs": {}, "skipped": [], "failed_index": None,
+            "planned": len(self._batch_export_units(checkpoint)),
+        }
 
     def _launch_export(self, store, project_id, video_id, checkpoint, job_id=None):
         # Called under _job_lock. The worker starts reading only after persistence.
@@ -3548,6 +3707,7 @@ class EngineService:
         delivered_paths = {
             Path(file) for output in recovery["outputs"].values() for file in output["metadata"]["files"]
         }
+        linked_sources = self._linked_export_sources(store)
         failed_index = failed_label = None
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
@@ -3557,6 +3717,14 @@ class EngineService:
                 failed_index = index
                 failed_label = name
                 on_progress("validate_source", index / len(units))
+                filename = (
+                    clip_file_name(index + 1, candidates[0]) if name is None
+                    else f"{safe_file_stem(name) or '未标记'}.mp4"
+                )
+                preferred = output_dir / filename
+                self._check_export_target(
+                    available_output_path(preferred, reserved=delivered_paths), linked_sources,
+                )
                 stage = Path(tempfile.mkdtemp(prefix=".bhe-export-", dir=output_dir))
                 if name is None:
                     unit_dir, output_path, mode = stage, None, "separate"
@@ -3569,10 +3737,10 @@ class EngineService:
 
                 def publish(values):
                     source = Path(values["output_path"])
-                    preferred = output_dir / (source.name if name is None else f"{safe_file_stem(name) or '未标记'}.mp4")
                     stat = source.stat()
 
                     def record_intent(target):
+                        self._check_export_target(target, linked_sources)
                         delivered = {
                             **values, "output_path": str(target),
                             "metadata": {

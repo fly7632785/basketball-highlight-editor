@@ -26,6 +26,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import '../review/media_readiness.dart';
 import 'open_export_directory.dart';
+import 'portrait_playback_controls.dart';
 
 final portraitEngineProvider = Provider<Future<EngineTransport> Function()>(
   (ref) => () async {
@@ -407,7 +408,7 @@ class _StandalonePortraitScreenState
                                 ),
                               ),
                             ),
-                            _PlaybackControls(player: video.player),
+                            PortraitPlaybackControls(player: video.player),
                           ],
                           const SizedBox(height: Spacing.sm),
                           Align(
@@ -461,50 +462,6 @@ class _StandalonePortraitScreenState
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PlaybackControls extends StatelessWidget {
-  const _PlaybackControls({required this.player});
-
-  final Player player;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = BheLocalizations.of(context);
-    final duration = player.state.duration.inMilliseconds.toDouble();
-    return Row(
-      children: [
-        StreamBuilder<bool>(
-          stream: player.stream.playing,
-          initialData: player.state.playing,
-          builder: (context, snapshot) {
-            final playing = snapshot.data == true;
-            return CsButton(
-              label: Text(playing ? l10n.portraitPause : l10n.portraitPlay),
-              icon: playing ? LucideIcons.pause : LucideIcons.play,
-              variant: CsButtonVariant.ghost,
-              size: CsButtonSize.sm,
-              onPressed: () => unawaited(player.playOrPause()),
-            );
-          },
-        ),
-        Expanded(
-          child: StreamBuilder<Duration>(
-            stream: player.stream.position,
-            initialData: player.state.position,
-            builder: (context, snapshot) => Slider(
-              value: (snapshot.data?.inMilliseconds ?? 0)
-                  .clamp(0, duration)
-                  .toDouble(),
-              max: duration,
-              onChanged: (value) =>
-                  unawaited(player.seek(Duration(milliseconds: value.round()))),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
