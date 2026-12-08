@@ -1075,7 +1075,7 @@ def run_atomic_ffmpeg(
         temporary.unlink(missing_ok=True)
 
 
-def merge_overlapping_candidates(candidates, *, keep_portrait_events=False):
+def merge_overlapping_candidates(candidates, *, keep_portrait_events=False, preview_candidate_id=None):
     sources = {}
     for index, candidate in enumerate(candidates):
         if int(candidate["review_start_ms"]) < 0 or int(candidate["review_end_ms"]) <= int(candidate["review_start_ms"]):
@@ -1103,6 +1103,10 @@ def merge_overlapping_candidates(candidates, *, keep_portrait_events=False):
             "review_end_ms": max(int(item[1]["review_end_ms"]) for item in group),
             "has_audio": all(bool(item[1].get("has_audio", True)) for item in group),
         }
+        if preview_candidate_id is not None and any(
+            candidate.get("id") == preview_candidate_id for _, candidate in group
+        ):
+            combined["contains_preview_candidate"] = True
         if keep_portrait_events:
             combined["portrait_events_ms"] = sorted({
                 event for _, candidate in group if not candidate.get("manual")
@@ -1154,6 +1158,7 @@ def export_goal_clips(
     framing: str = "original",
     clip_number: int = 1,
     target_size: tuple | None = None,
+    preview_candidate_id: str | None = None,
 ) -> Dict[str, Any]:
     # Old export checkpoints may still carry the retired layout identifier.
     if framing == "portrait_blur":
@@ -1163,11 +1168,18 @@ def export_goal_clips(
     if mode not in {"separate", "merge"}:
         raise ValueError("INVALID_EXPORT_MODE")
     merged_overlap_count = 0
+    preview = None
     if mode == "merge" and effect == "none":
-        merged = merge_overlapping_candidates(candidates, keep_portrait_events=framing == "portrait_916")
+        merged = merge_overlapping_candidates(
+            candidates, keep_portrait_events=framing == "portrait_916", preview_candidate_id=preview_candidate_id,
+        )
         merged_overlap_count = len(candidates) - len(merged)
+        if preview_candidate_id is not None:
+            preview = next(candidate for candidate in merged if candidate.get("contains_preview_candidate"))
         candidates = merged
-    if mode == "merge" and candidates and os.name == "nt":
+    elif preview_candidate_id is not None:
+        preview = next(candidate for candidate in candidates if candidate["id"] == preview_candidate_id)
+    if preview is None and mode == "merge" and candidates and os.name == "nt":
         clips = [
             available_output_path(output_dir / clip_file_name(index, candidate))
             for index, candidate in enumerate(candidates, clip_number)
@@ -1207,8 +1219,10 @@ def export_goal_clips(
         source_rates = {}
     first = candidates[0] if candidates else {}
     target_size = target_size or (first.get("width"), first.get("height"))
+    if preview is not None and source_rates:
+        preview = {**preview, "fps": source_rates[preview["source_path"]]}
     try:
-        for index, candidate in enumerate(candidates, 1):
+        for index, candidate in enumerate(candidates if preview is None else [preview], 1):
             candidate_size = (candidate.get("width"), candidate.get("height"))
             preferred = output_dir / clip_file_name(clip_number + index - 1, candidate)
             path = available_output_path(preferred)
@@ -1225,6 +1239,7 @@ def export_goal_clips(
                     **candidate,
                     "video_start_ms": 0 if spec else video_start_ms,
                 }, cancel_check, tracking_progress)
+            _check_export_cancelled(cancel_check)
             total_ms += output_duration_ms(candidate, spec)
             published = path
 
@@ -1264,7 +1279,7 @@ def export_goal_clips(
             if progress_callback:
                 progress_callback("export_clips", index / max(1, len(candidates)))
         merged_path = None
-        if mode == "merge" and files:
+        if preview is None and mode == "merge" and files:
             preferred_merge = output_dir / "highlights.mp4"
             merged_path = (
                 validate_output_file(output_path) if output_path
@@ -1301,4 +1316,8 @@ def export_goal_clips(
         "duration_ms": total_ms,
         "merged_overlap_count": merged_overlap_count,
         "processing_ms": round((time.perf_counter() - started) * 1000),
+        **({"preview_start_ms": preview["review_start_ms"],
+            "preview_end_ms": preview["review_end_ms"],
+            "no_tracking": "ball" not in tracker.last_composition["sources"]}
+           if preview is not None else {}),
     }

@@ -29,6 +29,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import 'game_stats.dart';
 import 'open_export_directory.dart';
+import 'portrait_export_picker.dart';
 
 part 'export_scope.dart';
 
@@ -36,6 +37,14 @@ part 'export_scope.dart';
 final exportDialogLogProvider = Provider<void Function(String, String, String)>(
   (ref) => appLog,
 );
+
+final _exportExclusionsProvider = StateProvider<Set<String>>((ref) {
+  ref.watch(projectProvider.select((state) => (
+    state.reviewSessionRevision,
+    state.statistics?['project']?['id'],
+  )));
+  return const {};
+});
 
 /// Export 屏:汇总当前保留片段 + 合并/分别导出 CTA + 历史。
 ///
@@ -57,6 +66,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   String _mode = 'merge';
   String _effect = 'none';
   String _framing = 'original';
+  Object? _previewProject;
 
   static const _effectKey = 'export_goal_effect';
 
@@ -139,16 +149,21 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       byShooter ? shooterSelectionProvider : exportSelectionProvider,
     );
     final preview = byShooter ? ref.watch(shooterPreviewProvider) : null;
-    final includedCandidates = preview == null
+    final scopeCandidates = preview == null
         ? selection.apply(state.candidates)
         : preview.isLoading
         ? <Map<String, dynamic>>[]
         : preview.asData?.value ?? <Map<String, dynamic>>[];
+    final exclusions = ref.watch(_exportExclusionsProvider);
+    final includedCandidates = scopeCandidates
+        .where((clip) => !exclusions.contains(clip['id']))
+        .toList();
     final includedCount = includedCandidates.length;
-    final durationMs = includedCandidates.fold<int>(
-      0,
-      (total, item) => _effectDuration(total, item, _effect),
+    final outputMode = byShooter ? 'merge_by_player' : mode;
+    final plan = _summarizeExport(
+      state, includedCandidates, outputMode, _effect, selection.tags,
     );
+    final projectKey = (state.reviewSessionRevision, state.statistics?['project']?['id']);
     final exportRunning = state.exportRunning;
     final hasPartialExport = state.exportHistory.any(
       (item) => ((item['metadata'] as Map?)?['remaining'] as int? ?? 0) > 0,
@@ -171,6 +186,25 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         state.hydrating;
 
     final canStart = includedCount > 0 && !busy && !state.exportStartUnconfirmed;
+    final canPreview = _framing == 'portrait_916' && scopeCandidates.isNotEmpty;
+    if (_previewProject == projectKey && canPreview) {
+      return PortraitExportPicker(
+        key: ValueKey(projectKey),
+        clips: scopeCandidates,
+        state: state,
+        excluded: exclusions,
+        onExcludedChanged: (value) => ref.read(_exportExclusionsProvider.notifier).state = value,
+        onDone: () => setState(() => _previewProject = null),
+        options: {
+          'mode': outputMode,
+          'effect': _effect,
+          'tiers': selection.tiers.toList(),
+          'tags': selection.tags?.toList(),
+          if (byShooter) 'player_scope': 'shooter',
+          if (byShooter && scope.ids != null) 'player_ids': scope.ids!.toList(),
+        },
+      );
+    }
     final String? actionHint;
     if (_choosingOutput) {
       actionHint = context.bheText('请在弹出的窗口中选择保存位置');
@@ -278,13 +312,15 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           },
           preview: preview,
           clips: includedCandidates,
-          durationMs: durationMs,
+          reviewCount: scopeCandidates.length,
+          durationMs: plan.durationMs,
+          fileCount: plan.fileCount,
           retry: () => ref.invalidate(shooterPreviewProvider),
           review: () {
             ref.read(exportReviewProvider.notifier).state = ExportReviewSelection(
               selection,
               candidateIds: byShooter
-                  ? {for (final clip in includedCandidates) clip['id'] as String}
+                  ? {for (final clip in scopeCandidates) clip['id'] as String}
                   : null,
             );
             context.go('/review');
@@ -420,7 +456,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         Wrap(
           spacing: Spacing.md,
           runSpacing: Spacing.sm,
-          crossAxisAlignment: WrapCrossAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.start,
           children: [
             KeyedSubtree(
               key: _guideStartKey,
@@ -437,17 +473,29 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 size: CsButtonSize.lg,
                 isLoading: busy,
                 onPressed: canStart
-                    ? () => _chooseOutput(notifier, mode: byShooter ? 'merge_by_player' : mode, byShooter: byShooter)
+                    ? () => _chooseOutput(notifier, mode: outputMode, byShooter: byShooter)
                     : null,
               ),
             ),
+            if (canPreview)
+              CsButton(
+                key: const Key('export-preview-select'),
+                label: Text(l10n?.exportPreviewChoose ?? '预览并挑选片段'),
+                icon: LucideIcons.listVideo,
+                size: CsButtonSize.lg,
+                variant: CsButtonVariant.secondary,
+                onPressed: busy ? null : () => setState(() => _previewProject = projectKey),
+              ),
             if (actionHint != null)
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 300),
-                child: Text(
-                  actionHint,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: c.textSecondary,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 11),
+                  child: Text(
+                    actionHint,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: c.textSecondary,
+                    ),
                   ),
                 ),
               ),
@@ -581,6 +629,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 1000;
           return SingleChildScrollView(
+            key: const PageStorageKey('export-settings-scroll'),
             padding: const EdgeInsets.all(Spacing.xl),
             child: Center(
               child: ConstrainedBox(
@@ -630,6 +679,10 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
 
       log('info', '选择输出位置开始 mode=$mode');
       final revision = ref.read(projectProvider).reviewSessionRevision;
+      final previousJobId = ref.read(projectProvider).exportJob?['id'];
+      final exclusions = ref.read(_exportExclusionsProvider);
+      final effect = _effect;
+      final framing = _framing;
       final shooterIds = ref.read(shooterExportScopeProvider).ids;
       final videoId = ref.read(projectProvider).video?['id'];
       final selection = ref.read(byShooter ? shooterSelectionProvider : exportSelectionProvider);
@@ -673,15 +726,20 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       }
       await notifier.export(
         mode,
-        effect: _effect,
-        framing: _framing,
+        effect: effect,
+        framing: framing,
         outputPath: merge ? path : null,
         outputDir: merge ? null : path,
         playerScope: byShooter ? 'shooter' : null,
         playerIds: byShooter ? shooterIds?.toList() : null,
         tiers: selection.tiers.toList(),
         tags: selection.tags?.toList(),
+        excludeCandidateIds: exclusions.isEmpty ? null : exclusions.toList(),
       );
+      if (mounted && ref.read(projectProvider).reviewSessionRevision == revision) {
+        final id = ref.read(projectProvider).exportJob?['id'];
+        if (id != null && id != previousJobId) ref.invalidate(_exportExclusionsProvider);
+      }
     } catch (error) {
       try {
         ref.read(exportDialogLogProvider)(
@@ -1664,6 +1722,66 @@ int _effectDuration(int total, Map<String, dynamic> item, String effect) {
       (end < event + 300 ? end : event + 300) -
       (start > event - 500 ? start : event - 500);
   return window >= 300 ? base + window * 2 : base;
+}
+
+({int durationMs, int fileCount}) _summarizeExport(
+  ProjectState state,
+  List<Map<String, dynamic>> clips,
+  String mode,
+  String effect,
+  Set<String>? tags,
+) {
+  if (clips.isEmpty) return (durationMs: 0, fileCount: 0);
+  if (mode == 'separate') {
+    return (
+      durationMs: clips.fold(0, (total, clip) => _effectDuration(total, clip, effect)),
+      fileCount: clips.length,
+    );
+  }
+  final groups = <String, List<Map<String, dynamic>>>{};
+  if (mode == 'merge') {
+    groups[''] = clips;
+  } else {
+    final tagNames = {
+      for (final tag in state.players) '${tag['id']}': '${tag['name']}',
+    };
+    for (final clip in clips) {
+      final shooter = clip['shooter_id'];
+      final labels = shooter is String
+          ? {shooter}
+          : candidateTagIds(clip)
+              .where((id) => tags == null || tags.contains(id))
+              .map((id) => tagNames[id] ?? id)
+              .toSet();
+      for (final label in labels.isEmpty ? {''} : labels) {
+        groups.putIfAbsent(label, () => []).add(clip);
+      }
+    }
+  }
+  final sources = {
+    for (final video in state.videos) video['id']: video['source_path'] ?? video['id'],
+  };
+  var durationMs = 0;
+  for (final group in groups.values) {
+    if (effect != 'none') {
+      durationMs = group.fold(durationMs, (total, clip) => _effectDuration(total, clip, effect));
+      continue;
+    }
+    // The encoder joins time windows per source and per output file.
+    final ends = <Object?, int>{};
+    final ordered = group.map((clip) => (
+      start: (clip['review_start_ms'] ?? clip['default_start_ms'] ?? 0) as int,
+      end: (clip['review_end_ms'] ?? clip['default_end_ms'] ?? 0) as int,
+      source: sources[clip['video_id']] ?? clip['video_id'],
+    )).toList()..sort((a, b) => a.start.compareTo(b.start));
+    for (final range in ordered) {
+      final covered = ends[range.source] ?? 0;
+      if (range.end <= covered || range.end <= range.start) continue;
+      durationMs += range.end - (covered > range.start ? covered : range.start);
+      ends[range.source] = range.end;
+    }
+  }
+  return (durationMs: durationMs, fileCount: groups.length);
 }
 
 String _formatMs(int milliseconds) {

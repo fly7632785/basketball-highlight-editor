@@ -184,6 +184,73 @@ void main() {
     expect(notifier.exportedEffect, 'none');
   });
 
+  testWidgets('portrait draft follows the export range and clears on project switch', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(710, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = _FilterExportNotifier(_filterState());
+    final picker = _TestOutputPicker();
+    await _pumpExport(tester, PlaybackCoordinator(), picker, notifier, localized: true);
+
+    final preview = find.byKey(const Key('export-preview-select'));
+    final remove = find.byKey(const Key('export-preview-remove'));
+    final done = find.byKey(const Key('export-preview-done'));
+    Finder check(String id) => find.byKey(ValueKey('export-preview-check-$id'));
+    Future<void> chooseFraming(String id) async {
+      await _openExportSetting(tester, 'framing');
+      await tester.tap(find.byKey(ValueKey('export-framing-$id')));
+      await tester.pumpAndSettle();
+    }
+    Future<void> openPicker() async {
+      await tester.ensureVisible(preview);
+      await tester.tap(preview);
+      await tester.pump();
+    }
+    expect(preview, findsNothing);
+    await chooseFraming('portrait_916');
+    await openPicker();
+    expect(find.text('已选 3 / 3 段'), findsOneWidget);
+    await tester.tap(remove);
+    await tester.pump();
+    expect(tester.widget<Checkbox>(check('c1')).value, false);
+    await tester.tap(remove);
+    await tester.pump();
+    expect(tester.widget<Checkbox>(check('c2')).value, false);
+    await tester.tap(remove);
+    await tester.pump();
+    expect(find.text('请勾选片段后预览'), findsOneWidget);
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+    expect(_mergeButton(tester).onPressed, isNull);
+    expect(find.text('0 个 MP4'), findsOneWidget);
+    await openPicker();
+    await tester.tap(check('c1'));
+    await tester.pump();
+    await tester.tap(remove);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('export-preview-undo')));
+    await tester.pump();
+    expect(tester.widget<Checkbox>(check('c1')).value, true);
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+    expect(find.text('将导出 1 段 · 00:04'), findsOneWidget);
+    expect(find.text('1 个 MP4'), findsOneWidget);
+    await _pickFilter(tester, 'Bob');
+    expect(_mergeButton(tester).onPressed, isNull);
+    await _pickFilter(tester, 'Bob');
+    await chooseFraming('original');
+    expect(preview, findsNothing);
+    await _exportFiltered(tester, picker);
+    expect(notifier.exportedFraming, 'original');
+    expect(notifier.exportedExclusions, unorderedEquals(['c2', 'c3']));
+    notifier.replace(_filterState().copyWith(reviewSessionRevision: 1));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('将导出 3 段'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   // 默认当作已看过引导，免得遮罩挡住别的用例；引导本身在专门的用例里测。
   setUp(() {
     resetVideoSurfaceHoldsForTest();
@@ -831,6 +898,7 @@ class _FilterExportNotifier extends _ExportNotifier {
 
   List<String>? exportedPlayerIds;
   List<String>? exportedTiers;
+  List<String>? exportedExclusions;
   bool? exportedIncludeUnassigned;
   String? exportedMode;
   String? exportedEffect;
@@ -849,6 +917,7 @@ class _FilterExportNotifier extends _ExportNotifier {
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,
+    List<String>? excludeCandidateIds,
     bool? includeUnassigned,
     String effect = 'none',
     String framing = 'original',
@@ -860,6 +929,7 @@ class _FilterExportNotifier extends _ExportNotifier {
     exportedOutputPath = outputPath;
     exportedPlayerIds = tags;
     exportedTiers = tiers;
+    exportedExclusions = excludeCandidateIds;
     exportedIncludeUnassigned = includeUnassigned;
   }
 }
@@ -911,8 +981,9 @@ Future<void> _pumpExport(
   WidgetTester tester,
   PlaybackCoordinator coordinator,
   _TestOutputPicker picker,
-  ProjectNotifier notifier,
-) async {
+  ProjectNotifier notifier, {
+  bool localized = false,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -921,6 +992,9 @@ Future<void> _pumpExport(
         exportOutputPickerProvider.overrideWithValue(picker),
       ],
       child: MaterialApp(
+        locale: localized ? const Locale('zh') : null,
+        localizationsDelegates: localized ? BheLocalizations.localizationsDelegates : null,
+        supportedLocales: localized ? BheLocalizations.supportedLocales : const [Locale('en')],
         builder: (context, child) => CsNoticeOverlay(child: child!),
         home: const Scaffold(body: ExportScreen()),
       ),
@@ -978,6 +1052,7 @@ class _TrackingExportNotifier extends _ExportNotifier {
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,
+    List<String>? excludeCandidateIds,
     bool? includeUnassigned,
     String effect = 'none',
     String framing = 'original',

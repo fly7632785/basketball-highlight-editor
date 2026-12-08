@@ -28,6 +28,7 @@ import '../../components/cs_button.dart';
 import '../../components/cs_empty_state.dart';
 import '../../components/cs_progress_track.dart';
 import '../../components/cs_spinner.dart';
+import 'candidate_cover.dart';
 import 'candidate_status_labels.dart';
 import '../../core/video_orientation.dart';
 import '../../providers/player_groups_provider.dart';
@@ -7103,7 +7104,7 @@ class _CandidateRow extends StatelessWidget {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            _CandidateCover(
+                            CandidateCover(
                               future: coverFuture,
                               excluded: excluded,
                               durationLabel: context.bheText(
@@ -7867,124 +7868,7 @@ int _playerIndex(
   return players.indexWhere((player) => player['id']?.toString() == playerId);
 }
 
-class _CandidateCover extends StatefulWidget {
-  const _CandidateCover({
-    required this.future,
-    required this.excluded,
-    required this.durationLabel,
-  });
 
-  final Future<String?>? future;
-  final bool excluded;
-  final String durationLabel;
-
-  @override
-  State<_CandidateCover> createState() => _CandidateCoverState();
-}
-
-class _CandidateCoverState extends State<_CandidateCover> {
-  late Future<String?> _future;
-
-  @override
-  void initState() {
-    super.initState();
-    _future = widget.future ?? Future.value(null);
-  }
-
-  @override
-  void didUpdateWidget(covariant _CandidateCover oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.future != widget.future) {
-      _future = widget.future ?? Future.value(null);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return FutureBuilder<String?>(
-      future: _future,
-      builder: (context, snapshot) {
-        final path = snapshot.data;
-        final cover = path != null
-            ? Image.file(
-                File(path),
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _placeholder(c),
-              )
-            : _placeholder(c);
-        return Opacity(
-          opacity: widget.excluded ? 0.45 : 1,
-          child: SizedBox(
-            width: 96,
-            height: 56,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(CsRadius.sm),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  widget.excluded
-                      ? ColorFiltered(
-                          colorFilter: const ColorFilter.matrix(<double>[
-                            0.2126,
-                            0.7152,
-                            0.0722,
-                            0,
-                            0,
-                            0.2126,
-                            0.7152,
-                            0.0722,
-                            0,
-                            0,
-                            0.2126,
-                            0.7152,
-                            0.0722,
-                            0,
-                            0,
-                            0,
-                            0,
-                            0,
-                            1,
-                            0,
-                          ]),
-                          child: cover,
-                        )
-                      : cover,
-                  Positioned(
-                    right: 4,
-                    bottom: 3,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: c.background.withValues(alpha: 0.82),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(
-                          widget.durationLabel,
-                          style: TextStyle(
-                            color: c.textPrimary,
-                            fontSize: 11,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _placeholder(AppColors c) => ColoredBox(
-    color: c.surface3,
-    child: Icon(Icons.movie_outlined, size: 19, color: c.textTertiary),
-  );
-}
 
 bool _isReviewed(Map<String, dynamic> candidate) {
   final status = candidate['review_status']?.toString() ?? '';

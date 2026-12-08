@@ -52,7 +52,7 @@ from .adapters.runtime_preflight import DetectorPreflight, runtime_error
 from .adapters.standalone_portrait import StandalonePortrait
 from basketball_highlight.runtime_errors import is_runtime_failure
 from .protocol import ProtocolError
-from .request_control import fingerprint, check_cancelled, begin_commit, set_cancel_event
+from .request_control import fingerprint, check_cancelled, request_cancelled, begin_commit, set_cancel_event
 from .tiers import filter_candidates
 from .storage import ProjectStore, new_id
 from . import shooters, shooter_jobs
@@ -184,6 +184,7 @@ class EngineService:
             "update_clip_range": self.update_clip_range,
             "update_clip_ranges": self.update_clip_ranges,
             "start_export": self.start_export,
+            "preview_export_clip": self.preview_export_clip,
             "list_exports": self.list_exports,
             "get_statistics": self.get_statistics,
             "set_telemetry_consent": self.set_telemetry_consent,
@@ -1576,7 +1577,7 @@ class EngineService:
             retry_payload["output_dir"] = checkpoint["output_dir"]
         if checkpoint.get("output_path") is not None:
             retry_payload["output_path"] = checkpoint["output_path"]
-        for key in ("player_ids", "player_scope", "include_unassigned", "effect", "framing", "tiers", "tags", "tier_rule_version"):
+        for key in ("player_ids", "player_scope", "include_unassigned", "effect", "framing", "tiers", "tags", "tier_rule_version", "exclude_candidate_ids"):
             if key in checkpoint:
                 retry_payload[key] = checkpoint[key]
         if "recovery" in checkpoint:
@@ -2713,32 +2714,7 @@ class EngineService:
             progress_callback("validate_source", 0.01)
         videos = self._export_videos(store, candidates, payload.get("source_snapshot"), prepared_videos)
         source_unverified = any(not video.get("source_fingerprint") for video in videos.values())
-        color_warnings = set()
-        for video in videos.values():
-            if "tonemap" not in video:
-                try:
-                    source_info = self.inspect_video({"video_path": str(video["source"])})
-                    video["tonemap"], video["color_warning"] = color_plan(source_info)
-                    video["video_start_ms"] = source_info.get("video_start_ms", 0)
-                    video["pixel_aspect_ratio"] = source_info.get("pixel_aspect_ratio", 1.)
-                except (ProtocolError, OSError) as exc:
-                    video["tonemap"], video["color_warning"] = False, HDR_UNKNOWN
-                    log_diagnostic(f"export HDR probe failed: {exc}")
-                if video["color_warning"]:
-                    log_diagnostic(f"export color warning: {video['color_warning']}")
-            warning = video["color_warning"]
-            if warning:
-                color_warnings.add(warning)
-        for candidate in candidates:
-            video = videos[candidate["video_id"]]
-            candidate["source_path"] = str(video["source"])
-            candidate["width"] = video.get("width")
-            candidate["height"] = video.get("height")
-            candidate["fps"] = video.get("fps")
-            candidate["has_audio"] = bool(video.get("audio_codec"))
-            candidate["tonemap"] = video.get("tonemap", False)
-            candidate["video_start_ms"] = video.get("video_start_ms", 0)
-            candidate["pixel_aspect_ratio"] = video.get("pixel_aspect_ratio", 1.)
+        color_warnings = self._prepare_export_candidates(candidates, videos)
         framing = payload.get("framing", "original")
         if framing not in {"original", "portrait_916", "portrait_blur"}:
             raise ProtocolError("INVALID_REQUEST", "画面格式无效")
@@ -3025,12 +3001,43 @@ class EngineService:
                 groups.setdefault(name, []).append(candidate)
         return groups
 
+    def _prepare_export_candidates(self, candidates, videos):
+        color_warnings = set()
+        for video in videos.values():
+            if "tonemap" not in video:
+                try:
+                    source_info = self.inspect_video({"video_path": str(video["source"])})
+                    video["tonemap"], video["color_warning"] = color_plan(source_info)
+                    video["video_start_ms"] = source_info.get("video_start_ms", 0)
+                    video["pixel_aspect_ratio"] = source_info.get("pixel_aspect_ratio", 1.)
+                except (ProtocolError, OSError) as exc:
+                    video["tonemap"], video["color_warning"] = False, HDR_UNKNOWN
+                    log_diagnostic(f"export HDR probe failed: {exc}")
+                if video["color_warning"]:
+                    log_diagnostic(f"export color warning: {video['color_warning']}")
+            warning = video["color_warning"]
+            if warning:
+                color_warnings.add(warning)
+        for candidate in candidates:
+            video = videos[candidate["video_id"]]
+            candidate["source_path"] = str(video["source"])
+            candidate["width"] = video.get("width")
+            candidate["height"] = video.get("height")
+            candidate["fps"] = video.get("fps")
+            candidate["has_audio"] = bool(video.get("audio_codec"))
+            candidate["tonemap"] = video.get("tonemap", False)
+            candidate["video_start_ms"] = video.get("video_start_ms", 0)
+            candidate["pixel_aspect_ratio"] = video.get("pixel_aspect_ratio", 1.)
+        return color_warnings
+
     def _export_videos(
         self,
         store: ProjectStore,
         candidates: list[Dict[str, Any]],
         source_snapshot=None,
         prepared=None,
+        *,
+        preview=False,
     ) -> Dict[str, Dict[str, Any]]:
         videos: Dict[str, Dict[str, Any]] = {}
         for video_id in dict.fromkeys(candidate.get("video_id") for candidate in candidates):
@@ -3051,9 +3058,10 @@ class EngineService:
                     raise ProtocolError("VIDEO_SOURCE_CHANGED", "原导出任务的视频已变化")
             source = Path(video["source_path"])
             identity = self._source_identity(source) if source.is_file() else None
-            source = self._validated_source(video)
+            source = self._validated_source(video, verify_content=False) if preview else self._validated_source(video)
             self._check_source_identity(source, identity)
-            self._ensure_disk_space(store.root, source)
+            if not preview:
+                self._ensure_disk_space(store.root, source)
             videos[video_id] = {**video, "source": source, "identity": identity}
             if prepared is not None:
                 prepared[video_id] = videos[video_id]
@@ -3126,6 +3134,11 @@ class EngineService:
         if scope != "shooter" and "tags" not in payload and requested_player_ids is not None:
             candidates = [c for c in candidates if selected_players.intersection(t["id"] for t in c["tags"])
                           or (include_unassigned and not c["tags"])]
+        exclusions = payload.get("exclude_candidate_ids", [])
+        if not isinstance(exclusions, list) or not all(isinstance(item, str) and item for item in exclusions):
+            raise ProtocolError("INVALID_REQUEST", "exclude_candidate_ids 必须是字符串列表")
+        excluded = set(exclusions)
+        candidates = [candidate for candidate in candidates if candidate["id"] not in excluded]
         requested_tags = payload.get("tags") if "tags" in payload else requested_player_ids
         rule_version = (store.project() or {})["tier_rule_version"]
         candidate_snapshot = [
@@ -3154,6 +3167,59 @@ class EngineService:
         if not candidate_snapshot:
             raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可导出的候选片段")
         return requested_player_ids, include_unassigned, candidate_snapshot
+
+    def preview_export_clip(self, payload):
+        """Render just the output interval containing the selected candidate."""
+        mode = payload.get("mode", "merge")
+        effect = payload.get("effect", "none")
+        candidate_id = payload.get("candidate_id")
+        raw_directory = payload.get("preview_directory")
+        if (mode not in {"merge", "separate", "merge_by_player"} or effect not in EFFECTS
+                or not isinstance(candidate_id, str) or not candidate_id
+                or not isinstance(raw_directory, str) or not Path(raw_directory).is_absolute()):
+            raise ProtocolError("INVALID_REQUEST", "导出预览参数无效")
+        output = Path(raw_directory) / "preview.mp4"
+        store = self._require_store(payload)
+        identity = self._project_identity(store)
+        _, _, candidates = self._export_candidate_snapshot(store, None, payload)
+        group_names = []
+        if mode == "merge_by_player":
+            groups = [group for group in self._batch_export_units({
+                "candidate_snapshot": candidates, "mode": mode,
+            }) if any(item["id"] == candidate_id for item in group[1])]
+            group_names = [name for name, _ in groups]
+            group_index = payload.get("group_index", 0)
+            if type(group_index) is not int or not 0 <= group_index < len(groups):
+                raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可预览的片段")
+            candidates = groups[group_index][1]
+            mode = "merge"
+        if mode == "separate":
+            candidates = [item for item in candidates if item["id"] == candidate_id]
+        if not any(item["id"] == candidate_id for item in candidates):
+            raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可预览的片段")
+        try:
+            videos = self._export_videos(store, candidates, preview=True)
+            self._prepare_export_candidates(candidates, videos)
+            with tempfile.TemporaryDirectory(prefix=".bhe-preview-", dir=output.parent.parent) as staging:
+                result = export_goal_clips(
+                    candidates, Path(staging), mode, effect=effect, framing="portrait_916",
+                    cancel_check=request_cancelled, preview_candidate_id=candidate_id,
+                )
+                for video in videos.values():
+                    self._check_source_identity(video["source"], video["identity"])
+                self._check_project_identity(store, identity)
+                begin_commit()
+                Path(result["files"][0]).replace(output)
+        except PipelineCancelled:
+            check_cancelled()
+            raise
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            raise ProtocolError("EXPORT_PREVIEW_FAILED", "无法准备导出预览") from exc
+        return {
+            "path": str(output), "start_ms": result["preview_start_ms"],
+            "end_ms": result["preview_end_ms"], "no_tracking": result["no_tracking"],
+            "group_names": group_names,
+        }
 
     def start_export(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         if payload.get("player_scope") == "shooter" and "mode" not in payload:
@@ -3200,6 +3266,7 @@ class EngineService:
                 "effect": payload.get("effect", "none"),
                 **({"tiers":payload["tiers"]} if "tiers" in payload else {}),
                 **({"tags":payload["tags"]} if "tags" in payload else {}),
+                **({"exclude_candidate_ids": payload["exclude_candidate_ids"]} if "exclude_candidate_ids" in payload else {}),
                 "tier_rule_version": project["tier_rule_version"],
                 "framing": payload.get("framing", "original"),
                 "candidate_snapshot": candidate_snapshot,

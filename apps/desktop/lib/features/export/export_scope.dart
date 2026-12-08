@@ -12,7 +12,9 @@ class _ExportScope extends StatelessWidget {
     required this.selectPerson,
     required this.preview,
     required this.clips,
+    required this.reviewCount,
     required this.durationMs,
+    required this.fileCount,
     required this.retry,
     required this.review,
   });
@@ -27,12 +29,13 @@ class _ExportScope extends StatelessWidget {
   final ValueChanged<String?> selectPerson;
   final AsyncValue<List<Map<String, dynamic>>>? preview;
   final List<Map<String, dynamic>> clips;
-  final int durationMs;
+  final int reviewCount, durationMs, fileCount;
   final VoidCallback retry, review;
 
   @override
   Widget build(BuildContext context) {
     final strings = shooterStrings(context);
+    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final c = AppColors.of(context);
     final text = Theme.of(context).textTheme;
     final groups = grouping.groups;
@@ -63,11 +66,6 @@ class _ExportScope extends StatelessWidget {
     final hasOwnership = grouping.data.isNotEmpty && !grouping.needsReload;
     final assignedCount = clips
         .where((clip) => assignedIds.contains(clip['id']))
-        .length;
-    final fileCount = clips
-        .map((clip) => clip['shooter_id'])
-        .nonNulls
-        .toSet()
         .length;
     String selectedLabels(Iterable<String> labels) =>
         labels.isEmpty ? strings.exportScopeNoSelection : labels.join(', ');
@@ -269,9 +267,17 @@ class _ExportScope extends StatelessWidget {
                 review: TextButton(
                   key: const Key('export-review-selection'),
                   onPressed: review,
-                  child: Text(context.bheText('去审核页看这 ${clips.length} 段 →')),
+                  child: Text(context.bheText('去审核页看这 $reviewCount 段 →')),
                 ),
               ),
+              if (!byShooter)
+                SizedBox(
+                  height: 20,
+                  child: Text(
+                    l10n?.exportPreviewFileCount(fileCount) ?? '$fileCount 个 MP4',
+                    style: text.bodySmall?.copyWith(color: c.textSecondary),
+                  ),
+                ),
               if (grouping.root != null) ...[
                 const SizedBox(height: Spacing.sm),
                 Text(

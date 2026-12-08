@@ -726,5 +726,50 @@
   },
   "shooterWorkspaceUnavailable": "原片无法播放",
   "shooterWorkspacePause": "暂停片段",
-  "shooterWorkspacePlay": "播放片段"
+  "shooterWorkspacePlay": "播放片段",
+  "exportPreviewChoose": "预览并挑选片段",
+  "exportPreviewDone": "完成",
+  "exportPreviewUndo": "撤销移除",
+  "exportPreviewRemove": "从本次导出移除",
+  "exportPreviewIncluded": "已选 {included} / {total} 段",
+  "exportPreviewReady": "9:16 导出取景",
+  "exportPreviewLoading": "正在准备这段的导出取景…",
+  "exportPreviewFailed": "无法播放这段的导出预览。",
+  "exportPreviewRetry": "重试",
+  "exportPreviewEmpty": "请勾选片段后预览",
+  "exportPreviewSegment": "视频 {number}",
+  "exportPreviewFileCount": "{count} 个 MP4",
+  "exportPreviewUntagged": "未标记",
+  "exportPreviewOverlapping": "合集时间 {range}",
+  "@exportPreviewIncluded": {
+    "placeholders": {
+      "included": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@exportPreviewSegment": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "@exportPreviewFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@exportPreviewOverlapping": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  }
 }

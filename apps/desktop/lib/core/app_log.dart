@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 String engineLogDirectory(Map<String, String> env) {
+  final configured = env['BHE_LOG_DIR'];
+  if (configured != null && configured.isNotEmpty) return configured;
   final home = env['HOME'] ?? env['USERPROFILE'] ?? Directory.systemTemp.path;
   if (Platform.isMacOS) return '$home/Library/Logs/BHE';
   if (Platform.isWindows) return '${env['LOCALAPPDATA'] ?? home}\\BHE\\logs';

@@ -79,7 +79,7 @@ def main() -> int:
     waiting: list[_WaitingRequest] = []
     incoming: deque[str | BaseException | None] = deque()
     closing = False
-    slow_commands = {"link_video", "relink_video", "suggest_roi", "open_project", "extract_preview"}
+    slow_commands = {"link_video", "relink_video", "suggest_roi", "open_project", "extract_preview", "preview_export_clip"}
     review_commands = {"start_review", "review_candidate", "set_candidate_player", "set_candidates_player",
                        "list_shooters", "edit_shooters"}
     protected_commands = slow_commands | {
@@ -138,7 +138,9 @@ def main() -> int:
                     slots.release()
                 raise ProtocolError("PROJECT_BUSY", PROJECT_BUSY_MESSAGE)
             if key is not None:
-                projects[key] = command == "extract_preview" and not payload.get("output_path")
+                projects[key] = command == "preview_export_clip" or (
+                    command == "extract_preview" and not payload.get("output_path")
+                )
             ticket = {"event": threading.Event(), "committed": False} if slow else None
             if slow:
                 tickets[id(ticket)] = ticket

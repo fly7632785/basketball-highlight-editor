@@ -114,7 +114,19 @@ class EngineClient implements EngineTransport {
   Future<Map<String, dynamic>> request(
     String command,
     Map<String, dynamic> payload,
-  ) async {
+  ) => _request(command, payload);
+
+  Future<JsonMap> requestCancellable(
+    String command,
+    JsonMap payload,
+    Future<void> cancelled,
+  ) => _request(command, payload, cancelled: cancelled);
+
+  Future<JsonMap> _request(
+    String command,
+    JsonMap payload, {
+    Future<void>? cancelled,
+  }) async {
     if (!isRunning) {
       throw const EngineException('ENGINE_NOT_RUNNING', 'Engine 尚未启动');
     }
@@ -136,10 +148,16 @@ class EngineClient implements EngineTransport {
       _pending.remove(requestId);
       throw EngineException('ENGINE_WRITE_FAILED', '无法向 Engine 发送请求：$error');
     }
+    if (cancelled != null) {
+      unawaited(cancelled.then((_) async {
+        if (_pending.containsKey(requestId)) await _cancelRequest(requestId);
+      }));
+    }
     final response = await completer.future.timeout(
       _timeoutFor(command),
       onTimeout: () {
         _pending.remove(requestId);
+        if (cancelled != null) unawaited(_cancelRequest(requestId));
         log('$command timed out after ${startedAt.elapsedMilliseconds}ms');
         throw EngineException('ENGINE_TIMEOUT', '请求处理超时：$command');
       },
@@ -159,6 +177,14 @@ class EngineClient implements EngineTransport {
     return payloadValue is Map<String, dynamic>
         ? payloadValue
         : <String, dynamic>{};
+  }
+
+  Future<void> _cancelRequest(String id) async {
+    try {
+      await request('cancel_request', {'request_id': id});
+    } on EngineException catch (error) {
+      log('cancel_request failed: $error');
+    }
   }
 
   Duration _timeoutFor(String command) {

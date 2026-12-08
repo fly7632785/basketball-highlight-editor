@@ -477,5 +477,50 @@
   "shooterWorkspaceVideo": "Video {number}",
   "shooterWorkspaceUnavailable": "Source video unavailable",
   "shooterWorkspacePause": "Pause clip",
-  "shooterWorkspacePlay": "Play clip"
+  "shooterWorkspacePlay": "Play clip",
+  "exportPreviewChoose": "Preview and select clips",
+  "exportPreviewDone": "Done",
+  "exportPreviewUndo": "Undo removal",
+  "exportPreviewRemove": "Remove from this export",
+  "exportPreviewIncluded": "{included} of {total} clips selected",
+  "exportPreviewReady": "9:16 export framing",
+  "exportPreviewLoading": "Preparing the export framing…",
+  "exportPreviewFailed": "Could not play this export preview.",
+  "exportPreviewRetry": "Retry",
+  "exportPreviewEmpty": "Select a clip to preview",
+  "exportPreviewSegment": "Video {number}",
+  "exportPreviewFileCount": "{count, plural, one{1 MP4 file} other{{count} MP4 files}}",
+  "exportPreviewUntagged": "Untagged",
+  "exportPreviewOverlapping": "Merged range {range}",
+  "@exportPreviewIncluded": {
+    "placeholders": {
+      "included": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "@exportPreviewSegment": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "@exportPreviewFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@exportPreviewOverlapping": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  }
 }

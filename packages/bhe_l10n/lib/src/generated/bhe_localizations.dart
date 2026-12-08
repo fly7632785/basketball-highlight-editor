@@ -2797,6 +2797,90 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'播放片段'**
   String get shooterWorkspacePlay;
+
+  /// No description provided for @exportPreviewChoose.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览并挑选片段'**
+  String get exportPreviewChoose;
+
+  /// No description provided for @exportPreviewDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get exportPreviewDone;
+
+  /// No description provided for @exportPreviewUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销移除'**
+  String get exportPreviewUndo;
+
+  /// No description provided for @exportPreviewRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'从本次导出移除'**
+  String get exportPreviewRemove;
+
+  /// No description provided for @exportPreviewIncluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {included} / {total} 段'**
+  String exportPreviewIncluded(int included, int total);
+
+  /// No description provided for @exportPreviewReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'9:16 导出取景'**
+  String get exportPreviewReady;
+
+  /// No description provided for @exportPreviewLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在准备这段的导出取景…'**
+  String get exportPreviewLoading;
+
+  /// No description provided for @exportPreviewFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法播放这段的导出预览。'**
+  String get exportPreviewFailed;
+
+  /// No description provided for @exportPreviewRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get exportPreviewRetry;
+
+  /// No description provided for @exportPreviewEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'请勾选片段后预览'**
+  String get exportPreviewEmpty;
+
+  /// No description provided for @exportPreviewSegment.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频 {number}'**
+  String exportPreviewSegment(int number);
+
+  /// No description provided for @exportPreviewFileCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个 MP4'**
+  String exportPreviewFileCount(int count);
+
+  /// No description provided for @exportPreviewUntagged.
+  ///
+  /// In zh, this message translates to:
+  /// **'未标记'**
+  String get exportPreviewUntagged;
+
+  /// No description provided for @exportPreviewOverlapping.
+  ///
+  /// In zh, this message translates to:
+  /// **'合集时间 {range}'**
+  String exportPreviewOverlapping(String range);
 }
 
 class _BheLocalizationsDelegate
