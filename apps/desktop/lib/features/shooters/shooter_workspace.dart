@@ -414,6 +414,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     final id = group['id'];
     final current = id == _currentId;
     final target = _choosing && _target != null && _target!['id'] == id;
+    final canTarget = _choosing && enabled && !current;
     final picture =
         clips
             .map((clip) => clip.assignment?['preview_path'])
@@ -461,7 +462,17 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
               : () => _chooseGroup(group),
           child: Row(
             children: [
-              if (!compact) ...[
+              if (canTarget) ...[
+                SizedBox.square(
+                  dimension: 25,
+                  child: Icon(
+                    target ? Icons.check_circle : Icons.radio_button_unchecked,
+                    color: target ? c.orange : c.textSecondary,
+                    size: 16,
+                  ),
+                ),
+                const SizedBox(width: 7),
+              ] else if (!compact) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(5),
                   child: ColoredBox(
@@ -493,14 +504,6 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                 compact ? '${clips.length}' : s.shooterClips(clips.length),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
-              if (_choosing && enabled && !current) ...[
-                const SizedBox(width: 5),
-                Icon(
-                  target ? Icons.check_circle : Icons.radio_button_unchecked,
-                  color: target ? c.orange : c.textSecondary,
-                  size: 15,
-                ),
-              ],
             ],
           ),
         ),
