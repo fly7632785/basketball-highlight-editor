@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart' show Rect, Locale;
 import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/engine_client.dart';
 import 'package:desktop/core/project_session.dart';
+import 'package:desktop/core/work_directory.dart';
 import 'package:desktop/providers/notice_provider.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/providers/session_provider.dart';
@@ -59,6 +60,93 @@ void main() {
       userFacingNotice(const EngineException('DISK_FULL', '[Errno 28] No space left on device')),
       (title: '磁盘空间不足', description: '请清理磁盘空间后再试。'),
     );
+  });
+
+  test('changing work folder affects new projects and exports, and keeps the old session', () async {
+    final sandbox = Directory.systemTemp.createTempSync('bhe-work-projects-');
+    addTearDown(() => sandbox.deleteSync(recursive: true));
+    final first = Directory('${sandbox.path}/first')..createSync();
+    final second = Directory('${sandbox.path}/second')..createSync();
+    final directories = WorkDirectories(
+      environment: {'HOME': sandbox.path},
+      executable: Platform.resolvedExecutable,
+      isWindows: false,
+    );
+    final fake = _FakeProjectSession();
+    final container = ProviderContainer(
+      overrides: [
+        projectSessionProvider.overrideWithValue(fake),
+        engineBootstrapProvider.overrideWith(_StubEngineBootstrap.new),
+        workDirectoriesProvider.overrideWithValue(directories),
+      ],
+    );
+    addTearDown(container.dispose);
+    final project = container.read(projectProvider.notifier);
+
+    await directories.choose(first.path);
+    await project.selectVideo('${sandbox.path}/first-source.mp4');
+    final original = fake.createdProjectRoots.single;
+    expect(original, startsWith('${first.path}${Platform.pathSeparator}Projects'));
+    fake.restore(ProjectSessionCheckpoint(
+      projectRoot: original,
+      projectId: 'proj-1',
+      videoId: 'vid-1',
+    ));
+
+    await directories.choose(second.path);
+    expect(fake.projectRoot, original);
+    await project.export('merge', outputPath: '${sandbox.path}/result.mp4');
+    expect(fake.exportProjectRoot, original);
+    expect(fake.exportTempDir, '${second.path}${Platform.pathSeparator}Temp');
+    await project.selectVideo('${sandbox.path}/second-source.mp4');
+    expect(fake.createdProjectRoots.last, startsWith('${second.path}${Platform.pathSeparator}Projects'));
+    expect(fake.scannedProjectRoots, contains(
+      '${first.path}${Platform.pathSeparator}Projects',
+    ));
+  });
+
+  test('automatic separate export does not need Temp; unavailable manual selection blocks it', () async {
+    final sandbox = Directory.systemTemp.createTempSync('bhe-separate-');
+    addTearDown(() => sandbox.deleteSync(recursive: true));
+    final directories = WorkDirectories(
+      environment: {'HOME': sandbox.path},
+      executable: Platform.resolvedExecutable,
+      isWindows: false,
+    );
+    final temp = File('${Directory(directories.fallbackProjects).parent.path}/Temp')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('existing file');
+    final fake = _FakeProjectSession()
+      ..restore(ProjectSessionCheckpoint(
+        projectRoot: '${sandbox.path}/existing-project',
+        projectId: 'proj-1',
+      ));
+    final container = ProviderContainer(overrides: [
+      workDirectoriesProvider.overrideWithValue(directories),
+      projectSessionProvider.overrideWithValue(fake),
+      engineBootstrapProvider.overrideWith(_StubEngineBootstrap.new),
+    ]);
+    addTearDown(container.dispose);
+    final project = container.read(projectProvider.notifier);
+    await project.export('separate', outputDir: '${sandbox.path}/output');
+    expect(fake.exportCalls, 1);
+    expect(fake.exportTempDir, isNull);
+    expect(temp.readAsStringSync(), 'existing file');
+
+    SharedPreferences.setMockInitialValues({
+      workDirectoryPrefsKey: '${sandbox.path}/disconnected',
+    });
+    final blocked = _FakeProjectSession()..restore(fake.checkpoint());
+    final other = ProviderContainer(overrides: [
+      workDirectoriesProvider.overrideWithValue(directories),
+      projectSessionProvider.overrideWithValue(blocked),
+      engineBootstrapProvider.overrideWith(_StubEngineBootstrap.new),
+    ]);
+    addTearDown(other.dispose);
+    await other.read(projectProvider.notifier).export('separate', outputDir: '${sandbox.path}/output');
+    expect(blocked.exportCalls, 0);
+    expect(other.read(noticeProvider).map((notice) => notice.title),
+        contains(workDirectoryUnavailable));
   });
 
   group('ProjectNotifier.startReview', () {
@@ -265,8 +353,8 @@ void main() {
       expect(container.read(projectProvider).knownProjectsRoot, root);
       final prefs = await SharedPreferences.getInstance();
       expect(
-        prefs.getStringList('basketball_recent_project_roots'),
-        contains(canonicalProjectPath(root)),
+        prefs.getStringList(recentProjectOriginsPrefsKey),
+        contains(Directory(root).absolute.path),
       );
       expect(fake.loadRecentProjectsCalls, greaterThan(0));
     });
@@ -1092,6 +1180,76 @@ void main() {
     });
   });
 
+  test('linked recent projects survive deduplication and opening preserves their origin', () async {
+    final sandbox = Directory.systemTemp.createTempSync('bhe-link-origins-');
+    addTearDown(() => sandbox.deleteSync(recursive: true));
+    final directories = WorkDirectories(
+      environment: {'HOME': sandbox.path},
+      executable: Platform.resolvedExecutable,
+      isWindows: false,
+    );
+    final originalLibrary = '${sandbox.path}/outside';
+    final original = '$originalLibrary/game';
+    final linked = '${directories.legacyProjects}/link';
+    final fakeSession = _FakeProjectSession()
+      ..recentProjectsByRoot[directories.legacyProjects] = [
+        {
+          'project_root': linked,
+          'canonical_project_root': original,
+          'project_path_redirected': true,
+        },
+      ]
+      ..recentProjectsByRoot[originalLibrary] = [
+        {
+          'project_root': original,
+          'canonical_project_root': original,
+          'project_path_redirected': false,
+        },
+      ];
+    SharedPreferences.setMockInitialValues({
+      recentProjectRootsPrefsKey: [originalLibrary],
+    });
+    final container = ProviderContainer(
+      overrides: [
+        projectSessionProvider.overrideWithValue(fakeSession),
+        engineBootstrapProvider.overrideWith(_StubEngineBootstrap.new),
+        workDirectoriesProvider.overrideWithValue(directories),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(projectProvider.notifier);
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_root'], linked);
+
+    expect(await notifier.openProject(linked), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList(recentProjectOriginsPrefsKey), [Directory(linked).parent.path]);
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_root'], linked);
+
+    // Legacy preferences could have been written by opening an alias that is no longer visible.
+    fakeSession.recentProjectsByRoot.remove(directories.legacyProjects);
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_origin_unverified'], isTrue);
+    expect(await notifier.openProject(original, rememberLibrary: false), isTrue);
+    expect(prefs.getStringList(recentProjectOriginsPrefsKey), [Directory(linked).parent.path]);
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_origin_unverified'], isTrue);
+
+    // An explicitly opened original directory is independent of the linked discovery.
+    expect(await notifier.openProject(original), isTrue);
+    fakeSession.recentProjectsByRoot[directories.legacyProjects] = [
+      {
+        'project_root': linked,
+        'canonical_project_root': original,
+        'project_path_redirected': true,
+      },
+    ];
+    await notifier.loadRecentProjects();
+    expect(container.read(projectProvider).recentProjects.single['project_root'], original);
+    expect(container.read(projectProvider).recentProjects.single['project_origin_unverified'], isNull);
+  });
+
   group('ProjectNotifier player changes', () {
     ProviderContainer playerContainer(
       _FakeProjectSession session, {
@@ -1492,11 +1650,15 @@ class _FakeProjectSession extends ProjectSession {
   bool returnRoiSuggestion = false;
   int loadRecentProjectsCalls = 0;
   List<JsonMap> recentProjects = <JsonMap>[];
+  final recentProjectsByRoot = <String, List<JsonMap>>{};
   final List<String> createdProjectRoots = <String>[];
   final List<EngineException> createProjectErrors = <EngineException>[];
   EngineException? linkError;
   EngineException? exportError;
   int exportCalls = 0;
+  String? exportProjectRoot;
+  String? exportTempDir;
+  final scannedProjectRoots = <String>[];
   Completer<void>? linkGate;
   int linkCalls = 0;
 
@@ -1542,7 +1704,8 @@ class _FakeProjectSession extends ProjectSession {
     int limit = 20,
   }) async {
     loadRecentProjectsCalls++;
-    return recentProjects;
+    scannedProjectRoots.add(knownRoot);
+    return recentProjectsByRoot[knownRoot] ?? recentProjects;
   }
 
   @override
@@ -1754,6 +1917,7 @@ class _FakeProjectSession extends ProjectSession {
     String mode = 'separate',
     String? outputDir,
     String? outputPath,
+    String? tempDir,
     String? playerScope,
     List<String>? playerIds,
     List<String>? tiers,
@@ -1763,6 +1927,8 @@ class _FakeProjectSession extends ProjectSession {
     String framing = 'original',
   }) async {
     exportCalls++;
+    exportProjectRoot = projectRoot;
+    exportTempDir = tempDir;
     if (exportError != null) throw exportError!;
     return <String, dynamic>{'job': <String, dynamic>{'id': 'export-1', 'state': 'running'}};
   }

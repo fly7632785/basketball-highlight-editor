@@ -17,19 +17,31 @@ import '../core/engine_client.dart';
 import '../core/project_session.dart';
 import '../core/roi_geometry.dart';
 import '../core/video_segments.dart';
+import '../core/work_directory.dart';
 import 'notice_provider.dart';
 import 'session_provider.dart';
 import 'sidebar_provider.dart';
 import '../core/app_log.dart';
 import '../core/draft_flush_registry.dart';
 
-const recentProjectRootsPrefsKey = 'basketball_recent_project_roots';
+export '../core/work_directory.dart' show recentProjectRootsPrefsKey;
 
 /// 项目显示名的长度上限。只约束数据库里的 name，不影响磁盘目录名。
 const projectNameMaxLength = 60;
 
 ({String title, String? description}) userFacingNotice(Object error) {
   final raw = error.toString();
+  if (raw.startsWith('WORK_DIRECTORY_UNAVAILABLE:')) {
+    return (title: workDirectoryUnavailable, description: null);
+  }
+  for (final prefix in const [
+    'PROJECT_HAS_NESTED_PROJECTS: ',
+    'PROJECT_PATH_REDIRECTED: ',
+  ]) {
+    if (raw.startsWith(prefix)) {
+      return (title: raw.substring(prefix.length), description: null);
+    }
+  }
   if (raw.contains('ROI_COORDINATES_INVALID')) {
     return (title: '检测区域无法保存', description: '请从左上向右下拖出一个有效矩形，再松开鼠标。');
   }
@@ -56,7 +68,7 @@ const projectNameMaxLength = 60;
       description: '请确认文件没有被其它程序占用，或者换一个有读写权限的文件夹。',
     );
   }
-  if (raw.contains('DISK_FULL')) {
+  if (raw.contains('DISK_FULL') || raw.startsWith('DISK_SPACE_LOW:')) {
     return (title: '磁盘空间不足', description: '请清理磁盘空间后再试。');
   }
   return (title: raw, description: null);
@@ -407,6 +419,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
   Future<void>? _undoOperation;
   bool _disposed = false;
   int _projectLoadGeneration = 0;
+  int _recentLoadGeneration = 0;
   int _noticeCounter = 0;
 
   /// 等价 app.dart:_selectVideo(228)。
@@ -452,32 +465,52 @@ class ProjectNotifier extends Notifier<ProjectState> {
             .map((project) => project['name']?.toString() ?? '')
             .toList(),
       );
-      var knownRoot = state.knownProjectsRoot ?? _projectsRoot;
+      final directories = ref.read(workDirectoriesProvider);
+      final location = await directories.resolve();
+      if (_disposed || generation != _projectLoadGeneration) return;
+      var knownRoot = location.projects;
       final folderName = '$stem-${DateTime.now().millisecondsSinceEpoch}';
       var projectRoot = '$knownRoot/$folderName';
       late final JsonMap linked;
       var projectCreated = false;
       try {
-        try {
-          await session.createProject(name: stem, rootPath: projectRoot);
-        } on EngineException catch (error) {
-          final fallback = fallbackProjectsRoot(Platform.environment);
-          if (!const {
-                'FILE_NOT_FOUND',
-                'FILE_ACCESS_DENIED',
-              }.contains(error.code) ||
-              canonicalProjectPath(knownRoot) ==
-                  canonicalProjectPath(fallback)) {
-            rethrow;
+        final roots = [
+          knownRoot,
+          if (location.portable) directories.legacyProjects,
+          if (location.automatic && knownRoot != directories.fallbackProjects)
+            directories.fallbackProjects,
+        ];
+        for (final (index, root) in roots.indexed) {
+          knownRoot = root;
+          projectRoot = '$root/$folderName';
+          try {
+            if (location.root == null || root != location.projects) {
+              await directories.checkProjectDestination(root);
+              if (_disposed || generation != _projectLoadGeneration) return;
+            }
+            await session.createProject(name: stem, rootPath: projectRoot);
+            break;
+          } on FileSystemException catch (error) {
+            appLog('warn', 'storage', '项目目录不可用 $root: $error');
+            if (index == roots.length - 1) {
+              throw const SessionStateException(workDirectoryUnavailable);
+            }
+          } on EngineException catch (error) {
+            if (!const {'FILE_NOT_FOUND', 'FILE_ACCESS_DENIED'}.contains(error.code)) {
+              rethrow;
+            }
+            if (location.manual) {
+              throw const SessionStateException(workDirectoryUnavailable);
+            }
+            if (index == roots.length - 1) rethrow;
           }
-          // 默认目录被安全软件拦截、或「视频」文件夹失效时建不了项目，改存到应用数据目录。
-          // 之后本次运行直接用备用目录，不会再失败，所以每次启动最多提示一次。
-          final failedRoot = knownRoot;
-          knownRoot = fallback;
-          projectRoot = '$knownRoot/$folderName';
-          await session.createProject(name: stem, rootPath: projectRoot);
+        }
+        if (knownRoot != location.projects) {
+          if (knownRoot == directories.fallbackProjects) {
+            directories.useSystemFallback();
+          }
           _pushNotice(
-            '无法在 $failedRoot 新建项目，已改存到 $knownRoot',
+            '无法在 ${location.projects} 新建项目，已改存到 $knownRoot',
             NoticeSeverity.warning,
           );
         }
@@ -1154,8 +1187,10 @@ class ProjectNotifier extends Notifier<ProjectState> {
     String root, {
     String? relinkVideoButtonLabel,
     String? videoTypeLabel,
+    bool rememberLibrary = true,
   }) async {
     var opened = false;
+    final originLibrary = Directory(root).absolute.parent.path;
     appLog('info', 'project', '打开项目');
     // 会话身份一变，排在导入页队列里的草稿就成了过期写入；先等它写完（超时 2 秒放行）。
     await flushDraftBeforeShutdown();
@@ -1245,7 +1280,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
       }
       state = state.copyWith(
         reviewSessionRevision: generation,
-        knownProjectsRoot: Directory(canonicalProjectPath(root)).parent.path,
+        knownProjectsRoot: rememberLibrary
+            ? originLibrary
+            : state.knownProjectsRoot,
         video: video,
         videoPath: sourceMissing ? null : _playbackVideoPath(video),
         reviewVideoPath: null,
@@ -1277,9 +1314,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
         queuePaused: state.analysisQueue.isNotEmpty,
         analysisQueueSettling: false,
       );
-      await _rememberProjectsRoot(
-        Directory(canonicalProjectPath(root)).parent.path,
-      );
+      if (rememberLibrary) await _rememberProjectsRoot(originLibrary);
       opened = true;
       _reviewHistory.clear();
       if (sourceMissing) {
@@ -1441,11 +1476,26 @@ class ProjectNotifier extends Notifier<ProjectState> {
 
   /// 等价 app.dart:_loadRecentProjects(385)。
   Future<void> loadRecentProjects() async {
+    final generation = ++_recentLoadGeneration;
     state = state.copyWith(recentLoading: true, recentError: null);
     try {
       await ref.read(engineBootstrapProvider.notifier).ensure();
-      final roots = <String>{_projectsRoot, ...await _recentProjectRoots()};
-      final projectsByPath = <String, JsonMap>{};
+      final directories = ref.read(workDirectoriesProvider);
+      final workRoots = await directories.discoveryRoots();
+      final remembered = directories.hasOverride
+          ? null
+          : await _recentProjectRoots();
+      final trustedRoots = <String>{
+        ...workRoots.trusted,
+        ?state.knownProjectsRoot,
+        ...?remembered?.trusted,
+      };
+      final roots = <String>{
+        ...trustedRoots,
+        ...workRoots.legacy,
+        ...?remembered?.legacy,
+      };
+      final projectsByPath = <String, ({JsonMap project, int priority})>{};
       for (final root in roots) {
         List<JsonMap> projects;
         try {
@@ -1459,18 +1509,43 @@ class ProjectNotifier extends Notifier<ProjectState> {
         for (final project in projects) {
           final projectRoot = project['project_root']?.toString();
           if (projectRoot == null || projectRoot.isEmpty) continue;
-          projectsByPath[canonicalProjectPath(projectRoot)] = project;
+          final identity =
+              project['canonical_project_root']?.toString() ??
+              canonicalProjectPath(projectRoot);
+          final key = Platform.isWindows ? identity.toLowerCase() : identity;
+          // An old resolved history entry cannot prove independent discovery.
+          final priority = project['project_path_redirected'] == true
+              ? 1
+              : (trustedRoots.contains(root) ? 2 : 0);
+          final previous = projectsByPath[key];
+          if (previous == null || priority > previous.priority) {
+            projectsByPath[key] = (project: project, priority: priority);
+          }
         }
+        if (_disposed || generation != _recentLoadGeneration) return;
       }
-      state = state.copyWith(
-        recentProjects: projectsByPath.values.take(20).toList(),
+      final projects = [
+        for (final entry in projectsByPath.values)
+          if (entry.priority == 0)
+            {...entry.project, 'project_origin_unverified': true}
+          else
+            entry.project,
+      ]..sort(
+        (a, b) => (b['last_modified_at']?.toString() ?? '').compareTo(
+          a['last_modified_at']?.toString() ?? '',
+        ),
       );
+      state = state.copyWith(recentProjects: projects.take(20).toList());
       appLog('info', 'home', '最近项目加载结束 共=${state.recentProjects.length}');
     } catch (error) {
-      state = state.copyWith(recentError: error.toString());
+      if (!_disposed && generation == _recentLoadGeneration) {
+        state = state.copyWith(recentError: error.toString());
+      }
       appLog('warn', 'home', '最近项目加载失败: $error');
     } finally {
-      state = state.copyWith(recentLoading: false);
+      if (!_disposed && generation == _recentLoadGeneration) {
+        state = state.copyWith(recentLoading: false);
+      }
     }
   }
 
@@ -2340,18 +2415,21 @@ class ProjectNotifier extends Notifier<ProjectState> {
     });
   }
 
-  String? _jobAnalysisMode(JsonMap? job) {
+  String? _jobAnalysisMode(JsonMap? job) =>
+      _jobMode(job, const {'fast', 'standard'});
+
+  String? _jobMode(JsonMap? job, Set<String> modes) {
     final checkpoint = job?['checkpoint'];
     if (checkpoint is Map) {
       final mode = checkpoint['mode']?.toString();
-      if (mode == 'fast' || mode == 'standard') return mode;
+      if (modes.contains(mode)) return mode;
     }
     final raw = job?['checkpoint_json']?.toString();
     if (raw == null || raw.isEmpty) return null;
     try {
       final decoded = jsonDecode(raw);
       final mode = decoded is Map ? decoded['mode']?.toString() : null;
-      return mode == 'fast' || mode == 'standard' ? mode : null;
+      return modes.contains(mode) ? mode : null;
     } on FormatException {
       return null;
     }
@@ -3412,6 +3490,10 @@ class ProjectNotifier extends Notifier<ProjectState> {
       }
       await flushReviewQueue();
       if (_disposed || generation != _projectLoadGeneration) return;
+      final tempDir = await ref.read(workDirectoriesProvider).exportTemp(
+        usesTemp: mode != 'separate',
+      );
+      if (_disposed || generation != _projectLoadGeneration) return;
       _uncertainExportStarts[projectKey] = (
         startedAt: startedAt,
         previousId: previousId,
@@ -3436,6 +3518,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
             mode: mode,
             outputDir: outputDir,
             outputPath: outputPath,
+            tempDir: tempDir,
             playerScope: playerScope,
             playerIds: playerIds,
             tiers: tiers,
@@ -3587,13 +3670,18 @@ class ProjectNotifier extends Notifier<ProjectState> {
   Future<void> retryExport() async {
     final jobId = state.exportJob?['id'];
     if (jobId is! String || state.busy || _isActiveJob(state.exportJob)) return;
+    final generation = _projectLoadGeneration;
     state = state.copyWith(busy: true);
     try {
       await ref.read(engineBootstrapProvider.notifier).ensure();
+      final tempDir = await ref.read(workDirectoriesProvider).exportTemp(
+        usesTemp: _exportMode(jobId) != 'separate',
+      );
+      if (_disposed || generation != _projectLoadGeneration) return;
       final result = await ref
           .read(projectSessionProvider)
-          .retryExport(jobId: jobId);
-      if (_disposed) return;
+          .retryExport(jobId: jobId, tempDir: tempDir);
+      if (_disposed || generation != _projectLoadGeneration) return;
       state = state.copyWith(
         exportJob: (result['job'] as Map?)?.cast<String, dynamic>(),
       );
@@ -3601,7 +3689,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
       state = state.copyWith(busy: false);
       if (newJobId is String) unawaited(pollExportJob(newJobId));
     } catch (error) {
-      if (_disposed) return;
+      if (_disposed || generation != _projectLoadGeneration) return;
       _pushNotice(error.toString(), NoticeSeverity.error);
       state = state.copyWith(busy: false);
     }
@@ -3625,11 +3713,15 @@ class ProjectNotifier extends Notifier<ProjectState> {
     state = state.copyWith(busy: true);
     try {
       await ref.read(engineBootstrapProvider.notifier).ensure();
+      final tempDir = await ref.read(workDirectoriesProvider).exportTemp(
+        usesTemp: _exportMode(jobId) != 'separate',
+      );
       if (_disposed || generation != _projectLoadGeneration) return;
       final result = await session.resumeExport(
         jobId: jobId,
         revision: revision,
         skip: skip,
+        tempDir: tempDir,
       );
       if (_disposed || generation != _projectLoadGeneration) return;
       state = state.copyWith(
@@ -3649,6 +3741,18 @@ class ProjectNotifier extends Notifier<ProjectState> {
         state = state.copyWith(busy: false);
       }
     }
+  }
+
+  String? _exportMode(String jobId) {
+    if (state.exportJob?['id'] == jobId) {
+      final mode = _jobMode(state.exportJob, const {'separate', 'merge', 'merge_by_player'});
+      if (mode != null) return mode;
+    }
+    final delivered = state.exportHistory.where((item) {
+      final metadata = item['metadata'];
+      return metadata is Map && metadata['task_id'] == jobId;
+    }).firstOrNull;
+    return delivered?['mode']?.toString();
   }
 
   /// 等价 app.dart:_refreshExportHistory(686)。
@@ -3751,46 +3855,27 @@ class ProjectNotifier extends Notifier<ProjectState> {
         );
   }
 
-  /// 等价 app.dart:_projectsRoot(76)。env BHE_PROJECTS_ROOT > knownProjectsRoot >
-  /// $HOME/Movies/BasketballProjects（Windows 用 Videos）。
-  String get _projectsRoot {
-    final configured = Platform.environment['BHE_PROJECTS_ROOT'];
-    if (configured != null && configured.trim().isNotEmpty) return configured;
-    final current = state.knownProjectsRoot;
-    if (current != null && current.isNotEmpty) return current;
-    if (Platform.isWindows) {
-      final profile = Platform.environment['USERPROFILE'];
-      return '${profile ?? Directory.current.path}/Videos/BasketballProjects';
-    }
-    final home = Platform.environment['HOME'];
-    return '${home ?? Directory.current.path}/Movies/BasketballProjects';
-  }
-
-  Future<List<String>> _recentProjectRoots() async {
+  Future<({List<String> trusted, List<String> legacy})> _recentProjectRoots() async {
     try {
       final preferences = await SharedPreferences.getInstance().timeout(
         const Duration(milliseconds: 250),
       );
-      return preferences.getStringList(recentProjectRootsPrefsKey) ??
-          const <String>[];
+      return (
+        trusted: preferences.getStringList(recentProjectOriginsPrefsKey) ?? [],
+        legacy: preferences.getStringList(recentProjectRootsPrefsKey) ?? [],
+      );
     } catch (error) {
       appLog('warn', 'project_state', '_recentProjectRoots 忽略了错误: $error');
-      return const <String>[];
+      return (trusted: <String>[], legacy: <String>[]);
     }
   }
 
   Future<bool> _rememberProjectsRoot(String root) async {
     try {
-      final canonical = canonicalProjectPath(root);
       final preferences = await SharedPreferences.getInstance().timeout(
         const Duration(milliseconds: 250),
       );
-      final roots = <String>{
-        canonical,
-        ...preferences.getStringList(recentProjectRootsPrefsKey) ??
-            const <String>[],
-      }.take(12).toList();
-      return await preferences.setStringList(recentProjectRootsPrefsKey, roots);
+      return await rememberProjectRoot(preferences, root);
     } catch (error) {
       appLog('warn', 'project_state', '_rememberProjectsRoot 忽略了错误: $error');
       return false;

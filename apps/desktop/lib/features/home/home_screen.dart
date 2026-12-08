@@ -90,12 +90,15 @@ class HomeScreen extends ConsumerWidget {
       }
     }
 
-    Future<void> openRecentProject(String root) async {
+    Future<void> openRecentProject(Map<String, dynamic> item) async {
+      final root = item['project_root']?.toString() ?? '';
+      if (root.isEmpty) return;
       appLog('info', 'home', '打开最近项目');
       final opened = await notifier.openProject(
         root,
         relinkVideoButtonLabel: l10n?.relinkVideo,
         videoTypeLabel: context.bheText('视频'),
+        rememberLibrary: item['project_origin_unverified'] != true,
       );
       appLog(opened ? 'info' : 'warn', 'home', '打开最近项目结束 ok=$opened');
       if (opened) {
@@ -105,7 +108,7 @@ class HomeScreen extends ConsumerWidget {
 
     Future<void> deleteRecentProject(Map<String, dynamic> item) async {
       final root = item['project_root']?.toString() ?? '';
-      if (root.isEmpty) return;
+      if (root.isEmpty || _projectDeletionBlocked(item)) return;
       final project = _map(item['project']);
       final name = project['name']?.toString() ?? context.bheText('未命名项目');
       final confirmed = await showDialog<bool>(
@@ -746,7 +749,7 @@ class _RecentProjects extends StatelessWidget {
 
   final ProjectState state;
   final bool busy;
-  final Future<void> Function(String root) onOpen;
+  final Future<void> Function(Map<String, dynamic> item) onOpen;
   final Future<void> Function(Map<String, dynamic> item) onDelete;
   final VoidCallback onCreate;
   final Future<bool> Function(String root, String name)? onRename;
@@ -790,7 +793,7 @@ class _RecentGrid extends StatelessWidget {
   });
 
   final List<Map<String, dynamic>> projects;
-  final Future<void> Function(String root)? onOpen;
+  final Future<void> Function(Map<String, dynamic> item)? onOpen;
   final Future<void> Function(Map<String, dynamic> item)? onDelete;
   final Future<bool> Function(String root, String name)? onRename;
 
@@ -856,7 +859,7 @@ class _ProjectCard extends StatelessWidget {
   });
 
   final Map<String, dynamic> item;
-  final Future<void> Function(String root)? onOpen;
+  final Future<void> Function(Map<String, dynamic> item)? onOpen;
   final Future<void> Function(Map<String, dynamic> item)? onDelete;
   final Future<bool> Function(String root, String name)? onRename;
 
@@ -869,6 +872,7 @@ class _ProjectCard extends StatelessWidget {
     final video = _map(item['video']);
     final statistics = _map(item['statistics']);
     final root = item['project_root']?.toString() ?? '';
+    final deleteBlocked = _projectDeletionBlocked(item);
     final name = project['name']?.toString() ?? context.bheText('未命名项目');
     final goals = statistics['included_count'] == null
         ? _int(statistics['goal_count'])
@@ -917,7 +921,7 @@ class _ProjectCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: (onOpen == null || root.isEmpty) ? null : () => onOpen!(root),
+        onTap: (onOpen == null || root.isEmpty) ? null : () => onOpen!(item),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1003,7 +1007,22 @@ class _ProjectCard extends StatelessWidget {
                             ),
                             PopupMenuItem(
                               value: 'delete',
-                              child: Text(l10n?.deleteProject ?? '删除项目'),
+                              enabled: !deleteBlocked,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(l10n?.deleteProject ?? '删除项目'),
+                                  if (deleteBlocked)
+                                    Text(
+                                      l10n?.deleteProjectRedirected ??
+                                          '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。',
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: c.textSecondary,
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -1084,6 +1103,10 @@ class _RecentSkeletonGrid extends StatelessWidget {
     );
   }
 }
+
+bool _projectDeletionBlocked(Map<String, dynamic> item) =>
+    item['project_path_redirected'] == true ||
+    item['project_origin_unverified'] == true;
 
 Map<String, dynamic> _map(Object? value) =>
     value is Map ? value.cast<String, dynamic>() : <String, dynamic>{};

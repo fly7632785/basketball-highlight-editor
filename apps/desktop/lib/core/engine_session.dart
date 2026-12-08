@@ -287,10 +287,12 @@ class EngineSession {
   Future<JsonMap> retryExport({
     required String projectRoot,
     required String jobId,
+    String? tempDir,
   }) {
     return client.request('retry_export', <String, dynamic>{
       'project_root': projectRoot,
       'job_id': jobId,
+      ...?_optionalEntry('temp_dir', tempDir),
     });
   }
 
@@ -299,12 +301,14 @@ class EngineSession {
     required String jobId,
     required int revision,
     required bool skip,
+    String? tempDir,
   }) {
     return client.request('resume_export', <String, dynamic>{
       'project_root': projectRoot,
       'job_id': jobId,
       'revision': revision,
       if (skip) 'skip': true,
+      ...?_optionalEntry('temp_dir', tempDir),
     });
   }
 
@@ -565,6 +569,7 @@ class EngineSession {
     String mode = 'separate',
     String? outputDir,
     String? outputPath,
+    String? tempDir,
     String? playerScope,
     List<String>? playerIds,
     List<String>? tiers,
@@ -585,6 +590,7 @@ class EngineSession {
         'tags': tags,
       ...?_optionalEntry('output_dir', outputDir),
       ...?_optionalEntry('output_path', outputPath),
+      ...?_optionalEntry('temp_dir', tempDir),
       ...?_optionalEntry('player_scope', playerScope),
       ...?_optionalEntry('player_ids', playerIds),
       ...?_optionalEntry('include_unassigned', includeUnassigned),

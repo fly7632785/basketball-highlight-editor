@@ -218,6 +218,90 @@ abstract class BheLocalizations {
   /// **'关闭'**
   String get close;
 
+  /// No description provided for @workDirectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作目录'**
+  String get workDirectory;
+
+  /// No description provided for @workDirectoryChoose.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择文件夹'**
+  String get workDirectoryChoose;
+
+  /// No description provided for @workDirectoryAutomatic.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复自动'**
+  String get workDirectoryAutomatic;
+
+  /// No description provided for @workDirectoryCurrent.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前生效位置'**
+  String get workDirectoryCurrent;
+
+  /// No description provided for @workDirectorySelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选择的文件夹'**
+  String get workDirectorySelected;
+
+  /// No description provided for @workDirectoryProjects.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目和分析缓存'**
+  String get workDirectoryProjects;
+
+  /// No description provided for @workDirectoryTemp.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出临时文件'**
+  String get workDirectoryTemp;
+
+  /// No description provided for @workDirectoryTiming.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建项目和下次启动的导出使用这里的设置。已有项目及分析缓存保留在原处，正在处理的任务沿用启动时的路径，成片仍保存到导出时选择的位置。'**
+  String get workDirectoryTiming;
+
+  /// No description provided for @workDirectoryLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前由 BHE_PROJECTS_ROOT 指定项目目录。'**
+  String get workDirectoryLocked;
+
+  /// No description provided for @workDirectoryUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作目录无法访问或写入，请在偏好设置中重新选择文件夹。'**
+  String get workDirectoryUnavailable;
+
+  /// No description provided for @workDirectoryInsideProject.
+  ///
+  /// In zh, this message translates to:
+  /// **'工作目录位于已有项目内，请重新选择项目之外的文件夹。'**
+  String get workDirectoryInsideProject;
+
+  /// No description provided for @workDirectorySaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存工作目录设置，请重新选择文件夹。'**
+  String get workDirectorySaveFailed;
+
+  /// No description provided for @deleteProjectNested.
+  ///
+  /// In zh, this message translates to:
+  /// **'该项目文件夹内还有其他项目，已取消删除以保护其中的数据。'**
+  String get deleteProjectNested;
+
+  /// No description provided for @workDirectoryPickerFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开文件夹选择窗口，请重试。'**
+  String get workDirectoryPickerFailed;
+
   /// No description provided for @openFolder.
   ///
   /// In zh, this message translates to:
@@ -487,6 +571,12 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'将删除“{name}”的项目数据库、分析缓存和导出文件，原始视频不会被删除。'**
   String deleteProjectDescription(Object name);
+
+  /// No description provided for @deleteProjectRedirected.
+  ///
+  /// In zh, this message translates to:
+  /// **'此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。'**
+  String get deleteProjectRedirected;
 
   /// No description provided for @noProjects.
   ///

@@ -258,6 +258,32 @@ def test_stale_read_does_not_recreate_deleted_project(tmp_path: Path):
     assert not project_root.exists()
 
 
+def test_delete_project_preserves_nested_project_and_manual_candidate(tmp_path: Path):
+    service = EngineService()
+    outer = tmp_path / "outer"
+    inner = outer / "Projects" / "inner"
+    source = tmp_path / "synthetic.mp4"
+    source.write_bytes(b"synthetic")
+    for root in [outer, inner]:
+        service.handle("create_project", {"name": root.name, "root_path": str(root)})
+    video = ProjectStore(inner).link_video({
+        "source_path": str(source), "source_size_bytes": source.stat().st_size,
+        "source_mtime_ns": source.stat().st_mtime_ns, "duration_ms": 2000,
+        "width": 64, "height": 64,
+    })
+    args = {"project_root": str(inner), "video_id": video["id"]}
+    clip = service.handle("create_manual_candidate", {**args, "start_ms": 100, "end_ms": 800})["candidate"]
+
+    with pytest.raises(ProtocolError) as error:
+        service.handle("delete_project", {"project_root": str(outer)})
+    assert error.value.code == "PROJECT_HAS_NESTED_PROJECTS"
+    for root in [outer, inner]:
+        assert service.handle("open_project", {"project_root": str(root)})["project"]["name"] == root.name
+    saved, = service.handle("list_candidates", args)["candidates"]
+    assert (saved["id"], saved["review_start_ms"], saved["review_end_ms"]) == (clip["id"], 100, 800)
+    assert source.read_bytes() == b"synthetic"
+
+
 def test_delete_project_rejects_source_video_inside_project(tmp_path: Path):
     project_root = tmp_path / "project"
     source = project_root / "source.mp4"

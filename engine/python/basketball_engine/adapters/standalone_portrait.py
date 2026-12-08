@@ -8,7 +8,7 @@ from threading import Event, Lock, Thread
 from uuid import uuid4
 
 from .analysis import PipelineCancelled
-from .export import build_clip_command, publish_unique_output, run_whole_video_encode, safe_file_stem, video_codecs
+from .export import build_clip_command, export_temp_directory, publish_unique_output, run_whole_video_encode, safe_file_stem, video_codecs
 from .hdr import color_plan
 from .portrait import PortraitTracker
 from ..diagnostics import log_diagnostic
@@ -94,13 +94,14 @@ class StandalonePortrait:
         raw = payload.get("video_path")
         if not isinstance(raw, str) or not raw.strip():
             raise ProtocolError("INVALID_REQUEST", "缺少 video_path")
+        temp_dir = export_temp_directory(payload.get("temp_dir"))
         with self._lock:
             if self._job:
                 if self._job.state == "running":
                     raise ProtocolError("PORTRAIT_BUSY", "横屏转竖屏正在运行")
                 self._drop(self._job)
             self._job = job = _Conversion()
-            return self._launch(job, lambda: self._render(job, raw), "PORTRAIT_PREPARE_FAILED")
+            return self._launch(job, lambda: self._render(job, raw, temp_dir), "PORTRAIT_PREPARE_FAILED")
 
     def status(self, payload):
         with self._lock:
@@ -145,7 +146,7 @@ class StandalonePortrait:
         with self._lock:
             job.stage, job.progress = stage, fraction
 
-    def _render(self, job, raw):
+    def _render(self, job, raw, temp_dir):
         self._check(job)
         source = Path(raw).expanduser().resolve()
         if not source.is_file():
@@ -161,6 +162,9 @@ class StandalonePortrait:
         duration_ms = info.get("video_duration_ms") or info["duration_ms"]
         if duration_ms <= 0:
             raise ProtocolError("VIDEO_OPEN_FAILED", "视频时长无效")
+        if temp_dir is not None:
+            temp_dir = export_temp_directory(str(temp_dir))
+        job.temporary = TemporaryDirectory(prefix="bhe-portrait-", dir=temp_dir)
 
         self._progress(job, "portrait_tracking", 0.)
         tracker = PortraitTracker(self._model_path())
@@ -173,7 +177,6 @@ class StandalonePortrait:
         )
         self._check(job)
         self._progress(job, "encoding", 0.)
-        job.temporary = TemporaryDirectory(prefix="bhe-portrait-")
         directory = Path(job.temporary.name)
         preview = directory / "preview.mp4"
         filter_file = directory / "portrait.filter"

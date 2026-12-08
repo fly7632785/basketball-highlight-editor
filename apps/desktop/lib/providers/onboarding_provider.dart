@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_log.dart';
-import 'project_state.dart' show recentProjectRootsPrefsKey;
+import '../core/work_directory.dart';
 
 /// 旧版（只按页面记）的键，只用来迁移。
 const String onboardingLegacySeenPrefsKey = 'bhe.onboarding.seen';
@@ -97,7 +97,8 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
         return;
       }
       final legacy = prefs.getStringList(onboardingLegacySeenPrefsKey);
-      final upgraded = prefs.containsKey(recentProjectRootsPrefsKey);
+      final upgraded = prefs.containsKey(recentProjectRootsPrefsKey) ||
+          prefs.containsKey(recentProjectOriginsPrefsKey);
       final migrated = <String>{
         if (legacy != null)
           for (final page in legacy) ...?_legacyPageSteps[page],

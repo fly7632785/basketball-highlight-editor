@@ -73,6 +73,49 @@ class BheLocalizationsZh extends BheLocalizations {
   String get close => '关闭';
 
   @override
+  String get workDirectory => '工作目录';
+
+  @override
+  String get workDirectoryChoose => '选择文件夹';
+
+  @override
+  String get workDirectoryAutomatic => '恢复自动';
+
+  @override
+  String get workDirectoryCurrent => '当前生效位置';
+
+  @override
+  String get workDirectorySelected => '已选择的文件夹';
+
+  @override
+  String get workDirectoryProjects => '项目和分析缓存';
+
+  @override
+  String get workDirectoryTemp => '导出临时文件';
+
+  @override
+  String get workDirectoryTiming =>
+      '新建项目和下次启动的导出使用这里的设置。已有项目及分析缓存保留在原处，正在处理的任务沿用启动时的路径，成片仍保存到导出时选择的位置。';
+
+  @override
+  String get workDirectoryLocked => '当前由 BHE_PROJECTS_ROOT 指定项目目录。';
+
+  @override
+  String get workDirectoryUnavailable => '工作目录无法访问或写入，请在偏好设置中重新选择文件夹。';
+
+  @override
+  String get workDirectoryInsideProject => '工作目录位于已有项目内，请重新选择项目之外的文件夹。';
+
+  @override
+  String get workDirectorySaveFailed => '无法保存工作目录设置，请重新选择文件夹。';
+
+  @override
+  String get deleteProjectNested => '该项目文件夹内还有其他项目，已取消删除以保护其中的数据。';
+
+  @override
+  String get workDirectoryPickerFailed => '无法打开文件夹选择窗口，请重试。';
+
+  @override
   String get openFolder => '打开文件夹';
 
   @override
@@ -210,6 +253,9 @@ class BheLocalizationsZh extends BheLocalizations {
   String deleteProjectDescription(Object name) {
     return '将删除“$name”的项目数据库、分析缓存和导出文件，原始视频不会被删除。';
   }
+
+  @override
+  String get deleteProjectRedirected => '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。';
 
   @override
   String get noProjects => '还没有项目';

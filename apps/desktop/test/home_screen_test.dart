@@ -1,3 +1,4 @@
+import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,14 +8,19 @@ import 'package:desktop/providers/project_state.dart';
 
 /// 假 Notifier:返回固定 ProjectState(含最近项目),并记录 openProject 调用。
 class _FakeProjectNotifier extends ProjectNotifier {
+  _FakeProjectNotifier({this.redirected = false});
+
+  final bool redirected;
   String? openedRoot;
   String? deletedRoot;
 
   @override
-  ProjectState build() => const ProjectState(
+  ProjectState build() => ProjectState(
     recentProjects: [
       {
-        'project_root': '/tmp/projects/game-1',
+        'project_root': redirected ? '/tmp/linked-game' : '/tmp/projects/game-1',
+        'canonical_project_root': '/tmp/projects/game-1',
+        'project_path_redirected': redirected,
         'project': {'name': '周末训练赛'},
         'video': {'source_path': '/tmp/game.mp4', 'duration_ms': 3723000},
         'statistics': {'included_count': 4, 'candidate_count': 7},
@@ -27,6 +33,7 @@ class _FakeProjectNotifier extends ProjectNotifier {
     String root, {
     String? relinkVideoButtonLabel,
     String? videoTypeLabel,
+    bool rememberLibrary = true,
   }) async {
     openedRoot = root;
     return true;
@@ -103,6 +110,59 @@ void main() {
 
     expect(fake.openedRoot, '/tmp/projects/game-1');
   });
+
+  for (final (locale, actionsLabel, deleteLabel, explanation) in const [
+    (
+      BheLocale.zh,
+      '项目操作',
+      '删除项目',
+      '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。',
+    ),
+    (
+      BheLocale.en,
+      'Project actions',
+      'Delete project',
+      'This folder is linked or its path cannot be verified. Open the project from its original location to delete it.',
+    ),
+  ]) {
+    testWidgets('linked entry can open but cannot delete in ${locale.languageCode}', (
+      tester,
+    ) async {
+      final fake = _FakeProjectNotifier(redirected: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [projectProvider.overrideWith(() => fake)],
+          child: MaterialApp(
+            locale: locale,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+            supportedLocales: BheLocalizations.supportedLocales,
+            home: const HomeScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final actions = find.byTooltip(actionsLabel);
+      await tester.ensureVisible(actions);
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      final delete = find.ancestor(
+        of: find.text(deleteLabel),
+        matching: find.byType(PopupMenuItem<String>),
+      );
+      expect(tester.widget<PopupMenuItem<String>>(delete).enabled, isFalse);
+      expect(find.text(explanation), findsOneWidget);
+      await tester.tap(find.text(deleteLabel));
+      await tester.pumpAndSettle();
+      expect(fake.deletedRoot, isNull);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('周末训练赛'));
+      await tester.pumpAndSettle();
+      expect(fake.openedRoot, '/tmp/linked-game');
+    });
+  }
 
   testWidgets(
     'deleting a recent project is directly discoverable and confirmed',

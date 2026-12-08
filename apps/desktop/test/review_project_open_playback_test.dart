@@ -38,6 +38,7 @@ class OpeningProject extends harness.FakeProject {
     String root, {
     String? relinkVideoButtonLabel,
     String? videoTypeLabel,
+    bool rememberLibrary = true,
   }) async {
     await stageOpen();
     return true;
