@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import traceback
+from collections.abc import Collection
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
@@ -2697,27 +2698,67 @@ class EngineService:
         return result
 
     @staticmethod
-    def _linked_export_sources(store: ProjectStore) -> set[Path]:
-        return {Path(video["source_path"]).resolve() for video in store.list_videos()}
+    def _linked_export_sources(store: ProjectStore) -> tuple[Path, ...]:
+        return tuple(Path(video["source_path"]).resolve() for video in store.list_videos())
 
     @staticmethod
-    def _check_export_target(target: Path, sources: set[Path]) -> None:
+    def _offline_export_source(target: Path, sources: Collection[Path]) -> Path | None:
+        # Probe beneath the destination's closest existing directory, including
+        # any missing parent components in the comparison. The volume compares
+        # the names itself, without occupying the requested destination.
+        for depth, directory in enumerate(target.parents):
+            if directory.is_dir():
+                break
+        else:
+            return None
+        matches = []
+        for source in sources:
+            if len(source.parents) <= depth:
+                continue
+            ancestor = source.parents[depth]
+            try:
+                same_directory = directory.samefile(ancestor)
+            except OSError:
+                continue
+            if same_directory and not source.exists():
+                matches.append((source, source.relative_to(ancestor)))
+        if not matches:
+            return None
+
+        with tempfile.TemporaryDirectory(prefix=".bhe-export-probe-", dir=directory) as probe:
+            root = Path(probe)
+            marker = root / target.relative_to(directory)
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.touch(exist_ok=False)
+            for source, name in matches:
+                if (root / name).is_file():
+                    return source
+        return None
+
+    @staticmethod
+    def _check_export_target(target: Path, sources: Collection[Path]) -> None:
         resolved = target.resolve()
-        original = resolved if resolved in sources else None
+        spelling = str(resolved)
+        original = next((source for source in sources if str(source) == spelling), None)
         if original is None:
             try:
                 target_stat = resolved.stat()
+            except FileNotFoundError:
+                try:
+                    original = EngineService._offline_export_source(resolved, sources)
+                except OSError as exc:
+                    raise ProtocolError("EXPORT_PATH_INVALID", str(exc)) from exc
             except OSError:
                 return
-            for source in sources:
-                try:
-                    same_file = os.path.samestat(target_stat, source.stat())
-                except OSError:
-                    # An unselected source can be offline. Its path is still reserved.
-                    continue
-                if same_file:
-                    original = source
-                    break
+            else:
+                for source in sources:
+                    try:
+                        same_file = os.path.samestat(target_stat, source.stat())
+                    except OSError:
+                        continue
+                    if same_file:
+                        original = source
+                        break
         if original is not None:
             raise ProtocolError(
                 "EXPORT_SOURCE_CONFLICT", "导出目标不能覆盖原始视频",
@@ -2952,7 +2993,7 @@ class EngineService:
         store: ProjectStore,
         candidates: list[Dict[str, Any]],
         output_dir: Path,
-        sources: set[Path],
+        sources: Collection[Path],
         progress_callback=None,
         cancel_check=None,
         process_callback=None,

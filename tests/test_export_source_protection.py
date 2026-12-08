@@ -23,6 +23,37 @@ def _ffmpeg_or_skip() -> str:
     return ffmpeg
 
 
+@pytest.mark.parametrize(("registered", "requested"), [
+    ("HIGHLIGHTS.MP4", "highlights.mp4"),
+    ("café.mp4", "cafe\u0301.mp4"),
+    ("MÉDIA/HIGHLIGHTS.MP4", "me\u0301dia/highlights.mp4"),
+    ("registered.mp4", "unrelated.mp4"),
+])
+def test_offline_source_path_uses_destination_filesystem(tmp_path, registered, requested):
+    source = tmp_path / registered
+    target = tmp_path / requested
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(b"original")
+    same_name = target.exists() and target.samefile(source)
+    if source.parent == tmp_path:
+        held = source.rename(tmp_path / "held")
+    else:
+        held = source.parent.rename(tmp_path / "held") / source.name
+
+    if same_name:
+        with pytest.raises(ProtocolError) as error:
+            EngineService._check_export_target(target, (source,))
+        assert error.value.code == "EXPORT_SOURCE_CONFLICT"
+        assert error.value.details["source_path"] == str(source.resolve())
+    else:
+        EngineService._check_export_target(target, (source,))
+
+    assert held.read_bytes() == b"original"
+    assert not source.exists()
+    assert not target.exists()
+    assert not list(tmp_path.glob(".bhe-export-probe-*"))
+
+
 @pytest.mark.parametrize("alias_kind", ["path", "hard_link", "missing_path"])
 def test_merge_protects_linked_source_outside_snapshot(tmp_path, alias_kind):
     source = tmp_path / "unselected.mp4"
