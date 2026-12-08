@@ -22,6 +22,9 @@ CREATE TABLE IF NOT EXISTS shooter_identities (
 CREATE TABLE IF NOT EXISTS shooter_auto (
     candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
     shooter_id TEXT, preview TEXT, evidence TEXT);
+CREATE TABLE IF NOT EXISTS shooter_appearance (
+    candidate_id TEXT PRIMARY KEY REFERENCES shooter_auto(candidate_id) ON DELETE CASCADE,
+    vector BLOB, confirmed INTEGER NOT NULL DEFAULT 0, rejected INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS shooter_manual (
     candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
     shooter_id TEXT, needs_recheck INTEGER NOT NULL DEFAULT 0);
@@ -156,9 +159,11 @@ def effective_rows(db):
             CASE WHEN m.candidate_id IS NOT NULL THEN 'manual'
                  WHEN a.shooter_id IS NOT NULL THEN 'auto' ELSE 'unknown' END source,
             coalesce(m.needs_recheck,0) needs_recheck,
-            CASE WHEN m.needs_recheck THEN m.shooter_id END previous_shooter_id, a.preview, a.evidence
+            CASE WHEN m.needs_recheck THEN m.shooter_id END previous_shooter_id, a.preview, a.evidence,
+            f.vector, f.confirmed, f.rejected
         FROM candidates c LEFT JOIN shooter_manual m ON c.id=m.candidate_id
-        LEFT JOIN shooter_auto a ON c.id=a.candidate_id""")
+        LEFT JOIN shooter_auto a ON c.id=a.candidate_id
+        LEFT JOIN shooter_appearance f ON c.id=f.candidate_id""")
 
 
 def identities(db):
@@ -212,12 +217,14 @@ def snapshot(store, db, candidates=None):
     people = identities(db)
     rows = {r["candidate_id"]: r for r in effective_rows(db)}
     groups, assignments = {}, []
+    appearance = []
     for candidate in candidates:
         row = rows[candidate["id"]]
         sid = row["shooter_id"]
         prior = row["previous_shooter_id"]
         preview = shot_image_path(store, row["preview"])
         has_image = preview is not None and preview.is_file()
+        can_use_appearance = has_image and row["vector"] is not None and not row["rejected"]
         assignment = {
             "candidate_id": candidate["id"],
             "shooter_id": sid,
@@ -228,14 +235,20 @@ def snapshot(store, db, candidates=None):
             "eligible": eligible(candidate),
             "preview_path": str(preview) if has_image else None,
             **({"preview_missing": True} if row["preview"] and not has_image else {}),
+            **({"reference_rejected": True} if row["rejected"] else {}),
+            **({"can_confirm_reference": True} if can_use_appearance and sid and not row["confirmed"] else {}),
             **json.loads(row["evidence"] or "{}"),
         }
         assignments.append(assignment)
+        if can_use_appearance and assignment["eligible"]:
+            appearance.append((candidate, row, assignment))
         if sid and sid in people and assignment["eligible"]:
             group = groups.setdefault(
                 sid, {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "candidate_ids": []}
             )
             group["candidate_ids"].append(candidate["id"])
+    if appearance:
+        add_suggestions(appearance, people)
     rosters = {
         r["id"]: {**dict(r), "members": []} for r in db.execute("SELECT * FROM lib.rosters ORDER BY name")
     }
@@ -260,6 +273,33 @@ def snapshot(store, db, candidates=None):
             for r in db.execute("SELECT * FROM shooter_orphans ORDER BY event_time_ms")
         ],
     }
+
+
+def add_suggestions(appearance, people):
+    from numpy import frombuffer
+
+    from .adapters.shooter_identity import rank_feedback
+
+    gallery, pending = [], []
+    for candidate, row, assignment in appearance:
+        shot = {
+            "candidate_id": candidate["id"],
+            "video_id": candidate["video_id"],
+            "event_time_ms": candidate["event_time_ms"],
+            "appearance": frombuffer(row["vector"], dtype="<f4"),
+        }
+        sid = assignment["shooter_id"]
+        if sid in people and row["source"] == "manual" and row["confirmed"]:
+            gallery.append({**shot, "shooter_id": sid})
+        elif sid is None:
+            pending.append((shot, assignment))
+    if gallery:
+        for shot, assignment in pending:
+            ranked = rank_feedback(shot, gallery)
+            if ranked:
+                assignment["suggestions"] = [
+                    {**people[sid], "anonymous": bool(people[sid]["anonymous"])} for _, sid in ranked
+                ]
 
 
 def select_roster(db, payload):
@@ -305,10 +345,14 @@ def previous(db, cid):
     ref = db.execute(
         "SELECT * FROM lib.refs WHERE project_id=? AND candidate_id=?", (project_id(db), cid)
     ).fetchone()
+    feedback = db.execute(
+        "SELECT confirmed,rejected FROM shooter_appearance WHERE candidate_id=?", (cid,)
+    ).fetchone()
     return {
         "candidate_id": cid,
         "manual": list(manual) if manual else None,
         "ref": dict(ref) if ref else None,
+        "feedback": list(feedback) if feedback else None,
     }
 
 
@@ -320,11 +364,13 @@ def save_reference(store, db, cid, sid):
         "请先关联到本场名单中的球友",
     )
     row = db.execute(
-        """SELECT a.preview,c.video_id,c.event_time_ms FROM candidates c
-                       LEFT JOIN shooter_auto a ON c.id=a.candidate_id WHERE c.id=?""",
+        """SELECT a.preview,f.rejected,c.video_id,c.event_time_ms FROM candidates c
+                       LEFT JOIN shooter_auto a ON c.id=a.candidate_id
+                       LEFT JOIN shooter_appearance f ON c.id=f.candidate_id WHERE c.id=?""",
         (cid,),
     ).fetchone()
     require(row and row["preview"], "该片段没有可留存的出手图", "SHOOTER_PREVIEW_UNAVAILABLE")
+    require(not row["rejected"], "该出手图不能作为参考", "SHOOTER_PREVIEW_UNAVAILABLE")
     path = shot_image_path(store, row["preview"])
     require(
         path is not None and path.is_file(),
@@ -375,6 +421,10 @@ def restore(db, change):
         db.execute("DELETE FROM shooter_manual WHERE candidate_id=?", (cid,))
         if item["manual"] is not None:
             db.execute("INSERT INTO shooter_manual VALUES(?,?,?)", (cid, *item["manual"]))
+        if "feedback" in item:
+            confirmed, rejected = item["feedback"] or (0, 0)
+            db.execute("UPDATE shooter_appearance SET confirmed=?,rejected=? WHERE candidate_id=?",
+                       (confirmed, rejected, cid))
         db.execute("DELETE FROM lib.refs WHERE project_id=? AND candidate_id=?", (project_id(db), cid))
         if item["ref"]:
             db.execute(
@@ -411,6 +461,16 @@ def edit_people(store, db, op, payload):
         change["rename"] = rename(db, sid, clean_name(payload.get("name")))
         # Bind anonymous members to their newly named identity even on the next run.
         ids = [cid for cid, owner in effective.items() if owner == sid] if people[sid]["anonymous"] else []
+    elif op == "reject_reference":
+        cid, rejected = payload.get("candidate_id"), payload.get("rejected")
+        require(isinstance(cid, str) and cid in rows and rows[cid]["preview"] and isinstance(rejected, bool),
+                "请选择有出手图的片段", "SHOOTER_PREVIEW_UNAVAILABLE")
+        change["items"] = [previous(db, cid)]
+        db.execute("""INSERT INTO shooter_appearance(candidate_id,rejected) VALUES(?,?)
+                      ON CONFLICT(candidate_id) DO UPDATE SET rejected=excluded.rejected""", (cid, int(rejected)))
+        if rejected:
+            db.execute("DELETE FROM lib.refs WHERE project_id=? AND candidate_id=?", (project_id(db), cid))
+        return change
     elif op == "save_reference":
         cid = payload.get("candidate_id")
         require(isinstance(cid, str) and effective.get(cid), "片段尚未关联球友")
@@ -475,6 +535,8 @@ def edit_people(store, db, op, payload):
     change["items"] = [previous(db, cid) for cid in ids]
     for cid in ids:
         db.execute("INSERT OR REPLACE INTO shooter_manual VALUES(?,?,0)", (cid, sid))
+        if op in ("assign", "save_reference"):
+            db.execute("UPDATE shooter_appearance SET confirmed=? WHERE candidate_id=?", (int(bool(sid)), cid))
         db.execute(
             "DELETE FROM lib.refs WHERE project_id=? AND candidate_id=? AND shooter_id IS NOT ?",
             (project_id(db), cid, sid),

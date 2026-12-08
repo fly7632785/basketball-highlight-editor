@@ -143,6 +143,8 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
                             path.write_bytes(jpg.tobytes())
                             row.update(preview_path=str(path), bbox_xyxy=list(best["box"]), digest=hashlib.sha256(jpg).digest(),
                                        frame_time_ms=best["ms"], feature=describe(encoder, best["crop"]))
+                            if row["feature"] is not None:
+                                row["appearance"] = row["feature"][0].tolist()
                 rows.append(row)
                 processed += 1
                 if progress:

@@ -742,6 +742,15 @@
   "shooterWorkspaceUnavailable": "原片无法播放",
   "shooterWorkspacePause": "暂停片段",
   "shooterWorkspacePlay": "播放片段",
+  "shooterConfirmPerson": "确认投篮人",
+  "shooterRejectReference": "图不是他",
+  "shooterRestoreReference": "恢复使用这张图",
+  "shooterSuggestionEnter": "{name} · 按 Enter 确认",
+  "@shooterSuggestionEnter": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "exportPreviewChoose": "预览并挑选片段",
   "exportPreviewDone": "完成",
   "exportPreviewUndo": "撤销移除",

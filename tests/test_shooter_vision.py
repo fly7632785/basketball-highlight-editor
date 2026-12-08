@@ -126,6 +126,47 @@ def test_partial_source_and_real_crop(tmp_path, monkeypatch):
     assert str(tmp_path) in item["preview_path"] and ".." not in item["preview_path"]
     assert lost == {"candidate_id": "lost"} and events == [(1, 2), (2, 2)]
 
+
+@pytest.mark.parametrize("other_class", [4, 8])
+def test_overlapping_player_crop_can_be_grouped(tmp_path, monkeypatch, other_class):
+    class Detector:
+        def run(self, _outputs, _feed):
+            return (np.array([[6, 6, other_class]]),
+                    np.array([[[10, 30, 60, 130], [11, 31, 60, 130], [36, 35, 85, 135]]]),
+                    np.array([[.9, .8, .9]]))
+
+    (best,) = vision._observations(Detector(), np.zeros((180, 320, 3), np.uint8), 500, [])
+
+    class Capture:
+        def isOpened(self):
+            return True
+
+        def get(self, _):
+            return 30
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(cv2, "VideoCapture", lambda _: Capture())
+    monkeypatch.setattr(vision, "_sessions", lambda: (None, None))
+    def locate(_cap, _fps, candidate, _detector, _cancel):
+        if candidate["id"] == "shot":
+            return best
+        return {**best, "crop": np.full_like(best["crop"], 150)}
+
+    monkeypatch.setattr(vision, "_locate", locate)
+    monkeypatch.setattr(vision, "describe", lambda *_: feature())
+    first, second = vision.group_shooters(
+        videos=[{"id": "v", "source_path": "test"}],
+        candidates=[{"id": "shot", "video_id": "v", "event_time_ms": 1500},
+                    {"id": "later", "video_id": "v", "event_time_ms": 6000}],
+        references=[], output_dir=tmp_path, progress=None, cancel_check=None,
+    )
+    assert first["group_key"] == second["group_key"]
+    assert all(cv2.imread(row["preview_path"]) is not None and "appearance" in row
+               for row in (first, second))
+
+
 def test_reciprocal_unambiguous_pair_and_competing_candidate():
     # A reliable isolated pair just below the original seed threshold.
     data = [row("a"), row("b", 46)]

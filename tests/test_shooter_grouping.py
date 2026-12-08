@@ -70,11 +70,11 @@ def test_copied_project_shot_paths(project, tmp_path):
     image.write_bytes(b"original shot")
     with store.connect() as db:
         db.executemany(
-            "INSERT INTO shooter_auto(candidate_id, preview) VALUES (?, ?)",
+            "INSERT INTO shooter_auto(candidate_id, preview, evidence) VALUES (?, ?, ?)",
             [
-                ("c1000", str(relative).replace("/", "\\")),
-                ("c3000", "artifacts/shooter/runs/job_copy/missing.jpg"),
-                ("c5000", None),
+                ("c1000", str(relative).replace("/", "\\"), json.dumps({"multiple_people": True})),
+                ("c3000", "artifacts/shooter/runs/job_copy/missing.jpg", None),
+                ("c5000", None, None),
             ],
         )
     rows = {a["candidate_id"]: a for a in call("list_shooters")["assignments"]}
@@ -119,6 +119,46 @@ def group(call, store):
     final = wait_job(store, job["id"])
     assert final["state"] == "completed", final
     return call("list_shooters")
+
+
+@pytest.mark.parametrize("legacy_overlap", [False, True])
+def test_feedback_uses_confirmed_crops_and_preserves_manual_assignments(project, monkeypatch, legacy_overlap):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    alex, ben = pick_roster(call)
+
+    def adapter(**kwargs):
+        results = fake_adapter(**kwargs)
+        for row in results:
+            if row["candidate_id"] in ("c1000", "c3000", "c5000"):
+                row.pop("group_key", None)
+                row["appearance"] = [1.] + [0.] * 255
+        return results
+
+    def assignment(state, cid):
+        return next(a for a in state["assignments"] if a["candidate_id"] == cid)
+
+    monkeypatch.setattr(shooter_jobs, "run_adapter", adapter)
+    initial = group(call, store)
+    if legacy_overlap:
+        with store.connect() as db:
+            db.execute("UPDATE shooter_auto SET evidence=? WHERE candidate_id IN ('c1000', 'c5000')",
+                       (json.dumps({"multiple_people": True}),))
+    assert assignment(initial, "c5000").get("suggestions", []) == []
+    confirmed = call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c1000"])
+    proposed = assignment(confirmed, "c5000")
+    assert [p["name"] for p in proposed["suggestions"]] == ["Alex"]
+    assert proposed["shooter_id"] is None and "appearance" not in proposed
+    assert assignment(confirmed, "c3000").get("suggestions", []) == []
+    rejected = call("edit_shooters", op="reject_reference", candidate_id="c1000", rejected=True)
+    assert assignment(rejected, "c1000")["reference_rejected"]
+    assert assignment(rejected, "c5000").get("suggestions", []) == []
+    restored = call("edit_shooters", op="undo")
+    assert assignment(restored, "c5000")["suggestions"] == proposed["suggestions"]
+    manual = call("edit_shooters", op="assign", shooter_id=ben, candidate_ids=["c5000"])
+    assert assignment(manual, "c5000")["shooter_id"] == ben
+    assert assignment(manual, "c5000").get("suggestions", []) == []
 
 
 def _group_in_other_process(root, messages, release):

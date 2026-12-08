@@ -66,6 +66,8 @@ class _Transport implements EngineTransport {
   int starts = 0;
   String? reference;
   String? imagePath;
+  final legacyOverlap = <String>{};
+  final suggestions = <String, List<JsonMap>>{};
   bool reincluded = true;
   bool recheck = false;
   bool orphan = false;
@@ -92,7 +94,7 @@ class _Transport implements EngineTransport {
           },
     ],
     'assignments': [
-      for (final cid in {'c3', 'c4', 'c5', ...owners.keys})
+      for (final cid in {'c3', 'c4', 'c5', ...owners.keys, ...suggestions.keys})
         {
           'candidate_id': cid,
           'shooter_id': owners[cid],
@@ -109,6 +111,9 @@ class _Transport implements EngineTransport {
           },
           'eligible': cid != 'c3' || reincluded,
           'preview_path': imagePath,
+          if (legacyOverlap.contains(cid)) 'multiple_people': true,
+          if (owners[cid] == null && suggestions.containsKey(cid))
+            'suggestions': suggestions[cid],
         },
     ],
     'orphans': [
@@ -1239,7 +1244,8 @@ void main() {
       );
       await _tap(t, key('shooter-orphans'));
       expect(find.textContaining('AJ'), findsWidgets);
-      expect(find.textContaining('retired'), findsWidgets);
+      expect(find.textContaining('retired'), findsNothing);
+      expect(find.textContaining('0:35.198'), findsOneWidget);
       expect(key('shooter-target-c3'), findsNothing);
       expect(key('shooter-target-c5'), findsNothing);
       expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
@@ -1273,12 +1279,124 @@ void main() {
       await _tap(t, find.text('查看分组'));
       expect(find.text('整理投篮人分组'), findsOneWidget);
       expect(key('shooter-workspace-group-a'), findsOneWidget);
+      await _tap(t, key('shooter-workspace-group-a'));
       await _tap(t, key('shooter-workspace-clip-c3'));
       expect(find.text('原片无法播放'), findsOneWidget);
       expect(key('shooter-image-watch'), findsNothing);
       expect(key('shooter-image-close'), findsNothing);
       await _tap(t, key('shooter-preview-close'));
       expect(key('shooter-workspace-clip-c3'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'workspace opens pending and accepts suggestions by keyboard and click',
+    (t) async {
+      final people = [
+        {'id': 'a', 'name': 'Alex'},
+        {'id': 'b', 'name': 'Blake'},
+        {'id': 'z', 'name': '球员 3', 'anonymous': true},
+      ];
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners.addAll({'c3': 'a', 'c4': 'b', 'c5': 'z'})
+        ..names.addAll({
+          for (final person in people)
+            person['id'] as String: person['name'] as String,
+        })
+        ..suggestions.addAll({'c0': people, 'c1': people});
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        size: const Size(1180, 720),
+        locale: const Locale('en'),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      expect(
+        find.byKey(const PageStorageKey('shooter-workspace-clips-null')),
+        findsOneWidget,
+      );
+      expect(key('shooter-workspace-clip-c3'), findsNothing);
+      expect(key('shooter-suggestion-c0-2'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: key('shooter-suggestion-c0-2'),
+          matching: find.text('Player 3'),
+        ),
+        findsOneWidget,
+      );
+      expect(transport.owners['c0'], isNull);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(transport.owners['c0'], 'a');
+      expect(key('shooter-workspace-clip-c0'), findsNothing);
+      await _tap(t, key('shooter-suggestion-c1-1'));
+      expect(transport.owners['c1'], 'b');
+      expect(transport.owners['c2'], isNull);
+      expect(
+        transport.calls.where((call) => call.$1 == 'edit_shooters').length,
+        2,
+      );
+    },
+  );
+  testWidgets(
+    'workspace reveals the next suggested clip before a second Enter',
+    (t) async {
+      const first = 'pending-0';
+      const next = 'pending-8';
+      const people = [
+        {'id': 'a', 'name': 'Alex'},
+      ];
+      final transport = _Transport()
+        ..state = 'completed'
+        ..names['a'] = 'Alex'
+        ..suggestions.addAll({first: people, next: people});
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        candidates: [
+          for (var i = 0; i < 36; i++)
+            {
+              'id': 'pending-$i',
+              'event_time_ms': (i + 1) * 1000,
+              'tier': 'must',
+              'review_status': 'pending',
+            },
+        ],
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1180, 720),
+        locale: const Locale('en'),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      final nextButton = key('shooter-suggestion-$next-0');
+      expect(nextButton.hitTestable(), findsNothing);
+
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(transport.owners[first], 'a');
+      expect(transport.owners[next], isNull);
+      final grid = find.byKey(
+        const PageStorageKey('shooter-workspace-clips-null'),
+      );
+      final nextWasVisible =
+          nextButton.hitTestable().evaluate().isNotEmpty &&
+          t.getRect(nextButton).bottom <= t.getRect(grid).bottom;
+
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(
+        transport.owners[next],
+        nextWasVisible ? equals('a') : isNull,
+        reason: 'Enter may only confirm a visible card',
+      );
+      expect(
+        nextWasVisible,
+        isTrue,
+        reason: 'Focus should reveal the next card',
+      );
     },
   );
   testWidgets(
@@ -1672,6 +1790,7 @@ void main() {
           t.getSize(key('shooter-workspace-groups')).width,
           greaterThan(200),
         );
+        await _tap(t, key('shooter-workspace-group-a'));
         final grid = find.byKey(
           const PageStorageKey('shooter-workspace-clips-a'),
         );
@@ -1923,7 +2042,9 @@ void main() {
             'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2X8AAAAASUVORK5CYII=',
           ),
         );
-      final transport = _Transport()..imagePath = image.path;
+      final transport = _Transport()
+        ..imagePath = image.path
+        ..legacyOverlap.addAll(['c3', 'c4']);
       await harness.pump(
         t,
         harness.FakeProject(),
@@ -1939,6 +2060,7 @@ void main() {
       await _tap(t, key('shooter-start'));
       await _finish(t);
       await _tap(t, find.text('View groups'));
+      await _tap(t, key('shooter-workspace-group-a'));
       await _tap(t, key('shooter-workspace-more'));
       await _tap(t, find.text('Link to roster player'));
       await t.enterText(key('shooter-search'), '#22');

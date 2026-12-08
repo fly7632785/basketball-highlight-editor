@@ -210,6 +210,7 @@ class ShooterGrouping extends ChangeNotifier {
               row['candidate_id'] == candidateId &&
               row['source'] == 'manual' &&
               row['shooter_id'] == shooterId &&
+              row['can_confirm_reference'] != true &&
               row['needs_recheck'] != true,
         )) {
       return;

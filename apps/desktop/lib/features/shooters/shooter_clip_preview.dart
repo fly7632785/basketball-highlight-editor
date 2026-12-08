@@ -1,15 +1,24 @@
 part of 'shooter_controls.dart';
 
-enum _PreviewAction { watchOriginal, saveReference }
+enum _PreviewAction {
+  watchOriginal,
+  saveReference,
+  toggleReference,
+  confirmShooter,
+}
 
 class _ShooterClipPreview extends StatefulWidget {
   const _ShooterClipPreview({
     required this.clip,
     required this.canSaveReference,
+    required this.canMarkReference,
+    required this.canConfirm,
   });
 
   final _WorkspaceClip clip;
   final bool canSaveReference;
+  final bool canMarkReference;
+  final bool canConfirm;
 
   @override
   State<_ShooterClipPreview> createState() => _ShooterClipPreviewState();
@@ -121,7 +130,7 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
     final s = shooterStrings(context);
     final c = AppColors.of(context);
     final label = '${_clip.sourceLabel(s)} · ${_clip.time}';
-    final reference = _clip.assignment?['preview_path'] as String?;
+    final reference = _clip.crop;
     final player = _player;
     return Dialog(
       insetPadding: const EdgeInsets.all(20),
@@ -196,8 +205,9 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
                         ),
                       ] else ...[
                         _WorkspaceCover(
-                          path: _clip.cover,
+                          path: _clip.fullCover ?? _clip.crop,
                           missingSource: !_clip.hasSource || _failed,
+                          isCrop: _clip.fullCover == null && _clip.crop != null,
                         ),
                         Center(
                           child: _failed || !_clip.hasSource
@@ -226,6 +236,15 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
                   alignment: WrapAlignment.end,
                   spacing: 6,
                   children: [
+                    if (widget.canConfirm)
+                      TextButton(
+                        key: const Key('shooter-confirm-reference'),
+                        onPressed: () => Navigator.pop(
+                          context,
+                          _PreviewAction.confirmShooter,
+                        ),
+                        child: Text(s.shooterConfirmPerson),
+                      ),
                     if (reference != null)
                       TextButton(
                         onPressed: () =>
@@ -259,7 +278,7 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
     final player = _player;
     if (player != null) await player.pause();
     if (!context.mounted) return;
-    final save = await showDialog<bool>(
+    final action = await showDialog<_PreviewAction>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(s.shooterReviewRef),
@@ -286,16 +305,27 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
             onPressed: () => Navigator.pop(ctx),
             child: Text(s.shooterClose),
           ),
+          if (widget.canMarkReference)
+            TextButton(
+              key: const Key('shooter-reject-reference'),
+              onPressed: () =>
+                  Navigator.pop(ctx, _PreviewAction.toggleReference),
+              child: Text(
+                _clip.referenceRejected
+                    ? s.shooterRestoreReference
+                    : s.shooterRejectReference,
+              ),
+            ),
           if (widget.canSaveReference)
             TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              onPressed: () => Navigator.pop(ctx, _PreviewAction.saveReference),
               child: Text(s.shooterSaveRef),
             ),
         ],
       ),
     );
-    if (save == true && context.mounted) {
-      Navigator.pop(context, _PreviewAction.saveReference);
+    if (action != null && context.mounted) {
+      Navigator.pop(context, action);
     }
   }
 }
