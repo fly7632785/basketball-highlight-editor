@@ -192,7 +192,12 @@ void main() {
     addTearDown(tester.view.reset);
     final notifier = _FilterExportNotifier(_filterState());
     final picker = _TestOutputPicker();
-    await _pumpExport(tester, PlaybackCoordinator(), picker, notifier, localized: true);
+    final routeActive = ValueNotifier(true);
+    addTearDown(routeActive.dispose);
+    await _pumpExport(
+      tester, PlaybackCoordinator(), picker, notifier,
+      localized: true, routeActive: routeActive,
+    );
 
     final preview = find.byKey(const Key('export-preview-select'));
     final remove = find.byKey(const Key('export-preview-remove'));
@@ -214,6 +219,14 @@ void main() {
     expect(find.text('已选 3 / 3 段'), findsOneWidget);
     await tester.tap(remove);
     await tester.pump();
+    expect(tester.widget<Checkbox>(check('c1')).value, false);
+    routeActive.value = false;
+    await tester.pumpAndSettle();
+    expect(done, findsNothing);
+    routeActive.value = true;
+    await tester.pumpAndSettle();
+    expect(done, findsNothing);
+    await openPicker();
     expect(tester.widget<Checkbox>(check('c1')).value, false);
     await tester.tap(remove);
     await tester.pump();
@@ -983,6 +996,7 @@ Future<void> _pumpExport(
   _TestOutputPicker picker,
   ProjectNotifier notifier, {
   bool localized = false,
+  ValueNotifier<bool>? routeActive,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -996,7 +1010,13 @@ Future<void> _pumpExport(
         localizationsDelegates: localized ? BheLocalizations.localizationsDelegates : null,
         supportedLocales: localized ? BheLocalizations.supportedLocales : const [Locale('en')],
         builder: (context, child) => CsNoticeOverlay(child: child!),
-        home: const Scaffold(body: ExportScreen()),
+        home: routeActive == null
+            ? const Scaffold(body: ExportScreen())
+            : ValueListenableBuilder(
+                valueListenable: routeActive,
+                builder: (_, active, child) => TickerMode(enabled: active, child: child!),
+                child: const Scaffold(body: ExportScreen()),
+              ),
       ),
     ),
   );

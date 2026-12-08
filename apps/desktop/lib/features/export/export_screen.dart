@@ -71,6 +71,13 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   static const _effectKey = 'export_goal_effect';
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The shell keeps the export route mounted when another tab is selected.
+    if (!TickerMode.valuesOf(context).enabled) _previewProject = null;
+  }
+
+  @override
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((prefs) {
