@@ -60,6 +60,7 @@ class _Transport implements EngineTransport {
   final owners = <String, String?>{};
   final names = <String, String>{'a': 'A', 'b': 'B'};
   final roster = <JsonMap>[];
+  final createdGroups = <String>[];
   String? rosterId;
   Map<String, String?>? previous;
   String? state;
@@ -83,7 +84,7 @@ class _Transport implements EngineTransport {
         {'id': 'wed', 'name': 'Wednesday', 'members': roster},
     ],
     'groups': [
-      for (final sid in owners.values.nonNulls.toSet())
+      for (final sid in {...owners.values.nonNulls, ...createdGroups})
         if (sid != 'a' || reincluded)
           {
             'id': sid,
@@ -178,6 +179,15 @@ class _Transport implements EngineTransport {
             } else {
               rosterId = payload['roster_id'];
             }
+          case 'create_group':
+            final id = 'local-${createdGroups.length + 1}';
+            previous = {...owners};
+            createdGroups.add(id);
+            names[id] = payload['name'] as String;
+            for (final cid in payload['candidate_ids'] as List) {
+              owners[cid] = id;
+            }
+            return {...snapshot(), 'created_group_id': id};
           case 'remove_group':
             previous = {...owners};
             owners.updateAll(
@@ -1386,6 +1396,116 @@ void main() {
       expect(transport.owners['c1'], 'b');
     },
   );
+  for (final lang in ['zh', 'en']) {
+    final english = lang == 'en';
+    testWidgets('create an empty game group by name ($lang)', (t) async {
+      final transport = _Transport()..state = 'completed';
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        size: const Size(900, 660),
+        locale: Locale(lang),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await harness.screenshot(t, '$lang-empty');
+      await _tap(t, key('shooter-create-group'));
+      final field = find.byType(TextField);
+      expect(
+        t.widget<TextField>(field).controller!.text,
+        english ? 'New group 1' : '新分组 1',
+      );
+      final label = english ? 'Blue team' : '蓝队';
+      await t.enterText(field, label);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      final row = key('shooter-workspace-group-local-1');
+      expect(
+        find.descendant(of: row, matching: find.text(label)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.text('1')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(english ? 'This group has no clips yet' : '这组还没有片段'),
+        findsOneWidget,
+      );
+      expect(transport.owners, isEmpty);
+      await harness.screenshot(t, '$lang-created');
+      t.view.physicalSize = const Size(580, 650);
+      await t.pumpAndSettle();
+      await _tap(t, key('shooter-create-group'));
+      expect(
+        t.widget<TextField>(field).controller!.text,
+        english ? 'New group 2' : '新分组 2',
+      );
+      await _tap(t, find.text(english ? 'Cancel' : '取消'));
+      expect(transport.createdGroups, hasLength(1));
+      await _tap(t, key('shooter-workspace-group-pending'));
+      await _tap(t, key('shooter-pick-c0'));
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(transport.owners['c0'], 'local-1');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets(
+      'drop selected clips below the list to create a game group ($lang)',
+      (t) async {
+        final transport = _Transport()
+          ..state = 'completed'
+          ..owners['c3'] = 'a';
+        await harness.pump(
+          t,
+          harness.FakeProject(),
+          session: _session(transport),
+          size: const Size(900, 660),
+          locale: Locale(lang),
+        );
+        await _tap(t, key('shooter-show-groups'));
+        await _tap(t, key('shooter-pick-c0'));
+        await _tap(t, key('shooter-pick-c1'));
+        final start = t.getCenter(key('shooter-workspace-clip-c0'));
+        final drag = await t.startGesture(start);
+        await drag.moveTo(start + const Offset(25, 0));
+        await t.pump();
+        await drag.moveTo(t.getCenter(key('shooter-new-group-drop')));
+        await t.pumpAndSettle();
+        expect(
+          find.text(english ? 'Drop to create a group' : '松手新建分组'),
+          findsOneWidget,
+        );
+        if (english) {
+          for (final text in t.widgetList<Text>(
+            find.descendant(
+              of: key('shooter-workspace-page'),
+              matching: find.byType(Text),
+            ),
+          )) {
+            expect(text.data ?? '', isNot(matches(RegExp(r'[一-鿿]'))));
+          }
+        }
+        await harness.screenshot(t, '$lang-dragging');
+        expect(t.takeException(), isNull);
+        await drag.up();
+        await t.pumpAndSettle();
+        expect(transport.owners, {'c3': 'a', 'c0': 'local-1', 'c1': 'local-1'});
+        final row = key('shooter-workspace-group-local-1');
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.text(english ? 'New group 2' : '新分组 2'),
+          ),
+          findsOneWidget,
+        );
+        expect(key('shooter-workspace-clip-c0'), findsOneWidget);
+        expect(key('shooter-workspace-clip-c1'), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets(
     'workspace assigns selected clips using the 19 displayed keycaps',
     (t) async {

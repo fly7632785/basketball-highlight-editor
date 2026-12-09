@@ -1562,6 +1562,17 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterLoopLabel => '循环预览';
 
   @override
+  String get shooterCreateGroup => '新建分组';
+
+  @override
+  String shooterDefaultGroupName(int number) {
+    return '新分组 $number';
+  }
+
+  @override
+  String get shooterDropCreateGroup => '松手新建分组';
+
+  @override
   String get shooterWorkspaceGroups => '分组';
 
   @override

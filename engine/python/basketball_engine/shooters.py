@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS shooter_settings (
     singleton INTEGER PRIMARY KEY CHECK(singleton=1), roster_id TEXT, undo_json TEXT);
 CREATE TABLE IF NOT EXISTS shooter_identities (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, anonymous INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS shooter_local_groups (shooter_id TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS shooter_auto (
     candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
     shooter_id TEXT, preview TEXT, evidence TEXT);
@@ -247,6 +248,10 @@ def snapshot(store, db, candidates=None):
                 sid, {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "candidate_ids": []}
             )
             group["candidate_ids"].append(candidate["id"])
+    # Explicit game groups keep their creation order, including when empty.
+    for (sid,) in db.execute("SELECT shooter_id FROM shooter_local_groups ORDER BY rowid"):
+        group = groups.pop(sid, None) or {**people[sid], "anonymous": False, "candidate_ids": []}
+        groups[sid] = {**group, "local_group": True}
     if appearance:
         add_suggestions(appearance, people)
     rosters = {
@@ -339,24 +344,23 @@ def remember_identity(db, sid, name, anonymous=False):
     db.execute("INSERT OR REPLACE INTO shooter_identities VALUES(?,?,?)", (sid, name, int(anonymous)))
 
 
-def previous(db, cid, *, assignment_only=False):
+def previous(db, cid, *, assignment_only=False, shared_reference=True):
     manual = db.execute(
         "SELECT shooter_id,needs_recheck FROM shooter_manual WHERE candidate_id=?", (cid,)
     ).fetchone()
     item = {"candidate_id": cid, "manual": list(manual) if manual else None}
     if assignment_only:
         return item
-    ref = db.execute(
-        "SELECT * FROM lib.refs WHERE project_id=? AND candidate_id=?", (project_id(db), cid)
-    ).fetchone()
     feedback = db.execute(
         "SELECT confirmed,rejected FROM shooter_appearance WHERE candidate_id=?", (cid,)
     ).fetchone()
-    return {
-        **item,
-        "ref": dict(ref) if ref else None,
-        "feedback": list(feedback) if feedback else None,
-    }
+    item["feedback"] = list(feedback) if feedback else None
+    if shared_reference:
+        ref = db.execute(
+            "SELECT * FROM lib.refs WHERE project_id=? AND candidate_id=?", (project_id(db), cid)
+        ).fetchone()
+        item["ref"] = dict(ref) if ref else None
+    return item
 
 
 def save_reference(store, db, cid, sid):
@@ -406,6 +410,12 @@ def rename(db, sid, name):
 
 
 def restore(db, change):
+    if "created_group" in change:
+        sid = change["created_group"]
+        db.execute("DELETE FROM shooter_local_groups WHERE shooter_id=?", (sid,))
+        db.execute("DELETE FROM shooter_identities WHERE id=?", (sid,))
+    if "removed_group" in change:
+        db.execute("INSERT INTO shooter_local_groups(rowid,shooter_id) VALUES(?,?)", change["removed_group"])
     if "orphan" in change:
         db.execute(
             """INSERT INTO shooter_orphans(id, video_id, candidate_id, event_time_ms, shooter_id, reason)
@@ -452,7 +462,10 @@ def edit(store, payload):
         else:
             change = edit_people(store, db, op, payload)
             db.execute("UPDATE shooter_settings SET undo_json=?", (json.dumps(change),))
-        return snapshot(store, db)
+        result = snapshot(store, db)
+        if op == "create_group":
+            result["created_group_id"] = change["created_group"]
+        return result
 
 
 def edit_people(store, db, op, payload):
@@ -469,7 +482,13 @@ def edit_people(store, db, op, payload):
     elif op == "remove_group":
         require(isinstance(sid, str) and sid in people, "投篮人不存在")
         ids = [cid for cid, row in rows.items() if sid in (row["shooter_id"], row["previous_shooter_id"])]
-        require(ids, "候选已发生变化，请刷新", "SHOOTER_RESULT_STALE")
+        local = db.execute(
+            "SELECT rowid,shooter_id FROM shooter_local_groups WHERE shooter_id=?", (sid,)
+        ).fetchone()
+        require(ids or local, "候选已发生变化，请刷新", "SHOOTER_RESULT_STALE")
+        if local:
+            change["removed_group"] = list(local)
+            db.execute("DELETE FROM shooter_local_groups WHERE shooter_id=?", (sid,))
         # Override automatic and manual owners in this project, including clips
         # currently excluded from review. Shared reference photos stay in the library.
         change["items"] = [previous(db, cid, assignment_only=True) for cid in ids]
@@ -507,6 +526,15 @@ def edit_people(store, db, op, payload):
         ids, sid = [cid], orphan["shooter_id"]
         change["orphan"] = dict(orphan)
         db.execute("DELETE FROM shooter_orphans WHERE id=?", (oid,))
+    elif op == "create_group":
+        name = clean_name(payload.get("name"))
+        ids = payload.get("candidate_ids", [])
+        require(isinstance(ids, list) and all(isinstance(cid, str) and cid in rows for cid in ids),
+                "候选已发生变化，请刷新", "SHOOTER_RESULT_STALE")
+        sid = new_id("person")
+        remember_identity(db, sid, name)
+        db.execute("INSERT INTO shooter_local_groups VALUES(?)", (sid,))
+        change["created_group"] = sid
     elif op == "assign":
         if "group_id" in payload:
             group = payload["group_id"]
@@ -546,15 +574,18 @@ def edit_people(store, db, op, payload):
                 remember_identity(db, sid, people[sid]["name"], people[sid]["anonymous"])
     else:
         raise ProtocolError("INVALID_REQUEST", "不支持的投篮人操作")
-    change["items"] = [previous(db, cid) for cid in ids]
+    # Dragging into a game-only group leaves shared photos untouched, including on undo.
+    shared_reference = op != "create_group"
+    change["items"] = [previous(db, cid, shared_reference=shared_reference) for cid in ids]
     for cid in ids:
         db.execute("INSERT OR REPLACE INTO shooter_manual VALUES(?,?,0)", (cid, sid))
-        if op in ("assign", "save_reference"):
+        if op in ("assign", "save_reference", "create_group"):
             db.execute("UPDATE shooter_appearance SET confirmed=? WHERE candidate_id=?", (int(bool(sid)), cid))
-        db.execute(
-            "DELETE FROM lib.refs WHERE project_id=? AND candidate_id=? AND shooter_id IS NOT ?",
-            (project_id(db), cid, sid),
-        )
+        if shared_reference:
+            db.execute(
+                "DELETE FROM lib.refs WHERE project_id=? AND candidate_id=? AND shooter_id IS NOT ?",
+                (project_id(db), cid, sid),
+            )
     ref = (
         payload.get("reference_candidate_id")
         if op == "assign"

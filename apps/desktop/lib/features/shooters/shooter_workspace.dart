@@ -188,6 +188,53 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     }
   }
 
+  Future<void> _createGroup({Iterable<String>? clips}) async {
+    final model = widget.model;
+    if (!model.editable || _choosing) return;
+    final s = shooterStrings(context);
+    final names = {
+      for (final g in [...model.groups, ...model.members]) _groupName(g),
+    };
+    var number = model.groups.length + 1;
+    while (names.contains(s.shooterDefaultGroupName(number))) {
+      number++;
+    }
+    final proposed = s.shooterDefaultGroupName(number);
+    final ids = clips?.toList() ?? <String>[];
+    final name = clips == null
+        ? await _name(context, s.shooterCreateGroup, proposed)
+        : proposed;
+    if (name == null ||
+        !mounted ||
+        !identical(ref.read(shooterGroupingProvider), model) ||
+        !model.editable) {
+      return;
+    }
+    await model.edit({
+      'op': 'create_group',
+      'name': name,
+      'candidate_ids': ids,
+    });
+    if (!mounted ||
+        model.error != null ||
+        !identical(ref.read(shooterGroupingProvider), model)) {
+      return;
+    }
+    final group = model.groups.firstWhere(
+      (g) => g['id'] == model.data['created_group_id'],
+    );
+    _chooseGroup(group);
+    setState(() {
+      _notice = ids.isEmpty ? null : s.shooterWorkspaceMoved(ids.length, name);
+      _canUndoMove = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _groupScroll.hasClients && _currentId == group['id']) {
+        _groupScroll.jumpTo(_groupScroll.position.maxScrollExtent);
+      }
+    });
+  }
+
   Future<void> _rename(ShooterGrouping model, String name) async {
     if (!model.editable) return;
     final id = _currentId;
@@ -286,6 +333,10 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     if (!model.editable || model.data['can_undo'] != true) return;
     await model.edit({'op': 'undo'});
     if (!mounted || model.error != null) return;
+    if (_current['local_group'] == true &&
+        !model.groups.any((g) => g['id'] == _currentId)) {
+      _chooseGroup({'id': null});
+    }
     setState(() {
       _notice = shooterStrings(context).shooterWorkspaceUndone;
       _canUndoMove = false;
@@ -531,51 +582,66 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                   child: Scrollbar(
                                     controller: _groupScroll,
                                     thumbVisibility: true,
-                                    child: ListView(
+                                    child: CustomScrollView(
                                       key: const Key(
                                         'shooter-workspace-groups',
                                       ),
                                       controller: _groupScroll,
-                                      padding: EdgeInsets.fromLTRB(
-                                        compact ? 8 : 12,
-                                        4,
-                                        compact ? 8 : 12,
-                                        12,
-                                      ),
-                                      children: [
-                                        for (final (index, group) in [
-                                          groups[null]!,
-                                          ...people,
-                                        ].indexed)
-                                          _groupRow(
-                                            group,
-                                            grouped[group['id']] ?? [],
-                                            enabled,
-                                            compact,
-                                            index,
-                                            currentIds,
+                                      slivers: [
+                                        SliverPadding(
+                                          padding: EdgeInsets.fromLTRB(
+                                            compact ? 8 : 12,
+                                            4,
+                                            compact ? 8 : 12,
+                                            0,
                                           ),
-                                        if (_choosing)
-                                          TextButton.icon(
-                                            onPressed: enabled
-                                                ? _chooseNewPerson
-                                                : null,
-                                            icon: const Icon(
-                                              Icons.person_add_alt_outlined,
-                                              size: 16,
-                                            ),
-                                            label: Text(
-                                              s.shooterNew,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            style: style,
+                                          sliver: SliverList.list(
+                                            children: [
+                                              for (final (index, group) in [
+                                                groups[null]!,
+                                                ...people,
+                                              ].indexed)
+                                                _groupRow(
+                                                  group,
+                                                  grouped[group['id']] ?? [],
+                                                  enabled,
+                                                  compact,
+                                                  index,
+                                                  currentIds,
+                                                ),
+                                              if (_choosing)
+                                                TextButton.icon(
+                                                  onPressed: enabled
+                                                      ? _chooseNewPerson
+                                                      : null,
+                                                  icon: const Icon(
+                                                    Icons
+                                                        .person_add_alt_outlined,
+                                                    size: 16,
+                                                  ),
+                                                  label: Text(
+                                                    s.shooterNew,
+                                                    maxLines: 2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                  style: style,
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (!_choosing)
+                                          SliverFillRemaining(
+                                            hasScrollBody: false,
+                                            child: _newGroupTarget(currentIds),
                                           ),
                                       ],
                                     ),
                                   ),
                                 ),
                               ),
+                              if (!_choosing)
+                                _newGroupTarget(currentIds, button: true),
                             ],
                           ),
                         ),
@@ -641,6 +707,65 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           child: page,
         ),
       ),
+    );
+  }
+
+  Widget _newGroupTarget(Set<String> currentIds, {bool button = false}) {
+    final c = AppColors.of(context);
+    final s = shooterStrings(context);
+    return DragTarget<Set<String>>(
+      key: Key(button ? 'shooter-new-group-footer' : 'shooter-new-group-drop'),
+      onWillAcceptWithDetails: (details) =>
+          widget.model.editable &&
+          !_renaming &&
+          details.data.any(currentIds.contains),
+      onAcceptWithDetails: (details) =>
+          _createGroup(clips: details.data.where(currentIds.contains)),
+      builder: (_, accepted, _) {
+        final hovering = accepted.isNotEmpty;
+        return ColoredBox(
+          color: hovering
+              ? Color.alphaBlend(c.orange.withValues(alpha: .12), c.surface)
+              : c.surface,
+          child: button
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 8,
+                  ),
+                  child: OutlinedButton.icon(
+                    key: const Key('shooter-create-group'),
+                    style: shooterActionStyle(
+                      context,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    onPressed: widget.model.editable ? _createGroup : null,
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(
+                      hovering
+                          ? s.shooterDropCreateGroup
+                          : s.shooterCreateGroup,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                )
+              : hovering
+              ? Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Text(
+                      s.shooterDropCreateGroup,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelMedium?.copyWith(color: c.orange),
+                    ),
+                  ),
+                )
+              : const SizedBox.shrink(),
+        );
+      },
     );
   }
 
@@ -1444,7 +1569,8 @@ class _WorkspaceHeader extends StatelessWidget {
             enabled: model.editable && !choosing,
             onSelected: onMenu,
             itemBuilder: (_) => [
-              if (current != null)
+              if (current != null &&
+                  (current['candidate_ids'] as List?)?.isEmpty != true)
                 PopupMenuItem(
                   value: 'merge',
                   child: Text(
@@ -1453,7 +1579,8 @@ class _WorkspaceHeader extends StatelessWidget {
                         : s.shooterMerge,
                   ),
                 ),
-              if (current != null)
+              if (current != null &&
+                  (current['candidate_ids'] as List?)?.isEmpty != true)
                 PopupMenuItem(
                   value: 'export-group',
                   child: Text(s.shooterWorkspaceExportGroup),

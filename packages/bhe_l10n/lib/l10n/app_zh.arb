@@ -708,6 +708,16 @@
   "shooterSelectAll": "全选",
   "shooterInvertSelection": "反选",
   "shooterLoopLabel": "循环预览",
+  "shooterCreateGroup": "新建分组",
+  "shooterDefaultGroupName": "新分组 {number}",
+  "@shooterDefaultGroupName": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterDropCreateGroup": "松手新建分组",
   "shooterWorkspaceGroups": "分组",
   "shooterWorkspaceTarget": "目标投篮人",
   "shooterWorkspaceSelect": "选择片段",

@@ -1697,6 +1697,17 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterLoopLabel => 'Loop preview';
 
   @override
+  String get shooterCreateGroup => 'New group';
+
+  @override
+  String shooterDefaultGroupName(int number) {
+    return 'New group $number';
+  }
+
+  @override
+  String get shooterDropCreateGroup => 'Drop to create a group';
+
+  @override
   String get shooterWorkspaceGroups => 'Groups';
 
   @override

@@ -2882,6 +2882,24 @@ abstract class BheLocalizations {
   /// **'循环预览'**
   String get shooterLoopLabel;
 
+  /// No description provided for @shooterCreateGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建分组'**
+  String get shooterCreateGroup;
+
+  /// No description provided for @shooterDefaultGroupName.
+  ///
+  /// In zh, this message translates to:
+  /// **'新分组 {number}'**
+  String shooterDefaultGroupName(int number);
+
+  /// No description provided for @shooterDropCreateGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'松手新建分组'**
+  String get shooterDropCreateGroup;
+
   /// No description provided for @shooterWorkspaceGroups.
   ///
   /// In zh, this message translates to:
