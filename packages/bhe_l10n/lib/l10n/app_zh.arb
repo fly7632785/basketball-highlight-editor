@@ -745,6 +745,10 @@
       }
     }
   },
+  "shooterRemoveFromGame": "从本场移除",
+  "shooterRemoveTitle": "从本场移除“{name}”？",
+  "shooterRemoveImpact": "此人的片段将回到待辨认。共享名单及其他比赛会保留此人。",
+  "shooterRemovedFromGame": "已从本场移除“{name}”",
   "shooterWorkspaceUndone": "已撤销更改",
   "shooterWorkspaceExportGroup": "导出当前分组",
   "shooterWorkspaceVideo": "视频 {number}",

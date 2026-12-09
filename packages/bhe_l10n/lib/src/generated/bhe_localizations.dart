@@ -2942,6 +2942,30 @@ abstract class BheLocalizations {
   /// **'已将 {count} 段改到「{name}」'**
   String shooterWorkspaceMoved(int count, String name);
 
+  /// No description provided for @shooterRemoveFromGame.
+  ///
+  /// In zh, this message translates to:
+  /// **'从本场移除'**
+  String get shooterRemoveFromGame;
+
+  /// No description provided for @shooterRemoveTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'从本场移除“{name}”？'**
+  String shooterRemoveTitle(Object name);
+
+  /// No description provided for @shooterRemoveImpact.
+  ///
+  /// In zh, this message translates to:
+  /// **'此人的片段将回到待辨认。共享名单及其他比赛会保留此人。'**
+  String get shooterRemoveImpact;
+
+  /// No description provided for @shooterRemovedFromGame.
+  ///
+  /// In zh, this message translates to:
+  /// **'已从本场移除“{name}”'**
+  String shooterRemovedFromGame(Object name);
+
   /// No description provided for @shooterWorkspaceUndone.
   ///
   /// In zh, this message translates to:

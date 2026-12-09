@@ -1740,6 +1740,23 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
+  String get shooterRemoveFromGame => 'Remove from this game';
+
+  @override
+  String shooterRemoveTitle(Object name) {
+    return 'Remove $name from this game?';
+  }
+
+  @override
+  String get shooterRemoveImpact =>
+      'Their clips will return to Unidentified. Your shared roster and other games will keep this shooter.';
+
+  @override
+  String shooterRemovedFromGame(Object name) {
+    return 'Removed $name from this game';
+  }
+
+  @override
   String get shooterWorkspaceUndone => 'Change undone';
 
   @override

@@ -832,35 +832,104 @@ Future<String?> _name(
   BuildContext context,
   String title, [
   String initial = '',
-]) async {
-  final s = shooterStrings(context);
-  var value = initial;
-  return showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: TextFormField(
-        autofocus: true,
-        initialValue: initial,
-        decoration: InputDecoration(labelText: s.shooterName),
-        onChanged: (v) => value = v.trim(),
-        onFieldSubmitted: (v) {
-          if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());
-        },
+]) => showDialog<String>(
+  context: context,
+  builder: (ctx) {
+    final s = shooterStrings(ctx);
+    return _ShooterNameEditor(
+      initial: initial,
+      onSubmit: (name) => Navigator.pop(ctx, name),
+      builder: (field, submit) => AlertDialog(
+        title: Text(title),
+        content: field,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(s.shooterCancel),
+          ),
+          FilledButton(onPressed: submit, child: Text(s.shooterDone)),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: Text(s.shooterCancel),
-        ),
-        FilledButton(
-          onPressed: () {
-            if (value.trim().isNotEmpty) Navigator.pop(ctx, value.trim());
-          },
-          child: Text(s.shooterDone),
-        ),
-      ],
+    );
+  },
+);
+
+class _ShooterNameEditor extends StatefulWidget {
+  const _ShooterNameEditor({
+    required this.initial,
+    required this.onSubmit,
+    required this.builder,
+    this.enabled = true,
+    this.dense = false,
+    this.fieldKey,
+  });
+
+  final String initial;
+  final bool enabled;
+  final bool dense;
+  final Key? fieldKey;
+  final ValueChanged<String> onSubmit;
+  final Widget Function(Widget field, VoidCallback? submit) builder;
+
+  @override
+  State<_ShooterNameEditor> createState() => _ShooterNameEditorState();
+}
+
+class _ShooterNameEditorState extends State<_ShooterNameEditor> {
+  late final _controller = TextEditingController.fromValue(
+    TextEditingValue(
+      text: widget.initial,
+      selection: TextSelection(
+        baseOffset: 0,
+        extentOffset: widget.initial.length,
+      ),
     ),
+  );
+
+  bool get _composing =>
+      !_controller.value.composing.isCollapsed &&
+      _controller.value.isComposingRangeValid;
+
+  bool get _canSubmit =>
+      widget.enabled && !_composing && _controller.text.trim().isNotEmpty;
+
+  void _submit() {
+    if (_canSubmit) widget.onSubmit(_controller.text.trim());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: _controller,
+    child: Focus(
+      canRequestFocus: false,
+      onKeyEvent: (_, _) => _composing
+          ? KeyEventResult.skipRemainingHandlers
+          : KeyEventResult.ignored,
+      child: TextField(
+        key: widget.fieldKey,
+        controller: _controller,
+        autofocus: true,
+        enabled: widget.enabled,
+        textInputAction: TextInputAction.done,
+        // Flutter's default completion clears the marked range and unfocuses
+        // before onSubmitted. The IME must finish the candidate first.
+        onEditingComplete: _submit,
+        decoration: InputDecoration(
+          labelText: shooterStrings(context).shooterName,
+          isDense: widget.dense,
+        ),
+      ),
+    ),
+    builder: (_, _, field) =>
+        widget.builder(field!, _canSubmit ? _submit : null),
   );
 }
 
