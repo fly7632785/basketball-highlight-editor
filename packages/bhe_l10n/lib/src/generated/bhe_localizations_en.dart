@@ -1691,6 +1691,9 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterSelectAll => 'Select all';
 
   @override
+  String get shooterInvertSelection => 'Invert selection';
+
+  @override
   String get shooterLoopLabel => 'Loop preview';
 
   @override
