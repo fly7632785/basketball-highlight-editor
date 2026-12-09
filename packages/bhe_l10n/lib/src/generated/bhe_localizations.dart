@@ -2792,6 +2792,90 @@ abstract class BheLocalizations {
   /// **'整理投篮人分组'**
   String get shooterWorkspaceTitle;
 
+  /// No description provided for @shooterBatchTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'建议投篮人 · {name}'**
+  String shooterBatchTitle(String name);
+
+  /// No description provided for @shooterBatchConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认这一批'**
+  String get shooterBatchConfirm;
+
+  /// No description provided for @shooterIndividual.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐段辨认'**
+  String get shooterIndividual;
+
+  /// No description provided for @shooterBack.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回'**
+  String get shooterBack;
+
+  /// No description provided for @shooterBackToGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回分组'**
+  String get shooterBackToGroups;
+
+  /// No description provided for @shooterLeaveSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'要放弃这次选择并返回吗？'**
+  String get shooterLeaveSelection;
+
+  /// No description provided for @shooterKeepEditing.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续整理'**
+  String get shooterKeepEditing;
+
+  /// No description provided for @shooterHelpPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'鼠标停在封面上可循环预览出手前后。点封面可放大播放原片。'**
+  String get shooterHelpPreview;
+
+  /// No description provided for @shooterHelpMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'勾选片段，再按住 Shift 点另一段可连选。把单段或所选片段拖到左侧人名上，或按人名旁的数字键（1–6）归属。'**
+  String get shooterHelpMove;
+
+  /// No description provided for @shooterHelpBatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'待辨认片段按建议的人名分批。看过片段后可确认整批，剩余片段逐段处理。按 ↑ ↓ 在卡片之间移动，按 Enter 确认焦点卡上带 ↩ 的首选。'**
+  String get shooterHelpBatch;
+
+  /// No description provided for @shooterWorkspaceHintShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'悬停预览 · 拖到人名 · Enter 确认首选 · 1–6 归属 · Shift 连选'**
+  String get shooterWorkspaceHintShort;
+
+  /// No description provided for @shooterWorkspaceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'悬停预览 · 拖到人名归属 · ↑ ↓ 移动 · Enter 确认首选 · 1–6 归属 · Shift 连选'**
+  String get shooterWorkspaceHint;
+
+  /// No description provided for @shooterSelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get shooterSelectAll;
+
+  /// No description provided for @shooterLoopLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'循环预览'**
+  String get shooterLoopLabel;
+
   /// No description provided for @shooterWorkspaceGroups.
   ///
   /// In zh, this message translates to:

@@ -306,6 +306,7 @@ Finder key(String name) => find.byKey(Key(name));
 void main() {
   setUp(
     () => SharedPreferences.setMockInitialValues({
+      'shooter_workspace_guide_seen_v1': true,
       onboardingStepsPrefsKey: allOnboardingStepIds,
     }),
   );
@@ -1186,7 +1187,9 @@ void main() {
           app.router.go('/export');
           await t.pumpAndSettle();
           await _tap(t, key('shooter-export-scope'));
-          final preview = await app.container.read(shooterPreviewProvider.future);
+          final preview = await app.container.read(
+            shooterPreviewProvider.future,
+          );
           expect(
             preview.any(
               (clip) =>
@@ -1286,6 +1289,201 @@ void main() {
       expect(key('shooter-image-close'), findsNothing);
       await _tap(t, key('shooter-preview-close'));
       expect(key('shooter-workspace-clip-c3'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'batches clear suggestions only and moves a Shift range by drag and digit',
+    (t) async {
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners.addAll({'c3': 'a', 'c4': 'b'})
+        ..suggestions.addAll({
+          for (final id in ['c0', 'c1', 'c2'])
+            id: [
+              {'id': 'a', 'name': 'Alex', 'similarity': .91},
+              {
+                'id': 'b',
+                'name': 'Blake',
+                'similarity': id == 'c2' ? .89 : .61,
+              },
+            ],
+        });
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        size: const Size(1180, 720),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await _tap(t, key('shooter-batch-a'));
+      expect([transport.owners['c0'], transport.owners['c1']], ['a', 'a']);
+      expect(transport.owners['c2'], isNull);
+      await _tap(t, key('shooter-workspace-undo'));
+      await _tap(t, key('shooter-pick-c0'));
+      await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await _tap(t, key('shooter-workspace-clip-c2'));
+      await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await t.dragFrom(
+        t.getCenter(key('shooter-workspace-clip-c0')),
+        t.getCenter(key('shooter-workspace-group-b')) -
+            t.getCenter(key('shooter-workspace-clip-c0')),
+      );
+      await t.pumpAndSettle();
+      expect(
+        [
+          for (final id in ['c0', 'c1', 'c2']) transport.owners[id],
+        ],
+        ['b', 'b', 'b'],
+      );
+      await _tap(t, key('shooter-workspace-undo'));
+      await _tap(t, key('shooter-pick-c2'));
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(transport.owners['c2'], 'a');
+      expect(transport.owners['c0'], isNull);
+
+      final grid = find.byKey(
+        const PageStorageKey('shooter-workspace-clips-null'),
+      );
+      t
+          .state<ScrollableState>(
+            find.descendant(of: grid, matching: find.byType(Scrollable)),
+          )
+          .position
+          .jumpTo(0);
+      await t.pumpAndSettle();
+      await t.tap(key('shooter-pick-c0').hitTestable());
+      await t.pumpAndSettle();
+      final start = t.getCenter(key('shooter-workspace-clip-c1'));
+      final drag = await t.startGesture(start);
+      await drag.moveTo(start + const Offset(25, 0));
+      await drag.moveTo(t.getCenter(key('shooter-workspace-group-b')));
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: key('shooter-pick-c1'),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: key('shooter-pick-c0'),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsNothing,
+      );
+      await drag.up();
+      await t.pumpAndSettle();
+      expect(transport.owners['c0'], isNull);
+      expect(transport.owners['c1'], 'b');
+    },
+  );
+  testWidgets(
+    'arrows stay in the grid, reveal rows and Enter confirms only the focused first suggestion',
+    (t) async {
+      final transport = _Transport()..state = 'completed';
+      final project = harness.FakeProject();
+      final candidates = <JsonMap>[];
+      for (var i = 0; i < 24; i++) {
+        final id = 'shot-$i';
+        candidates.add({
+          'id': id,
+          'event_time_ms': i * 1000,
+          'tier': 'must',
+          'review_status': 'included',
+        });
+        transport.suggestions[id] = [
+          {'id': 'a', 'name': 'Alex'},
+          {'id': 'b', 'name': 'Blake'},
+        ];
+      }
+      project.initial = project.initial.copyWith(candidates: candidates);
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1180, 720),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      final firstY = t.getCenter(key('shooter-workspace-clip-shot-0')).dy;
+      final columns = candidates.takeWhile((row) {
+        final f = key('shooter-workspace-clip-${row['id']}');
+        return f.evaluate().isNotEmpty && t.getCenter(f).dy == firstY;
+      }).length;
+      expect(columns, greaterThan(1));
+      final grid = find.byKey(
+        const PageStorageKey('shooter-workspace-clips-null'),
+      );
+      for (var i = 0; i < (24 / columns).ceil() + 2; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await t.pumpAndSettle();
+      }
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await t.pumpAndSettle();
+      final target = ((23 ~/ columns) - 1) * columns;
+      final button = key('shooter-suggestion-shot-$target-0');
+      expect(button.hitTestable(), findsOneWidget);
+      expect(
+        t.getRect(button).bottom,
+        lessThanOrEqualTo(t.getRect(grid).bottom + .5),
+      );
+      expect(transport.owners, isEmpty);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(transport.owners, {'shot-$target': 'a'});
+      expect(key('shooter-preview-close'), findsNothing);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pumpAndSettle();
+      expect(transport.owners.length, 1);
+      expect(transport.calls.where((call) => call.$2['op'] == 'undo'), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'full page guide is shown once, help reopens it and Back protects the selection',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        onboardingStepsPrefsKey: allOnboardingStepIds,
+      });
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners['c3'] = 'a';
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        size: const Size(1180, 720),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      expect(key('shooter-workspace-guide'), findsOneWidget);
+      await _tap(t, key('shooter-guide-done'));
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.tapAt(const Offset(1100, 680));
+      await t.pumpAndSettle();
+      expect(key('shooter-workspace-page'), findsOneWidget);
+      expect(
+        t.getRect(key('shooter-workspace-page')),
+        Offset.zero & const Size(1180, 720),
+      );
+      await _tap(t, key('shooter-pick-c0'));
+      await _tap(t, key('shooter-workspace-back'));
+      await _tap(t, key('shooter-stay'));
+      await _tap(t, key('shooter-workspace-more'));
+      await _tap(t, find.text('按投篮人导出'));
+      await _tap(t, find.text('返回分组'));
+      expect(find.text('已选 1 段'), findsOneWidget);
+      await _tap(t, key('shooter-workspace-back'));
+      await _tap(t, key('shooter-leave'));
+      expect(key('shooter-workspace-page'), findsNothing);
+      await _tap(t, key('shooter-show-groups'));
+      expect(key('shooter-workspace-guide'), findsNothing);
+      await _tap(t, key('shooter-workspace-help'));
+      expect(key('shooter-workspace-guide'), findsOneWidget);
+      expect(
+        transport.calls.where((call) => call.$1 == 'edit_shooters'),
+        isEmpty,
+      );
     },
   );
   testWidgets(
@@ -1634,7 +1832,8 @@ void main() {
         key('shooter-workspace-clip-clip-3-15').hitTestable(),
         findsOneWidget,
       );
-      final dialog = find.byType(Dialog);
+      final dialog = key('shooter-workspace-page');
+      expect(dialog, findsOneWidget);
       for (final text in t.widgetList<Text>(
         find.descendant(of: dialog, matching: find.byType(Text)),
       )) {
@@ -1642,6 +1841,8 @@ void main() {
       }
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
+      expect(body, findsOneWidget);
+      await _tap(t, key('shooter-workspace-back'));
       expect(body, findsNothing);
       expect(t.takeException(), isNull);
     },
@@ -1803,7 +2004,7 @@ void main() {
         expect(key('shooter-rerun'), findsOneWidget);
         await t.sendKeyEvent(LogicalKeyboardKey.escape);
         await t.pumpAndSettle();
-        expect(player.state.playing, isTrue);
+        expect(player.state.playing, isFalse);
         expect(player.state.position.inMilliseconds, 2170);
         await _tap(t, key('shooter-workspace-clip-c4'));
         expect(player.state.playing, isFalse);
@@ -1841,15 +2042,14 @@ void main() {
         await t.pumpAndSettle();
         await _tap(t, key('shooter-preview-close'));
         expect(key('shooter-workspace-clip-c4'), findsOneWidget);
-        await _tap(t, key('shooter-workspace-clip-c4'));
-        await _tap(t, key('shooter-original-c4'));
-        expect(key('shooter-workspace-close'), findsNothing);
+        await _tap(t, key('shooter-workspace-back'));
+        expect(key('shooter-workspace-page'), findsNothing);
+        await _tap(t, key('candidate-row-c4'));
         expect(
           t.widget<ShooterInline>(find.byType(ShooterInline)).candidateId,
           'c4',
         );
-        expect(player.openedUri, endsWith('original.mp4'));
-        expect(player.state.position.inMilliseconds, 45000);
+        expect(player.openedUri, endsWith('review.mp4'));
         await _tap(t, key('shooter-change'));
         await _tap(t, key('shooter-person-photo-AJ-id'));
         await _tap(t, key('shooter-image-close'));
@@ -2030,6 +2230,7 @@ void main() {
       final members = List.generate(23, (i) => 'Friend #$i');
       SharedPreferences.setMockInitialValues({
         onboardingStepsPrefsKey: allOnboardingStepIds,
+        'shooter_workspace_guide_seen_v1': true,
         playerGroupsPrefsKey: jsonEncode([
           {'name': 'Wednesday', 'players': members},
         ]),

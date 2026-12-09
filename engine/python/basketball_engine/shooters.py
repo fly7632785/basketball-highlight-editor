@@ -298,7 +298,8 @@ def add_suggestions(appearance, people):
             ranked = rank_feedback(shot, gallery)
             if ranked:
                 assignment["suggestions"] = [
-                    {**people[sid], "anonymous": bool(people[sid]["anonymous"])} for _, sid in ranked
+                    {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "similarity": score}
+                    for score, sid in ranked
                 ]
 
 

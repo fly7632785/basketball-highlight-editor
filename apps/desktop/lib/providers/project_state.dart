@@ -2510,7 +2510,11 @@ class ProjectNotifier extends Notifier<ProjectState> {
       orElse: () => null,
     );
     final cachedPath = candidate?['preview_path']?.toString();
-    if (cachedPath != null &&
+    // Stored candidate covers are taken at the scoring event. The grouping
+    // page can request the earlier release frame from the same video.
+    final eventMs = int.tryParse('${candidate?['event_time_ms']}') ?? 0;
+    if (timeMs == eventMs &&
+        cachedPath != null &&
         cachedPath.isNotEmpty &&
         File(cachedPath).existsSync()) {
       return cachedPath;

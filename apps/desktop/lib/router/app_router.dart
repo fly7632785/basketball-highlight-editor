@@ -7,6 +7,7 @@ import '../core/app_log.dart';
 import '../features/export/export_screen.dart';
 import '../features/export/standalone_portrait_screen.dart';
 import '../features/home/home_screen.dart';
+import '../features/shooters/shooter_controls.dart' show shooterWorkspaceRoute;
 import '../features/import_video/import_video_screen.dart';
 import '../features/review/review_screen.dart';
 import '../providers/notice_provider.dart';
@@ -51,6 +52,7 @@ GoRouter _buildRouter(DialogRouteObserver dialogs) =>
     initialLocation: '/home',
     observers: [dialogs],
     routes: <RouteBase>[
+      shooterWorkspaceRoute(),
       GoRoute(
         path: '/portrait',
         builder: (_, _) => const StandalonePortraitScreen(),

@@ -51,7 +51,8 @@ final _exportDraftProvider = StateProvider<({Set<String> excluded, bool confirme
 /// 数据来自 [projectProvider];导出走 `ProjectNotifier.export(mode:)`,
 /// 返回审核用 `context.go('/review')`。
 class ExportScreen extends ConsumerStatefulWidget {
-  const ExportScreen({super.key});
+  const ExportScreen({super.key, this.fromShooterGroups = false});
+  final bool fromShooterGroups;
 
   @override
   ConsumerState<ExportScreen> createState() => _ExportScreenState();
@@ -293,11 +294,17 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               ),
             ),
             CsButton(
-              label: Text(l10n?.text('返回审核') ?? '返回审核'),
+              label: Text(
+                widget.fromShooterGroups
+                    ? strings.shooterBackToGroups
+                    : l10n?.text('返回审核') ?? '返回审核',
+              ),
               icon: LucideIcons.arrowLeft,
               variant: CsButtonVariant.ghost,
               size: CsButtonSize.sm,
-              onPressed: () => context.go('/review'),
+              onPressed: widget.fromShooterGroups
+                  ? () => Navigator.pop(context)
+                  : () => context.go('/review'),
             ),
           ],
         ),

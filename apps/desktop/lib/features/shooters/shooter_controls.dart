@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'shooter_photo.dart';
@@ -10,7 +12,8 @@ import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, ScrollCacheExtent;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -19,15 +22,25 @@ import '../../core/app_diagnostics.dart';
 import '../../core/app_log.dart';
 import '../../core/video_orientation.dart';
 import '../review/media_readiness.dart';
+import '../export/export_screen.dart' show ExportScreen;
 import '../../core/engine_session.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
+import '../../providers/session_provider.dart' show findRuntimeRoot;
+import '../review/review_shortcuts.dart' show reviewPlayerKeys;
 import '../../providers/player_groups_provider.dart';
 import '../../providers/project_state.dart';
 import '../../providers/shooter_grouping.dart';
 
 part 'shooter_workspace.dart';
 part 'shooter_clip_preview.dart';
+part 'shooter_hover_preview.dart';
+
+GoRoute shooterWorkspaceRoute() => GoRoute(
+  path: '/shooters',
+  redirect: (_, state) => state.extra is _ShooterWorkspace ? null : '/review',
+  builder: (_, state) => state.extra! as _ShooterWorkspace,
+);
 
 BheLocalizations shooterStrings(BuildContext context) =>
     Localizations.of<BheLocalizations>(context, BheLocalizations) ??
@@ -112,12 +125,10 @@ class ShooterToolbar extends ConsumerStatefulWidget {
   const ShooterToolbar({
     super.key,
     required this.candidates,
-    required this.onWatch,
     required this.onPause,
     required this.onLoadCover,
   });
   final List<JsonMap> candidates;
-  final ValueChanged<JsonMap> onWatch;
   final Future<void> Function() onPause;
   final Future<String?> Function(String, int)? onLoadCover;
   @override
@@ -172,22 +183,14 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
       if (!results || await _confirmShooterRerun(context)) start();
     }
 
-    void groups() => showDialog<void>(
-      context: context,
-      builder: (_) => _ShooterWorkspace(
+    void groups() => context.push(
+      '/shooters',
+      extra: _ShooterWorkspace(
         model: m,
         openPending: pending > 0,
-        onWatch: widget.onWatch,
         onPause: widget.onPause,
         onLoadCover: widget.onLoadCover,
         onRerun: blocked || count == 0 ? null : start,
-        onExport: (id) {
-          ref.read(shooterExportScopeProvider.notifier).state = (
-            active: true,
-            ids: id == null ? null : {id},
-          );
-          context.go('/export');
-        },
       ),
     );
     final c = AppColors.of(context);
