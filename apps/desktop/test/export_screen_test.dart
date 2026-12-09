@@ -205,6 +205,54 @@ void main() {
     expect(notifier.exportedExclusions, isEmpty);
   });
 
+  testWidgets('portrait settings prewarm before opening the picker and stop on tab exit', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = _PreviewFlushNotifier(_filterState());
+    final active = ValueNotifier(true);
+    addTearDown(active.dispose);
+    await _pumpExport(tester, PlaybackCoordinator(), _TestOutputPicker(), notifier,
+        localized: true, routeActive: active);
+    expect(notifier.flushes, 0);
+    await _openExportSetting(tester, 'framing');
+    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+    await tester.pumpAndSettle();
+    expect(notifier.flushes, 1);
+    final first = notifier.gate;
+    notifier.gate = Completer<void>();
+    await _openExportSetting(tester, 'effect');
+    await tester.tap(find.byKey(const Key('export-effect-approach')));
+    await tester.pumpAndSettle();
+    first.complete();
+    await tester.pump();
+    expect(notifier.flushes, 2);
+    final second = notifier.gate;
+    notifier.gate = Completer<void>();
+    final changed = _filterState();
+    notifier.replace(changed.copyWith(candidates: [
+      {...changed.candidates.first, 'review_end_ms': 3900},
+      ...changed.candidates.skip(1),
+    ]));
+    await tester.pump();
+    second.complete();
+    await tester.pump();
+    expect(notifier.flushes, 3);
+    active.value = false;
+    await tester.pump();
+    notifier.gate.complete();
+    await tester.pump();
+    expect(notifier.flushes, 3);
+    notifier.gate = Completer<void>();
+    active.value = true;
+    await tester.pump();
+    expect(notifier.flushes, 4);
+    active.value = false;
+    await tester.pump();
+    notifier.gate.complete();
+    await tester.pump();
+  });
+
   testWidgets('portrait draft follows the export range and clears on project switch', (
     tester,
   ) async {
@@ -965,6 +1013,18 @@ class _FilterExportNotifier extends _ExportNotifier {
     exportedTiers = tiers;
     exportedExclusions = excludeCandidateIds;
     exportedIncludeUnassigned = includeUnassigned;
+  }
+}
+
+class _PreviewFlushNotifier extends _FilterExportNotifier {
+  _PreviewFlushNotifier(super.initialState);
+  int flushes = 0;
+  var gate = Completer<void>();
+
+  @override
+  Future<void> flushReviewQueue() {
+    flushes++;
+    return gate.future;
   }
 }
 
