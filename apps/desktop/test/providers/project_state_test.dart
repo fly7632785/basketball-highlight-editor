@@ -1768,6 +1768,8 @@ class _FakeProjectSession extends ProjectSession {
 
   @override
   Future<JsonMap> startAnalysis({
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
+    List<String>? prepareVideoIds,
     String? videoId,
     String? mode,
     double? sampleFps,

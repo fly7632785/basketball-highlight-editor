@@ -145,7 +145,8 @@ class _CourtsideAppState extends ConsumerState<CourtsideApp>
       );
       final analyzing = state.analysisRunning;
       final exporting = state.exportRunning;
-      final busy = analyzing || exporting || state.busy;
+      final preparing = state.preparationActive;
+      final busy = analyzing || exporting || state.busy || preparing;
       final action = await showDialog<String>(
         context: dialogContext,
         builder: (context) => AlertDialog(
@@ -155,7 +156,9 @@ class _CourtsideAppState extends ConsumerState<CourtsideApp>
                 : (l10n?.confirmExit ?? '退出 BHE？'),
           ),
           content: Text(
-            busy
+            preparing
+                ? (l10n?.prepareExitDescription ?? '退出会暂停准备，重新打开项目后可以继续。')
+                : busy
                 ? (l10n?.exitBusyDescription ?? '当前任务还在进行，退出前需要先取消任务。')
                 : (l10n?.exitDescription ?? '确认关闭软件吗？本地项目数据不会被删除。'),
           ),
@@ -167,7 +170,9 @@ class _CourtsideAppState extends ConsumerState<CourtsideApp>
             FilledButton(
               onPressed: () => Navigator.pop(context, 'exit'),
               child: Text(
-                busy
+                preparing
+                    ? (l10n?.prepareExit ?? '退出并保留进度')
+                    : busy
                     ? (l10n?.cancelTaskAndExit ?? '取消任务并退出')
                     : (l10n?.exitApp ?? '退出软件'),
               ),

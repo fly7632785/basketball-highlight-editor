@@ -208,6 +208,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         state.busy ||
         exportRunning ||
         state.analysisRunning ||
+        state.preparationActive ||
         state.hydrating;
 
     final canStart = includedCount > 0 && !busy && !state.exportStartUnconfirmed;
@@ -273,6 +274,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final String? actionHint;
     if (_choosingOutput) {
       actionHint = context.bheText('请在弹出的窗口中选择保存位置');
+    } else if (state.preparationActive) {
+      actionHint = l10n?.prepareExportLocked;
     } else if (exportRunning) {
       actionHint = context.bheText('导出任务在后台运行，返回审核后仍可继续修改候选。');
     } else if (grouping.running) {

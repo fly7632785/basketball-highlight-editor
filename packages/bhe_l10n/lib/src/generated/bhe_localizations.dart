@@ -134,6 +134,198 @@ abstract class BheLocalizations {
   /// **'审核'**
   String get navReview;
 
+  /// No description provided for @prepareOptionsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析后顺便准备'**
+  String get prepareOptionsTitle;
+
+  /// No description provided for @preparePortrait.
+  ///
+  /// In zh, this message translates to:
+  /// **'竖屏跟球'**
+  String get preparePortrait;
+
+  /// No description provided for @prepareShooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'投篮人分组'**
+  String get prepareShooter;
+
+  /// No description provided for @preparePortraitDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'为默认导出清单里的每个输出区间准备 9:16 跟球预览。Mac 上首次预览约 16 秒／段。'**
+  String get preparePortraitDescription;
+
+  /// No description provided for @prepareShooterDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别必选和疑似片段中的投篮人。约 7.5 秒／合格段。'**
+  String get prepareShooterDescription;
+
+  /// No description provided for @prepareExportLocked.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析和准备全部结束后可导出。'**
+  String get prepareExportLocked;
+
+  /// No description provided for @prepareBackground.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在后台准备'**
+  String get prepareBackground;
+
+  /// No description provided for @prepareAnalysisProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频分析 · 已完成 {done} / {total} 段'**
+  String prepareAnalysisProgress(int done, int total);
+
+  /// No description provided for @prepareClipProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'已处理 {done} / {total} 段'**
+  String prepareClipProgress(int done, int total);
+
+  /// No description provided for @prepareEstimate.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余约 {seconds} 秒'**
+  String prepareEstimate(int seconds);
+
+  /// No description provided for @prepareQueued.
+  ///
+  /// In zh, this message translates to:
+  /// **'排队中'**
+  String get prepareQueued;
+
+  /// No description provided for @prepareWorking.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在处理'**
+  String get prepareWorking;
+
+  /// No description provided for @prepareCompleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完成'**
+  String get prepareCompleted;
+
+  /// No description provided for @prepareSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'无需处理'**
+  String get prepareSkipped;
+
+  /// No description provided for @prepareFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'失败'**
+  String get prepareFailed;
+
+  /// No description provided for @prepareCancelled.
+  ///
+  /// In zh, this message translates to:
+  /// **'已取消'**
+  String get prepareCancelled;
+
+  /// No description provided for @preparePaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析准备已暂停'**
+  String get preparePaused;
+
+  /// No description provided for @preparePausing.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前视频分析结束后暂停'**
+  String get preparePausing;
+
+  /// No description provided for @prepareCancelling.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在停止准备'**
+  String get prepareCancelling;
+
+  /// No description provided for @prepareCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消准备'**
+  String get prepareCancel;
+
+  /// No description provided for @prepareExitDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出会暂停准备。重新打开项目后，可以从已保存的位置继续。'**
+  String get prepareExitDescription;
+
+  /// No description provided for @prepareExit.
+  ///
+  /// In zh, this message translates to:
+  /// **'退出并保留进度'**
+  String get prepareExit;
+
+  /// No description provided for @preparePause.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析完本段后暂停'**
+  String get preparePause;
+
+  /// No description provided for @prepareContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续准备'**
+  String get prepareContinue;
+
+  /// No description provided for @prepareRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试此项'**
+  String get prepareRetry;
+
+  /// No description provided for @prepareFailureTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'有准备阶段失败'**
+  String get prepareFailureTitle;
+
+  /// No description provided for @prepareSourceFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'原视频无法读取或已变化。'**
+  String get prepareSourceFailed;
+
+  /// No description provided for @prepareDiskFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目磁盘空间不足。'**
+  String get prepareDiskFailed;
+
+  /// No description provided for @prepareRoiFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'请确认篮筐区域。'**
+  String get prepareRoiFailed;
+
+  /// No description provided for @prepareRenderFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法生成竖屏预览。'**
+  String get prepareRenderFailed;
+
+  /// No description provided for @prepareGroupingFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法识别或发布投篮人分组。'**
+  String get prepareGroupingFailed;
+
+  /// No description provided for @prepareAnalysisFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前视频分析失败，请检查项目后重试。'**
+  String get prepareAnalysisFailed;
+
   /// No description provided for @navExport.
   ///
   /// In zh, this message translates to:

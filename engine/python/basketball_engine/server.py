@@ -88,6 +88,7 @@ def main() -> int:
         "save_roi", "delete_player",
         "update_clip_range", "update_clip_ranges", "create_manual_candidate",
         "retry_analysis", "retry_export", "resume_export", "update_project_settings",
+        "resume_analysis_prepare",
         "set_analysis_mode", "save_workflow_draft", "clear_workflow_draft",
         "set_telemetry_consent", "cleanup_artifacts",
     } | review_commands

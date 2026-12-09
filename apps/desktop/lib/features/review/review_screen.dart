@@ -1,3 +1,4 @@
+import '../analysis_prepare.dart';
 import '../shooters/shooter_controls.dart';
 import '../shooters/shooter_shortcuts.dart';
 import '../../providers/shooter_grouping.dart';
@@ -1150,7 +1151,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         padding: EdgeInsets.zero,
         child: Column(
           children: [
-            if (analyzing ||
+            if (state.preparationActive || state.analysisPrepare?['state'] == 'failed')
+              AnalysisPrepareStatus(state: state, notifier: notifier)
+            else if (analyzing ||
                 jobState == 'failed' ||
                 jobState == 'cancelled' ||
                 job?['recoverable'] == true)
@@ -1371,7 +1374,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     },
                     canUndo: notifier.reviewUndoDepth > 0,
                     onGoImport: () => context.go('/import'),
-                    onExport: includedCount == 0 || reviewLocked || analyzing
+                    onExport: includedCount == 0 || reviewLocked || analyzing || state.preparationActive
                         ? null
                         : () => context.go('/export'),
                   );

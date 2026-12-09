@@ -1,23 +1,68 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:bhe_l10n/bhe_l10n.dart';
+import 'package:desktop/components/cs_banner.dart';
 import 'package:desktop/features/import_video/import_video_screen.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/theme/app_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'tiers_i18n_test_support.dart';
+
 // 最小窗口 1180×720 去掉侧栏和顶栏后的内容区。
 const _minContent = Size(1104, 688);
+const _screenshots = String.fromEnvironment('BHE_ANALYSIS_PREPARE_SCREENSHOTS');
+
+Future<void> _loadCaptureFonts(String language) async {
+  final chineseFont = Platform.environment['BHE_ANALYSIS_PREPARE_CHINESE_FONT'];
+  if (language == 'zh' && chineseFont != null) {
+    final data = ByteData.sublistView(await File(chineseFont).readAsBytes());
+    for (final family in ['Inter', 'Roboto', 'Ahem']) {
+      await (FontLoader(family)..addFont(Future.value(data))).load();
+    }
+  } else {
+    await loadSdkTextFont();
+  }
+  final lucide = FontLoader('packages/lucide_icons_flutter/Lucide')
+    ..addFont(
+      rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'),
+    );
+  await lucide.load();
+  final material = FontLoader('MaterialIcons')
+    ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+  await material.load();
+}
+
+Future<void> _capture(WidgetTester tester, String name) async {
+  if (_screenshots.isEmpty) return;
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byType(RepaintBoundary).first,
+  );
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 1);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    await File(
+      '$_screenshots/$name.png',
+    ).writeAsBytes(bytes!.buffer.asUint8List());
+    image.dispose();
+  });
+}
 
 Finder _step(int index) => find.byKey(ValueKey('import-step-$index'));
 
 bool _selected(WidgetTester tester, int index) =>
     tester
         .widget<Semantics>(
-          find.ancestor(of: _step(index), matching: find.byType(Semantics)).first,
+          find
+              .ancestor(of: _step(index), matching: find.byType(Semantics))
+              .first,
         )
         .properties
         .selected ==
@@ -73,9 +118,35 @@ void main() {
       testWidgets(
         'every step lays out at the minimum window: $language $brightness',
         (tester) async {
+          if (_screenshots.isNotEmpty) {
+            await tester.runAsync(() => _loadCaptureFonts(language));
+          }
           await _pump(tester, language: language, brightness: brightness);
           expect(_selected(tester, 3), isTrue);
           expect(tester.takeException(), isNull);
+          if (_screenshots.isNotEmpty) {
+            tester.view.physicalSize = const Size(1440, 900);
+            await tester.pumpAndSettle();
+            final continueDraft = find.descendant(
+              of: find.byType(CsBanner),
+              matching: find.byType(FilledButton),
+            );
+            if (continueDraft.evaluate().length == 1) {
+              await tester.tap(continueDraft);
+              await tester.pumpAndSettle();
+            }
+          }
+          await _capture(tester, '$language-${brightness.name}-off');
+          if (_screenshots.isNotEmpty &&
+              find.byKey(const Key('prepare-portrait')).evaluate().isNotEmpty) {
+            for (final key in ['prepare-portrait', 'prepare-shooter']) {
+              final option = find.byKey(Key(key));
+              await tester.ensureVisible(option);
+              await tester.tap(option);
+              await tester.pumpAndSettle();
+            }
+            await _capture(tester, '$language-${brightness.name}-on');
+          }
           for (final index in [2, 1, 0, 3]) {
             await tester.tap(_step(index));
             await tester.pump();
@@ -97,7 +168,10 @@ void main() {
         (tester
                     .widget<Material>(
                       find
-                          .descendant(of: _step(1), matching: find.byType(Material))
+                          .descendant(
+                            of: _step(1),
+                            matching: find.byType(Material),
+                          )
                           .first,
                     )
                     .shape
@@ -153,5 +227,6 @@ class _ConfiguredNotifier extends ProjectNotifier {
   );
 
   @override
-  Future<Map<String, dynamic>?> loadWorkflowDraft() async => state.workflowDraft;
+  Future<Map<String, dynamic>?> loadWorkflowDraft() async =>
+      state.workflowDraft;
 }

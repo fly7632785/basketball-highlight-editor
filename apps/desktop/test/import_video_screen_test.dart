@@ -555,6 +555,7 @@ class _SegmentsNotifier extends ProjectNotifier {
   Future<void> startAnalysisQueue({
     required double beforeSeconds,
     required double afterSeconds,
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
   }) async => queued.add((beforeSeconds, afterSeconds));
 
   @override
@@ -566,6 +567,7 @@ class _QueueNotifier extends _SegmentsNotifier {
   Future<void> startAnalysisQueue({
     required double beforeSeconds,
     required double afterSeconds,
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
   }) async {
     state = state.copyWith(analysisQueue: ['v2', 'v3']);
   }

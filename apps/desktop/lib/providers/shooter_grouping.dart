@@ -27,9 +27,17 @@ bool _sameEligibility(List<JsonMap> before, List<JsonMap> after) {
 
 final shooterGroupingProvider = ChangeNotifierProvider<ShooterGrouping>((ref) {
   ref.watch(
-    projectProvider.select(
-      (s) => (s.reviewSessionRevision, s.analysisResultRevision),
-    ),
+    projectProvider.select((s) {
+      final checkpoint = s.analysisPrepare?['checkpoint'] as Map?;
+      final phases = checkpoint?['stages'] as Map?;
+      final grouping = phases?['shooter_grouping'] as Map?;
+      final preparedBatch = s.analysisPrepare?['id'];
+      return (
+        s.reviewSessionRevision,
+        s.analysisResultRevision,
+        grouping?['state'] == 'completed' ? preparedBatch : null,
+      );
+    }),
   );
   final session = ref.watch(projectSessionProvider);
   final model = ShooterGrouping(session.engine, session.projectRoot);
