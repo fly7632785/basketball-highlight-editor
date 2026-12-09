@@ -1641,7 +1641,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterHelpMove =>
-      '勾选片段，再按住 Shift 点另一段可连选。把单段或所选片段拖到左侧人名上，或按人名旁的数字键（1–6）归属。';
+      '把片段拖到左侧人名上即可归属。用键盘归属时，先勾选片段，再按人名旁的键。前九组用 1–9，接下来十组依次用 Q W E R T Y U I O P。按住 Shift 点另一段可连选。';
 
   @override
   String get shooterHelpBatch =>
@@ -1649,11 +1649,11 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterWorkspaceHintShort =>
-      '悬停预览 · 拖到人名 · Enter 确认首选 · 1–6 归属 · Shift 连选';
+      '悬停预览 · 拖到人名 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选';
 
   @override
   String get shooterWorkspaceHint =>
-      '悬停预览 · 拖到人名归属 · ↑ ↓ 移动 · Enter 确认首选 · 1–6 归属 · Shift 连选';
+      '悬停预览 · 拖到人名归属 · ↑ ↓ 移动 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选';
 
   @override
   String get shooterSelectAll => '全选';

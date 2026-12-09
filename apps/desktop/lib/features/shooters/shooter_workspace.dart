@@ -624,11 +624,12 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       child: CallbackShortcuts(
         bindings: {
           if (count > 0 && enabled && !_renaming && !_choosing)
-            for (final (index, person) in people.take(6).indexed)
-              for (final key in [
+            for (final (index, person)
+                in people.take(reviewPlayerKeys.length - 1).indexed)
+              for (final key in {
                 reviewPlayerKeys[index + 1].$1,
                 reviewPlayerKeys[index + 1].$2,
-              ])
+              })
                 SingleActivator(key, includeRepeats: false): () =>
                     _move(model, person, _picks.where(currentIds.contains)),
           if (_renaming && !model.busy)
@@ -740,9 +741,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                 ),
                 const SizedBox(width: 7),
               ],
-              if (slot > 0 && slot <= 6) ...[
+              if (slot > 0 && slot < reviewPlayerKeys.length) ...[
                 Text(
-                  '$slot',
+                  keyCapLabel(reviewPlayerKeys[slot].$1),
                   style: Theme.of(
                     context,
                   ).textTheme.labelSmall?.copyWith(color: c.textSecondary),

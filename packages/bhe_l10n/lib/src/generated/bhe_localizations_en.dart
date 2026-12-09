@@ -1782,7 +1782,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpMove =>
-      'Check clips to select them. Shift-click to extend the selection. Drag a clip or selection onto a name, or press the number beside that name (1–6).';
+      'Drag a clip or selection onto a name to assign it. To use the keyboard, check clips first, then press the key beside the name. The first nine groups use 1–9. The next ten use Q W E R T Y U I O P in order. Shift-click to select a range.';
 
   @override
   String get shooterHelpBatch =>
@@ -1790,11 +1790,11 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterWorkspaceHintShort =>
-      'Hover to preview · Drop on name · Enter confirms first · 1–6 assign · Shift range';
+      'Hover to preview · Drop on name · Enter confirms first · Check clips, then assign with 1–9 or Q–P · Shift range';
 
   @override
   String get shooterWorkspaceHint =>
-      'Hover to preview · Drag to a name · ↑ ↓ move · Enter confirms first suggestion · 1–6 assign · Shift-click selects a range';
+      'Hover to preview · Drag to a name · ↑ ↓ move · Enter confirms first suggestion · Check clips, then assign with 1–9 or Q–P · Shift-click selects a range';
 
   @override
   String get shooterSelectAll => 'Select all';
