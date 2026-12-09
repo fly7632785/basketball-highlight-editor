@@ -3,6 +3,7 @@ import '../../providers/shooter_grouping.dart';
 import '../review/review_filter_help.dart';
 import '../review/tier_selection.dart';
 import 'dart:io';
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -30,6 +31,7 @@ import '../../theme/tokens.dart';
 import 'game_stats.dart';
 import 'open_export_directory.dart';
 import 'portrait_export_picker.dart';
+import 'portrait_preview_cache.dart';
 
 part 'export_scope.dart';
 
@@ -68,6 +70,20 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   String _effect = 'none';
   String _framing = 'original';
   Object? _previewProject;
+  PortraitPreviewCache? _previewCache;
+  String? _previewInputs;
+
+  void _clearPreviews() {
+    _previewCache?.clear();
+    _previewCache = null;
+    _previewInputs = null;
+  }
+
+  @override
+  void dispose() {
+    _clearPreviews();
+    super.dispose();
+  }
 
   static const _effectKey = 'export_goal_effect';
 
@@ -196,28 +212,63 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
 
     final canStart = includedCount > 0 && !busy && !state.exportStartUnconfirmed;
     final canPreview = _framing == 'portrait_916' && scopeCandidates.isNotEmpty;
-    if (_previewProject == projectKey && canPreview) {
-      return PortraitExportPicker(
-        key: ValueKey(projectKey),
-        clips: scopeCandidates,
-        state: state,
-        excluded: exclusions,
-        onExcludedChanged: (value) => ref.read(_exportDraftProvider.notifier).state =
-            (excluded: value, confirmed: draft.confirmed),
-        onDone: () {
-          final draftState = ref.read(_exportDraftProvider.notifier);
-          draftState.state = (excluded: draftState.state.excluded, confirmed: true);
-          setState(() => _previewProject = null);
-        },
-        options: {
-          'mode': outputMode,
-          'effect': _effect,
-          'tiers': selection.tiers.toList(),
-          'tags': selection.tags?.toList(),
-          if (byShooter) 'player_scope': 'shooter',
-          if (byShooter && scope.ids != null) 'player_ids': scope.ids!.toList(),
-        },
-      );
+    final picking = _previewProject == projectKey && canPreview;
+    if (canPreview && !busy && TickerMode.valuesOf(context).enabled) {
+      final options = {
+        'project_root': ref.read(projectSessionProvider).projectRoot,
+        'mode': outputMode,
+        'framing': _framing,
+        'effect': _effect,
+        'tiers': selection.tiers.toList(),
+        'tags': selection.tags?.toList(),
+        if (byShooter) 'player_scope': 'shooter',
+        if (byShooter && scope.ids != null) 'player_ids': scope.ids!.toList(),
+        'exclude_candidate_ids': exclusions.toList()..sort(),
+      };
+      // A neighbour's reviewed interval or group can change the merged clip.
+      final inputs = jsonEncode([
+        projectKey.$1,
+        projectKey.$2,
+        options,
+        scopeCandidates,
+        state.video,
+        state.videos,
+        state.players,
+      ]);
+      if (_previewInputs != inputs || (picking && _previewCache == null)) {
+        _clearPreviews();
+        _previewInputs = inputs;
+        _previewCache = PortraitPreviewCache(
+          ref.read(exportPreviewQueueProvider),
+          options,
+          notifier.flushReviewQueue,
+          ref.read(exportPreviewRequestProvider),
+        );
+      }
+      final cache = _previewCache;
+      if (picking && cache != null) {
+        return PortraitExportPicker(
+          key: ValueKey(projectKey),
+          clips: scopeCandidates,
+          state: state,
+          cache: cache,
+          excluded: exclusions,
+          onExcludedChanged: (value) => ref.read(_exportDraftProvider.notifier).state =
+              (excluded: value, confirmed: draft.confirmed),
+          onDone: () {
+            // Keep the input signature so Done stops speculative work until
+            // settings change, the picker reopens, or the export tab is left.
+            cache.clear();
+            _previewCache = null;
+            final draftState = ref.read(_exportDraftProvider.notifier);
+            draftState.state = (excluded: draftState.state.excluded, confirmed: true);
+            setState(() => _previewProject = null);
+          },
+        );
+      }
+      cache?.plan(includedCandidates.map((clip) => clip['id'] as String));
+    } else {
+      _clearPreviews();
     }
     final String? actionHint;
     if (_choosingOutput) {
