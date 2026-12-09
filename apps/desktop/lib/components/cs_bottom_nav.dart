@@ -12,9 +12,10 @@ import '../theme/app_colors.dart';
 /// `onDestinationSelected` → `shell.goBranch(index)`。selected 图标与指示器
 /// 用橙色;unselected 用 textSecondary。
 class CsBottomNav extends StatelessWidget {
-  const CsBottomNav({required this.shell, super.key});
+  const CsBottomNav({required this.shell, this.exportLocked = false, super.key});
 
   final StatefulNavigationShell shell;
+  final bool exportLocked;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +46,7 @@ class CsBottomNav extends StatelessWidget {
           icon: Icon(LucideIcons.download, color: c.textSecondary),
           selectedIcon: Icon(LucideIcons.download, color: c.orange),
           label: l10n?.navExport ?? '导出',
+          enabled: !exportLocked,
         ),
       ],
     );

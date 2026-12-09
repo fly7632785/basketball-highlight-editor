@@ -151,7 +151,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     if (m.root == null) return const SizedBox.shrink();
     final s = shooterStrings(context);
     final blocked = ref.watch(
-      projectProvider.select((p) => p.exportRunning || p.analysisRunning),
+      projectProvider.select((p) => p.exportRunning || p.analysisRunning || p.preparationActive),
     );
     final checkpoint = m.job?['checkpoint'] as Map?;
     final failedSources = (checkpoint?['failed_sources'] as List?)?.length ?? 0;
@@ -175,7 +175,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     void start() {
       if (!mounted || !identical(ref.read(shooterGroupingProvider), m)) return;
       final project = ref.read(projectProvider);
-      if (project.analysisRunning || project.exportRunning) return;
+      if (project.analysisRunning || project.exportRunning || project.preparationActive) return;
       unawaited(m.start(ref.read(projectProvider.notifier).flushReviewQueue));
     }
 

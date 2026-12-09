@@ -37,6 +37,7 @@ import '../review/media_readiness.dart';
 import 'player_roster_picker.dart';
 import '../../core/app_log.dart';
 import '../../core/draft_flush_registry.dart';
+import '../analysis_prepare.dart';
 
 const _beforeSecondOptions = <int>[0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15];
 const _afterSecondOptions = <int>[1, 2, 3, 4, 5, 6, 8, 10, 12, 15];
@@ -85,6 +86,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
   int _beforeSeconds = 3;
   int _afterSeconds = 1;
   String _analysisMode = 'standard';
+  AnalysisPrepareOptions _prepare = const AnalysisPrepareOptions();
   Timer? _previewPlaybackTimer;
   bool _previewPlaying = false;
   PlayerRosterSelection? _roster;
@@ -543,6 +545,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
 
   Future<void> _startQueue() async {
     if (_applying) return;
+    final prepare = _prepare;
     setState(() => _applying = true);
     try {
       if (!await _importSelectedRoster()) return;
@@ -556,7 +559,15 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
       await ref.read(projectProvider.notifier).startAnalysisQueue(
             beforeSeconds: _beforeSeconds.toDouble(),
             afterSeconds: _afterSeconds.toDouble(),
+            prepareOptions: prepare,
           );
+      if (prepare.enabled && ref.read(projectProvider).preparationActive) {
+        if (mounted) {
+          setState(() => _prepare = const AnalysisPrepareOptions());
+          context.go('/review');
+        }
+        return;
+      }
       // 队列真的排上了，全部分析完要自动去审核页（单段分析启动后就直接去了）。
       _jumpToReviewWhenQueueDone =
           ref.read(projectProvider).analysisQueue.isNotEmpty;
@@ -824,6 +835,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
   Future<void> _applyAndAnalyze() async {
     final state = ref.read(projectProvider);
     if (state.video == null || _roi == null || _applying) return;
+    final prepare = _prepare;
     if (state.candidates.isNotEmpty && mounted) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -868,8 +880,12 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
           .startAnalysis(
             beforeSeconds: _beforeSeconds.toDouble(),
             afterSeconds: _afterSeconds.toDouble(),
+            prepareOptions: prepare,
           );
-      if (mounted && started) context.go('/review');
+      if (mounted && started) {
+        setState(() => _prepare = const AnalysisPrepareOptions());
+        context.go('/review');
+      }
     } finally {
       if (mounted) setState(() => _applying = false);
     }
@@ -879,6 +895,11 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
   Widget build(BuildContext context) {
     _leaveDraftFailureText = context.bheText('离开导入页时未能保存这次改动');
     final state = ref.watch(projectProvider);
+    ref.listen(projectProvider.select((value) => value.reviewSessionRevision), (previous, next) {
+      if (previous != null && previous != next) {
+        setState(() => _prepare = const AnalysisPrepareOptions());
+      }
+    });
     ref.listen<ProjectState>(projectProvider, (previous, next) {
       if (!_jumpToReviewWhenQueueDone ||
           previous == null ||
@@ -949,8 +970,9 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
     final theme = Theme.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final hasVideo = state.video != null;
-    final busy =
-        state.busy || state.analysisRunning || state.exportRunning || _applying;
+    final preparationRunning = state.preparationActive && state.analysisPrepare?['recoverable'] != true;
+    final busy = state.busy || state.analysisRunning || state.exportRunning ||
+        preparationRunning || _applying;
     final steps = <_ImportStep>[
       (
         title: l10n?.selectVideo ?? '选择视频',
@@ -1118,12 +1140,24 @@ KeyedSubtree(
                 constraints: const BoxConstraints(maxWidth: 1240),
                 child: KeyedSubtree(
                   key: _importGuideBodyKey,
-                  child: AnimatedSwitcher(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  child: _buildStep(context, state, busy),
-                ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (state.preparationActive || state.analysisPrepare?['state'] == 'failed')
+                        AnalysisPrepareStatus(state: state, notifier: ref.read(projectProvider.notifier)),
+                      AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 180),
+                        child: _buildStep(context, state, busy),
+                      ),
+                      if (state.multiVideo && _step == 0 && state.analysisQueue.isEmpty &&
+                          !state.preparationActive && readySegments > 0) ...[
+                        const SizedBox(height: Spacing.md),
+                        _prepareCard(busy),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1246,6 +1280,7 @@ KeyedSubtree(
                         icon: LucideIcons.play,
                         onPressed:
                             busy ||
+                                state.preparationActive ||
                                 state.analysisQueueSettling ||
                                 readySegments == 0
                             ? null
@@ -1299,7 +1334,7 @@ KeyedSubtree(
                       ),
                       icon: LucideIcons.play,
                       isLoading: _applying,
-                      onPressed: busy || _roi == null
+                      onPressed: busy || state.preparationActive || _roi == null
                           ? null
                           : _applyAndAnalyze,
                     ),
@@ -1457,7 +1492,7 @@ KeyedSubtree(
         if (state.multiVideo) {
           return _VideoSegmentList(
             state: state,
-            busy: state.busy || _applying,
+            busy: state.busy || (state.preparationActive && state.analysisPrepare?['recoverable'] != true) || _applying,
             beforeSeconds: _beforeSeconds,
             afterSeconds: _afterSeconds,
             onBeforeChanged: (seconds) => setState(() => _beforeSeconds = seconds),
@@ -1612,11 +1647,19 @@ KeyedSubtree(
             _scheduleDraftSave();
           },
           onEditStep: busy ? null : _goToStep,
+          prepare: state.multiVideo ? null : _prepareCard(busy),
         );
       default:
         return const SizedBox.shrink();
     }
   }
+
+  Widget _prepareCard(bool busy) => _ImportCard(
+    child: AnalysisPrepareChoices(
+      options: _prepare,
+      onChanged: busy ? null : (value) => setState(() => _prepare = value),
+    ),
+  );
 }
 
 typedef _ImportStep = ({String title, bool completed});
@@ -2903,6 +2946,7 @@ class _SummaryStep extends StatelessWidget {
     required this.onAfterSecondsChanged,
     required this.onEditStep,
     required this.roster,
+    this.prepare,
   });
   final ProjectState state;
   final int startMs;
@@ -2918,6 +2962,7 @@ class _SummaryStep extends StatelessWidget {
   final ValueChanged<int> onAfterSecondsChanged;
   final ValueChanged<int>? onEditStep;
   final Widget roster;
+  final Widget? prepare;
 
   @override
   Widget build(BuildContext context) {
@@ -3146,13 +3191,17 @@ KeyedSubtree(
       ],
     );
 
+    final summaryColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [summary, if (prepare != null) ...[const SizedBox(height: Spacing.md), prepare!]],
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= 1000) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(flex: 10, child: summary),
+              Expanded(flex: 10, child: summaryColumn),
               const SizedBox(width: Spacing.lg),
               Expanded(flex: 11, child: settings),
             ],
@@ -3160,7 +3209,7 @@ KeyedSubtree(
         }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [summary, const SizedBox(height: Spacing.md), settings],
+          children: [summaryColumn, const SizedBox(height: Spacing.md), settings],
         );
       },
     );

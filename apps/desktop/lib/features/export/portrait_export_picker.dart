@@ -1,6 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
 
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +22,7 @@ import '../review/candidate_cover.dart';
 import '../review/media_readiness.dart';
 import '../review/review_video_viewport.dart';
 import 'portrait_playback_controls.dart';
+import 'portrait_preview_cache.dart';
 
 final exportPreviewRequestProvider =
     Provider<Future<JsonMap> Function(JsonMap, Future<void>)>((ref) {
@@ -32,36 +31,7 @@ final exportPreviewRequestProvider =
           client.requestCancellable('preview_export_clip', payload, cancelled);
     });
 
-final _previewQueueProvider = Provider((ref) => _PreviewQueue());
-
-class _PreviewQueue {
-  Future<void> _renders = Future.value();
-  Future<void> _covers = Future.value();
-  Future<void> _activeCover = Future.value();
-
-  Future<T> render<T>(Future<T> Function() load) {
-    final result = Future.wait([_renders, _activeCover]).then((_) => load());
-    _renders = result.then<void>((_) {}, onError: (Object _) {});
-    return result;
-  }
-
-  Future<String?> cover(Future<String?> Function() load) {
-    final result = _covers.then((_) async {
-      // Let a new render pass every cover that has yet to start.
-      var renders = _renders;
-      await renders;
-      while (!identical(renders, _renders)) {
-        renders = _renders;
-        await renders;
-      }
-      final active = load();
-      _activeCover = active.then<void>((_) {}, onError: (Object _) {});
-      return active;
-    });
-    _covers = result.then<void>((_) {}, onError: (Object _) {});
-    return result;
-  }
-}
+final exportPreviewQueueProvider = Provider((ref) => PreviewQueue());
 
 String _clipTime(int ms) {
   final duration = Duration(milliseconds: ms);
@@ -83,7 +53,7 @@ class PortraitExportPicker extends ConsumerStatefulWidget {
     super.key,
     required this.clips,
     required this.state,
-    required this.options,
+    required this.cache,
     required this.excluded,
     required this.onExcludedChanged,
     required this.onDone,
@@ -91,7 +61,7 @@ class PortraitExportPicker extends ConsumerStatefulWidget {
 
   final List<JsonMap> clips;
   final ProjectState state;
-  final JsonMap options;
+  final PortraitPreviewCache cache;
   final Set<String> excluded;
   final ValueChanged<Set<String>> onExcludedChanged;
   final VoidCallback onDone;
@@ -182,7 +152,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
       final cachedPath = clip['preview_path'] as String?;
       if (cachedPath != null) return Future.value(cachedPath);
       final notifier = ref.read(projectProvider.notifier);
-      return ref.read(_previewQueueProvider).cover(() async {
+      return widget.cache.queue.cover(() async {
         if (!mounted) return null;
         return notifier.loadCandidatePreview(id, time);
       });
@@ -324,18 +294,12 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
       child: selected == null
           ? Center(child: Text(l10n.exportPreviewEmpty))
           : _ExportClipPlayback(
-              key: ValueKey((
-                _selected,
-                widget.excluded,
-                jsonEncode(widget.options),
-                _clipStart(selected),
-                _clipEnd(selected),
-              )),
+              key: ValueKey((_selected, widget.cache)),
               clip: selected,
-              options: {
-                ...widget.options,
-                'exclude_candidate_ids': widget.excluded.toList(),
-              },
+              cache: widget.cache,
+              upcoming: _ids
+                  .skipWhile((id) => id != _selected)
+                  .where((id) => !widget.excluded.contains(id)),
               remove: () => _setIncluded(_selected!, false),
             ),
     );
@@ -409,23 +373,25 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   }
 }
 
-class _ExportClipPlayback extends ConsumerStatefulWidget {
+class _ExportClipPlayback extends StatefulWidget {
   const _ExportClipPlayback({
     super.key,
     required this.clip,
-    required this.options,
+    required this.cache,
+    required this.upcoming,
     required this.remove,
   });
 
-  final JsonMap clip, options;
+  final JsonMap clip;
+  final PortraitPreviewCache cache;
+  final Iterable<String> upcoming;
   final VoidCallback remove;
 
   @override
-  ConsumerState<_ExportClipPlayback> createState() =>
-      _ExportClipPlaybackState();
+  State<_ExportClipPlayback> createState() => _ExportClipPlaybackState();
 }
 
-class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
+class _ExportClipPlaybackState extends State<_ExportClipPlayback> {
   static const _label = 'export preview';
   var _cancel = Completer<void>();
   VideoController? _video;
@@ -440,43 +406,27 @@ class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
     _prepare();
   }
 
-  void _prepare() {
+  void _prepare({bool retry = false}) {
     final previous = _cancel;
     if (!previous.isCompleted) previous.complete();
     final cancel = _cancel = Completer<void>();
-    final queue = ref.read(_previewQueueProvider);
-    final session = ref.read(projectSessionProvider);
-    final root = session.projectRoot;
-    final notifier = ref.read(projectProvider.notifier);
-    final request = ref.read(exportPreviewRequestProvider);
-    final options = {
-      ...widget.options,
-      'project_root': root,
-      'candidate_id': widget.clip['id'],
-      'group_index': _group,
-    };
+    final file = widget.cache.plan(
+      widget.upcoming,
+      playback: true,
+      group: _group,
+      retry: retry,
+    )!;
+    file.retain();
     setState(() {
       _failed = false;
       _video = null;
       _rendered = null;
     });
     unawaited(() async {
-      Directory? directory;
       Player? player;
       StreamSubscription<String>? errorSubscription;
       try {
-        final result = await queue.render(() async {
-          await notifier.flushReviewQueue();
-          if (cancel.isCompleted) return null;
-          directory = await Directory.systemTemp.createTemp(
-            'bhe-export-preview-',
-          );
-          if (cancel.isCompleted) return null;
-          return request({
-            ...options,
-            'preview_directory': directory!.path,
-          }, cancel.future);
-        });
+        final result = await file.result;
         if (!mounted || cancel.isCompleted || result == null) return;
         MediaKit.ensureInitialized();
         final opened = player = createLoggedPlayer(_label);
@@ -514,11 +464,7 @@ class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
           await errorSubscription?.cancel();
           if (player != null) await disposeLoggedPlayer(player, _label);
         } finally {
-          try {
-            await directory?.delete(recursive: true);
-          } on FileSystemException catch (error) {
-            appLog('warn', _label, 'preview cleanup failed: $error');
-          }
+          await file.release();
         }
       }
     }());
@@ -587,7 +533,9 @@ class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
           ),
         Expanded(
           child: ColoredBox(
-            color: colors.surface2,
+            color: video == null || _failed
+                ? colors.surface2
+                : Colors.transparent,
             child: _failed
                 ? Center(
                     child: Column(
@@ -598,7 +546,7 @@ class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
                           textAlign: TextAlign.center,
                         ),
                         TextButton(
-                          onPressed: _prepare,
+                          onPressed: () => _prepare(retry: true),
                           child: Text(l10n.exportPreviewRetry),
                         ),
                       ],
@@ -623,7 +571,13 @@ class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
                   )
                 : ReviewVideoViewport(
                     frameSize: const Size(1080, 1920),
-                    child: Video(controller: video, controls: NoVideoControls),
+                    // Software playback can supply a square, pillarboxed
+                    // texture. Fit its picture to the known 9:16 viewport.
+                    child: Video(
+                      controller: video,
+                      fit: BoxFit.cover,
+                      controls: NoVideoControls,
+                    ),
                   ),
           ),
         ),

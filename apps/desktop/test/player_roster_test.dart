@@ -78,6 +78,7 @@ class _RosterProject extends ProjectNotifier {
   Future<void> startAnalysisQueue({
     required double beforeSeconds,
     required double afterSeconds,
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
   }) async {
     events.add('queue');
   }
@@ -108,6 +109,7 @@ class _RosterProject extends ProjectNotifier {
     double? beforeSeconds,
     double? afterSeconds,
     String? mode,
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
   }) async {
     events.add('analyze');
     // Navigation belongs to GoRouter; keep this fixture on the confirm page.
@@ -308,7 +310,7 @@ void main() {
           .value,
       '',
     );
-    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(find.descendant(of: find.byType(PlayerRosterPicker), matching: find.byType(CheckboxListTile)), findsNothing);
     await _analyze(tester);
     expect(notifier.imports, isEmpty);
     expect(container.read(projectProvider).players.single['name'], 'Alex');
@@ -355,7 +357,7 @@ void main() {
       final container = await _pump(tester, notifier);
       await container.read(playerGroupsProvider.notifier).delete('Saturday');
       await tester.pumpAndSettle();
-      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(find.descendant(of: find.byType(PlayerRosterPicker), matching: find.byType(CheckboxListTile)), findsNothing);
       await _analyze(tester);
       expect(notifier.imports, isEmpty);
     },

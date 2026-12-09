@@ -1,0 +1,190 @@
+import threading
+from pathlib import Path
+
+import pytest
+
+from engine.python.basketball_engine import shooter_jobs
+from engine.python.basketball_engine.protocol import ProtocolError
+from engine.python.basketball_engine.service import EngineService
+from tests.test_export_by_player import tagged_project  # noqa: F401 - pytest fixture
+from tests.test_export_job_validation import wait_job
+
+
+@pytest.fixture
+def scenario(tagged_project, monkeypatch):
+    service, store, root, _, _ = tagged_project
+    video = store.list_videos()[0]
+    store.save_roi(video["id"], {"x1": 100, "x2": 180, "y1": 60, "y2": 170})
+    store.review_candidate("c1000", "goal")
+    store.review_candidate("c3000", "goal")
+    store.review_candidate("c7000", "excluded")
+    calls = []
+
+    def analyze(payload, job_id):
+        calls.append(("analysis", payload["video_id"]))
+        try:
+            store.update_job(job_id, state="completed", stage="persist_candidates")
+        finally:
+            with service._job_lock:
+                service._job_cancel_events.pop(job_id)
+                service._job_threads.pop(job_id)
+
+    def render(store, identity, candidates, videos, mode, effect, candidate_id, output, cancel, **kwargs):
+        assert mode == "merge" and effect == "none"
+        candidate = next(clip for clip in candidates if clip["id"] == candidate_id)
+        calls.append(("portrait", candidate_id))
+        path = output / "preview.mp4"
+        path.write_bytes(candidate_id.encode())
+        return {"files": [path], "preview_start_ms": candidate["review_start_ms"],
+                "preview_end_ms": candidate["review_end_ms"], "no_tracking": False}
+
+    def group(**kwargs):
+        items = kwargs["candidates"]
+        calls.append(("grouping", {item["id"] for item in items}))
+        assert len(service._job_threads) == 1
+        kwargs["progress"](len(items), len(items))
+        return []
+
+    monkeypatch.setattr(service, "_run_analysis", analyze)
+    monkeypatch.setattr(service, "_render_portrait_preview", render, raising=False)
+    monkeypatch.setattr(service, "_validated_source", service._validated_original_source)
+    monkeypatch.setattr(shooter_jobs, "run_adapter", group)
+
+    def call(command, **payload):
+        return service.handle(command, {"project_root": str(root), **payload})
+
+    yield service, store, call, video, calls
+    service.shutdown()
+
+
+def _final(service, store, call, job_id):
+    wait_job(store, job_id, timeout=10)
+    worker = getattr(service, "_prepare_threads", {}).get(job_id)
+    if worker:
+        worker.join(5)
+        assert not worker.is_alive()
+    return call("get_job", job_id=job_id)["job"]
+
+
+@pytest.mark.parametrize("portrait,group", [(False, False), (True, False), (False, True), (True, True)],
+                         ids=["both-off", "portrait-only", "grouping-only", "both-on"])
+def test_analysis_prepare_switches(scenario, tmp_path, portrait, group):
+    service, store, call, video, calls = scenario
+    options = {"portrait_follow": portrait, "shooter_grouping": group}
+    job = call("start_analysis", video_id=video["id"], prepare_options=options)["job"]
+    final = _final(service, store, call, job["id"])
+    assert final["state"] == "completed"
+    assert calls == [
+        ("analysis", video["id"]),
+        *([("portrait", "c1000"), ("portrait", "c3000")] if portrait else []),
+        *([("grouping", {"c1000", "c3000", "c5000"})] if group else []),
+    ]
+    if not portrait and not group:
+        assert final["type"] == "analysis"
+        assert "analysis_prepare" not in call("open_project")
+        return
+    assert final["checkpoint"]["prepare_options"] == options
+    assert all(item["state"] == "completed" for item in final["checkpoint"]["stages"].values())
+    if portrait:
+        directory = tmp_path / "foreground"
+        directory.mkdir()
+        payload = {"candidate_id": "c1000", "mode": "merge", "tiers": ["must"],
+                   "preview_directory": str(directory)}
+        cached = call("preview_export_clip", **payload)
+        assert Path(cached["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
+        assert Path(cached["path"]).read_bytes() == b"c1000"
+        assert not list(directory.iterdir())
+        store.update_clip_range("c1000", 400, 1600)
+        changed = call("preview_export_clip", **payload)
+        assert Path(changed["path"]) == directory / "preview.mp4"
+        untouched = call("preview_export_clip", **{**payload, "candidate_id": "c3000"})
+        assert Path(untouched["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
+
+
+def test_preparation_cancelling_holds_export_until_worker_stops(scenario, monkeypatch, tmp_path):
+    service, store, call, video, calls = scenario
+    entered, allow_exit = threading.Event(), threading.Event()
+    render = service._render_portrait_preview
+
+    def block_second(*args, **kwargs):
+        if args[6] == "c3000":
+            entered.set()
+            assert allow_exit.wait(6)
+        return render(*args, **kwargs)
+
+    monkeypatch.setattr(service, "_render_portrait_preview", block_second)
+    job = call("start_analysis", video_id=video["id"],
+               prepare_options={"portrait_follow": True, "shooter_grouping": True})["job"]
+    try:
+        assert entered.wait(6)
+        cancel = call("cancel_job", job_id=job["id"])["job"]
+        assert cancel["stage"] == "cancelling" and cancel["state"] == "running"
+        other_engine = EngineService()
+        for request in ("start_export", "preview_export_clip"):
+            with pytest.raises(ProtocolError) as error:
+                other_engine.handle(request, {"project_root": str(store.root), "output_dir": str(tmp_path)})
+            assert error.value.code == "ANALYSIS_PREPARATION_PENDING"
+        with pytest.raises(ProtocolError) as error:
+            other_engine.handle("start_portrait", {"video_path": video["source_path"]})
+        assert error.value.code == "JOB_ALREADY_RUNNING"
+    finally:
+        allow_exit.set()
+    final = _final(service, store, call, job["id"])
+    assert final["state"] == "cancelled"
+    assert {phase["state"] for phase in final["checkpoint"]["stages"].values()} == {"cancelled"}
+    assert [phase for phase, _ in calls] == ["analysis", "portrait", "portrait"]
+    assert len(list((store.root / "artifacts/portrait_previews").glob("*/preview.mp4"))) == 1
+    assert not list((store.root / "artifacts/portrait_previews").glob(".working-*"))
+    with store.connect() as db:
+        store.guard_preparation(db)
+
+
+def test_batch_runs_after_last_success_and_retries_only_the_failed_stage(scenario, monkeypatch):
+    service, store, call, first, calls = scenario
+    path = Path(first["source_path"])
+    second_path = path.with_name("second.mp4")
+    second_path.write_bytes(path.read_bytes())
+    second = store.link_video({**first, "id": None, "source_path": str(second_path),
+                               "source_mtime_ns": second_path.stat().st_mtime_ns})
+    store.save_roi(second["id"], {"x1": 100, "x2": 180, "y1": 60, "y2": 170})
+    analyze = service._run_analysis
+    render = service._render_portrait_preview
+    failed_video, failed_preview = set(), set()
+
+    def fail_analysis_once(payload, job_id):
+        if payload["video_id"] != second["id"] or failed_video:
+            return analyze(payload, job_id)
+        failed_video.add(payload["video_id"])
+        with service._job_lock:
+            store.update_job(job_id, state="failed", stage="analysis", error_code="ANALYSIS_FAILED")
+            service._job_cancel_events.pop(job_id)
+            service._job_threads.pop(job_id)
+
+    def fail_preview_once(*args, **kwargs):
+        if args[6] == "c3000" and not failed_preview:
+            failed_preview.add(args[6])
+            raise OSError("render error")
+        return render(*args, **kwargs)
+
+    monkeypatch.setattr(service, "_run_analysis", fail_analysis_once)
+    monkeypatch.setattr(service, "_render_portrait_preview", fail_preview_once)
+    job = call("start_analysis", video_id=first["id"], prepare_video_ids=[first["id"], second["id"]],
+               prepare_options={"portrait_follow": True, "shooter_grouping": True})["job"]
+    wait_job(store, job["id"], "analysis_paused", timeout=8)
+    thread = service._prepare_threads.get(job["id"])
+    if thread:
+        thread.join(5)
+    reopened = EngineService().open_project({"project_root": str(store.root)})["analysis_prepare"]
+    assert reopened["recoverable"] and reopened["checkpoint"]["video_index"] == 1
+    assert calls == [("analysis", first["id"])]
+    call("resume_analysis_prepare", job_id=job["id"])
+    final = _final(service, store, call, job["id"])
+    assert final["state"] == "failed"
+    assert final["checkpoint"]["stages"]["portrait_follow"]["error_code"] == "EXPORT_PREVIEW_FAILED"
+    assert final["checkpoint"]["stages"]["shooter_grouping"]["state"] == "completed"
+    assert calls == [("analysis", first["id"]), ("analysis", second["id"]),
+                     ("portrait", "c1000"), ("grouping", {"c1000", "c3000", "c5000"})]
+    call("resume_analysis_prepare", job_id=job["id"], stage="portrait_follow")
+    final = _final(service, store, call, job["id"])
+    assert final["state"] == "completed"
+    assert calls[-1] == ("portrait", "c3000") and len(calls) == 5

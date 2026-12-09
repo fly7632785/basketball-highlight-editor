@@ -71,6 +71,7 @@ class _PartsNotifier extends ProjectNotifier {
   final bool settling;
   final JsonMap? exportJob;
   final queued = <(double, double)>[];
+  final preparationOptions = <AnalysisPrepareOptions>[];
   final activated = <String>[];
   final relinked = <String>[];
 
@@ -112,7 +113,11 @@ class _PartsNotifier extends ProjectNotifier {
   Future<void> startAnalysisQueue({
     required double beforeSeconds,
     required double afterSeconds,
-  }) async => queued.add((beforeSeconds, afterSeconds));
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
+  }) async {
+    queued.add((beforeSeconds, afterSeconds));
+    preparationOptions.add(prepareOptions);
+  }
 
   @override
   void activateVideo(String videoId) => activated.add(videoId);
@@ -185,6 +190,29 @@ void main() {
       onboardingStepsPrefsKey: allOnboardingStepIds,
     }),
   );
+
+  testWidgets('analysis options are independent and freeze for the batch', (tester) async {
+    final notifier = await _pump(tester, _PartsNotifier(_screenshotParts()), language: 'en');
+    final portrait = find.byKey(const Key('prepare-portrait'));
+    final grouping = find.byKey(const Key('prepare-shooter'));
+    expect(tester.widget<CheckboxListTile>(portrait).value, isFalse);
+    expect(tester.widget<CheckboxListTile>(grouping).value, isFalse);
+    await tester.ensureVisible(portrait);
+    await tester.tap(portrait);
+    await tester.pump();
+    expect(tester.widget<CheckboxListTile>(portrait).value, isTrue);
+    expect(tester.widget<CheckboxListTile>(grouping).value, isFalse);
+    expect(find.text('Export is available when analysis and preparation finish.'), findsOneWidget);
+    await tester.ensureVisible(grouping);
+    await tester.tap(grouping);
+    await tester.pump();
+    await tester.tap(find.byKey(_analyzeAll));
+    await tester.pump();
+    expect(notifier.preparationOptions.single.toJson(), {
+      'portrait_follow': true, 'shooter_grouping': true,
+    });
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('截图四段：开始前说清只分析第 3、4 段，第 2 段待确认', (tester) async {
     final notifier = await _pump(tester, _PartsNotifier(_screenshotParts()));

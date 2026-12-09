@@ -1257,7 +1257,7 @@ def _windows_command_units(command: list[str]) -> int:
     return len(subprocess.list2cmdline(command).encode("utf-16-le", errors="surrogatepass")) // 2 + 1
 
 
-def merge_overlapping_candidates(candidates, *, keep_portrait_events=False, preview_candidate_id=None):
+def overlapping_candidate_groups(candidates):
     sources = {}
     for index, candidate in enumerate(candidates):
         if int(candidate["review_start_ms"]) < 0 or int(candidate["review_end_ms"]) <= int(candidate["review_start_ms"]):
@@ -1276,8 +1276,12 @@ def merge_overlapping_candidates(candidates, *, keep_portrait_events=False, prev
             end = max(end, int(candidate["review_end_ms"])) if len(current) > 1 else int(candidate["review_end_ms"])
         if current:
             groups.append(current)
+    return sorted(groups, key=lambda group: min(item[0] for item in group))
+
+
+def merge_overlapping_candidates(candidates, *, keep_portrait_events=False, preview_candidate_id=None):
     merged = []
-    for group in sorted(groups, key=lambda group: min(item[0] for item in group)):
+    for group in overlapping_candidate_groups(candidates):
         first = min(group, key=lambda item: item[0])[1]
         combined = {
             **first,
@@ -1343,6 +1347,7 @@ def export_goal_clips(
     temp_dir: Path | None = None,
     preview_candidate_id: str | None = None,
     check_output_path=None,
+    preview_timing=None,
 ) -> Dict[str, Any]:
     # Old export checkpoints may still carry the retired layout identifier.
     if framing == "portrait_blur":
@@ -1394,7 +1399,14 @@ def export_goal_clips(
         if not model.is_file():
             model = repo_root / "third_party" / "basketball-shot-detection" / "bball_model.pt"
         tracker = PortraitTracker(model)
-    frame_rates = _merge_source_rates(candidates, **probe_options) if mode == "merge" else []
+    if mode != "merge":
+        frame_rates = []
+    elif preview_timing is not None:
+        if "rates" not in preview_timing:
+            preview_timing["rates"] = _merge_source_rates(candidates, **probe_options)
+        frame_rates = preview_timing["rates"]
+    else:
+        frame_rates = _merge_source_rates(candidates, **probe_options)
     target_fps = max((float(rate.average) for rate in frame_rates
                       if rate.constant and rate.average and rate.average <= MAX_MERGE_UPSAMPLE_FPS), default=0.)
     mixed_sources = len({candidate["source_path"] for candidate in candidates}) > 1

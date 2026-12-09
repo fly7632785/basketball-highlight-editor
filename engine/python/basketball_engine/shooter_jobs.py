@@ -5,7 +5,6 @@ import re
 import shutil
 import sqlite3
 import struct
-import threading
 import time
 from contextlib import closing
 from pathlib import Path
@@ -13,7 +12,7 @@ from pathlib import Path
 from . import shooters
 from .adapters.analysis import PipelineCancelled
 from .protocol import ProtocolError
-from .request_control import set_cancel_event
+from .request_control import heavy_worker_lease, set_cancel_event
 from .storage import new_id, now_iso
 
 
@@ -23,11 +22,11 @@ def run_adapter(**kwargs):
     return group_shooters(**kwargs)
 
 
-def try_owner_lock(store):
+def try_owner_lock(store, name="shooter"):
     # A separate SQLite writer lock works across processes on both Windows and
     # macOS. Process exit releases it even after a hard kill. Project edits
     # continue to use project.db throughout inference.
-    db = sqlite3.connect(store.root / ".shooter-owner.sqlite", timeout=0, check_same_thread=False)
+    db = sqlite3.connect(store.root / f".{name}-owner.sqlite", timeout=0, check_same_thread=False)
     try:
         db.execute("BEGIN IMMEDIATE")
     except sqlite3.Error as exc:
@@ -86,21 +85,24 @@ def start(service, payload):
     store = service._require_store(payload)
     with service._job_lock:
         identity = service._project_identity(store)
-        if any(thread.is_alive() for thread in service._job_threads.values()):
-            raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
+        service._require_idle_heavy_worker()
         if service._unfinished_heavy_jobs(store, identity[-1]):
             raise ProtocolError("JOB_RECOVERY_REQUIRED", "请先恢复或取消未完成的任务")
-        owner = try_owner_lock(store)
-        if owner is None:
-            raise ProtocolError("JOB_ALREADY_RUNNING", "本项目正在识别投篮人")
+        lease = heavy_worker_lease()
+        owner = None
         try:
-            return start_owned(service, store, identity, owner)
+            owner = try_owner_lock(store)
+            if owner is None:
+                raise ProtocolError("JOB_ALREADY_RUNNING", "本项目正在识别投篮人")
+            return start_owned(service, store, identity, owner, lease=lease)
         except BaseException:
-            owner.close()
+            if owner is not None:
+                owner.close()
+            lease.close()
             raise
 
 
-def start_owned(service, store, identity, owner):
+def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None):
     with shooters.session(store) as db:
         candidates = [c for c in store.list_candidates(connection=db) if shooters.eligible(c)]
         if not candidates:
@@ -134,22 +136,12 @@ def start_owned(service, store, identity, owner):
             "shooter_grouping",
             {"processed": 0, "total": len(candidates)},
             connection=db,
+            prepare_id=prepare_id,
         )
     jid = job["id"]
-    event = threading.Event()
-    thread = threading.Thread(
-        target=run,
-        args=(service, store, identity, jid, event, videos, candidates, rid, refs, owner),
-        name=f"shooter-{jid}",
-        daemon=True,
-    )
-    service._job_threads[jid] = thread
-    service._job_cancel_events[jid] = event
     try:
-        thread.start()
+        service._launch_project_worker(jid, run, (service, store, identity, jid, videos, candidates, rid, refs, owner), lease=lease)
     except RuntimeError as exc:
-        service._job_threads.pop(jid, None)
-        service._job_cancel_events.pop(jid, None)
         store.update_job(
             jid, state="failed", stage="failed", error_code="SHOOTER_FAILED", error_message=str(exc)
         )
@@ -157,7 +149,8 @@ def start_owned(service, store, identity, owner):
     return {"job": {**job, "type": "shooter_grouping"}}
 
 
-def run(service, store, identity, jid, event, videos, candidates, rid, refs, owner):
+def run(service, store, identity, jid, videos, candidates, rid, refs, owner):
+    event = service._job_cancel_events[jid]
     directory = store.root / "artifacts/shooter/runs" / jid
     checkpoint = {"processed": 0, "total": len(candidates), "failed_sources": [], "dropped_count": 0}
 

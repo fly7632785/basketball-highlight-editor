@@ -259,6 +259,26 @@ def test_tracker_uses_source_timestamps_for_variable_frame_rate(monkeypatch):
 
 
 
+def test_portrait_previews_share_models_but_not_clip_results(monkeypatch, tmp_path):
+    from basketball_highlight import inference
+
+    loads = []
+    def load(path, device=None):
+        loads.append(path)
+        return object()
+
+    monkeypatch.setattr(inference, "load_detector", load)
+    monkeypatch.setattr(inference, "select_device", lambda *args: "cpu")
+    monkeypatch.setattr(inference, "current_device", lambda: "cpu")
+    monkeypatch.delenv("BHE_PORTRAIT_PERSON_MODEL", raising=False)
+    path = tmp_path / "bball_model.pt"
+    first, second = PortraitTracker(path), PortraitTracker(path)
+    assert loads == [path]
+    assert first.model is second.model
+    first.last_composition = {"sources": ["ball"]}
+    assert not hasattr(second, "last_composition")
+
+
 def test_person_model_requires_an_existing_local_file(monkeypatch,tmp_path):
     from basketball_highlight import inference
 

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import math
 import os
+import threading
+from functools import lru_cache
 from bisect import bisect_right
 from itertools import count as count_indices
 from pathlib import Path
@@ -386,22 +388,40 @@ def compose_portrait(balls, hoops, width, height, goal_seconds, *, people=None, 
             "guarded": guarded.tolist()}
 
 
+_model_lock = threading.Lock()
+
+
+@lru_cache(maxsize=1)
+def _load_portrait_models(model_path, person_path):
+    from basketball_highlight.inference import load_detector, select_device, current_device
+
+    select_device("auto", model_path)
+    model = load_detector(model_path)
+    device = current_device()
+    full_model, full_device = model, device
+    if device == "coreml":
+        # The static CoreML detector only accepts 640; full-frame uses 1280.
+        full_model = load_detector(model_path, select_device("mps", model_path))
+        full_device = current_device()
+    person_model = load_detector(person_path, device) if person_path else None
+    return model, device, full_model, full_device, person_model, current_device()
+
+
+def _predict(model, frame, **options):
+    # Preview and export workers may overlap. YOLO mutates predictor settings.
+    with _model_lock:
+        return model.predict(frame, **options)
+
+
 class PortraitTracker:
     def __init__(self, model_path: Path):
-        from basketball_highlight.inference import load_detector, select_device, current_device
-
-        select_device("auto", model_path)
-        self.model = load_detector(model_path)
-        self.device = current_device()
-        if self.device == "coreml":
-            # The packaged static CoreML model accepts 640 only. Keep it for
-            # rim crops and use the Torch model for 1280 full-frame detections.
-            self.full_frame_model = load_detector(model_path, select_device("mps", model_path))
-            self.full_frame_device = current_device()
         configured = os.environ.get("BHE_PORTRAIT_PERSON_MODEL")
         person_path = Path(configured).expanduser() if configured else model_path.parent / "local" / "yolo11n.pt"
-        self.person_model = load_detector(person_path, self.device) if person_path.is_file() else None
-        self.person_device = current_device()
+        with _model_lock:
+            (self.model, self.device, self.full_frame_model, self.full_frame_device,
+             self.person_model, self.person_device) = _load_portrait_models(
+                model_path, person_path if person_path.is_file() else None,
+            )
 
     @staticmethod
     def _sample_frames(capture, start, count, fps, cancel_check):
@@ -506,7 +526,7 @@ class PortraitTracker:
             )
             person_model = getattr(self, "person_model", None)
             for index, frame in samples():
-                result = full_frame_model.predict(frame, device=full_frame_device, conf=.15, imgsz=1280,
+                result = _predict(full_frame_model, frame, device=full_frame_device, conf=.15, imgsz=1280,
                                                   rect=False, verbose=False)[0]
                 balls = []
                 hoops = []
@@ -521,7 +541,7 @@ class PortraitTracker:
                 ball_frames.append(balls)
                 persons = None
                 if person_model is not None and index % PEOPLE_STRIDE == 0:
-                    detected = person_model.predict(frame, device=self.person_device, conf=.25, imgsz=640,
+                    detected = _predict(person_model, frame, device=self.person_device, conf=.25, imgsz=640,
                                                     rect=False, classes=[0], verbose=False)[0]
                     persons = [box.xyxy[0].tolist() for box in detected.boxes
                                if detected.names[int(box.cls[0])] == "person"]
@@ -536,7 +556,7 @@ class PortraitTracker:
                 for index, frame in samples():
                     local_hoops = []
                     for x1,y1,x2,y2 in regions:
-                        result = self.model.predict(frame[y1:y2,x1:x2], device=self.device, conf=.35,
+                        result = _predict(self.model, frame[y1:y2,x1:x2], device=self.device, conf=.35,
                                                     imgsz=640, rect=False, verbose=False)[0]
                         for box in result.boxes:
                             name = result.names[int(box.cls[0])]

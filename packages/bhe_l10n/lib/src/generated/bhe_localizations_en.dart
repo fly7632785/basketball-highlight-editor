@@ -30,6 +30,115 @@ class BheLocalizationsEn extends BheLocalizations {
   String get navReview => 'Review';
 
   @override
+  String get prepareOptionsTitle => 'Prepare after analysis';
+
+  @override
+  String get preparePortrait => 'Portrait ball tracking';
+
+  @override
+  String get prepareShooter => 'Shooter grouping';
+
+  @override
+  String get preparePortraitDescription =>
+      'Prepare a 9:16 ball-tracking preview for each interval in the default export list. First previews took about 16 seconds per clip on Mac.';
+
+  @override
+  String get prepareShooterDescription =>
+      'Group shooters in confirmed and possible shots. Allow about 7.5 seconds per eligible clip.';
+
+  @override
+  String get prepareExportLocked =>
+      'Export is available when analysis and preparation finish.';
+
+  @override
+  String get prepareBackground => 'Preparing in the background';
+
+  @override
+  String prepareAnalysisProgress(int done, int total) {
+    return 'Video analysis · $done of $total videos complete';
+  }
+
+  @override
+  String prepareClipProgress(int done, int total) {
+    return '$done of $total clips processed';
+  }
+
+  @override
+  String prepareEstimate(int seconds) {
+    return 'About $seconds seconds remaining';
+  }
+
+  @override
+  String get prepareQueued => 'Queued';
+
+  @override
+  String get prepareWorking => 'In progress';
+
+  @override
+  String get prepareCompleted => 'Complete';
+
+  @override
+  String get prepareSkipped => 'No work needed';
+
+  @override
+  String get prepareFailed => 'Failed';
+
+  @override
+  String get prepareCancelled => 'Cancelled';
+
+  @override
+  String get preparePaused => 'Analysis preparation paused';
+
+  @override
+  String get preparePausing => 'Pausing after the current video';
+
+  @override
+  String get prepareCancelling => 'Stopping preparation';
+
+  @override
+  String get prepareCancel => 'Cancel preparation';
+
+  @override
+  String get prepareExitDescription =>
+      'Exiting pauses preparation. Reopen the project to continue from the saved progress.';
+
+  @override
+  String get prepareExit => 'Exit and keep progress';
+
+  @override
+  String get preparePause => 'Pause after this video';
+
+  @override
+  String get prepareContinue => 'Continue preparation';
+
+  @override
+  String get prepareRetry => 'Retry stage';
+
+  @override
+  String get prepareFailureTitle => 'A preparation stage failed';
+
+  @override
+  String get prepareSourceFailed =>
+      'Source video is unavailable or has changed.';
+
+  @override
+  String get prepareDiskFailed => 'The project disk is out of space.';
+
+  @override
+  String get prepareRoiFailed => 'Confirm the hoop region before continuing.';
+
+  @override
+  String get prepareRenderFailed => 'Could not render the portrait preview.';
+
+  @override
+  String get prepareGroupingFailed =>
+      'Could not recognize shooters or save their groups.';
+
+  @override
+  String get prepareAnalysisFailed =>
+      'Analysis of the current video failed. Check the project and retry.';
+
+  @override
   String get navExport => 'Export';
 
   @override

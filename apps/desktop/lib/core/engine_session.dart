@@ -1,5 +1,19 @@
 typedef JsonMap = Map<String, dynamic>;
 
+class AnalysisPrepareOptions {
+  const AnalysisPrepareOptions({this.portraitFollow = false, this.shooterGrouping = false});
+
+  final bool portraitFollow;
+  final bool shooterGrouping;
+
+  bool get enabled => portraitFollow || shooterGrouping;
+
+  JsonMap toJson() => {
+    'portrait_follow': portraitFollow,
+    'shooter_grouping': shooterGrouping,
+  };
+}
+
 abstract interface class EngineTransport {
   Future<JsonMap> request(String command, JsonMap payload);
 }
@@ -238,6 +252,8 @@ class EngineSession {
     double? proxyFps,
     String? modelPath,
     String? mode,
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
+    List<String>? prepareVideoIds,
   }) {
     return client.request('start_analysis', <String, dynamic>{
       'project_root': projectRoot,
@@ -251,8 +267,24 @@ class EngineSession {
       ...?_optionalEntry('proxy_fps', proxyFps),
       ...?_optionalEntry('model_path', modelPath),
       ...?_optionalEntry('mode', mode),
+      if (prepareOptions.enabled) 'prepare_options': prepareOptions.toJson(),
+      if (prepareOptions.enabled && prepareVideoIds != null)
+        'prepare_video_ids': prepareVideoIds,
     });
   }
+
+  Future<JsonMap> resumeAnalysisPrepare({
+    required String projectRoot,
+    required String jobId,
+    String? stage,
+  }) => client.request('resume_analysis_prepare', {
+    'project_root': projectRoot,
+    'job_id': jobId,
+    ...?_optionalEntry('stage', stage),
+  });
+
+  Future<JsonMap> pauseAnalysisPrepare({required String projectRoot, required String jobId}) =>
+      client.request('pause_analysis_prepare', {'project_root': projectRoot, 'job_id': jobId});
 
   Future<JsonMap> retryAnalysis({
     required String projectRoot,

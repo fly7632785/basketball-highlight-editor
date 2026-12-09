@@ -44,6 +44,7 @@ class _CsScaffoldState extends ConsumerState<CsScaffold> {
   @override
   Widget build(BuildContext context) {
     final shell = widget.shell;
+    final exportLocked = ref.watch(projectProvider.select((s) => s.preparationActive));
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= Breakpoints.md;
@@ -56,6 +57,7 @@ class _CsScaffoldState extends ConsumerState<CsScaffold> {
                   CsSidebarShell(
                     shell: shell,
                     extended: sidebarExtended,
+                    exportLocked: exportLocked,
                     onToggle: () =>
                         ref.read(sidebarExtendedProvider.notifier).toggle(),
                   ),
@@ -81,7 +83,7 @@ class _CsScaffoldState extends ConsumerState<CsScaffold> {
               ],
             ),
           ),
-          bottomNavigationBar: CsBottomNav(shell: shell),
+          bottomNavigationBar: CsBottomNav(shell: shell, exportLocked: exportLocked),
         );
       },
     );
@@ -633,7 +635,7 @@ Future<void> _confirmCloseProject(
     return;
   }
 
-  final analyzing = state.analysisRunning;
+  final analyzing = state.analysisRunning || state.preparationActive;
   final exporting = state.exportRunning;
   final busy = analyzing || exporting;
   final confirmed = await showDialog<bool>(

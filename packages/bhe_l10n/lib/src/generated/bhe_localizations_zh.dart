@@ -29,6 +29,109 @@ class BheLocalizationsZh extends BheLocalizations {
   String get navReview => '审核';
 
   @override
+  String get prepareOptionsTitle => '分析后顺便准备';
+
+  @override
+  String get preparePortrait => '竖屏跟球';
+
+  @override
+  String get prepareShooter => '投篮人分组';
+
+  @override
+  String get preparePortraitDescription =>
+      '为默认导出清单里的每个输出区间准备 9:16 跟球预览。Mac 上首次预览约 16 秒／段。';
+
+  @override
+  String get prepareShooterDescription => '识别必选和疑似片段中的投篮人。约 7.5 秒／合格段。';
+
+  @override
+  String get prepareExportLocked => '分析和准备全部结束后可导出。';
+
+  @override
+  String get prepareBackground => '正在后台准备';
+
+  @override
+  String prepareAnalysisProgress(int done, int total) {
+    return '视频分析 · 已完成 $done / $total 段';
+  }
+
+  @override
+  String prepareClipProgress(int done, int total) {
+    return '已处理 $done / $total 段';
+  }
+
+  @override
+  String prepareEstimate(int seconds) {
+    return '剩余约 $seconds 秒';
+  }
+
+  @override
+  String get prepareQueued => '排队中';
+
+  @override
+  String get prepareWorking => '正在处理';
+
+  @override
+  String get prepareCompleted => '已完成';
+
+  @override
+  String get prepareSkipped => '无需处理';
+
+  @override
+  String get prepareFailed => '失败';
+
+  @override
+  String get prepareCancelled => '已取消';
+
+  @override
+  String get preparePaused => '分析准备已暂停';
+
+  @override
+  String get preparePausing => '当前视频分析结束后暂停';
+
+  @override
+  String get prepareCancelling => '正在停止准备';
+
+  @override
+  String get prepareCancel => '取消准备';
+
+  @override
+  String get prepareExitDescription => '退出会暂停准备。重新打开项目后，可以从已保存的位置继续。';
+
+  @override
+  String get prepareExit => '退出并保留进度';
+
+  @override
+  String get preparePause => '分析完本段后暂停';
+
+  @override
+  String get prepareContinue => '继续准备';
+
+  @override
+  String get prepareRetry => '重试此项';
+
+  @override
+  String get prepareFailureTitle => '有准备阶段失败';
+
+  @override
+  String get prepareSourceFailed => '原视频无法读取或已变化。';
+
+  @override
+  String get prepareDiskFailed => '项目磁盘空间不足。';
+
+  @override
+  String get prepareRoiFailed => '请确认篮筐区域。';
+
+  @override
+  String get prepareRenderFailed => '无法生成竖屏预览。';
+
+  @override
+  String get prepareGroupingFailed => '无法识别或发布投篮人分组。';
+
+  @override
+  String get prepareAnalysisFailed => '当前视频分析失败，请检查项目后重试。';
+
+  @override
   String get navExport => '导出';
 
   @override
