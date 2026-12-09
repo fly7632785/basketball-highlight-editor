@@ -27,7 +27,7 @@ import '../../core/engine_session.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import '../../providers/session_provider.dart' show findRuntimeRoot;
-import '../review/review_shortcuts.dart' show reviewPlayerKeys;
+import '../review/review_shortcuts.dart' show keyCapLabel, reviewPlayerKeys;
 import '../../providers/player_groups_provider.dart';
 import '../../providers/project_state.dart';
 import '../../providers/shooter_grouping.dart';

@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:desktop/features/review/tier_selection.dart';
+import 'package:desktop/features/review/review_shortcuts.dart'
+    show reviewPlayerKeys;
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:desktop/core/engine_session.dart';
@@ -1384,6 +1386,87 @@ void main() {
       expect(transport.owners['c1'], 'b');
     },
   );
+  testWidgets(
+    'workspace assigns selected clips using the 19 displayed keycaps',
+    (t) async {
+      const caps = '123456789QWERTYUIOP';
+      final transport = _Transport()..state = 'completed';
+      for (var i = 0; i < 20; i++) {
+        transport.owners['seed-$i'] = 'group-$i';
+        transport.names['group-$i'] = 'Player ${i + 1}';
+      }
+      transport.suggestions['pending'] = [
+        {'id': 'group-0', 'name': 'Player 1'},
+      ];
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        candidates: [
+          for (final id in ['pending', ...transport.owners.keys])
+            {
+              'id': id,
+              'tier': 'must',
+              'review_status': 'included',
+              'event_time_ms': 1000,
+            },
+        ],
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1400, 1650),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      // A focused suggestion can be confirmed without checking the clip.
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyP);
+      await t.pumpAndSettle();
+      expect(transport.calls.where((c) => c.$2['op'] == 'assign'), isEmpty);
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(transport.owners['pending'], 'group-0');
+      await _tap(t, key('shooter-workspace-undo'));
+
+      for (var i = 0; i < caps.length; i++) {
+        final row = key('shooter-workspace-group-group-$i');
+        expect(
+          find.descendant(of: row, matching: find.text(caps[i])),
+          findsOneWidget,
+          reason: 'Keycap for group ${i + 1}',
+        );
+        final (main, alternate) = reviewPlayerKeys[i + 1];
+        for (final shortcut in {main, alternate}) {
+          await _tap(t, key('shooter-pick-pending'));
+          if (i == 0) {
+            for (final unbound in [
+              LogicalKeyboardKey.digit0,
+              LogicalKeyboardKey.numpad0,
+              LogicalKeyboardKey.keyA,
+            ]) {
+              await t.sendKeyEvent(unbound);
+            }
+            await t.pumpAndSettle();
+            expect(transport.owners['pending'], isNull);
+          }
+          await t.sendKeyEvent(shortcut);
+          await t.pumpAndSettle();
+          expect(
+            transport.owners['pending'],
+            'group-$i',
+            reason: shortcut.keyLabel,
+          );
+          await _tap(t, key('shooter-workspace-undo'));
+        }
+      }
+      final extra = key('shooter-workspace-group-group-19');
+      expect(extra, findsOneWidget);
+      expect(
+        find.descendant(of: extra, matching: find.byType(Text)),
+        findsNWidgets(2),
+      );
+    },
+  );
+
   testWidgets(
     'arrows stay in the grid, reveal rows and Enter confirms only the focused first suggestion',
     (t) async {
