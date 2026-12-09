@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'shooter_photo.dart';
+import 'shooter_loop.dart';
 import 'shooter_action_style.dart';
 import 'shooter_shortcuts.dart';
 import 'package:go_router/go_router.dart';

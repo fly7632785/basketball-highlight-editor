@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:desktop/features/shooters/shooter_loop.dart';
 import 'package:desktop/features/review/tier_selection.dart';
 import 'package:desktop/features/review/review_shortcuts.dart'
     show reviewPlayerKeys;
@@ -1537,14 +1538,10 @@ void main() {
         size: const Size(1400, 1650),
       );
       await _tap(t, key('shooter-show-groups'));
-      // A focused suggestion can be confirmed without checking the clip.
-      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      // The initial card has focus even before it is checked.
       await t.sendKeyEvent(LogicalKeyboardKey.keyP);
       await t.pumpAndSettle();
-      expect(transport.calls.where((c) => c.$2['op'] == 'assign'), isEmpty);
-      await t.sendKeyEvent(LogicalKeyboardKey.enter);
-      await t.pumpAndSettle();
-      expect(transport.owners['pending'], 'group-0');
+      expect(transport.owners['pending'], 'group-18');
       await _tap(t, key('shooter-workspace-undo'));
 
       for (var i = 0; i < caps.length; i++) {
@@ -1584,6 +1581,126 @@ void main() {
         find.descendant(of: extra, matching: find.byType(Text)),
         findsNWidgets(2),
       );
+    },
+  );
+
+  testWidgets(
+    'clicked card and arrow focus assign immediately; checks take priority',
+    (t) async {
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners['c5'] = 'b';
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        size: const Size(1180, 860),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await _tap(t, key('shooter-workspace-clip-c1'));
+      await _tap(t, key('shooter-preview-close'));
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(transport.owners['c1'], 'b');
+      await _tap(t, key('shooter-workspace-undo'));
+      await _tap(t, key('shooter-pick-c0'));
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pumpAndSettle();
+      final focused = FocusManager.instance.primaryFocus!;
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus, same(focused));
+      expect(find.text('已选 0 段'), findsOneWidget);
+      final firstY = t.getCenter(key('shooter-workspace-clip-c0')).dy;
+      final below = ['c1', 'c2', 'c3', 'c4'].firstWhere(
+        (id) => t.getCenter(key('shooter-workspace-clip-$id')).dy > firstY,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(transport.owners[below], 'b');
+      await _tap(t, key('shooter-pick-c0'));
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(
+        transport.calls
+            .lastWhere((c) => c.$2['op'] == 'assign')
+            .$2['candidate_ids'],
+        ['c0'],
+      );
+      await _tap(t, key('shooter-pick-c1'));
+      await _tap(t, key('shooter-clear-selection'));
+      expect(find.text('已选 0 段'), findsOneWidget);
+    },
+  );
+
+  test(
+    'score loop clips only at source boundaries and caps output quality',
+    () {
+      expect(shooterLoopWindow(7123, 10000), (startMs: 4123, endMs: 8123));
+      expect(shooterLoopWindow(380, 11000), (startMs: 0, endMs: 1380));
+      expect(shooterLoopWindow(9950, 10000), (startMs: 6950, endMs: 10000));
+      expect(shooterLoopWindow(500, 700), (startMs: 0, endMs: 700));
+      final args = shooterLoopArguments(
+        'original.mp4',
+        7123,
+        10000,
+        hardwareDecode: false,
+      );
+      String option(String flag) => args[args.indexOf(flag) + 1];
+      expect(option('-i'), 'original.mp4');
+      expect(option('-ss'), '4.123');
+      expect(option('-t'), '4.0');
+      expect(option('-vf'), "scale='min(iw,1280)':-2");
+      expect(option('-fpsmax'), '30');
+      expect(option('-q:v'), '5');
+    },
+  );
+
+  testWidgets(
+    'Space starts and pauses the focused preview without changing checks',
+    (t) async {
+      final transport = _Transport()..state = 'completed';
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        video: {
+          'id': 'v1',
+          'source_path': '/synthetic/shot.mp4',
+          'duration_ms': 90000,
+        },
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1180, 720),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      final card = key('shooter-workspace-clip-c0');
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(
+        find.descendant(of: card, matching: find.text('正在生成预览')),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(
+        find.descendant(of: card, matching: find.text('预览已暂停')),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(
+        find.descendant(of: card, matching: find.text('正在生成预览')),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pump();
+      expect(find.text('正在生成预览'), findsNothing);
+      expect(key('shooter-preview-close'), findsNothing);
+      expect(transport.calls.where((c) => c.$2['op'] == 'assign'), isEmpty);
     },
   );
 

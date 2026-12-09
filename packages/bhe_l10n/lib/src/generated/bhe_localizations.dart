@@ -2837,13 +2837,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpPreview.
   ///
   /// In zh, this message translates to:
-  /// **'鼠标停在封面上可循环预览出手前后。点封面可放大播放原片。'**
+  /// **'悬停可循环预览进球前 3 秒到进球后 1 秒。空格播放或暂停焦点卡，点封面可放大看原片。'**
   String get shooterHelpPreview;
 
   /// No description provided for @shooterHelpMove.
   ///
   /// In zh, this message translates to:
-  /// **'把片段拖到左侧人名上即可归属。用键盘归属时，先勾选片段，再按人名旁的键。前九组用 1–9，接下来十组依次用 Q W E R T Y U I O P。按住 Shift 点另一段可连选。'**
+  /// **'拖到左侧人名，或按人名旁的键归属焦点卡。有勾选时只归属已勾选片段。前九组用 1–9，接下来依次用 Q W E R T Y U I O P。Shift 连选，Esc 全不选。'**
   String get shooterHelpMove;
 
   /// No description provided for @shooterHelpBatch.
@@ -2855,13 +2855,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'悬停预览 · 拖到人名 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选'**
+  /// **'悬停预览 · 空格播放/暂停 · 拖动归属 · Enter 确认首选 · 1–9 / Q–P 归属勾选或焦点卡 · Shift 连选 · Esc 全不选'**
   String get shooterWorkspaceHintShort;
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'悬停预览 · 拖到人名归属 · ↑ ↓ 移动 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选'**
+  /// **'悬停预览 · 空格播放/暂停 · 拖到人名归属 · ↑ ↓ 移动焦点 · Enter 确认首选 · 1–9 / Q–P 归属焦点卡，勾选优先 · Shift 连选 · Esc 全不选'**
   String get shooterWorkspaceHint;
 
   /// No description provided for @shooterSelectAll.
@@ -2875,6 +2875,24 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'反选'**
   String get shooterInvertSelection;
+
+  /// No description provided for @shooterClearSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'全不选'**
+  String get shooterClearSelection;
+
+  /// No description provided for @shooterLoopPreparing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在生成预览'**
+  String get shooterLoopPreparing;
+
+  /// No description provided for @shooterLoopPaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览已暂停'**
+  String get shooterLoopPaused;
 
   /// No description provided for @shooterLoopLabel.
   ///

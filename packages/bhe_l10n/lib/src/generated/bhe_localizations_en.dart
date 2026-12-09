@@ -1669,11 +1669,11 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpPreview =>
-      'Hover over a cover to loop a short preview around the release. Click the cover to play the original clip at a larger size.';
+      'Hover to loop the original from 3 seconds before the basket to 1 second after. Space plays or pauses the focused card. Click the cover for a larger view.';
 
   @override
   String get shooterHelpMove =>
-      'Drag a clip or selection onto a name to assign it. To use the keyboard, check clips first, then press the key beside the name. The first nine groups use 1–9. The next ten use Q W E R T Y U I O P in order. Shift-click to select a range.';
+      'Drag clips onto a name, or press the key beside it to assign the focused card. Checked clips take priority. The keys are 1–9, then Q W E R T Y U I O P. Shift-click selects a range. Esc clears all checks.';
 
   @override
   String get shooterHelpBatch =>
@@ -1681,17 +1681,26 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterWorkspaceHintShort =>
-      'Hover to preview · Drop on name · Enter confirms first · Check clips, then assign with 1–9 or Q–P · Shift range';
+      'Hover / Space to preview · Drag to assign · Enter confirms first · 1–9 / Q–P assign checked clips or focus · Shift range · Esc clears checks';
 
   @override
   String get shooterWorkspaceHint =>
-      'Hover to preview · Drag to a name · ↑ ↓ move · Enter confirms first suggestion · Check clips, then assign with 1–9 or Q–P · Shift-click selects a range';
+      'Hover to preview · Space plays/pauses · Drag to a name · ↑ ↓ focus · Enter confirms first · 1–9 / Q–P assign focused or checked clips (checks first) · Shift range · Esc clears checks';
 
   @override
   String get shooterSelectAll => 'Select all';
 
   @override
   String get shooterInvertSelection => 'Invert selection';
+
+  @override
+  String get shooterClearSelection => 'Select none';
+
+  @override
+  String get shooterLoopPreparing => 'Preparing preview';
+
+  @override
+  String get shooterLoopPaused => 'Preview paused';
 
   @override
   String get shooterLoopLabel => 'Loop preview';

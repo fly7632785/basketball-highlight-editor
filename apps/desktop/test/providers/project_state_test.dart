@@ -1725,7 +1725,7 @@ class _FakeProjectSession extends ProjectSession {
   }
 
   @override
-  Future<JsonMap> extractPreview({int timeMs = 1000, String? videoId}) async {
+  Future<JsonMap> extractPreview({int timeMs = 1000, String? videoId, bool shooterCover = false}) async {
     await previewGate?.future;
     if (previewDelay > Duration.zero) await Future<void>.delayed(previewDelay);
     return <String, dynamic>{'path': '/tmp/preview.jpg'};
@@ -2034,7 +2034,7 @@ class _RaceTransport implements EngineTransport {
 class _RaceSession extends ProjectSession {
   _RaceSession(_RaceTransport transport) : super(EngineSession(transport));
   @override
-  Future<JsonMap> extractPreview({int timeMs = 1000, String? videoId}) async => {'path': '/tmp/preview.jpg'};
+  Future<JsonMap> extractPreview({int timeMs = 1000, String? videoId, bool shooterCover = false}) async => {'path': '/tmp/preview.jpg'};
   @override
   Future<JsonMap> suggestRoi({String? videoId, String? modelPath, int? startMs,
       double? sampleFps, double? duration, double? confidence, int? maxSamples}) async => {};

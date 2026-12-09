@@ -1327,6 +1327,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         _showBatchRangeDialog(context, notifier, candidates),
                     onSetStatus: (id, status) =>
                         _setCandidateStatus(id, status),
+                    onLoadShooterCover: _loadShooterCover,
                     onLoadCover: state.video == null
                         ? null
                         : (id, timeMs) =>
@@ -1566,6 +1567,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       ),
     );
   }
+
+  Future<String?> _loadShooterCover(String videoId, int timeMs) =>
+      _coverCache.putIfAbsent('shooter:$videoId:$timeMs', () =>
+          _enqueuePreview(() async {
+            final frame = await ref.read(projectSessionProvider).extractPreview(
+              videoId: videoId, timeMs: timeMs, shooterCover: true,
+            );
+            return frame['path'] as String?;
+          }));
 
   void _syncPreviewScope(ProjectState state) {
     // 多段项目里选中候选会切换当前段，不能因此清空审核状态。
@@ -5639,6 +5649,7 @@ class _CandidatePanel extends StatelessWidget {
     required this.onBatchRange,
     required this.onSetStatus,
     required this.onLoadCover,
+    required this.onLoadShooterCover,
     required this.onFilterChanged,
     required this.onPlayerFilterChanged,
     required this.onRimFilterChanged,
@@ -5692,6 +5703,7 @@ class _CandidatePanel extends StatelessWidget {
   final VoidCallback onBatchRange;
   final Future<void> Function(String, String) onSetStatus;
   final Future<String?> Function(String, int)? onLoadCover;
+  final Future<String?> Function(String, int) onLoadShooterCover;
   final ValueChanged<String> onFilterChanged;
   final ValueChanged<String> onPlayerFilterChanged;
   final ValueChanged<String> onRimFilterChanged;
@@ -5811,7 +5823,7 @@ class _CandidatePanel extends StatelessWidget {
           ShooterToolbar(
             candidates: allCandidates,
             onPause: onPauseForPreview,
-            onLoadCover: onLoadCover,
+            onLoadCover: onLoadShooterCover,
           ),
           KeyedSubtree(
             key: _reviewGuideFilterKey,

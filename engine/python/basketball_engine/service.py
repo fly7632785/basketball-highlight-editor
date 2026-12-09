@@ -1168,7 +1168,7 @@ class EngineService:
                 raise ProtocolError("VIDEO_NOT_FOUND", str(exc)) from exc
         return {"video": video}
 
-    def _preview_frame_vf(self, source: Path) -> str:
+    def _preview_frame_vf(self, source: Path, scale: str = "scale=640:-2") -> str:
         """抽帧用的 -vf：HDR 源片先做与导出一致的 SDR 色调映射，再缩放。
 
         判定复用 color_plan（PQ/HLG+10bit+BT.2020 且 ffmpeg 有 zscale/tonemap）；
@@ -1181,11 +1181,11 @@ class EngineService:
                 log_diagnostic(f"preview color warning: {warning}")
         except (ProtocolError, OSError) as exc:
             log_diagnostic(f"preview HDR probe failed: {exc}")
-            return "scale=640:-2"
+            return scale
         if not tonemap:
-            return "scale=640:-2"
+            return scale
         log_diagnostic(f"preview tonemap enabled: {source.name}")
-        return f"{TONEMAP_FILTER},scale=640:-2"
+        return f"{TONEMAP_FILTER},{scale}"
 
     def _cached_proxy_probe(self, proxy_path) -> Dict[str, Any]:
         """审核页批量取预览时，每个时间点都会为校验几何而 ffprobe 同一个代理
@@ -1224,10 +1224,13 @@ class EngineService:
             time_ms = max(0, min(int(payload.get("time_ms", 1000)), duration_limit))
         except (TypeError, ValueError) as exc:
             raise ProtocolError("INVALID_REQUEST", "预览时间格式无效") from exc
+        shooter_cover = payload.get("shooter_cover") is True
         output = payload.get("output_path")
-        output_path = Path(output).expanduser() if isinstance(output, str) and output.strip() else (
-            self._preview_path(store, video, time_ms)
-        )
+        output_path = self._preview_path(store, video, time_ms)
+        if shooter_cover:
+            output_path = output_path.parent / "shooters" / output_path.name
+        if isinstance(output, str) and output.strip():
+            output_path = Path(output).expanduser()
         if not output_path.is_absolute():
             output_path = store.root / output_path
         output_path = output_path.resolve()
@@ -1242,7 +1245,7 @@ class EngineService:
         # 分析留下的代理文件小很多，覆盖到的时间点优先用它取帧（16GB 原片每张约 47 秒）；
         # 代理保持原片宽高比，帧率只有 3–5 帧，预览帧最多偏差一个采样间隔。
         frame_input, frame_time_ms = source, time_ms
-        proxy = self._latest_proxy_video(store, video["id"])
+        proxy = None if shooter_cover else self._latest_proxy_video(store, video["id"])
         if proxy is not None and proxy[1] <= time_ms < proxy[2] - 1000:
             try:
                 info = self._cached_proxy_probe(proxy[0])
@@ -1259,11 +1262,14 @@ class EngineService:
                 check_cancelled()
         def extract(frame: Path, offset: int) -> None:
             # 源片可能显 HDR（PQ/HLG），抽帧时与导出同条件映射到 SDR；代理已是 SDR。
-            vf = self._preview_frame_vf(frame) if frame == source else "scale=640:-2"
+            if shooter_cover:
+                vf = self._preview_frame_vf(frame, "scale='min(iw,1920)':-2")
+            else:
+                vf = self._preview_frame_vf(frame) if frame == source else "scale=640:-2"
             command = [
                 resolve_media_tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error",
                 "-ss", f"{offset / 1000:.3f}", "-i", str(frame),
-                "-frames:v", "1", "-vf", vf, "-q:v", "3", str(temporary_path),
+                "-frames:v", "1", "-vf", vf, "-q:v", "2" if shooter_cover else "3", str(temporary_path),
             ]
             # NAS/共享文件夹上的 4K HEVC 首帧 seek 可能远慢于本地文件,
             # 20 秒不够;放宽到 60 秒,避免网络视频预览误报失败。

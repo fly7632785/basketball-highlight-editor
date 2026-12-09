@@ -299,6 +299,15 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     _cardKeys[id]?.currentState?._focus.requestFocus();
   }
 
+  void _clearSelection() {
+    setState(() {
+      _picks.clear();
+      _anchor = null;
+      _choosing = false;
+      _target = null;
+    });
+  }
+
   Future<void> _move(
     ShooterGrouping model,
     JsonMap target,
@@ -689,15 +698,25 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       canPop: false,
       child: CallbackShortcuts(
         bindings: {
-          if (count > 0 && enabled && !_renaming && !_choosing)
+          if (enabled && !_renaming && !_choosing)
             for (final (index, person)
                 in people.take(reviewPlayerKeys.length - 1).indexed)
               for (final key in {
                 reviewPlayerKeys[index + 1].$1,
                 reviewPlayerKeys[index + 1].$2,
               })
-                SingleActivator(key, includeRepeats: false): () =>
-                    _move(model, person, _picks.where(currentIds.contains)),
+                SingleActivator(key, includeRepeats: false): () {
+                  final ids = count > 0
+                      ? _picks.where(currentIds.contains)
+                      : currentIds.where(
+                          (id) =>
+                              _cardKeys[id]?.currentState?._focus.hasFocus ==
+                              true,
+                        );
+                  _move(model, person, ids);
+                },
+          if (count > 0 && enabled && !_renaming)
+            const SingleActivator(LogicalKeyboardKey.escape): _clearSelection,
           if (_renaming && !model.busy)
             const SingleActivator(LogicalKeyboardKey.escape): _cancelRename,
         },
@@ -980,6 +999,24 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
             ],
           ),
         ),
+        if (_selecting && !_choosing && compact)
+          IconButton(
+            key: const Key('shooter-clear-selection'),
+            tooltip: s.shooterClearSelection,
+            icon: const Icon(Icons.deselect, size: 18),
+            onPressed: model.editable && _picks.isNotEmpty
+                ? _clearSelection
+                : null,
+          )
+        else if (_selecting && !_choosing)
+          TextButton(
+            key: const Key('shooter-clear-selection'),
+            style: style,
+            onPressed: model.editable && _picks.isNotEmpty
+                ? _clearSelection
+                : null,
+            child: Text(s.shooterClearSelection),
+          ),
         OutlinedButton(
           key: const Key('shooter-workspace-select'),
           style: style.copyWith(
@@ -1642,10 +1679,31 @@ class _WorkspaceClip {
           ?.toInt() ??
       eventMs + 1000;
   String? get sourcePath => video?['source_path'] as String?;
+  int? get durationMs => (video?['duration_ms'] as num?)?.toInt();
   bool get hasSource =>
       sourcePath?.isNotEmpty == true && video?['source_exists'] != false;
   String? get crop => assignment?['preview_path'] as String?;
   String? get fullCover => candidate['preview_path'] as String?;
+  Rect? get shooterRect {
+    final box = assignment?['bbox_xyxy'];
+    final width = (video?['width'] as num?)?.toDouble() ?? 0;
+    final height = (video?['height'] as num?)?.toDouble() ?? 0;
+    if (box is! List ||
+        box.length != 4 ||
+        box.any((v) => v is! num) ||
+        width <= 0 ||
+        height <= 0) {
+      return null;
+    }
+    final rect = Rect.fromLTRB(
+      box[0] / width,
+      box[1] / height,
+      box[2] / width,
+      box[3] / height,
+    ).intersect(const Rect.fromLTWH(0, 0, 1, 1));
+    return rect.isEmpty ? null : rect;
+  }
+
   int get releaseMs =>
       math.max(0, (assignment?['frame_time_ms'] as num?)?.toInt() ?? eventMs);
   // Presentation only: show a batch action for a strong, distinct first suggestion.
@@ -1716,6 +1774,7 @@ class _WorkspaceCard extends StatefulWidget {
 class _WorkspaceCardState extends State<_WorkspaceCard> {
   Future<String?>? _cover;
   final _focus = FocusNode(skipTraversal: true);
+  final _hover = GlobalKey<_ShooterHoverPreviewState>();
 
   @override
   void initState() {
@@ -1727,6 +1786,7 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
   void didUpdateWidget(covariant _WorkspaceCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.clip.crop != widget.clip.crop ||
+        oldWidget.clip.shooterRect != widget.clip.shooterRect ||
         oldWidget.clip.fullCover != widget.clip.fullCover ||
         oldWidget.clip.sourcePath != widget.clip.sourcePath ||
         oldWidget.clip.releaseMs != widget.clip.releaseMs ||
@@ -1745,11 +1805,12 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
   void _loadVisibleCover() {
     final clip = widget.clip;
     // Constructed by the viewport's sliver, so unopened groups and distant rows never request frames.
+    final vid = clip.video?['id'] as String?;
     _cover =
-        clip.crop == null &&
-            clip.hasSource &&
-            (clip.fullCover == null || clip.releaseMs != clip.eventMs)
-        ? widget.onLoadCover?.call(clip.id, clip.releaseMs)
+        clip.hasSource &&
+            vid != null &&
+            (clip.crop == null || clip.shooterRect != null)
+        ? widget.onLoadCover?.call(vid, clip.releaseMs)
         : null;
   }
 
@@ -1811,7 +1872,12 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
       checked: widget.selecting ? widget.picked : null,
       child: TextButton(
         key: Key('shooter-workspace-clip-${clip.id}'),
-        onPressed: widget.onPressed,
+        onPressed: widget.onPressed == null
+            ? null
+            : () {
+                _focus.requestFocus();
+                widget.onPressed!();
+              },
         style:
             TextButton.styleFrom(
               padding: EdgeInsets.zero,
@@ -1840,11 +1906,19 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                   fit: StackFit.expand,
                   children: [
                     _ShooterHoverPreview(
+                      key: _hover,
                       clip: clip,
                       child: FutureBuilder<String?>(
                         future: _cover,
                         builder: (_, shot) => _WorkspaceCover(
-                          path: clip.crop ?? shot.data ?? clip.fullCover,
+                          path: shot.data ?? clip.crop ?? clip.fullCover,
+                          shooterRect: shot.data != null
+                              ? clip.shooterRect
+                              : null,
+                          sourceSize: Size(
+                            (clip.video?['width'] as num?)?.toDouble() ?? 0,
+                            (clip.video?['height'] as num?)?.toDouble() ?? 0,
+                          ),
                           missingSource: !clip.hasSource,
                         ),
                       ),
@@ -2001,6 +2075,11 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
 
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(
+          LogicalKeyboardKey.space,
+          includeRepeats: false,
+        ): () =>
+            _hover.currentState?.togglePlayback(),
         const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
             widget.onArrow(-1),
         const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
@@ -2018,7 +2097,11 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
         includeSemantics: false,
         onFocusChange: (focused) {
           setState(() {});
-          if (focused) _revealAfterLayout();
+          if (focused) {
+            _revealAfterLayout();
+          } else {
+            _hover.currentState?.releaseKeyboard();
+          }
         },
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -2044,7 +2127,14 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
 }
 
 class _WorkspaceCover extends StatelessWidget {
-  const _WorkspaceCover({required this.path, required this.missingSource});
+  const _WorkspaceCover({
+    required this.path,
+    required this.missingSource,
+    this.shooterRect,
+    this.sourceSize = Size.zero,
+  });
+  final Rect? shooterRect;
+  final Size sourceSize;
 
   final String? path;
   final bool missingSource;
@@ -2063,14 +2153,35 @@ class _WorkspaceCover extends StatelessWidget {
       ),
     );
     if (path == null || path!.isEmpty) return placeholder;
+    final image = Image.file(
+      File(path!),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      errorBuilder: (_, _, _) => placeholder,
+    );
+    final rect = shooterRect;
     return ColoredBox(
       color: c.surface3,
-      child: Image.file(
-        File(path!),
-        fit: BoxFit.contain,
-        cacheWidth: 640,
-        errorBuilder: (_, _, _) => placeholder,
-      ),
+      child: rect == null
+          ? image
+          : FittedBox(
+              fit: BoxFit.contain,
+              child: ClipRect(
+                child: Align(
+                  widthFactor: rect.width,
+                  heightFactor: rect.height,
+                  alignment: Alignment(
+                    rect.width >= 1 ? 0 : 2 * rect.left / (1 - rect.width) - 1,
+                    rect.height >= 1 ? 0 : 2 * rect.top / (1 - rect.height) - 1,
+                  ),
+                  child: SizedBox(
+                    width: sourceSize.width,
+                    height: sourceSize.height,
+                    child: image,
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }

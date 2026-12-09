@@ -160,11 +160,13 @@ class EngineSession {
     required String projectRoot,
     required String videoId,
     int timeMs = 1000,
+    bool shooterCover = false,
   }) {
     return client.request('extract_preview', <String, dynamic>{
       'project_root': projectRoot,
       'video_id': videoId,
       'time_ms': timeMs,
+      if (shooterCover) 'shooter_cover': true,
     });
   }
 

@@ -1534,11 +1534,12 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterKeepEditing => '继续整理';
 
   @override
-  String get shooterHelpPreview => '鼠标停在封面上可循环预览出手前后。点封面可放大播放原片。';
+  String get shooterHelpPreview =>
+      '悬停可循环预览进球前 3 秒到进球后 1 秒。空格播放或暂停焦点卡，点封面可放大看原片。';
 
   @override
   String get shooterHelpMove =>
-      '把片段拖到左侧人名上即可归属。用键盘归属时，先勾选片段，再按人名旁的键。前九组用 1–9，接下来十组依次用 Q W E R T Y U I O P。按住 Shift 点另一段可连选。';
+      '拖到左侧人名，或按人名旁的键归属焦点卡。有勾选时只归属已勾选片段。前九组用 1–9，接下来依次用 Q W E R T Y U I O P。Shift 连选，Esc 全不选。';
 
   @override
   String get shooterHelpBatch =>
@@ -1546,17 +1547,26 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterWorkspaceHintShort =>
-      '悬停预览 · 拖到人名 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选';
+      '悬停预览 · 空格播放/暂停 · 拖动归属 · Enter 确认首选 · 1–9 / Q–P 归属勾选或焦点卡 · Shift 连选 · Esc 全不选';
 
   @override
   String get shooterWorkspaceHint =>
-      '悬停预览 · 拖到人名归属 · ↑ ↓ 移动 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选';
+      '悬停预览 · 空格播放/暂停 · 拖到人名归属 · ↑ ↓ 移动焦点 · Enter 确认首选 · 1–9 / Q–P 归属焦点卡，勾选优先 · Shift 连选 · Esc 全不选';
 
   @override
   String get shooterSelectAll => '全选';
 
   @override
   String get shooterInvertSelection => '反选';
+
+  @override
+  String get shooterClearSelection => '全不选';
+
+  @override
+  String get shooterLoopPreparing => '正在生成预览';
+
+  @override
+  String get shooterLoopPaused => '预览已暂停';
 
   @override
   String get shooterLoopLabel => '循环预览';

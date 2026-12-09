@@ -1,9 +1,13 @@
 part of 'shooter_controls.dart';
 
-/// Decode only a short, silent proxy on hover. Stop the encoder on exit and
-/// reuse the encoded bytes while this visible card stays in the grid.
+/// Decode only the score window. Release the high-resolution JPEGs when
+/// neither the mouse nor the keyboard is previewing this card.
 class _ShooterHoverPreview extends StatefulWidget {
-  const _ShooterHoverPreview({required this.clip, required this.child});
+  const _ShooterHoverPreview({
+    super.key,
+    required this.clip,
+    required this.child,
+  });
 
   final _WorkspaceClip clip;
   final Widget child;
@@ -17,11 +21,36 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Process? _encoder;
   List<Uint8List>? _loop;
   bool _hovered = false;
+  bool? _keyboardPlaying;
+  bool get _visible => _hovered || _keyboardPlaying != null;
+  bool get _playing => _keyboardPlaying ?? _hovered;
   int _generation = 0;
+
+  void togglePlayback() {
+    if (!widget.clip.hasSource) return;
+    setState(() => _keyboardPlaying = !_playing);
+    if (_playing) _schedule();
+  }
+
+  void releaseKeyboard() {
+    if (_keyboardPlaying == null) return;
+    setState(() => _keyboardPlaying = null);
+    if (!_visible) _reset();
+  }
+
+  void _reset() {
+    _stop();
+    // MemoryImage keys also retain the encoded buffer backing these frame views.
+    for (final frame in _loop ?? const <Uint8List>[]) {
+      unawaited(MemoryImage(frame).evict());
+    }
+    _loop = null;
+  }
 
   void _stop() {
     _generation++;
     _delay?.cancel();
+    _delay = null;
     _encoder?.kill();
     _encoder = null;
   }
@@ -30,16 +59,21 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   void didUpdateWidget(_ShooterHoverPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.clip.sourcePath != widget.clip.sourcePath ||
-        oldWidget.clip.releaseMs != widget.clip.releaseMs ||
+        oldWidget.clip.eventMs != widget.clip.eventMs ||
+        oldWidget.clip.durationMs != widget.clip.durationMs ||
         oldWidget.clip.hasSource != widget.clip.hasSource) {
-      _stop();
-      _loop = null;
-      if (_hovered) _schedule();
+      _reset();
+      if (_visible) _schedule();
     }
   }
 
   void _schedule() {
-    if (!widget.clip.hasSource || _loop != null) return;
+    if (!widget.clip.hasSource ||
+        _loop != null ||
+        _encoder != null ||
+        _delay != null) {
+      return;
+    }
     final generation = _generation;
     _delay = Timer(const Duration(milliseconds: 180), () => _load(generation));
   }
@@ -47,7 +81,7 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Future<void> _load(int generation) async {
     final clip = widget.clip;
     final source = clip.sourcePath!;
-    if (!await File(source).exists() || _generation != generation) return;
+    if (_generation != generation) return;
     final env = Platform.environment;
     final root = findRuntimeRoot(
       env: env,
@@ -58,33 +92,17 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
     final bundled = File('$root/bin/$name');
     final binary =
         env['BHE_FFMPEG'] ?? (bundled.existsSync() ? bundled.path : name);
-    final start = (clip.releaseMs - 1200).clamp(0, clip.releaseMs);
-    final duration = clip.releaseMs + 1200 - start;
     try {
-      final process = await Process.start(binary, [
-        '-nostdin',
-        '-loglevel',
-        'error',
-        if (Platform.isMacOS) ...['-hwaccel', 'auto'],
-        '-ss',
-        (start / 1000).toString(),
-        '-t',
-        (duration / 1000).toString(),
-        '-i',
-        source,
-        '-map',
-        '0:v:0',
-        '-an',
-        '-vf',
-        'fps=8,scale=512:320:force_original_aspect_ratio=decrease',
-        '-c:v',
-        'mjpeg',
-        '-q:v',
-        '16',
-        '-f',
-        'mpjpeg',
-        'pipe:1',
-      ]);
+      if (!await File(source).exists() || _generation != generation) return;
+      final process = await Process.start(
+        binary,
+        shooterLoopArguments(
+          source,
+          clip.eventMs,
+          clip.durationMs,
+          hardwareDecode: Platform.isMacOS,
+        ),
+      );
       if (_generation != generation) {
         process.kill();
       } else {
@@ -104,12 +122,24 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
       }
     } on ProcessException catch (error) {
       appLog('warn', 'player', 'Shooter hover preview: ${error.message}');
+    } finally {
+      if (mounted && generation == _generation) setState(() => _delay = null);
     }
+  }
+
+  Duration get _frameTime {
+    final clip = widget.clip;
+    final window = shooterLoopWindow(clip.eventMs, clip.durationMs);
+    final sourceFps = (clip.video?['fps'] as num?)?.toDouble();
+    final fps = sourceFps != null && sourceFps > 0
+        ? sourceFps
+        : 1000 * _loop!.length / math.max(1, window.endMs - window.startMs);
+    return Duration(microseconds: (1000000 / fps.clamp(.01, 30)).round());
   }
 
   @override
   void dispose() {
-    _stop();
+    _reset();
     super.dispose();
   }
 
@@ -121,26 +151,29 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
         _schedule();
       },
       onExit: (_) {
-        _stop();
         setState(() => _hovered = false);
+        if (!_visible) _reset();
       },
       child: Stack(
         fit: StackFit.expand,
         children: [
           widget.child,
-          if (_hovered &&
-              _loop != null &&
+          if (_visible &&
+              (_loop != null || _delay != null) &&
               ModalRoute.isCurrentOf(context) == true)
             Stack(
               fit: StackFit.expand,
               children: [
-                ColoredBox(
-                  color: Colors.black,
-                  child: _HoverFrames(
-                    frames: _loop!,
-                    key: ValueKey('shooter-loop-${widget.clip.id}'),
+                if (_loop != null)
+                  ColoredBox(
+                    color: Colors.black,
+                    child: _HoverFrames(
+                      frames: _loop!,
+                      playing: _playing,
+                      frameTime: _frameTime,
+                      key: ValueKey('shooter-loop-${widget.clip.id}'),
+                    ),
                   ),
-                ),
                 Positioned(
                   right: 6,
                   bottom: 6,
@@ -155,7 +188,11 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
                         vertical: 2,
                       ),
                       child: Text(
-                        shooterStrings(context).shooterLoopLabel,
+                        !_playing
+                            ? shooterStrings(context).shooterLoopPaused
+                            : _loop == null
+                            ? shooterStrings(context).shooterLoopPreparing
+                            : shooterStrings(context).shooterLoopLabel,
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,
@@ -198,7 +235,15 @@ List<Uint8List> _readJpegFrames(Uint8List bytes) {
 }
 
 class _HoverFrames extends StatefulWidget {
-  const _HoverFrames({super.key, required this.frames});
+  const _HoverFrames({
+    super.key,
+    required this.frames,
+    required this.playing,
+    required this.frameTime,
+  });
+
+  final bool playing;
+  final Duration frameTime;
 
   final List<Uint8List> frames;
 
@@ -207,20 +252,35 @@ class _HoverFrames extends StatefulWidget {
 }
 
 class _HoverFramesState extends State<_HoverFrames> {
-  late final Timer _timer;
+  Timer? _timer;
   int _index = 0;
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 125), (_) {
+    _syncTimer();
+  }
+
+  @override
+  void didUpdateWidget(_HoverFrames oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.playing != oldWidget.playing ||
+        widget.frameTime != oldWidget.frameTime) {
+      _syncTimer();
+    }
+  }
+
+  void _syncTimer() {
+    _timer?.cancel();
+    if (!widget.playing) return;
+    _timer = Timer.periodic(widget.frameTime, (_) {
       setState(() => _index = (_index + 1) % widget.frames.length);
     });
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
