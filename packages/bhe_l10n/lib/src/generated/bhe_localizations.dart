@@ -2870,6 +2870,12 @@ abstract class BheLocalizations {
   /// **'全选'**
   String get shooterSelectAll;
 
+  /// No description provided for @shooterInvertSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'反选'**
+  String get shooterInvertSelection;
+
   /// No description provided for @shooterLoopLabel.
   ///
   /// In zh, this message translates to:

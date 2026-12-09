@@ -1556,6 +1556,9 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterSelectAll => '全选';
 
   @override
+  String get shooterInvertSelection => '反选';
+
+  @override
   String get shooterLoopLabel => '循环预览';
 
   @override

@@ -706,6 +706,7 @@
   "shooterWorkspaceHintShort": "悬停预览 · 拖到人名 · Enter 确认首选 · 1–6 归属 · Shift 连选",
   "shooterWorkspaceHint": "悬停预览 · 拖到人名归属 · ↑ ↓ 移动 · Enter 确认首选 · 1–6 归属 · Shift 连选",
   "shooterSelectAll": "全选",
+  "shooterInvertSelection": "反选",
   "shooterLoopLabel": "循环预览",
   "shooterWorkspaceGroups": "分组",
   "shooterWorkspaceTarget": "目标投篮人",

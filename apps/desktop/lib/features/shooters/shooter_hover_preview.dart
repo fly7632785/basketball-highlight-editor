@@ -15,7 +15,7 @@ class _ShooterHoverPreview extends StatefulWidget {
 class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Timer? _delay;
   Process? _encoder;
-  Uint8List? _loop;
+  List<Uint8List>? _loop;
   bool _hovered = false;
   int _generation = 0;
 
@@ -65,6 +65,7 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
         '-nostdin',
         '-loglevel',
         'error',
+        if (Platform.isMacOS) ...['-hwaccel', 'auto'],
         '-ss',
         (start / 1000).toString(),
         '-t',
@@ -75,11 +76,13 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
         '0:v:0',
         '-an',
         '-vf',
-        'fps=8,scale=400:240:force_original_aspect_ratio=decrease',
-        '-loop',
-        '0',
+        'fps=8,scale=512:320:force_original_aspect_ratio=decrease',
+        '-c:v',
+        'mjpeg',
+        '-q:v',
+        '16',
         '-f',
-        'gif',
+        'mpjpeg',
         'pipe:1',
       ]);
       if (_generation != generation) {
@@ -96,7 +99,8 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
       _encoder = null;
       final code = await process.exitCode;
       if (generation == _generation && code == 0 && bytes.isNotEmpty) {
-        setState(() => _loop = bytes.takeBytes());
+        final frames = _readJpegFrames(bytes.takeBytes());
+        if (frames.isNotEmpty) setState(() => _loop = frames);
       }
     } on ProcessException catch (error) {
       appLog('warn', 'player', 'Shooter hover preview: ${error.message}');
@@ -132,10 +136,9 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
               children: [
                 ColoredBox(
                   color: Colors.black,
-                  child: Image.memory(
-                    _loop!,
+                  child: _HoverFrames(
+                    frames: _loop!,
                     key: ValueKey('shooter-loop-${widget.clip.id}'),
-                    fit: BoxFit.contain,
                   ),
                 ),
                 Positioned(
@@ -167,4 +170,64 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
       ),
     );
   }
+}
+
+// FFmpeg's mpjpeg muxer supplies the encoded length of each JPEG. Read only
+// the headers, and keep zero-copy views into the short clip's byte buffer.
+List<Uint8List> _readJpegFrames(Uint8List bytes) {
+  final frames = <Uint8List>[];
+  var offset = 0;
+  while (offset < bytes.length) {
+    var end = offset;
+    while (end + 3 < bytes.length &&
+        !(bytes[end] == 13 &&
+            bytes[end + 1] == 10 &&
+            bytes[end + 2] == 13 &&
+            bytes[end + 3] == 10)) {
+      end++;
+    }
+    if (end + 3 >= bytes.length) break; // Trailing multipart boundary.
+    final header = String.fromCharCodes(bytes, offset, end);
+    final length = int.tryParse(header.split('Content-length: ').last);
+    offset = end + 4;
+    if (length == null || length <= 0 || length > bytes.length - offset) break;
+    frames.add(Uint8List.sublistView(bytes, offset, offset + length));
+    offset += length;
+  }
+  return frames;
+}
+
+class _HoverFrames extends StatefulWidget {
+  const _HoverFrames({super.key, required this.frames});
+
+  final List<Uint8List> frames;
+
+  @override
+  State<_HoverFrames> createState() => _HoverFramesState();
+}
+
+class _HoverFramesState extends State<_HoverFrames> {
+  late final Timer _timer;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(milliseconds: 125), (_) {
+      setState(() => _index = (_index + 1) % widget.frames.length);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Image.memory(
+    widget.frames[_index],
+    fit: BoxFit.contain,
+    gaplessPlayback: true,
+  );
 }

@@ -470,8 +470,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                   width: double.infinity,
                   color: c.surface2,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                    horizontal: 20,
+                    vertical: 12,
                   ),
                   child: Text(
                     bounds.maxWidth < 680
@@ -506,10 +506,10 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                             children: [
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(
-                                  14,
+                                  16,
+                                  16,
                                   12,
-                                  8,
-                                  8,
+                                  10,
                                 ),
                                 child: Text(
                                   _choosing
@@ -535,11 +535,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                         'shooter-workspace-groups',
                                       ),
                                       controller: _groupScroll,
-                                      padding: const EdgeInsets.fromLTRB(
-                                        7,
-                                        0,
-                                        9,
-                                        8,
+                                      padding: EdgeInsets.fromLTRB(
+                                        compact ? 8 : 12,
+                                        4,
+                                        compact ? 8 : 12,
+                                        12,
                                       ),
                                       children: [
                                         for (final (index, group) in [
@@ -669,7 +669,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       size: 16,
     );
     final row = Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(
         selected: _choosing ? target : current,
         child: TextButton(
@@ -677,7 +677,10 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           style:
               shooterActionStyle(
                 context,
-                padding: const EdgeInsets.symmetric(horizontal: 7),
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 6 : 10,
+                  vertical: 6,
+                ),
               ).copyWith(
                 foregroundColor: WidgetStateProperty.resolveWith(
                   (states) => states.contains(WidgetState.disabled)
@@ -1030,8 +1033,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                         crossAxisSpacing: gap,
                         mainAxisSpacing: gap,
                         mainAxisExtent:
-                            tileWidth * 9 / 16 +
-                            30 +
+                            (tileWidth - 2 * _WorkspaceCard.inset) * 9 / 16 +
+                            2 * _WorkspaceCard.inset +
+                            32 +
                             (firstSuggestion == null
                                 ? 0
                                 : _WorkspaceCard.suggestionHeight),
@@ -1167,91 +1171,126 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
               ? s.shooterWorkspacePickTarget
               : s.shooterWorkspaceDestination(count, _groupName(target))
         : s.shooterWorkspaceSelected(count);
+    final label = Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          if (_choosing) ...[
+            Icon(Icons.arrow_back, color: c.orange, size: 18),
+            const SizedBox(width: 7),
+          ],
+          Expanded(
+            child: Text(
+              status,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: _choosing ? c.orange : null,
+                fontWeight: _choosing ? FontWeight.w700 : null,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final actions = <Widget>[
+      if (_selecting && !_choosing) ...[
+        TextButton(
+          style: style,
+          onPressed: model.editable && count < ids.length
+              ? () => setState(() => _picks.addAll(ids))
+              : null,
+          child: Text(s.shooterSelectAll),
+        ),
+        TextButton(
+          style: style,
+          onPressed: model.editable && ids.isNotEmpty
+              ? () => setState(() {
+                  final complement = ids.difference(_picks);
+                  _picks
+                    ..clear()
+                    ..addAll(complement);
+                  _anchor = null;
+                })
+              : null,
+          child: Text(s.shooterInvertSelection),
+        ),
+      ],
+      if (_choosing)
+        TextButton(
+          key: const Key('shooter-workspace-cancel-target'),
+          style: style,
+          onPressed: model.busy
+              ? null
+              : () => setState(() {
+                  _choosing = false;
+                  _target = null;
+                }),
+          child: Text(s.shooterCancel),
+        ),
+      if (_selecting)
+        FilledButton(
+          key: const Key('shooter-move'),
+          focusNode: _moveFocus,
+          style: shooterActionStyle(
+            context,
+            filled: true,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+          ),
+          onPressed:
+              count == 0 || !model.editable || _choosing && target == null
+              ? null
+              : () {
+                  if (_choosing) {
+                    unawaited(
+                      _move(model, _target!, _picks.where(ids.contains)),
+                    );
+                  } else {
+                    _beginChoosingTarget();
+                  }
+                },
+          child: Text(
+            _choosing ? s.shooterWorkspaceConfirm : s.shooterWorkspaceChange,
+          ),
+        )
+      else if (_canUndoMove && model.data['can_undo'] == true)
+        TextButton(
+          key: const Key('shooter-workspace-undo'),
+          style: style,
+          onPressed: model.editable ? () => _undo(model) : null,
+          child: Text(s.shooterUndo),
+        ),
+    ];
     return Container(
       decoration: BoxDecoration(
         color: c.surface,
         border: Border(top: BorderSide(color: c.borderStrong)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Row(
-                children: [
-                  if (_choosing) ...[
-                    Icon(Icons.arrow_back, color: c.orange, size: 18),
-                    const SizedBox(width: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          if (bounds.maxWidth < 440 && _selecting) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                label,
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  spacing: 6,
+                  children: [
+                    for (final action in actions) Flexible(child: action),
                   ],
-                  Expanded(
-                    child: Text(
-                      status,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: _choosing ? c.orange : null,
-                        fontWeight: _choosing ? FontWeight.w700 : null,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_selecting && !_choosing)
-            TextButton(
-              style: style,
-              onPressed: model.editable && count < ids.length
-                  ? () => setState(() => _picks.addAll(ids))
-                  : null,
-              child: Text(s.shooterSelectAll),
-            ),
-          if (_choosing)
-            TextButton(
-              key: const Key('shooter-workspace-cancel-target'),
-              style: style,
-              onPressed: model.busy
-                  ? null
-                  : () => setState(() {
-                      _choosing = false;
-                      _target = null;
-                    }),
-              child: Text(s.shooterCancel),
-            ),
-          if (_selecting)
-            FilledButton(
-              key: const Key('shooter-move'),
-              focusNode: _moveFocus,
-              style: shooterActionStyle(
-                context,
-                filled: true,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-              ),
-              onPressed:
-                  count == 0 || !model.editable || _choosing && target == null
-                  ? null
-                  : () {
-                      if (_choosing) {
-                        unawaited(
-                          _move(model, _target!, _picks.where(ids.contains)),
-                        );
-                      } else {
-                        _beginChoosingTarget();
-                      }
-                    },
-              child: Text(
-                _choosing
-                    ? s.shooterWorkspaceConfirm
-                    : s.shooterWorkspaceChange,
-              ),
-            )
-          else if (_canUndoMove && model.data['can_undo'] == true)
-            TextButton(
-              key: const Key('shooter-workspace-undo'),
-              style: style,
-              onPressed: model.editable ? () => _undo(model) : null,
-              child: Text(s.shooterUndo),
-            ),
-        ],
+                ),
+              ],
+            );
+          }
+          return Row(
+            spacing: 6,
+            children: [
+              Expanded(child: label),
+              ...actions,
+            ],
+          );
+        },
       ),
     );
   }
@@ -1483,6 +1522,7 @@ class _WorkspaceClip {
 }
 
 class _WorkspaceCard extends StatefulWidget {
+  static const inset = 8.0;
   static const suggestionHeight = 36.0;
 
   const _WorkspaceCard({
@@ -1531,7 +1571,8 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
   @override
   void didUpdateWidget(covariant _WorkspaceCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.clip.fullCover != widget.clip.fullCover ||
+    if (oldWidget.clip.crop != widget.clip.crop ||
+        oldWidget.clip.fullCover != widget.clip.fullCover ||
         oldWidget.clip.sourcePath != widget.clip.sourcePath ||
         oldWidget.clip.releaseMs != widget.clip.releaseMs ||
         oldWidget.clip.eventMs != widget.clip.eventMs ||
@@ -1550,7 +1591,8 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
     final clip = widget.clip;
     // Constructed by the viewport's sliver, so unopened groups and distant rows never request frames.
     _cover =
-        clip.hasSource &&
+        clip.crop == null &&
+            clip.hasSource &&
             (clip.fullCover == null || clip.releaseMs != clip.eventMs)
         ? widget.onLoadCover?.call(clip.id, clip.releaseMs)
         : null;
@@ -1572,6 +1614,12 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                 0.0,
                 math.max(0.0, viewport.paintBounds.bottom - card.size.height),
               );
+    // A tall card can already fill the viewport in a short window. Keep its
+    // position when toolbar actions return focus to it.
+    if (top <= visibleTop &&
+        top + card.size.height >= viewport.paintBounds.bottom - .5) {
+      return true;
+    }
     final overflow = top < visibleTop - .5
         ? top - visibleTop
         : top + card.size.height - viewport.paintBounds.bottom;
@@ -1609,18 +1657,24 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
       child: TextButton(
         key: Key('shooter-workspace-clip-${clip.id}'),
         onPressed: widget.onPressed,
-        style: shooterActionStyle(context, padding: EdgeInsets.zero).copyWith(
-          foregroundColor: WidgetStatePropertyAll(c.textPrimary),
-          backgroundColor: WidgetStatePropertyAll(
-            widget.picked
-                ? Color.alphaBlend(c.orange.withValues(alpha: .12), c.surface)
-                : c.surface,
-          ),
-          side: WidgetStatePropertyAll(
-            BorderSide(color: widget.picked ? c.orange : c.borderStrong),
-          ),
-          alignment: Alignment.centerLeft,
-        ),
+        style:
+            TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: const RoundedRectangleBorder(
+                borderRadius: shooterActionRadius,
+              ),
+            ).copyWith(
+              foregroundColor: WidgetStatePropertyAll(c.textPrimary),
+              overlayColor: WidgetStateProperty.resolveWith(
+                (states) =>
+                    states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.pressed)
+                    ? c.orange.withValues(alpha: .10)
+                    : Colors.transparent,
+              ),
+              alignment: Alignment.centerLeft,
+            ),
         child: ClipRRect(
           borderRadius: shooterActionRadius,
           child: Column(
@@ -1635,7 +1689,7 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                       child: FutureBuilder<String?>(
                         future: _cover,
                         builder: (_, shot) => _WorkspaceCover(
-                          path: shot.data ?? clip.fullCover ?? clip.crop,
+                          path: clip.crop ?? shot.data ?? clip.fullCover,
                           missingSource: !clip.hasSource,
                         ),
                       ),
@@ -1673,7 +1727,7 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                 ),
               ),
               SizedBox(
-                height: 30,
+                height: 32,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Align(
@@ -1812,14 +1866,22 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
           if (focused) _revealAfterLayout();
         },
         child: DecoratedBox(
-          position: DecorationPosition.foreground,
           decoration: BoxDecoration(
+            color: widget.picked
+                ? Color.alphaBlend(c.orange.withValues(alpha: .1), c.surface)
+                : c.surface,
             borderRadius: shooterActionRadius,
-            border: _focus.hasFocus
-                ? Border.all(color: c.orange, width: 2)
-                : null,
+            border: Border.all(
+              color: _focus.hasFocus || widget.picked
+                  ? c.orange
+                  : c.borderStrong,
+              width: _focus.hasFocus ? 2 : 1,
+            ),
           ),
-          child: card,
+          child: Padding(
+            padding: const EdgeInsets.all(_WorkspaceCard.inset),
+            child: card,
+          ),
         ),
       ),
     );

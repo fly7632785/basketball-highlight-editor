@@ -1597,6 +1597,42 @@ void main() {
       );
     },
   );
+  testWidgets('invert selection complements only the current group', (t) async {
+    final transport = _Transport()
+      ..state = 'completed'
+      ..owners.addAll({'c3': 'a', 'c4': 'a', 'c5': 'b'});
+    final project = harness.FakeProject();
+    project.initial = project.initial.copyWith(
+      candidates: [
+        for (final c in project.initial.candidates)
+          {...c, 'tier': 'suspect', 'review_status': 'pending'},
+      ],
+    );
+    await harness.pump(t, project, session: _session(transport));
+    await _tap(t, key('shooter-show-groups'));
+    await _tap(t, key('shooter-workspace-group-a'));
+    await _tap(t, key('shooter-pick-c3'));
+    final invert = find.text('反选');
+    expect(invert, findsOneWidget);
+    await _tap(t, invert);
+    Finder check(String id) => find.descendant(
+      of: key('shooter-pick-$id'),
+      matching: find.byIcon(Icons.check),
+    );
+    expect(check('c3'), findsNothing);
+    expect(check('c4'), findsOneWidget);
+    await _tap(t, find.text('全选'));
+    await _tap(t, invert);
+    expect(t.widget<FilledButton>(key('shooter-move')).onPressed, isNull);
+    await _tap(t, invert);
+    expect(check('c3'), findsOneWidget);
+    expect(check('c4'), findsOneWidget);
+    expect(
+      transport.calls.where((call) => call.$1 == 'edit_shooters'),
+      isEmpty,
+    );
+  });
+
   testWidgets(
     'workspace keeps the source group through cancel, single and batch corrections',
     (t) async {
