@@ -1,16 +1,18 @@
 part of 'shooter_controls.dart';
 
 /// Decode only the score window. Release the high-resolution JPEGs when
-/// neither the mouse nor the keyboard is previewing this card.
+/// this card loses keyboard focus.
 class _ShooterHoverPreview extends StatefulWidget {
   const _ShooterHoverPreview({
     super.key,
     required this.clip,
+    required this.focused,
     required this.child,
   });
 
   final _WorkspaceClip clip;
   final Widget child;
+  final bool focused;
 
   @override
   State<_ShooterHoverPreview> createState() => _ShooterHoverPreviewState();
@@ -20,22 +22,21 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Timer? _delay;
   Process? _encoder;
   List<Uint8List>? _loop;
-  bool _hovered = false;
-  bool? _keyboardPlaying;
-  bool get _visible => _hovered || _keyboardPlaying != null;
-  bool get _playing => _keyboardPlaying ?? _hovered;
+  Timer? _zoomDelay;
+  bool _zoomed = false;
+  bool _paused = false;
   int _generation = 0;
 
-  void togglePlayback() {
-    if (!widget.clip.hasSource) return;
-    setState(() => _keyboardPlaying = !_playing);
-    if (_playing) _schedule();
+  @override
+  void initState() {
+    super.initState();
+    if (widget.focused) _schedule();
   }
 
-  void releaseKeyboard() {
-    if (_keyboardPlaying == null) return;
-    setState(() => _keyboardPlaying = null);
-    if (!_visible) _reset();
+  void togglePlayback() {
+    if (!widget.focused || !widget.clip.hasSource) return;
+    setState(() => _paused = !_paused);
+    if (!_paused) _schedule();
   }
 
   void _reset() {
@@ -58,12 +59,14 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   @override
   void didUpdateWidget(_ShooterHoverPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.clip.sourcePath != widget.clip.sourcePath ||
+    if (oldWidget.focused != widget.focused ||
+        oldWidget.clip.sourcePath != widget.clip.sourcePath ||
         oldWidget.clip.eventMs != widget.clip.eventMs ||
         oldWidget.clip.durationMs != widget.clip.durationMs ||
         oldWidget.clip.hasSource != widget.clip.hasSource) {
       _reset();
-      if (_visible) _schedule();
+      _paused = false;
+      if (widget.focused) _schedule();
     }
   }
 
@@ -139,6 +142,7 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
 
   @override
   void dispose() {
+    _zoomDelay?.cancel();
     _reset();
     super.dispose();
   }
@@ -147,63 +151,68 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Widget build(BuildContext context) {
     return MouseRegion(
       onEnter: (_) {
-        setState(() => _hovered = true);
-        _schedule();
+        _zoomDelay?.cancel();
+        _zoomDelay = Timer(
+          const Duration(milliseconds: 250),
+          () => setState(() => _zoomed = true),
+        );
       },
       onExit: (_) {
-        setState(() => _hovered = false);
-        if (!_visible) _reset();
+        _zoomDelay?.cancel();
+        if (_zoomed) setState(() => _zoomed = false);
       },
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          widget.child,
-          if (_visible &&
-              (_loop != null || _delay != null) &&
-              ModalRoute.isCurrentOf(context) == true)
-            Stack(
-              fit: StackFit.expand,
-              children: [
-                if (_loop != null)
-                  ColoredBox(
-                    color: Colors.black,
-                    child: _HoverFrames(
-                      frames: _loop!,
-                      playing: _playing,
-                      frameTime: _frameTime,
-                      key: ValueKey('shooter-loop-${widget.clip.id}'),
-                    ),
-                  ),
-                Positioned(
-                  right: 6,
-                  bottom: 6,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.black87,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+      child: ClipRect(
+        child: AnimatedScale(
+          scale: _zoomed ? 1.10 : 1.0,
+          duration: const Duration(milliseconds: 140),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              widget.child,
+              if (widget.focused &&
+                  (_paused || _loop != null || _delay != null))
+                Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (_loop != null)
+                      _HoverFrames(
+                        frames: _loop!,
+                        playing: !_paused,
+                        frameTime: _frameTime,
+                        key: ValueKey('shooter-loop-${widget.clip.id}'),
                       ),
-                      child: Text(
-                        !_playing
-                            ? shooterStrings(context).shooterLoopPaused
-                            : _loop == null
-                            ? shooterStrings(context).shooterLoopPreparing
-                            : shooterStrings(context).shooterLoopLabel,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
+                    Positioned(
+                      right: 6,
+                      bottom: 6,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.black87,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          child: Text(
+                            _paused
+                                ? shooterStrings(context).shooterLoopPaused
+                                : _loop == null
+                                ? shooterStrings(context).shooterLoopPreparing
+                                : shooterStrings(context).shooterLoopLabel,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -289,5 +298,8 @@ class _HoverFramesState extends State<_HoverFrames> {
     widget.frames[_index],
     fit: BoxFit.contain,
     gaplessPlayback: true,
+    frameBuilder: (_, image, frame, _) => frame == null
+        ? const SizedBox.shrink()
+        : ColoredBox(color: Colors.black, child: image),
   );
 }

@@ -26,6 +26,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   String? get _currentId => _current['id'] as String?;
   final _picks = <String>{};
   String? _anchor;
+  String? _cursor;
   final _selectionFocus = FocusNode();
   final _gridScroll = ScrollController();
   final _cardKeys = <String, GlobalKey<_WorkspaceCardState>>{};
@@ -180,6 +181,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         // A removed group's clips can enter the new sliver in the same frame.
         // Its focus keys belong to the previous grid's render tree.
         _cardKeys.clear();
+        _cursor = null;
         _anchor = null;
         _renaming = false;
         _selecting = false;
@@ -225,6 +227,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     );
     _chooseGroup(group);
     setState(() {
+      _renaming = true;
       _notice = ids.isEmpty ? null : s.shooterWorkspaceMoved(ids.length, name);
       _canUndoMove = true;
     });
@@ -237,6 +240,10 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
 
   Future<void> _rename(ShooterGrouping model, String name) async {
     if (!model.editable) return;
+    if (name == _groupName(_current)) {
+      _cancelRename();
+      return;
+    }
     final id = _currentId;
     await model.edit({'op': 'rename', 'shooter_id': id, 'name': name});
     if (!mounted || model.error != null || _currentId != id) return;
@@ -286,10 +293,17 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
               ? ordered.getRange(from, to + 1)
               : ordered.getRange(to, from + 1),
         );
-      } else if (!_picks.remove(id)) {
-        _picks.add(id);
+      } else {
+        _anchor = id;
+        final keyboard = HardwareKeyboard.instance;
+        if (_picks.contains(id) &&
+            !keyboard.isMetaPressed &&
+            !keyboard.isControlPressed) {
+          _picks.remove(id);
+        } else {
+          _picks.add(id);
+        }
       }
-      _anchor = id;
       _selecting = true;
       if (_picks.isEmpty) {
         _choosing = false;
@@ -297,6 +311,13 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       }
     });
     _cardKeys[id]?.currentState?._focus.requestFocus();
+  }
+
+  void _selectAll(Set<String> ids) {
+    setState(() {
+      _selecting = true;
+      _picks.addAll(ids);
+    });
   }
 
   void _clearSelection() {
@@ -311,14 +332,17 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   Future<void> _move(
     ShooterGrouping model,
     JsonMap target,
-    Iterable<String> ids,
-  ) async {
+    Iterable<String> ids, {
+    List<String>? pendingOrder,
+  }) async {
     if (!model.editable || target['id'] == _currentId || ids.isEmpty) return;
-    final moved = ids.toList();
+    final moved = ids.toSet();
+    final sourceGroup = _currentId;
+    final cursor = _cursor;
     final name = _groupName(target);
     await model.edit({
       'op': 'assign',
-      'candidate_ids': moved,
+      'candidate_ids': moved.toList(),
       if (target['id'] == _newPerson)
         'name': target['name']
       else
@@ -336,6 +360,24 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       ).shooterWorkspaceMoved(moved.length, name);
       _canUndoMove = true;
     });
+    if (pendingOrder == null || _currentId != sourceGroup) return;
+    final index = cursor == null ? -1 : pendingOrder.indexOf(cursor);
+    final next = [
+      ...pendingOrder.skip(index + 1),
+      ...pendingOrder.take(index + 1),
+    ].where((id) => !moved.contains(id)).firstOrNull;
+    if (next == null) {
+      _selectionFocus.requestFocus();
+      return;
+    }
+    _chooseGroup({'id': null});
+    // A previously scrolled pending group can reopen below its first clip.
+    final direction = sourceGroup == null && pendingOrder.indexOf(next) > index
+        ? 1
+        : -1;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _focusCard(next, direction),
+    );
   }
 
   Future<void> _undo(ShooterGrouping model) async {
@@ -363,6 +405,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     await model.assignClip(clip.id, person['id'] as String);
     if (!mounted || model.error != null) return;
     setState(() {
+      _picks.remove(clip.id);
       _notice = shooterStrings(
         context,
       ).shooterWorkspaceMoved(1, shooterName(context, person));
@@ -491,13 +534,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         if (groups[id] != null) groups[id]!,
     ];
     final current = groups[_currentId]!;
-    final clips = (grouped[_currentId] ?? [])
-      ..sort((a, b) {
-        final source = a.sourceNumber.compareTo(b.sourceNumber);
-        if (source != 0) return source;
-        final time = a.eventMs.compareTo(b.eventMs);
-        return time == 0 ? a.id.compareTo(b.id) : time;
-      });
+    final clips = grouped[_currentId] ?? [];
+    final sections = _clipSections(clips, pending: _currentId == null);
     final currentIds = {for (final clip in clips) clip.id};
     final count = _picks.where(currentIds.contains).length;
     final c = AppColors.of(context);
@@ -535,9 +573,14 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                     vertical: 12,
                   ),
                   child: Text(
-                    bounds.maxWidth < 680
+                    count > 0
+                        ? s.shooterWorkspaceHintSelected(count)
+                        : bounds.maxWidth < 680
                         ? s.shooterWorkspaceHintShort
                         : s.shooterWorkspaceHint,
+                    key: const Key('shooter-workspace-hint'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -665,19 +708,24 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                 horizontal: 12,
                                 vertical: 8,
                               ),
-                              child: _groupHeader(
-                                model,
-                                current,
-                                clips.length,
-                                style,
-                                compact,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
+                                child: _groupHeader(
+                                  model,
+                                  current,
+                                  clips.length,
+                                  style,
+                                  compact,
+                                ),
                               ),
                             ),
                             Divider(height: 1, color: c.border),
                             Expanded(
                               child: PageStorage(
                                 bucket: _clipOffsets,
-                                child: _clipGrid(model, clips),
+                                child: _clipGrid(model, sections),
                               ),
                             ),
                             if (_selecting || _notice != null)
@@ -708,13 +756,38 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                 SingleActivator(key, includeRepeats: false): () {
                   final ids = count > 0
                       ? _picks.where(currentIds.contains)
-                      : currentIds.where(
-                          (id) =>
-                              _cardKeys[id]?.currentState?._focus.hasFocus ==
-                              true,
-                        );
-                  _move(model, person, ids);
+                      : [if (currentIds.contains(_cursor)) _cursor!];
+                  final pending = _currentId == null
+                      ? sections
+                      : _clipSections(grouped[null] ?? [], pending: true);
+                  _move(
+                    model,
+                    person,
+                    ids,
+                    pendingOrder: [
+                      for (final section in pending.values)
+                        for (final clip in section) clip.id,
+                    ],
+                  );
                 },
+          if (enabled && !_renaming && !_choosing)
+            for (final meta in [false, true]) ...{
+              SingleActivator(
+                LogicalKeyboardKey.keyA,
+                control: !meta,
+                meta: meta,
+                includeRepeats: false,
+              ): () =>
+                  _selectAll(currentIds),
+              if (_canUndoMove && model.data['can_undo'] == true)
+                SingleActivator(
+                  LogicalKeyboardKey.keyZ,
+                  control: !meta,
+                  meta: meta,
+                  includeRepeats: false,
+                ): () =>
+                    _undo(model),
+            },
           if (count > 0 && enabled && !_renaming)
             const SingleActivator(LogicalKeyboardKey.escape): _clearSelection,
           if (_renaming && !model.busy)
@@ -1042,18 +1115,32 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     );
   }
 
-  Widget _clipGrid(ShooterGrouping model, List<_WorkspaceClip> clips) {
-    final s = shooterStrings(context);
-    final showSuggestions = !_selecting && _currentId == null;
+  Map<Object?, List<_WorkspaceClip>> _clipSections(
+    List<_WorkspaceClip> clips, {
+    required bool pending,
+  }) {
+    clips.sort((a, b) {
+      final source = a.sourceNumber.compareTo(b.sourceNumber);
+      if (source != 0) return source;
+      final time = a.eventMs.compareTo(b.eventMs);
+      return time == 0 ? a.id.compareTo(b.id) : time;
+    });
     final sections = <Object?, List<_WorkspaceClip>>{};
     for (final clip in clips) {
-      final key = _currentId == null
-          ? (clip.batchPerson?['id'])
-          : clip.sourceNumber;
+      final key = pending ? (clip.batchPerson?['id']) : clip.sourceNumber;
       (sections[key] ??= []).add(clip);
     }
     final individual = sections.remove(null);
     if (individual != null) sections[null] = individual;
+    return sections;
+  }
+
+  Widget _clipGrid(
+    ShooterGrouping model,
+    Map<Object?, List<_WorkspaceClip>> sections,
+  ) {
+    final s = shooterStrings(context);
+    final showSuggestions = _currentId == null;
     final ordered = sections.values.expand((section) => section).toList();
     final orderedIds = [for (final clip in ordered) clip.id];
     final suggested = showSuggestions
@@ -1082,7 +1169,15 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
             for (final (column, clip) in entries.indexed)
               clip.id: (row, column),
         };
-        void arrow(String id, int direction) {
+        void arrow(String id, int direction, bool horizontal) {
+          if (horizontal) {
+            final index = (orderedIds.indexOf(id) + direction).clamp(
+              0,
+              orderedIds.length - 1,
+            );
+            _focusCard(orderedIds[index], direction);
+            return;
+          }
           final (row, column) = positions[id]!;
           final target = rows[(row + direction).clamp(0, rows.length - 1)];
           _focusCard(target[column.clamp(0, target.length - 1)].id, direction);
@@ -1094,7 +1189,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           primary: false,
           scrollCacheExtent: const ScrollCacheExtent.pixels(0),
           slivers: [
-            if (clips.isEmpty)
+            if (sections.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -1196,7 +1291,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                             clip.id,
                             GlobalKey<_WorkspaceCardState>.new,
                           ),
-                          onArrow: (direction) => arrow(clip.id, direction),
+                          onArrow: (direction, horizontal) =>
+                              arrow(clip.id, direction, horizontal),
+                          onFocused: () => _cursor = clip.id,
                           sectionHeader: _headerKeys[(_currentId, sectionId)]!,
                           clip: clip,
                           selecting: _selecting,
@@ -1207,10 +1304,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                               ? [clip.batchPerson!]
                               : clip.suggestions,
                           reserveSuggestions: firstSuggestion != null,
-                          autofocusSuggestion: identical(
-                            clip,
-                            firstSuggestion ?? ordered.first,
-                          ),
+                          autofocusSuggestion:
+                              !_renaming &&
+                              identical(clip, firstSuggestion ?? ordered.first),
                           onConfirm: model.editable
                               ? (person) {
                                   final index = suggested.indexOf(clip);
@@ -1242,16 +1338,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                           onPick: model.editable && !_choosing
                               ? () => _pick(clip.id, orderedIds)
                               : null,
-                          onPressed: () {
-                            if (_selecting ||
-                                HardwareKeyboard.instance.isShiftPressed) {
-                              if (model.editable && !_choosing) {
-                                _pick(clip.id, orderedIds);
-                              }
-                            } else {
-                              _preview(clip, model);
-                            }
-                          },
+                          onOpen: () => _preview(clip, model),
                         );
                         return Draggable<Set<String>>(
                           key: ValueKey(clip.id),
@@ -1341,7 +1428,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         TextButton(
           style: style,
           onPressed: model.editable && count < ids.length
-              ? () => setState(() => _picks.addAll(ids))
+              ? () => _selectAll(ids)
               : null,
           child: Text(s.shooterSelectAll),
         ),
@@ -1748,13 +1835,15 @@ class _WorkspaceCard extends StatefulWidget {
     required this.autofocusSuggestion,
     required this.onConfirm,
     required this.onLoadCover,
-    required this.onPressed,
+    required this.onOpen,
+    required this.onFocused,
     required this.onPick,
     required this.onArrow,
     required this.sectionHeader,
   });
 
-  final ValueChanged<int> onArrow;
+  final void Function(int direction, bool horizontal) onArrow;
+  final VoidCallback onFocused;
   final GlobalKey sectionHeader;
   final VoidCallback? onPick;
   final _WorkspaceClip clip;
@@ -1765,7 +1854,7 @@ class _WorkspaceCard extends StatefulWidget {
   final bool autofocusSuggestion;
   final ValueChanged<JsonMap>? onConfirm;
   final Future<String?> Function(String, int)? onLoadCover;
-  final VoidCallback? onPressed;
+  final VoidCallback onOpen;
 
   @override
   State<_WorkspaceCard> createState() => _WorkspaceCardState();
@@ -1872,12 +1961,7 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
       checked: widget.selecting ? widget.picked : null,
       child: TextButton(
         key: Key('shooter-workspace-clip-${clip.id}'),
-        onPressed: widget.onPressed == null
-            ? null
-            : () {
-                _focus.requestFocus();
-                widget.onPressed!();
-              },
+        onPressed: widget.onPick,
         style:
             TextButton.styleFrom(
               padding: EdgeInsets.zero,
@@ -1888,9 +1972,7 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
             ).copyWith(
               foregroundColor: WidgetStatePropertyAll(c.textPrimary),
               overlayColor: WidgetStateProperty.resolveWith(
-                (states) =>
-                    states.contains(WidgetState.hovered) ||
-                        states.contains(WidgetState.pressed)
+                (states) => states.contains(WidgetState.pressed)
                     ? c.orange.withValues(alpha: .10)
                     : Colors.transparent,
               ),
@@ -1907,6 +1989,9 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                   children: [
                     _ShooterHoverPreview(
                       key: _hover,
+                      focused:
+                          _focus.hasFocus &&
+                          ModalRoute.isCurrentOf(context) == true,
                       clip: clip,
                       child: FutureBuilder<String?>(
                         future: _cover,
@@ -1921,6 +2006,22 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                           ),
                           missingSource: !clip.hasSource,
                         ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: IconButton.filled(
+                        key: Key('shooter-open-${clip.id}'),
+                        tooltip: s.shooterWatch,
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black54,
+                          foregroundColor: Colors.white,
+                        ),
+                        iconSize: 16,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: widget.onOpen,
+                        icon: const Icon(Icons.open_in_full),
                       ),
                     ),
                     Positioned(
@@ -2081,9 +2182,13 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
         ): () =>
             _hover.currentState?.togglePlayback(),
         const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-            widget.onArrow(-1),
+            widget.onArrow(-1, false),
         const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
-            widget.onArrow(1),
+            widget.onArrow(1, false),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            widget.onArrow(-1, true),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            widget.onArrow(1, true),
         const SingleActivator(LogicalKeyboardKey.enter, includeRepeats: false):
             confirmFirst,
         const SingleActivator(
@@ -2098,9 +2203,8 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
         onFocusChange: (focused) {
           setState(() {});
           if (focused) {
+            widget.onFocused();
             _revealAfterLayout();
-          } else {
-            _hover.currentState?.releaseKeyboard();
           }
         },
         child: DecoratedBox(
@@ -2110,9 +2214,7 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                 : c.surface,
             borderRadius: shooterActionRadius,
             border: Border.all(
-              color: _focus.hasFocus || widget.picked
-                  ? c.orange
-                  : c.borderStrong,
+              color: _focus.hasFocus ? c.orange : c.borderStrong,
               width: _focus.hasFocus ? 2 : 1,
             ),
           ),

@@ -2837,31 +2837,37 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpPreview.
   ///
   /// In zh, this message translates to:
-  /// **'悬停可循环预览进球前 3 秒到进球后 1 秒。空格播放或暂停焦点卡，点封面可放大看原片。'**
+  /// **'焦点卡自动循环播放进球前 3 秒到进球后 1 秒。空格暂停或继续，悬停放大画面，点卡片右上角可查看原片。'**
   String get shooterHelpPreview;
 
   /// No description provided for @shooterHelpMove.
   ///
   /// In zh, this message translates to:
-  /// **'拖到左侧人名，或按人名旁的键归属焦点卡。有勾选时只归属已勾选片段。前九组用 1–9，接下来依次用 Q W E R T Y U I O P。Shift 连选，Esc 全不选。'**
+  /// **'单击聚焦并切换勾选，Shift 连选，⌘/Ctrl 点击加选。将片段拖到人名，或按 1–9、Q W E R T Y U I O P 归入第 1–19 组。有勾选时归属已选片段，否则归属焦点卡，然后跳到下一张待辨认片段。'**
   String get shooterHelpMove;
 
   /// No description provided for @shooterHelpBatch.
   ///
   /// In zh, this message translates to:
-  /// **'待辨认片段按建议的人名分批。看过片段后可确认整批，剩余片段逐段处理。按 ↑ ↓ 在卡片之间移动，按 Enter 确认焦点卡上带 ↩ 的首选。'**
+  /// **'方向键移动焦点，Enter 确认焦点卡带 ↩ 的首选，也可按建议分批确认。Esc 清空勾选并保留焦点，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次归属。'**
   String get shooterHelpBatch;
+
+  /// No description provided for @shooterWorkspaceHintSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 段，按 1–9 / Q–P 归入第 1–19 组'**
+  String shooterWorkspaceHintSelected(int count);
 
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'悬停预览 · 空格播放/暂停 · 拖动归属 · Enter 确认首选 · 1–9 / Q–P 归属勾选或焦点卡 · Shift 连选 · Esc 全不选'**
+  /// **'焦点卡 · 1–9 / Q–P 归属 · 方向键移动 · 空格播放/暂停'**
   String get shooterWorkspaceHintShort;
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'悬停预览 · 空格播放/暂停 · 拖到人名归属 · ↑ ↓ 移动焦点 · Enter 确认首选 · 1–9 / Q–P 归属焦点卡，勾选优先 · Shift 连选 · Esc 全不选'**
+  /// **'焦点卡 · 方向键移动 · 空格播放/暂停 · Enter 确认首选 · 1–9 / Q–P 归属'**
   String get shooterWorkspaceHint;
 
   /// No description provided for @shooterSelectAll.
