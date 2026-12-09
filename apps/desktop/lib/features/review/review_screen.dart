@@ -221,26 +221,6 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     });
   }
 
-  void _watchOriginalShot(Map<String, dynamic> candidate) {
-    _changeFilters(status: 'all', player: 'all', rim: 'all', segment: 'all');
-    final project = ref.read(projectProvider);
-    final videoId = candidate['video_id']?.toString();
-    if (project.multiVideo && videoId != null) {
-      ref.read(projectProvider.notifier).activateVideo(videoId);
-    }
-    if (!_showOriginalVideo) _toggleVideoSource();
-    _selectCandidate(candidate);
-    final position = candidate['event_time_ms'] == null
-        ? _clipStart(candidate)
-        : _candidateTime(candidate);
-    // Queue the seek after the new source has been attached and opened.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _selectedCandidateId == candidate['id']) {
-        unawaited(_videoController.seekTo(Duration(milliseconds: position)));
-      }
-    });
-  }
-
   Future<void> _setPlayerForCandidate(
     Map<String, dynamic> candidate,
     ProjectNotifier notifier,
@@ -1334,7 +1314,6 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     analysisMode: state.analysisMode,
                     analysisCompleted: jobState == 'completed',
                     onSelect: _selectCandidate,
-                    onWatchOriginal: _watchOriginalShot,
                     onPauseForPreview: _videoController.pause,
                     candidateRowContexts: _candidateRowContexts,
                     candidateScrollController: _candidateScrollController,
@@ -5666,7 +5645,6 @@ class _CandidatePanel extends StatelessWidget {
     required this.segments,
     required this.onSegmentFilterChanged,
     required this.onClearFilters,
-    required this.onWatchOriginal,
     required this.onPauseForPreview,
     required this.onReanalyze,
     required this.onRetryHydration,
@@ -5722,7 +5700,6 @@ class _CandidatePanel extends StatelessWidget {
   final List<(String, int)> segments;
   final ValueChanged<String> onSegmentFilterChanged;
   final VoidCallback onClearFilters;
-  final ValueChanged<Map<String, dynamic>> onWatchOriginal;
   final Future<void> Function() onPauseForPreview;
   final VoidCallback? onReanalyze;
   final VoidCallback? onRetryHydration;
@@ -5833,7 +5810,6 @@ class _CandidatePanel extends StatelessWidget {
           ),
           ShooterToolbar(
             candidates: allCandidates,
-            onWatch: onWatchOriginal,
             onPause: onPauseForPreview,
             onLoadCover: onLoadCover,
           ),

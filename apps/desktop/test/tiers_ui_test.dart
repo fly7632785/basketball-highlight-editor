@@ -5,6 +5,7 @@ import 'package:desktop/components/cs_scaffold.dart';
 import 'package:desktop/core/project_session.dart';
 import 'package:desktop/core/work_directory.dart';
 import 'package:desktop/providers/session_provider.dart';
+import 'package:desktop/features/shooters/shooter_controls.dart' show shooterWorkspaceRoute;
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -181,6 +182,7 @@ Future<({GoRouter router, ProviderContainer container})> pump(
   final router = GoRouter(
     initialLocation: path,
     routes: [
+      shooterWorkspaceRoute(),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => CsScaffold(shell: shell),
         branches: [

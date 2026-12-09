@@ -1645,6 +1645,55 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterWorkspaceTitle => 'Organize shooter groups';
 
   @override
+  String shooterBatchTitle(String name) {
+    return 'Suggested shooter · $name';
+  }
+
+  @override
+  String get shooterBatchConfirm => 'Confirm batch';
+
+  @override
+  String get shooterIndividual => 'Review individually';
+
+  @override
+  String get shooterBack => 'Back';
+
+  @override
+  String get shooterBackToGroups => 'Back to groups';
+
+  @override
+  String get shooterLeaveSelection => 'Discard this selection and go back?';
+
+  @override
+  String get shooterKeepEditing => 'Keep editing';
+
+  @override
+  String get shooterHelpPreview =>
+      'Hover over a cover to loop a short preview around the release. Click the cover to play the original clip at a larger size.';
+
+  @override
+  String get shooterHelpMove =>
+      'Check clips to select them. Shift-click to extend the selection. Drag a clip or selection onto a name, or press the number beside that name (1–6).';
+
+  @override
+  String get shooterHelpBatch =>
+      'In Unidentified, review the clips under each suggested name before confirming the batch. Review the remaining clips individually. ↑ and ↓ move between rows. Enter confirms the focused clip’s first suggestion (↩).';
+
+  @override
+  String get shooterWorkspaceHintShort =>
+      'Hover to preview · Drop on name · Enter confirms first · 1–6 assign · Shift range';
+
+  @override
+  String get shooterWorkspaceHint =>
+      'Hover to preview · Drag to a name · ↑ ↓ move · Enter confirms first suggestion · 1–6 assign · Shift-click selects a range';
+
+  @override
+  String get shooterSelectAll => 'Select all';
+
+  @override
+  String get shooterLoopLabel => 'Loop preview';
+
+  @override
   String get shooterWorkspaceGroups => 'Groups';
 
   @override

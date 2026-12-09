@@ -1,11 +1,6 @@
 part of 'shooter_controls.dart';
 
-enum _PreviewAction {
-  watchOriginal,
-  saveReference,
-  toggleReference,
-  confirmShooter,
-}
+enum _PreviewAction { saveReference, toggleReference, confirmShooter }
 
 class _ShooterClipPreview extends StatefulWidget {
   const _ShooterClipPreview({
@@ -207,7 +202,6 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
                         _WorkspaceCover(
                           path: _clip.fullCover ?? _clip.crop,
                           missingSource: !_clip.hasSource || _failed,
-                          isCrop: _clip.fullCover == null && _clip.crop != null,
                         ),
                         Center(
                           child: _failed || !_clip.hasSource
@@ -250,15 +244,6 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
                         onPressed: () =>
                             _showReference(context, reference, label),
                         child: Text(s.shooterReviewRef),
-                      ),
-                    if (_clip.hasSource)
-                      TextButton(
-                        key: Key('shooter-original-${_clip.id}'),
-                        onPressed: () => Navigator.pop(
-                          context,
-                          _PreviewAction.watchOriginal,
-                        ),
-                        child: Text(s.shooterWatch),
                       ),
                   ],
                 ),

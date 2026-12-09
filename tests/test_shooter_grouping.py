@@ -149,6 +149,7 @@ def test_feedback_uses_confirmed_crops_and_preserves_manual_assignments(project,
     confirmed = call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c1000"])
     proposed = assignment(confirmed, "c5000")
     assert [p["name"] for p in proposed["suggestions"]] == ["Alex"]
+    assert proposed["suggestions"][0]["similarity"] == pytest.approx(1.)
     assert proposed["shooter_id"] is None and "appearance" not in proposed
     assert assignment(confirmed, "c3000").get("suggestions", []) == []
     rejected = call("edit_shooters", op="reject_reference", candidate_id="c1000", rejected=True)
