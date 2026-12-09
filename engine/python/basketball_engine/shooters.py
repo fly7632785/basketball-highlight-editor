@@ -339,10 +339,13 @@ def remember_identity(db, sid, name, anonymous=False):
     db.execute("INSERT OR REPLACE INTO shooter_identities VALUES(?,?,?)", (sid, name, int(anonymous)))
 
 
-def previous(db, cid):
+def previous(db, cid, *, assignment_only=False):
     manual = db.execute(
         "SELECT shooter_id,needs_recheck FROM shooter_manual WHERE candidate_id=?", (cid,)
     ).fetchone()
+    item = {"candidate_id": cid, "manual": list(manual) if manual else None}
+    if assignment_only:
+        return item
     ref = db.execute(
         "SELECT * FROM lib.refs WHERE project_id=? AND candidate_id=?", (project_id(db), cid)
     ).fetchone()
@@ -350,8 +353,7 @@ def previous(db, cid):
         "SELECT confirmed,rejected FROM shooter_appearance WHERE candidate_id=?", (cid,)
     ).fetchone()
     return {
-        "candidate_id": cid,
-        "manual": list(manual) if manual else None,
+        **item,
         "ref": dict(ref) if ref else None,
         "feedback": list(feedback) if feedback else None,
     }
@@ -426,6 +428,8 @@ def restore(db, change):
             confirmed, rejected = item["feedback"] or (0, 0)
             db.execute("UPDATE shooter_appearance SET confirmed=?,rejected=? WHERE candidate_id=?",
                        (confirmed, rejected, cid))
+        if "ref" not in item:
+            continue
         db.execute("DELETE FROM lib.refs WHERE project_id=? AND candidate_id=?", (project_id(db), cid))
         if item["ref"]:
             db.execute(
@@ -462,6 +466,15 @@ def edit_people(store, db, op, payload):
         change["rename"] = rename(db, sid, clean_name(payload.get("name")))
         # Bind anonymous members to their newly named identity even on the next run.
         ids = [cid for cid, owner in effective.items() if owner == sid] if people[sid]["anonymous"] else []
+    elif op == "remove_group":
+        require(isinstance(sid, str) and sid in people, "投篮人不存在")
+        ids = [cid for cid, row in rows.items() if sid in (row["shooter_id"], row["previous_shooter_id"])]
+        require(ids, "候选已发生变化，请刷新", "SHOOTER_RESULT_STALE")
+        # Override automatic and manual owners in this project, including clips
+        # currently excluded from review. Shared reference photos stay in the library.
+        change["items"] = [previous(db, cid, assignment_only=True) for cid in ids]
+        db.executemany("INSERT OR REPLACE INTO shooter_manual VALUES(?,NULL,0)", [(cid,) for cid in ids])
+        return change
     elif op == "reject_reference":
         cid, rejected = payload.get("candidate_id"), payload.get("rejected")
         require(isinstance(cid, str) and cid in rows and rows[cid]["preview"] and isinstance(rejected, bool),

@@ -275,6 +275,20 @@ def test_two_projects_reuse_only_consented_references(project, monkeypatch, tmp_
     named = group(other, second)
     assert owners(named)["c1000"] == (alex, "auto")
     assert other("preview_shooter_export", player_ids=[alex])["candidate_count"] == 1
+    call("review_candidate", candidate_id="c5000", status="excluded")
+    before = call("edit_shooters", op="rename", shooter_id=alex, name="Captain")
+    assert any(m["id"] == alex and m["name"] == "Captain" for m in before["rosters"][0]["members"])
+    assert owners(before)["c5000"][0] == alex
+    other_before = other("list_shooters")
+    removed = call("edit_shooters", op="remove_group", shooter_id=alex)
+    assert all(g["id"] != alex for g in removed["groups"])
+    assert all(owner is None for owner, _ in owners(removed).values())
+    assert owners(call("list_shooters")) == owners(removed)
+    assert removed["rosters"] == before["rosters"]
+    assert other("list_shooters") == other_before
+    restored = call("edit_shooters", op="undo")
+    assert restored["assignments"] == before["assignments"]
+    assert restored["groups"] == before["groups"]
     call("edit_shooters", op="assign", candidate_ids=["c3000"], shooter_id=ben)
     # Withdrawing one source retains the independent one.
     assert owners(group(other, second))["c1000"] == (alex, "auto")

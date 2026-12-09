@@ -1598,6 +1598,22 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
+  String get shooterRemoveFromGame => '从本场移除';
+
+  @override
+  String shooterRemoveTitle(Object name) {
+    return '从本场移除“$name”？';
+  }
+
+  @override
+  String get shooterRemoveImpact => '此人的片段将回到待辨认。共享名单及其他比赛会保留此人。';
+
+  @override
+  String shooterRemovedFromGame(Object name) {
+    return '已从本场移除“$name”';
+  }
+
+  @override
   String get shooterWorkspaceUndone => '已撤销更改';
 
   @override

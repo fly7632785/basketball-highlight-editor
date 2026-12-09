@@ -176,6 +176,11 @@ class _Transport implements EngineTransport {
             } else {
               rosterId = payload['roster_id'];
             }
+          case 'remove_group':
+            previous = {...owners};
+            owners.updateAll(
+              (_, owner) => owner == payload['shooter_id'] ? null : owner,
+            );
           case 'restore_orphan':
           case 'assign':
             previous = {...owners};
@@ -1597,6 +1602,111 @@ void main() {
       );
     },
   );
+  testWidgets(
+    'shooter name composition keeps focus through submit and candidate cancellation',
+    (t) async {
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners['c3'] = 'a';
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await _tap(t, key('shooter-workspace-group-a'));
+      await _tap(t, key('shooter-workspace-rename'));
+      final field = key('shooter-workspace-name');
+      await t.showKeyboard(field);
+      const marked = TextEditingValue(
+        text: 'xiao',
+        selection: TextSelection.collapsed(offset: 4),
+        composing: TextRange(start: 0, end: 4),
+      );
+      t.testTextInput.updateEditingValue(marked);
+      await t.pump();
+      expect(
+        t.widget<TextButton>(find.widgetWithText(TextButton, '保存')).onPressed,
+        isNull,
+      );
+      await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      expect(await t.sendKeyEvent(LogicalKeyboardKey.space), isFalse);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      expect(await t.sendKeyEvent(LogicalKeyboardKey.arrowDown), isFalse);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pump();
+      expect(field, findsOneWidget);
+      expect(t.widget<TextField>(field).controller!.value, marked);
+      expect(t.testTextInput.isVisible, isTrue);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pump();
+      expect(field, findsOneWidget);
+      expect(transport.calls.where((c) => c.$2['op'] == 'rename'), isEmpty);
+      // The platform commits its candidate, then a new Enter submits the name.
+      t.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '小明',
+          selection: TextSelection.collapsed(offset: 2),
+        ),
+      );
+      await t.pump();
+      expect(field, findsOneWidget);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(transport.names['a'], '小明');
+      expect(
+        transport.calls.where((c) => c.$2['op'] == 'rename'),
+        hasLength(1),
+      );
+    },
+  );
+
+  testWidgets(
+    'removing a renamed shooter from the game keeps the other group and supports undo',
+    (t) async {
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners.addAll({'c3': 'a', 'c4': 'a', 'c5': 'b'});
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        candidates: [
+          for (final c in project.initial.candidates)
+            {...c, 'tier': 'suspect', 'review_status': 'pending'},
+        ],
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        locale: const Locale('en'),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await _tap(t, key('shooter-workspace-group-a'));
+      final more = key('shooter-workspace-more');
+      final remove = find.text('Remove from this game');
+      await _tap(t, more);
+      expect(remove, findsOneWidget);
+      await _tap(t, remove);
+      await _tap(t, find.text('Cancel'));
+      expect(transport.owners['c3'], 'a');
+      await _tap(t, key('shooter-workspace-rename'));
+      await t.enterText(key('shooter-workspace-name'), 'Captain');
+      await _tap(t, find.text('Save'));
+      await _tap(t, more);
+      await _tap(t, remove);
+      expect(find.textContaining('Captain'), findsWidgets);
+      await _tap(t, key('shooter-remove-confirm'));
+      expect(key('shooter-workspace-group-a'), findsNothing);
+      expect(key('shooter-workspace-group-b'), findsOneWidget);
+      expect(transport.owners, {'c3': null, 'c4': null, 'c5': 'b'});
+      expect(key('shooter-workspace-clip-c3'), findsOneWidget);
+      await _tap(t, key('shooter-workspace-undo'));
+      expect(key('shooter-workspace-group-a'), findsOneWidget);
+      expect(transport.names['a'], 'Captain');
+      expect(transport.owners['c4'], 'a');
+    },
+  );
+
   testWidgets('invert selection complements only the current group', (t) async {
     final transport = _Transport()
       ..state = 'completed'

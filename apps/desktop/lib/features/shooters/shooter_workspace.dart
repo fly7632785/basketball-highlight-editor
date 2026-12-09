@@ -149,7 +149,6 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   final _targetListFocus = FocusNode(canRequestFocus: false);
   final _moveFocus = FocusNode();
   final _clipOffsets = PageStorageBucket();
-  final _nameController = TextEditingController();
   bool _selecting = false;
   bool _choosing = false;
   bool _dragging = false;
@@ -165,7 +164,6 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     _groupScroll.dispose();
     _targetListFocus.dispose();
     _moveFocus.dispose();
-    _nameController.dispose();
     super.dispose();
   }
 
@@ -179,6 +177,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     } else if (group['id'] != _currentId) {
       setState(() {
         _current = group;
+        // A removed group's clips can enter the new sliver in the same frame.
+        // Its focus keys belong to the previous grid's render tree.
+        _cardKeys.clear();
         _anchor = null;
         _renaming = false;
         _selecting = false;
@@ -187,11 +188,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     }
   }
 
-  Future<void> _rename(ShooterGrouping model) async {
-    final name = _nameController.text.trim();
-    if (name.isEmpty || !model.editable) return;
-    await model.edit({'op': 'rename', 'shooter_id': _currentId, 'name': name});
-    if (!mounted || model.error != null) return;
+  Future<void> _rename(ShooterGrouping model, String name) async {
+    if (!model.editable) return;
+    final id = _currentId;
+    await model.edit({'op': 'rename', 'shooter_id': id, 'name': name});
+    if (!mounted || model.error != null || _currentId != id) return;
     setState(() {
       _current = {..._current, 'name': name, 'anonymous': false};
       _renaming = false;
@@ -803,36 +804,24 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   ) {
     final s = shooterStrings(context);
     if (_renaming) {
-      return Row(
-        children: [
-          Flexible(
-            child: TextField(
-              key: const Key('shooter-workspace-name'),
-              autofocus: true,
-              controller: _nameController,
-              enabled: !model.busy,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _rename(model),
-              decoration: InputDecoration(
-                labelText: s.shooterName,
-                isDense: true,
-              ),
+      return _ShooterNameEditor(
+        initial: _groupName(current),
+        fieldKey: const Key('shooter-workspace-name'),
+        dense: true,
+        enabled: model.editable,
+        onSubmit: (name) => _rename(model, name),
+        builder: (field, submit) => Row(
+          children: [
+            Flexible(child: field),
+            const SizedBox(width: 6),
+            TextButton(style: style, onPressed: submit, child: Text(s.save)),
+            IconButton(
+              tooltip: s.shooterCancel,
+              onPressed: model.busy ? null : _cancelRename,
+              icon: const Icon(Icons.close, size: 18),
             ),
-          ),
-          const SizedBox(width: 6),
-          TextButton(
-            style: style,
-            onPressed: model.editable && _nameController.text.trim().isNotEmpty
-                ? () => _rename(model)
-                : null,
-            child: Text(s.save),
-          ),
-          IconButton(
-            tooltip: s.shooterCancel,
-            onPressed: model.busy ? null : _cancelRename,
-            icon: const Icon(Icons.close, size: 18),
-          ),
-        ],
+          ],
+        ),
       );
     }
     return Row(
@@ -859,14 +848,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                   tooltip: s.shooterRename,
                   onPressed: !model.editable
                       ? null
-                      : () => setState(() {
-                          _nameController.text = _groupName(current);
-                          _nameController.selection = TextSelection(
-                            baseOffset: 0,
-                            extentOffset: _nameController.text.length,
-                          );
-                          _renaming = true;
-                        }),
+                      : () => setState(() => _renaming = true),
                   icon: const Icon(Icons.edit_outlined, size: 17),
                 ),
             ],
@@ -1328,6 +1310,46 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         widget.onRerun?.call();
       case 'undo':
         await _undo(model);
+      case 'remove-group':
+        final s = shooterStrings(context);
+        final id = current['id'] as String;
+        final name = _groupName(current);
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(s.shooterRemoveTitle(name)),
+            content: Text(s.shooterRemoveImpact),
+            actions: [
+              TextButton(
+                autofocus: true,
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(s.shooterCancel),
+              ),
+              FilledButton(
+                key: const Key('shooter-remove-confirm'),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(s.shooterRemoveFromGame),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true ||
+            !mounted ||
+            !model.editable ||
+            !identical(ref.read(shooterGroupingProvider), model)) {
+          return;
+        }
+        await model.edit({'op': 'remove_group', 'shooter_id': id});
+        if (!mounted ||
+            model.error != null ||
+            !identical(ref.read(shooterGroupingProvider), model)) {
+          return;
+        }
+        if (_currentId == id) _chooseGroup({'id': null});
+        setState(() {
+          _notice = s.shooterRemovedFromGame(name);
+          _canUndoMove = true;
+        });
       case 'merge':
         final reference = clips
             .where((clip) => clip.crop != null && !clip.referenceRejected)
@@ -1439,6 +1461,11 @@ class _WorkspaceHeader extends StatelessWidget {
                 PopupMenuItem(
                   value: 'export-all',
                   child: Text(s.shooterExport),
+                ),
+              if (current != null)
+                PopupMenuItem(
+                  value: 'remove-group',
+                  child: Text(s.shooterRemoveFromGame),
                 ),
               if (canRerun)
                 PopupMenuItem(
