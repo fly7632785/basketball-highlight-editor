@@ -436,7 +436,11 @@ class ProjectSession {
     );
   }
 
-  Future<JsonMap> extractPreview({int timeMs = 1000, String? videoId}) {
+  Future<JsonMap> extractPreview({
+    int timeMs = 1000,
+    String? videoId,
+    bool shooterCover = false,
+  }) {
     final root = _requireProjectRoot();
     final targetVideoId = videoId ?? _requireVideoId();
     final revision = _sessionRevision;
@@ -446,6 +450,7 @@ class ProjectSession {
         projectRoot: root,
         videoId: targetVideoId,
         timeMs: timeMs,
+        shooterCover: shooterCover,
       ),
       // 重试途中切了项目/换了视频就不要再重试旧项目。
       isCancelled: () => _sessionRevision != revision,

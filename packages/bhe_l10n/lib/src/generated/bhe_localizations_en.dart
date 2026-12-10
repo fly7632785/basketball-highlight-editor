@@ -1778,23 +1778,28 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpPreview =>
-      'Hover over a cover to loop a short preview around the release. Click the cover to play the original clip at a larger size.';
+      'Hover to zoom and preview from 3 seconds before the basket to 1 second after. Space plays or pauses the focused clip. Use the top-right button to watch the original.';
 
   @override
   String get shooterHelpMove =>
-      'Drag a clip or selection onto a name to assign it. To use the keyboard, check clips first, then press the key beside the name. The first nine groups use 1–9. The next ten use Q W E R T Y U I O P in order. Shift-click to select a range.';
+      'Click to focus and toggle a check. Shift-click selects a range. Cmd/Ctrl-click adds a clip. Drag to a name or use 1–9, then Q W E R T Y U I O P for groups 1–19. Keys assign checked clips, or the focused clip when none are checked, then focus the next unidentified clip.';
 
   @override
   String get shooterHelpBatch =>
-      'In Unidentified, review the clips under each suggested name before confirming the batch. Review the remaining clips individually. ↑ and ↓ move between rows. Enter confirms the focused clip’s first suggestion (↩).';
+      'Use the arrow keys to move focus. Enter confirms the focused clip’s first suggestion (↩). You can also confirm a suggested batch. Esc clears checks and keeps focus. Cmd/Ctrl+A checks this group. Cmd/Ctrl+Z undoes the last assignment.';
+
+  @override
+  String shooterWorkspaceHintSelected(int count) {
+    return '$count selected · Press 1–9 / Q–P to assign to groups 1–19';
+  }
 
   @override
   String get shooterWorkspaceHintShort =>
-      'Hover to preview · Drop on name · Enter confirms first · Check clips, then assign with 1–9 or Q–P · Shift range';
+      'Focused clip · 1–9 / Q–P assign · Arrows move · Space plays/pauses';
 
   @override
   String get shooterWorkspaceHint =>
-      'Hover to preview · Drag to a name · ↑ ↓ move · Enter confirms first suggestion · Check clips, then assign with 1–9 or Q–P · Shift-click selects a range';
+      'Focused clip · Arrows move · Space plays/pauses · Enter confirms first suggestion · 1–9 / Q–P assign';
 
   @override
   String get shooterSelectAll => 'Select all';
@@ -1803,7 +1808,27 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterInvertSelection => 'Invert selection';
 
   @override
+  String get shooterClearSelection => 'Select none';
+
+  @override
+  String get shooterLoopPreparing => 'Preparing preview';
+
+  @override
+  String get shooterLoopPaused => 'Preview paused';
+
+  @override
   String get shooterLoopLabel => 'Loop preview';
+
+  @override
+  String get shooterCreateGroup => 'New group';
+
+  @override
+  String shooterDefaultGroupName(int number) {
+    return 'New group $number';
+  }
+
+  @override
+  String get shooterDropCreateGroup => 'Drop to create a group';
 
   @override
   String get shooterWorkspaceGroups => 'Groups';

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'shooter_photo.dart';
+import 'shooter_loop.dart';
 import 'shooter_action_style.dart';
 import 'shooter_shortcuts.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, ScrollCacheExtent;
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, LogicalKeyboardKey;
+    show HardwareKeyboard, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';

@@ -1,12 +1,22 @@
 part of 'shooter_controls.dart';
 
-/// Decode only a short, silent proxy on hover. Stop the encoder on exit and
-/// reuse the encoded bytes while this visible card stays in the grid.
+/// Decode only the score window. Release the high-resolution JPEGs when
+/// the user leaves the preview.
 class _ShooterHoverPreview extends StatefulWidget {
-  const _ShooterHoverPreview({required this.clip, required this.child});
+  const _ShooterHoverPreview({
+    super.key,
+    required this.clip,
+    required this.focused,
+    required this.pageActive,
+    required this.onOpen,
+    required this.child,
+  });
 
   final _WorkspaceClip clip;
   final Widget child;
+  final bool focused;
+  final bool pageActive;
+  final VoidCallback onOpen;
 
   @override
   State<_ShooterHoverPreview> createState() => _ShooterHoverPreviewState();
@@ -16,12 +26,40 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Timer? _delay;
   Process? _encoder;
   List<Uint8List>? _loop;
-  bool _hovered = false;
+  Timer? _zoomDelay;
+  bool _zoomed = false;
+  bool _paused = false;
   int _generation = 0;
+
+  bool _keyboardPreview = false;
+  bool get active =>
+      widget.pageActive &&
+      widget.clip.hasSource &&
+      (_keyboardPreview || _zoomed);
+
+  void togglePlayback() {
+    if (!widget.pageActive || !widget.focused || !widget.clip.hasSource) return;
+    final pause = active && !_paused;
+    setState(() {
+      _keyboardPreview = true;
+      _paused = pause;
+    });
+    if (!_paused) _schedule();
+  }
+
+  void _reset() {
+    _stop();
+    // MemoryImage keys also retain the encoded buffer backing these frame views.
+    for (final frame in _loop ?? const <Uint8List>[]) {
+      unawaited(MemoryImage(frame).evict());
+    }
+    _loop = null;
+  }
 
   void _stop() {
     _generation++;
     _delay?.cancel();
+    _delay = null;
     _encoder?.kill();
     _encoder = null;
   }
@@ -29,17 +67,32 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   @override
   void didUpdateWidget(_ShooterHoverPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.clip.sourcePath != widget.clip.sourcePath ||
-        oldWidget.clip.releaseMs != widget.clip.releaseMs ||
+    if (!widget.pageActive) {
+      _zoomDelay?.cancel();
+      _zoomed = false;
+    }
+    if (oldWidget.focused && !widget.focused || !widget.pageActive) {
+      _keyboardPreview = false;
+      _paused = false;
+    }
+    if (!active ||
+        oldWidget.clip.sourcePath != widget.clip.sourcePath ||
+        oldWidget.clip.eventMs != widget.clip.eventMs ||
+        oldWidget.clip.durationMs != widget.clip.durationMs ||
         oldWidget.clip.hasSource != widget.clip.hasSource) {
-      _stop();
-      _loop = null;
-      if (_hovered) _schedule();
+      _reset();
+      _paused = false;
+      if (active) _schedule();
     }
   }
 
   void _schedule() {
-    if (!widget.clip.hasSource || _loop != null) return;
+    if (!widget.clip.hasSource ||
+        _loop != null ||
+        _encoder != null ||
+        _delay != null) {
+      return;
+    }
     final generation = _generation;
     _delay = Timer(const Duration(milliseconds: 180), () => _load(generation));
   }
@@ -47,7 +100,7 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Future<void> _load(int generation) async {
     final clip = widget.clip;
     final source = clip.sourcePath!;
-    if (!await File(source).exists() || _generation != generation) return;
+    if (_generation != generation) return;
     final env = Platform.environment;
     final root = findRuntimeRoot(
       env: env,
@@ -58,33 +111,17 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
     final bundled = File('$root/bin/$name');
     final binary =
         env['BHE_FFMPEG'] ?? (bundled.existsSync() ? bundled.path : name);
-    final start = (clip.releaseMs - 1200).clamp(0, clip.releaseMs);
-    final duration = clip.releaseMs + 1200 - start;
     try {
-      final process = await Process.start(binary, [
-        '-nostdin',
-        '-loglevel',
-        'error',
-        if (Platform.isMacOS) ...['-hwaccel', 'auto'],
-        '-ss',
-        (start / 1000).toString(),
-        '-t',
-        (duration / 1000).toString(),
-        '-i',
-        source,
-        '-map',
-        '0:v:0',
-        '-an',
-        '-vf',
-        'fps=8,scale=512:320:force_original_aspect_ratio=decrease',
-        '-c:v',
-        'mjpeg',
-        '-q:v',
-        '16',
-        '-f',
-        'mpjpeg',
-        'pipe:1',
-      ]);
+      if (!await File(source).exists() || _generation != generation) return;
+      final process = await Process.start(
+        binary,
+        shooterLoopArguments(
+          source,
+          clip.eventMs,
+          clip.durationMs,
+          hardwareDecode: Platform.isMacOS,
+        ),
+      );
       if (_generation != generation) {
         process.kill();
       } else {
@@ -104,12 +141,25 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
       }
     } on ProcessException catch (error) {
       appLog('warn', 'player', 'Shooter hover preview: ${error.message}');
+    } finally {
+      if (mounted && generation == _generation) setState(() => _delay = null);
     }
+  }
+
+  Duration get _frameTime {
+    final clip = widget.clip;
+    final window = shooterLoopWindow(clip.eventMs, clip.durationMs);
+    final sourceFps = (clip.video?['fps'] as num?)?.toDouble();
+    final fps = sourceFps != null && sourceFps > 0
+        ? sourceFps
+        : 1000 * _loop!.length / math.max(1, window.endMs - window.startMs);
+    return Duration(microseconds: (1000000 / fps.clamp(.01, 30)).round());
   }
 
   @override
   void dispose() {
-    _stop();
+    _zoomDelay?.cancel();
+    _reset();
     super.dispose();
   }
 
@@ -117,55 +167,90 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Widget build(BuildContext context) {
     return MouseRegion(
       onEnter: (_) {
-        setState(() => _hovered = true);
-        _schedule();
+        if (!widget.pageActive) return;
+        _zoomDelay?.cancel();
+        _zoomDelay = Timer(const Duration(milliseconds: 250), () {
+          setState(() => _zoomed = true);
+          if (active) _schedule();
+        });
       },
       onExit: (_) {
-        _stop();
-        setState(() => _hovered = false);
+        _zoomDelay?.cancel();
+        if (_zoomed) {
+          setState(() => _zoomed = false);
+          if (!active) _reset();
+        }
       },
       child: Stack(
         fit: StackFit.expand,
         children: [
-          widget.child,
-          if (_hovered &&
-              _loop != null &&
-              ModalRoute.isCurrentOf(context) == true)
-            Stack(
-              fit: StackFit.expand,
-              children: [
-                ColoredBox(
-                  color: Colors.black,
-                  child: _HoverFrames(
-                    frames: _loop!,
-                    key: ValueKey('shooter-loop-${widget.clip.id}'),
-                  ),
-                ),
-                Positioned(
-                  right: 6,
-                  bottom: 6,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Colors.black87,
-                      borderRadius: BorderRadius.circular(4),
+          ClipRect(
+            child: AnimatedScale(
+              scale: _zoomed ? 1.10 : 1.0,
+              duration: const Duration(milliseconds: 140),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  widget.child,
+                  if (_loop != null)
+                    ShooterLoopFrames(
+                      frames: _loop!,
+                      playing: !_paused,
+                      frameTime: _frameTime,
+                      key: ValueKey('shooter-loop-${widget.clip.id}'),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      child: Text(
-                        shooterStrings(context).shooterLoopLabel,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
+          ),
+          if (active && (_paused || _loop != null || _delay != null))
+            Positioned(
+              right: 6,
+              bottom: 6,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black87,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  child: Text(
+                    _paused
+                        ? shooterStrings(context).shooterLoopPaused
+                        : _loop == null
+                        ? shooterStrings(context).shooterLoopPreparing
+                        : shooterStrings(context).shooterLoopLabel,
+                    style: const TextStyle(color: Colors.white, fontSize: 11),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: IconButton.filled(
+              key: Key('shooter-open-${widget.clip.id}'),
+              tooltip: '${shooterStrings(context).shooterWatch} (V)',
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.black54,
+                foregroundColor: Colors.white,
+              ),
+              iconSize: 16,
+              visualDensity: VisualDensity.compact,
+              onPressed: widget.onOpen,
+              icon: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.open_in_full),
+                  SizedBox(width: 4),
+                  Text('V'),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -197,30 +282,49 @@ List<Uint8List> _readJpegFrames(Uint8List bytes) {
   return frames;
 }
 
-class _HoverFrames extends StatefulWidget {
-  const _HoverFrames({super.key, required this.frames});
+@visibleForTesting
+class ShooterLoopFrames extends StatefulWidget {
+  const ShooterLoopFrames({
+    super.key,
+    required this.frames,
+    required this.playing,
+    required this.frameTime,
+  });
+
+  final bool playing;
+  final Duration frameTime;
 
   final List<Uint8List> frames;
 
   @override
-  State<_HoverFrames> createState() => _HoverFramesState();
+  State<ShooterLoopFrames> createState() => _HoverFramesState();
 }
 
-class _HoverFramesState extends State<_HoverFrames> {
-  late final Timer _timer;
+class _HoverFramesState extends State<ShooterLoopFrames> {
+  Timer? _timer;
   int _index = 0;
+  bool _hasFrame = false;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 125), (_) {
+  void didUpdateWidget(ShooterLoopFrames oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.playing != oldWidget.playing ||
+        widget.frameTime != oldWidget.frameTime) {
+      _syncTimer();
+    }
+  }
+
+  void _syncTimer() {
+    _timer?.cancel();
+    if (!widget.playing || !_hasFrame) return;
+    _timer = Timer.periodic(widget.frameTime, (_) {
       setState(() => _index = (_index + 1) % widget.frames.length);
     });
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 
@@ -229,5 +333,14 @@ class _HoverFramesState extends State<_HoverFrames> {
     widget.frames[_index],
     fit: BoxFit.contain,
     gaplessPlayback: true,
+    frameBuilder: (_, image, frame, _) {
+      if (!_hasFrame) {
+        if (frame == null) return const SizedBox.shrink();
+        _hasFrame = true;
+        _syncTimer();
+      }
+      // The new stream resets its frame number while Image retains the last pixels.
+      return ColoredBox(color: Colors.black, child: image);
+    },
   );
 }

@@ -1555,10 +1555,10 @@ def _preview_commands(monkeypatch):
     return commands
 
 
-def _project_with_proxy(tmp_path: Path, start_ms: int, end_ms: int):
+def _project_with_proxy(tmp_path: Path, start_ms: int, end_ms: int, source_size="320x240"):
     source = tmp_path / "source.mp4"
     proxy = tmp_path / "proxy.mp4"
-    for path, size, rate in ((source, "320x240", 10), (proxy, "160x120", 3)):
+    for path, size, rate in ((source, source_size, 10), (proxy, "160x120", 3)):
         subprocess.run(
             [
                 "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
@@ -1594,6 +1594,22 @@ def _project_with_proxy(tmp_path: Path, start_ms: int, end_ms: int):
         },
     )
     return service, project_root, video, source, proxy
+
+
+@pytest.mark.parametrize(("source_size", "expected"), [("320x240", "320"), ("2048x256", "1920")])
+def test_grouping_cover_uses_original_width_and_separate_cache(tmp_path, monkeypatch, source_size, expected):
+    service, root, video, source, _ = _project_with_proxy(tmp_path, 1000, 7000, source_size)
+    payload = {"project_root": str(root), "video_id": video["id"], "time_ms": 3000}
+    review = service.handle("extract_preview", payload)["path"]
+    commands = _preview_commands(monkeypatch)
+    cover = service.handle("extract_preview", {**payload, "shooter_cover": True})["path"]
+    assert cover != review
+    encode = next(cmd for cmd in commands if "-q:v" in cmd)
+    assert encode[encode.index("-i") + 1] == str(source)
+    assert encode[encode.index("-q:v") + 1] == "2"
+    width = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "stream=width",
+                                     "-of", "csv=p=0", cover], text=True).strip()
+    assert width == expected
 
 
 def test_extract_preview_uses_proxy_inside_analysis_window(tmp_path: Path, monkeypatch):

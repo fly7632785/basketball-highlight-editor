@@ -61,6 +61,31 @@ def owners(state):
     return {a["candidate_id"]: (a["shooter_id"], a["source"]) for a in state["assignments"]}
 
 
+def test_created_groups_persist_only_in_the_current_game(project, tmp_path):
+    call, service, _, _ = project
+    pick_roster(call)
+    roster = call("list_shooters")["rosters"]
+    other_root = tmp_path / "other"
+    service.handle("create_project", {"name": "other", "root_path": str(other_root)})
+    other_payload = {"project_root": str(other_root)}
+    other_before = service.handle("list_shooters", other_payload)
+    empty = call("edit_shooters", op="create_group", name="Alex", candidate_ids=[])["groups"][0]
+    assert empty["candidate_ids"] == []
+    assert empty["id"] not in [m["id"] for m in roster[0]["members"]]
+    state = call("edit_shooters", op="create_group", name="New group 2", candidate_ids=["c1000", "c3000"])
+    filled = state["groups"][-1]
+    assert filled["name"] == "New group 2"
+    assert set(filled["candidate_ids"]) == {"c1000", "c3000"}
+    assert state["rosters"] == roster
+    assert service.handle("list_shooters", other_payload) == other_before
+    assert call("list_shooters")["groups"] == [empty, filled]
+    restored = call("edit_shooters", op="undo")
+    assert restored["groups"] == [empty]
+    assert owners(restored)["c1000"][0] is None
+    assert call("edit_shooters", op="remove_group", shooter_id=empty["id"])["groups"] == []
+    assert call("edit_shooters", op="undo")["groups"] == [empty]
+
+
 def test_copied_project_shot_paths(project, tmp_path):
     call, _, store, _ = project
     call("list_shooters")

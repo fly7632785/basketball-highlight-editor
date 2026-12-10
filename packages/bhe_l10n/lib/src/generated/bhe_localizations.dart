@@ -3029,31 +3029,37 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpPreview.
   ///
   /// In zh, this message translates to:
-  /// **'鼠标停在封面上可循环预览出手前后。点封面可放大播放原片。'**
+  /// **'悬停可放大并循环预览进球前 3 秒到进球后 1 秒。空格播放或暂停焦点卡，点卡片右上角可查看原片。'**
   String get shooterHelpPreview;
 
   /// No description provided for @shooterHelpMove.
   ///
   /// In zh, this message translates to:
-  /// **'把片段拖到左侧人名上即可归属。用键盘归属时，先勾选片段，再按人名旁的键。前九组用 1–9，接下来十组依次用 Q W E R T Y U I O P。按住 Shift 点另一段可连选。'**
+  /// **'单击聚焦并切换勾选，Shift 连选，⌘/Ctrl 点击加选。将片段拖到人名，或按 1–9、Q W E R T Y U I O P 归入第 1–19 组。有勾选时归属已选片段，否则归属焦点卡，然后跳到下一张待辨认片段。'**
   String get shooterHelpMove;
 
   /// No description provided for @shooterHelpBatch.
   ///
   /// In zh, this message translates to:
-  /// **'待辨认片段按建议的人名分批。看过片段后可确认整批，剩余片段逐段处理。按 ↑ ↓ 在卡片之间移动，按 Enter 确认焦点卡上带 ↩ 的首选。'**
+  /// **'方向键移动焦点，Enter 确认焦点卡带 ↩ 的首选，也可按建议分批确认。Esc 清空勾选并保留焦点，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次归属。'**
   String get shooterHelpBatch;
+
+  /// No description provided for @shooterWorkspaceHintSelected.
+  ///
+  /// In zh, this message translates to:
+  /// **'已选 {count} 段，按 1–9 / Q–P 归入第 1–19 组'**
+  String shooterWorkspaceHintSelected(int count);
 
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'悬停预览 · 拖到人名 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选'**
+  /// **'焦点卡 · 1–9 / Q–P 归属 · 方向键移动 · 空格播放/暂停'**
   String get shooterWorkspaceHintShort;
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'悬停预览 · 拖到人名归属 · ↑ ↓ 移动 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选'**
+  /// **'焦点卡 · 方向键移动 · 空格播放/暂停 · Enter 确认首选 · 1–9 / Q–P 归属'**
   String get shooterWorkspaceHint;
 
   /// No description provided for @shooterSelectAll.
@@ -3068,11 +3074,47 @@ abstract class BheLocalizations {
   /// **'反选'**
   String get shooterInvertSelection;
 
+  /// No description provided for @shooterClearSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'全不选'**
+  String get shooterClearSelection;
+
+  /// No description provided for @shooterLoopPreparing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在生成预览'**
+  String get shooterLoopPreparing;
+
+  /// No description provided for @shooterLoopPaused.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览已暂停'**
+  String get shooterLoopPaused;
+
   /// No description provided for @shooterLoopLabel.
   ///
   /// In zh, this message translates to:
   /// **'循环预览'**
   String get shooterLoopLabel;
+
+  /// No description provided for @shooterCreateGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建分组'**
+  String get shooterCreateGroup;
+
+  /// No description provided for @shooterDefaultGroupName.
+  ///
+  /// In zh, this message translates to:
+  /// **'新分组 {number}'**
+  String shooterDefaultGroupName(int number);
+
+  /// No description provided for @shooterDropCreateGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'松手新建分组'**
+  String get shooterDropCreateGroup;
 
   /// No description provided for @shooterWorkspaceGroups.
   ///

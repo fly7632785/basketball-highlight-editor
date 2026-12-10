@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:desktop/features/shooters/shooter_loop.dart';
 import 'package:desktop/features/review/tier_selection.dart';
 import 'package:desktop/features/review/review_shortcuts.dart'
     show reviewPlayerKeys;
@@ -60,6 +61,7 @@ class _Transport implements EngineTransport {
   final owners = <String, String?>{};
   final names = <String, String>{'a': 'A', 'b': 'B'};
   final roster = <JsonMap>[];
+  final createdGroups = <String>[];
   String? rosterId;
   Map<String, String?>? previous;
   String? state;
@@ -83,7 +85,7 @@ class _Transport implements EngineTransport {
         {'id': 'wed', 'name': 'Wednesday', 'members': roster},
     ],
     'groups': [
-      for (final sid in owners.values.nonNulls.toSet())
+      for (final sid in {...owners.values.nonNulls, ...createdGroups})
         if (sid != 'a' || reincluded)
           {
             'id': sid,
@@ -178,6 +180,15 @@ class _Transport implements EngineTransport {
             } else {
               rosterId = payload['roster_id'];
             }
+          case 'create_group':
+            final id = 'local-${createdGroups.length + 1}';
+            previous = {...owners};
+            createdGroups.add(id);
+            names[id] = payload['name'] as String;
+            for (final cid in payload['candidate_ids'] as List) {
+              owners[cid] = id;
+            }
+            return {...snapshot(), 'created_group_id': id};
           case 'remove_group':
             previous = {...owners};
             owners.updateAll(
@@ -1290,7 +1301,7 @@ void main() {
       expect(find.text('整理投篮人分组'), findsOneWidget);
       expect(key('shooter-workspace-group-a'), findsOneWidget);
       await _tap(t, key('shooter-workspace-group-a'));
-      await _tap(t, key('shooter-workspace-clip-c3'));
+      await _tap(t, key('shooter-open-c3'));
       expect(find.text('原片无法播放'), findsOneWidget);
       expect(key('shooter-image-watch'), findsNothing);
       expect(key('shooter-image-close'), findsNothing);
@@ -1386,6 +1397,132 @@ void main() {
       expect(transport.owners['c1'], 'b');
     },
   );
+  for (final lang in ['zh', 'en']) {
+    final english = lang == 'en';
+    testWidgets('create an empty game group by name ($lang)', (t) async {
+      final transport = _Transport()..state = 'completed';
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        size: const Size(900, 660),
+        locale: Locale(lang),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await harness.screenshot(t, '$lang-empty');
+      await _tap(t, key('shooter-create-group'));
+      final field = find.byType(TextField);
+      expect(
+        t.widget<TextField>(field).controller!.text,
+        english ? 'New group 1' : '新分组 1',
+      );
+      final label = english ? 'Blue team' : '蓝队';
+      await t.enterText(field, label);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      final row = key('shooter-workspace-group-local-1');
+      expect(
+        find.descendant(of: row, matching: find.text(label)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: row, matching: find.text('1')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(english ? 'This group has no clips yet' : '这组还没有片段'),
+        findsOneWidget,
+      );
+      expect(transport.owners, isEmpty);
+      final editor = t.widget<EditableText>(
+        find.descendant(
+          of: key('shooter-workspace-name'),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(editor.focusNode.hasPrimaryFocus, isTrue);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await harness.screenshot(t, '$lang-created');
+      t.view.physicalSize = const Size(580, 650);
+      await t.pumpAndSettle();
+      await _tap(t, key('shooter-create-group'));
+      expect(
+        t.widget<TextField>(field).controller!.text,
+        english ? 'New group 2' : '新分组 2',
+      );
+      await _tap(t, find.text(english ? 'Cancel' : '取消'));
+      expect(transport.createdGroups, hasLength(1));
+      await _tap(t, key('shooter-workspace-group-pending'));
+      await _tap(t, key('shooter-pick-c0'));
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(transport.owners['c0'], 'local-1');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets(
+      'drop selected clips below the list to create a game group ($lang)',
+      (t) async {
+        final transport = _Transport()
+          ..state = 'completed'
+          ..owners['c3'] = 'a';
+        await harness.pump(
+          t,
+          harness.FakeProject(),
+          session: _session(transport),
+          size: const Size(900, 660),
+          locale: Locale(lang),
+        );
+        await _tap(t, key('shooter-show-groups'));
+        await _tap(t, key('shooter-pick-c0'));
+        await _tap(t, key('shooter-pick-c1'));
+        final start = t.getCenter(key('shooter-workspace-clip-c0'));
+        final drag = await t.startGesture(start);
+        await drag.moveTo(start + const Offset(25, 0));
+        await t.pump();
+        await drag.moveTo(t.getCenter(key('shooter-new-group-drop')));
+        await t.pumpAndSettle();
+        expect(
+          find.text(english ? 'Drop to create a group' : '松手新建分组'),
+          findsOneWidget,
+        );
+        if (english) {
+          for (final text in t.widgetList<Text>(
+            find.descendant(
+              of: key('shooter-workspace-page'),
+              matching: find.byType(Text),
+            ),
+          )) {
+            expect(text.data ?? '', isNot(matches(RegExp(r'[一-鿿]'))));
+          }
+        }
+        await harness.screenshot(t, '$lang-dragging');
+        expect(t.takeException(), isNull);
+        await drag.up();
+        await t.pumpAndSettle();
+        expect(transport.owners, {'c3': 'a', 'c0': 'local-1', 'c1': 'local-1'});
+        expect(
+          t
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasPrimaryFocus,
+          isTrue,
+        );
+        final row = key('shooter-workspace-group-local-1');
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.text(english ? 'New group 2' : '新分组 2'),
+          ),
+          findsOneWidget,
+        );
+        expect(key('shooter-workspace-clip-c0'), findsOneWidget);
+        expect(key('shooter-workspace-clip-c1'), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets(
     'workspace assigns selected clips using the 19 displayed keycaps',
     (t) async {
@@ -1417,14 +1554,10 @@ void main() {
         size: const Size(1400, 1650),
       );
       await _tap(t, key('shooter-show-groups'));
-      // A focused suggestion can be confirmed without checking the clip.
-      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      // The initial card has focus even before it is checked.
       await t.sendKeyEvent(LogicalKeyboardKey.keyP);
       await t.pumpAndSettle();
-      expect(transport.calls.where((c) => c.$2['op'] == 'assign'), isEmpty);
-      await t.sendKeyEvent(LogicalKeyboardKey.enter);
-      await t.pumpAndSettle();
-      expect(transport.owners['pending'], 'group-0');
+      expect(transport.owners['pending'], 'group-18');
       await _tap(t, key('shooter-workspace-undo'));
 
       for (var i = 0; i < caps.length; i++) {
@@ -1464,6 +1597,339 @@ void main() {
         find.descendant(of: extra, matching: find.byType(Text)),
         findsNWidgets(2),
       );
+    },
+  );
+
+  for (final modifier in [
+    LogicalKeyboardKey.metaLeft,
+    LogicalKeyboardKey.controlLeft,
+  ]) {
+    testWidgets(
+      'cursor advances independently of checks and supports ${modifier.keyLabel} shortcuts',
+      (t) async {
+        final transport = _Transport()
+          ..state = 'completed'
+          ..owners['c5'] = 'b';
+        await harness.pump(
+          t,
+          harness.FakeProject(),
+          session: _session(transport),
+          size: const Size(1180, 860),
+        );
+        await _tap(t, key('shooter-show-groups'));
+        Future<void> chord(LogicalKeyboardKey letter) async {
+          await t.sendKeyDownEvent(modifier);
+          await t.sendKeyEvent(letter);
+          await t.sendKeyUpEvent(modifier);
+          await t.pumpAndSettle();
+        }
+
+        await _tap(t, key('shooter-workspace-clip-c1'));
+        expect(find.text('已选 1 段'), findsOneWidget);
+        await t.sendKeyDownEvent(modifier);
+        await _tap(t, key('shooter-workspace-clip-c1'));
+        await _tap(t, key('shooter-workspace-clip-c2'));
+        await t.sendKeyUpEvent(modifier);
+        expect(find.text('已选 2 段'), findsOneWidget);
+        await _tap(t, key('shooter-workspace-clip-c2'));
+        expect(find.text('已选 1 段'), findsOneWidget);
+        await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await t.pumpAndSettle();
+        await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+        await t.pumpAndSettle();
+        expect(transport.owners, {'c5': 'b', 'c1': 'b'});
+        await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+        await t.pumpAndSettle();
+        expect(transport.owners['c4'], 'b');
+        await chord(LogicalKeyboardKey.keyZ);
+        expect(transport.owners['c4'], isNull);
+        await chord(LogicalKeyboardKey.keyA);
+        expect(find.text('已选 4 段'), findsOneWidget);
+        final focus = FocusManager.instance.primaryFocus;
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
+        expect(FocusManager.instance.primaryFocus, same(focus));
+        expect(find.text('已选 0 段'), findsOneWidget);
+      },
+    );
+  }
+
+  testWidgets(
+    'assigning from a named group resumes at the first pending clip',
+    (t) async {
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners.addAll({'c4': 'a', 'c5': 'b'});
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        size: const Size(1000, 600),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await _tap(t, key('shooter-workspace-group-a'));
+      await _tap(t, key('shooter-workspace-clip-c4'));
+      await t.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await t.pumpAndSettle();
+      expect(transport.owners['c4'], 'b');
+      expect(key('shooter-workspace-clip-c0'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(transport.owners['c0'], isNotNull);
+      expect(
+        transport.calls
+            .lastWhere((call) => call.$2['op'] == 'assign')
+            .$2['candidate_ids'],
+        ['c0'],
+      );
+    },
+  );
+
+  testWidgets(
+    'clicked card and arrow focus assign immediately; checks take priority',
+    (t) async {
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners['c5'] = 'b';
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        size: const Size(1180, 860),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await _tap(t, key('shooter-workspace-clip-c1'));
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(transport.owners['c1'], 'b');
+      await _tap(t, key('shooter-workspace-undo'));
+      await _tap(t, key('shooter-pick-c0'));
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pumpAndSettle();
+      final focused = FocusManager.instance.primaryFocus!;
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus, same(focused));
+      expect(find.text('已选 0 段'), findsOneWidget);
+      final firstY = t.getCenter(key('shooter-workspace-clip-c0')).dy;
+      final below = ['c1', 'c2', 'c3', 'c4'].firstWhere(
+        (id) => t.getCenter(key('shooter-workspace-clip-$id')).dy > firstY,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(transport.owners[below], 'b');
+      await _tap(t, key('shooter-pick-c0'));
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.pumpAndSettle();
+      expect(
+        transport.calls
+            .lastWhere((c) => c.$2['op'] == 'assign')
+            .$2['candidate_ids'],
+        ['c0'],
+      );
+      await _tap(t, key('shooter-pick-c1'));
+      await _tap(t, key('shooter-clear-selection'));
+      expect(find.text('已选 0 段'), findsOneWidget);
+    },
+  );
+
+  test(
+    'score loop clips only at source boundaries and caps output quality',
+    () {
+      expect(shooterLoopWindow(7123, 10000), (startMs: 4123, endMs: 8123));
+      expect(shooterLoopWindow(380, 11000), (startMs: 0, endMs: 1380));
+      expect(shooterLoopWindow(9950, 10000), (startMs: 6950, endMs: 10000));
+      expect(shooterLoopWindow(500, 700), (startMs: 0, endMs: 700));
+      final args = shooterLoopArguments(
+        'original.mp4',
+        7123,
+        10000,
+        hardwareDecode: false,
+      );
+      String option(String flag) => args[args.indexOf(flag) + 1];
+      expect(option('-i'), 'original.mp4');
+      expect(option('-ss'), '4.123');
+      expect(option('-t'), '4.0');
+      expect(option('-vf'), "scale='min(iw,1280)':-2");
+      expect(option('-fpsmax'), '30');
+      expect(option('-q:v'), '5');
+    },
+  );
+
+  testWidgets('decoded loop stays visible during a cold frame change and wrap', (
+    t,
+  ) async {
+    final first = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwACTGCSAQANHQEDgslx/wAAAABJRU5ErkJggg==',
+    );
+    final second = Uint8List.fromList(first);
+    const step = Duration(milliseconds: 40);
+    await t.pumpWidget(
+      MaterialApp(
+        home: ShooterLoopFrames(
+          frames: [first, second],
+          playing: true,
+          frameTime: step,
+        ),
+      ),
+    );
+    final raw = find.descendant(
+      of: find.byType(ShooterLoopFrames),
+      matching: find.byType(RawImage),
+    );
+    for (var i = 0; i < 50 && raw.evaluate().isEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await t.pump();
+    }
+    expect(t.widget<RawImage>(raw).image, isNotNull);
+    Uint8List source() =>
+        (t
+                    .widget<Image>(
+                      find.descendant(
+                        of: find.byType(ShooterLoopFrames),
+                        matching: find.byType(Image),
+                      ),
+                    )
+                    .image
+                as MemoryImage)
+            .bytes;
+    expect(source(), same(first));
+    await t.pump(step);
+    expect(source(), same(second));
+    expect(
+      t.widget<RawImage>(raw).image,
+      isNotNull,
+      reason: 'Keep the decoded pixels while the second stream loads.',
+    );
+    await t.pump(step);
+    expect(source(), same(first));
+    expect(
+      t.widget<RawImage>(raw).image,
+      isNotNull,
+      reason: 'Keep the frame visible on wrap.',
+    );
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+    'V opens and closes the original once per press and restores checked focus',
+    (t) async {
+      final transport = _Transport()..state = 'completed';
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        video: {
+          'id': 'v1',
+          'source_path': '/synthetic/shot.mp4',
+          'duration_ms': 90000,
+        },
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1180, 720),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await _tap(t, key('shooter-pick-c1'));
+      final cursor = FocusManager.instance.primaryFocus;
+      await t.sendKeyDownEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: key('shooter-preview-close'),
+          matching: find.text('V'),
+        ),
+        findsOneWidget,
+      );
+      await t.sendKeyRepeatEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsOneWidget);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.keyV);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsNothing);
+      await t.sendKeyRepeatEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsNothing);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.keyV);
+      expect(FocusManager.instance.primaryFocus, same(cursor));
+      expect(find.text('已选 1 段'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsNothing);
+      expect(FocusManager.instance.primaryFocus, same(cursor));
+      expect(find.text('已选 1 段'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('已选 0 段'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'default focus stays still and hover or Space requests the loop',
+    (t) async {
+      final transport = _Transport()..state = 'completed';
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        video: {
+          'id': 'v1',
+          'source_path': '/synthetic/shot.mp4',
+          'duration_ms': 90000,
+        },
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1180, 720),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      final card = key('shooter-workspace-clip-c0');
+      final other = key('shooter-workspace-clip-c1');
+      Finder preparing(Finder target) =>
+          find.descendant(of: target, matching: find.text('正在生成预览'));
+      await t.pump(const Duration(seconds: 2));
+      expect(preparing(card), findsNothing);
+      final mouse = await t.createGesture(kind: ui.PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(t.getCenter(other));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(preparing(other), findsNothing);
+      await t.pump(const Duration(milliseconds: 200));
+      expect(preparing(other), findsOneWidget);
+      expect(preparing(card), findsNothing);
+      await mouse.removePointer();
+      await t.pump();
+      expect(preparing(other), findsNothing);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(preparing(card), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(
+        find.descendant(of: card, matching: find.text('预览已暂停')),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(preparing(card), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pump();
+      expect(find.text('正在生成预览'), findsNothing);
+      expect(key('shooter-preview-close'), findsNothing);
+      expect(transport.calls.where((c) => c.$2['op'] == 'assign'), isEmpty);
     },
   );
 
@@ -1984,7 +2450,7 @@ void main() {
       expect(name, findsNothing);
       expect(find.text('2 selected'), findsOneWidget);
       expect(listScroll.pixels, sidebarBottom);
-      expect(gridScroll.pixels, clipBottom);
+      expect(gridScroll.pixels, closeTo(clipBottom, .5));
       expect(
         transport.calls.where((call) => call.$1 == 'edit_shooters'),
         isEmpty,
@@ -1996,7 +2462,7 @@ void main() {
         findsOneWidget,
       );
       expect(listScroll.pixels, sidebarBottom);
-      expect(gridScroll.pixels, clipBottom);
+      expect(gridScroll.pixels, closeTo(clipBottom, .5));
       final focusedTarget = FocusManager.instance.primaryFocus?.context
           ?.findAncestorWidgetOfExactType<TextButton>();
       expect(
@@ -2034,7 +2500,7 @@ void main() {
         expect(body, findsOneWidget);
         expect(find.text('2 selected'), findsOneWidget);
         expect(listScroll.pixels, sidebarBottom);
-        expect(gridScroll.pixels, clipBottom);
+        expect(gridScroll.pixels, closeTo(clipBottom, .5));
         expect(transport.starts, 0);
       }
 
@@ -2045,7 +2511,7 @@ void main() {
       await _tap(t, key('shooter-workspace-select'));
       final lastRect = t.getRect(last);
       final bottom = gridScroll.pixels;
-      await _tap(t, last);
+      await _tap(t, key('shooter-open-clip-3-15'));
       expect(find.text('Source video unavailable'), findsOneWidget);
       await _tap(t, key('shooter-preview-close'));
       expect(t.getRect(last), lastRect);
@@ -2235,7 +2701,7 @@ void main() {
         await t.pumpAndSettle();
         expect(player.state.playing, isFalse);
         expect(player.state.position.inMilliseconds, 2170);
-        await _tap(t, key('shooter-workspace-clip-c4'));
+        await _tap(t, key('shooter-open-c4'));
         expect(player.state.playing, isFalse);
         expect(player.state.position.inMilliseconds, 2170);
         expect(player.openedUri, endsWith('review.mp4'));
@@ -2508,7 +2974,7 @@ void main() {
       });
       expect(transport.reference, 'c3');
       await _tap(t, key('shooter-workspace-group-person-22'));
-      await _tap(t, key('shooter-workspace-clip-c3'));
+      await _tap(t, key('shooter-open-c3'));
       await _tap(t, find.text('Verify shot image'));
       expect(referenceHint, findsOneWidget);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);

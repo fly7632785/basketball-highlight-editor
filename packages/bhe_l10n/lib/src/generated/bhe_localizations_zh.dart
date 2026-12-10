@@ -1637,23 +1637,29 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterKeepEditing => '继续整理';
 
   @override
-  String get shooterHelpPreview => '鼠标停在封面上可循环预览出手前后。点封面可放大播放原片。';
+  String get shooterHelpPreview =>
+      '悬停可放大并循环预览进球前 3 秒到进球后 1 秒。空格播放或暂停焦点卡，点卡片右上角可查看原片。';
 
   @override
   String get shooterHelpMove =>
-      '把片段拖到左侧人名上即可归属。用键盘归属时，先勾选片段，再按人名旁的键。前九组用 1–9，接下来十组依次用 Q W E R T Y U I O P。按住 Shift 点另一段可连选。';
+      '单击聚焦并切换勾选，Shift 连选，⌘/Ctrl 点击加选。将片段拖到人名，或按 1–9、Q W E R T Y U I O P 归入第 1–19 组。有勾选时归属已选片段，否则归属焦点卡，然后跳到下一张待辨认片段。';
 
   @override
   String get shooterHelpBatch =>
-      '待辨认片段按建议的人名分批。看过片段后可确认整批，剩余片段逐段处理。按 ↑ ↓ 在卡片之间移动，按 Enter 确认焦点卡上带 ↩ 的首选。';
+      '方向键移动焦点，Enter 确认焦点卡带 ↩ 的首选，也可按建议分批确认。Esc 清空勾选并保留焦点，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次归属。';
+
+  @override
+  String shooterWorkspaceHintSelected(int count) {
+    return '已选 $count 段，按 1–9 / Q–P 归入第 1–19 组';
+  }
 
   @override
   String get shooterWorkspaceHintShort =>
-      '悬停预览 · 拖到人名 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选';
+      '焦点卡 · 1–9 / Q–P 归属 · 方向键移动 · 空格播放/暂停';
 
   @override
   String get shooterWorkspaceHint =>
-      '悬停预览 · 拖到人名归属 · ↑ ↓ 移动 · Enter 确认首选 · 勾选后按 1–9 或 Q–P 归属 · Shift 连选';
+      '焦点卡 · 方向键移动 · 空格播放/暂停 · Enter 确认首选 · 1–9 / Q–P 归属';
 
   @override
   String get shooterSelectAll => '全选';
@@ -1662,7 +1668,27 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterInvertSelection => '反选';
 
   @override
+  String get shooterClearSelection => '全不选';
+
+  @override
+  String get shooterLoopPreparing => '正在生成预览';
+
+  @override
+  String get shooterLoopPaused => '预览已暂停';
+
+  @override
   String get shooterLoopLabel => '循环预览';
+
+  @override
+  String get shooterCreateGroup => '新建分组';
+
+  @override
+  String shooterDefaultGroupName(int number) {
+    return '新分组 $number';
+  }
+
+  @override
+  String get shooterDropCreateGroup => '松手新建分组';
 
   @override
   String get shooterWorkspaceGroups => '分组';

@@ -127,7 +127,11 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
     final label = '${_clip.sourceLabel(s)} · ${_clip.time}';
     final reference = _clip.crop;
     final player = _player;
-    return Dialog(
+    void close() {
+      if (ModalRoute.isCurrentOf(context) == true) Navigator.pop(context);
+    }
+
+    final dialog = Dialog(
       insetPadding: const EdgeInsets.all(20),
       clipBehavior: Clip.antiAlias,
       backgroundColor: c.surface,
@@ -150,9 +154,16 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
                 ),
                 IconButton(
                   key: const Key('shooter-preview-close'),
-                  tooltip: s.shooterClose,
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
+                  tooltip: '${s.shooterClose} (V)',
+                  icon: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.close),
+                      SizedBox(width: 4),
+                      Text('V'),
+                    ],
+                  ),
+                  onPressed: close,
                 ),
               ],
             ),
@@ -251,6 +262,13 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
           ],
         ),
       ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyV, includeRepeats: false):
+            close,
+      },
+      child: Focus(autofocus: true, child: dialog),
     );
   }
 

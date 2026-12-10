@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import '../../theme/app_colors.dart';
 import 'shooter_action_style.dart';
 
@@ -165,7 +166,12 @@ class _PhotoViewerState extends State<_PhotoViewer> {
     final photo = widget.photo, strings = photo.strings;
     final actionStyle = shooterActionStyle(context);
     final window = MediaQuery.sizeOf(context);
-    return Dialog(
+    void watch() {
+      Navigator.pop(context);
+      photo.onWatch!();
+    }
+
+    final dialog = Dialog(
       insetPadding: const EdgeInsets.all(20),
       child: SizedBox(
         width: math.min(window.width - 40, 1160),
@@ -297,17 +303,22 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                     key: const Key('shooter-image-watch'),
                     style: actionStyle,
                     icon: const Icon(Icons.play_circle_outline),
-                    label: Text(strings.shooterWatch),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      photo.onWatch!();
-                    },
+                    label: Text('${strings.shooterWatch} (V)'),
+                    onPressed: watch,
                   ),
                 ),
               ),
           ],
         ),
       ),
+    );
+    return CallbackShortcuts(
+      bindings: {
+        if (photo.onWatch != null)
+          const SingleActivator(LogicalKeyboardKey.keyV, includeRepeats: false):
+              watch,
+      },
+      child: Focus(autofocus: true, child: dialog),
     );
   }
 }
