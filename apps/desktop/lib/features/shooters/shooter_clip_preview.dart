@@ -150,8 +150,15 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
                 ),
                 IconButton(
                   key: const Key('shooter-preview-close'),
-                  tooltip: s.shooterClose,
-                  icon: const Icon(Icons.close),
+                  tooltip: '${s.shooterClose} (Esc)',
+                  icon: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.close),
+                      SizedBox(width: 4),
+                      Text('Esc'),
+                    ],
+                  ),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],

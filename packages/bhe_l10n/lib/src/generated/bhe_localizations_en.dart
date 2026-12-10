@@ -1669,7 +1669,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpPreview =>
-      'The focused clip loops from 3 seconds before the basket to 1 second after. Space pauses or resumes. Hover to zoom, or use the top-right button to watch the original.';
+      'Hover to zoom and preview from 3 seconds before the basket to 1 second after. Space plays or pauses the focused clip. Use the top-right button to watch the original.';
 
   @override
   String get shooterHelpMove =>

@@ -1760,69 +1760,158 @@ void main() {
     },
   );
 
-  testWidgets('focus starts the loop, Space pauses it and hover only zooms', (
+  testWidgets('decoded loop stays visible during a cold frame change and wrap', (
     t,
   ) async {
-    final transport = _Transport()..state = 'completed';
-    final project = harness.FakeProject();
-    project.initial = project.initial.copyWith(
-      video: {
-        'id': 'v1',
-        'source_path': '/synthetic/shot.mp4',
-        'duration_ms': 90000,
-      },
+    final first = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP8zwACTGCSAQANHQEDgslx/wAAAABJRU5ErkJggg==',
     );
-    await harness.pump(
-      t,
-      project,
-      session: _session(transport),
-      size: const Size(1180, 720),
+    final second = Uint8List.fromList(first);
+    const step = Duration(milliseconds: 40);
+    await t.pumpWidget(
+      MaterialApp(
+        home: ShooterLoopFrames(
+          frames: [first, second],
+          playing: true,
+          frameTime: step,
+        ),
+      ),
     );
-    await _tap(t, key('shooter-show-groups'));
-    final card = key('shooter-workspace-clip-c0');
-    await t.pump();
+    final raw = find.descendant(
+      of: find.byType(ShooterLoopFrames),
+      matching: find.byType(RawImage),
+    );
+    for (var i = 0; i < 50 && raw.evaluate().isEmpty; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await t.pump();
+    }
+    expect(t.widget<RawImage>(raw).image, isNotNull);
+    Uint8List source() =>
+        (t
+                    .widget<Image>(
+                      find.descendant(
+                        of: find.byType(ShooterLoopFrames),
+                        matching: find.byType(Image),
+                      ),
+                    )
+                    .image
+                as MemoryImage)
+            .bytes;
+    expect(source(), same(first));
+    await t.pump(step);
+    expect(source(), same(second));
     expect(
-      find.descendant(of: card, matching: find.text('正在生成预览')),
-      findsOneWidget,
+      t.widget<RawImage>(raw).image,
+      isNotNull,
+      reason: 'Keep the decoded pixels while the second stream loads.',
     );
-    final other = key('shooter-workspace-clip-c1');
-    final mouse = await t.createGesture(kind: ui.PointerDeviceKind.mouse);
-    await mouse.addPointer();
-    await mouse.moveTo(t.getCenter(other));
-    await t.pump(const Duration(milliseconds: 100));
-    final zoom = find.descendant(
-      of: other,
-      matching: find.byType(AnimatedScale),
-    );
-    expect(t.widget<AnimatedScale>(zoom).scale, 1);
-    await t.pump(const Duration(milliseconds: 200));
-    expect(t.widget<AnimatedScale>(zoom).scale, greaterThan(1));
+    await t.pump(step);
+    expect(source(), same(first));
     expect(
-      find.descendant(of: other, matching: find.text('正在生成预览')),
-      findsNothing,
+      t.widget<RawImage>(raw).image,
+      isNotNull,
+      reason: 'Keep the frame visible on wrap.',
     );
-    await mouse.removePointer();
-    await t.sendKeyEvent(LogicalKeyboardKey.space);
-    await t.pump();
-    expect(
-      find.descendant(of: card, matching: find.text('预览已暂停')),
-      findsOneWidget,
-    );
-    await t.sendKeyEvent(LogicalKeyboardKey.space);
-    await t.pump();
-    expect(
-      find.descendant(of: card, matching: find.text('正在生成预览')),
-      findsOneWidget,
-    );
-    await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await t.pump();
-    expect(
-      find.descendant(of: card, matching: find.text('正在生成预览')),
-      findsNothing,
-    );
-    expect(key('shooter-preview-close'), findsNothing);
-    expect(transport.calls.where((c) => c.$2['op'] == 'assign'), isEmpty);
+    await t.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'preview V opens the original and Esc restores the card before clearing checks',
+    (t) async {
+      final transport = _Transport()..state = 'completed';
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        video: {
+          'id': 'v1',
+          'source_path': '/synthetic/shot.mp4',
+          'duration_ms': 90000,
+        },
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1180, 720),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await _tap(t, key('shooter-pick-c1'));
+      final cursor = FocusManager.instance.primaryFocus;
+      await t.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsNothing);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsNothing);
+      expect(FocusManager.instance.primaryFocus, same(cursor));
+      expect(find.text('已选 1 段'), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('已选 0 段'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'default focus stays still and hover or Space requests the loop',
+    (t) async {
+      final transport = _Transport()..state = 'completed';
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        video: {
+          'id': 'v1',
+          'source_path': '/synthetic/shot.mp4',
+          'duration_ms': 90000,
+        },
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1180, 720),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      final card = key('shooter-workspace-clip-c0');
+      final other = key('shooter-workspace-clip-c1');
+      Finder preparing(Finder target) =>
+          find.descendant(of: target, matching: find.text('正在生成预览'));
+      await t.pump(const Duration(seconds: 2));
+      expect(preparing(card), findsNothing);
+      final mouse = await t.createGesture(kind: ui.PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(t.getCenter(other));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(preparing(other), findsNothing);
+      await t.pump(const Duration(milliseconds: 200));
+      expect(preparing(other), findsOneWidget);
+      expect(preparing(card), findsNothing);
+      await mouse.removePointer();
+      await t.pump();
+      expect(preparing(other), findsNothing);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(preparing(card), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(
+        find.descendant(of: card, matching: find.text('预览已暂停')),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.space);
+      await t.pump();
+      expect(preparing(card), findsOneWidget);
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pump();
+      expect(find.text('正在生成预览'), findsNothing);
+      expect(key('shooter-preview-close'), findsNothing);
+      expect(transport.calls.where((c) => c.$2['op'] == 'assign'), isEmpty);
+    },
+  );
 
   testWidgets(
     'arrows stay in the grid, reveal rows and Enter confirms only the focused first suggestion',

@@ -2837,7 +2837,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpPreview.
   ///
   /// In zh, this message translates to:
-  /// **'焦点卡自动循环播放进球前 3 秒到进球后 1 秒。空格暂停或继续，悬停放大画面，点卡片右上角可查看原片。'**
+  /// **'悬停可放大并循环预览进球前 3 秒到进球后 1 秒。空格播放或暂停焦点卡，点卡片右上角可查看原片。'**
   String get shooterHelpPreview;
 
   /// No description provided for @shooterHelpMove.

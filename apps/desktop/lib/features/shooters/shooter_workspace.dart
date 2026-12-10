@@ -313,6 +313,34 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     _cardKeys[id]?.currentState?._focus.requestFocus();
   }
 
+  KeyEventResult _previewShortcut(FocusNode _, KeyEvent event) {
+    final watch = const SingleActivator(
+      LogicalKeyboardKey.keyV,
+      includeRepeats: false,
+    ).accepts(event, HardwareKeyboard.instance);
+    final close = const SingleActivator(
+      LogicalKeyboardKey.escape,
+      includeRepeats: false,
+    ).accepts(event, HardwareKeyboard.instance);
+    if ((!watch && !close) || _renaming || _choosing) {
+      return KeyEventResult.ignored;
+    }
+    final previews = _cardKeys.values
+        .map((key) => key.currentState)
+        .nonNulls
+        .where((card) => card._hover.currentState?.active == true);
+    final card =
+        previews
+            .where((card) => card._hover.currentState!._zoomed)
+            .firstOrNull ??
+        previews.firstOrNull;
+    if (card == null) return KeyEventResult.ignored;
+    card._hover.currentState!.closePreview();
+    card._focus.requestFocus();
+    if (watch) card.widget.onOpen();
+    return KeyEventResult.handled;
+  }
+
   void _selectAll(Set<String> ids) {
     setState(() {
       _selecting = true;
@@ -446,6 +474,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       ),
     );
     if (!mounted) return;
+    _cardKeys[clip.id]?.currentState?._focus.requestFocus();
     switch (result) {
       case _PreviewAction.confirmShooter:
         await model.assignClip(
@@ -789,12 +818,16 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                     _undo(model),
             },
           if (count > 0 && enabled && !_renaming)
-            const SingleActivator(LogicalKeyboardKey.escape): _clearSelection,
+            const SingleActivator(
+              LogicalKeyboardKey.escape,
+              includeRepeats: false,
+            ): _clearSelection,
           if (_renaming && !model.busy)
             const SingleActivator(LogicalKeyboardKey.escape): _cancelRename,
         },
         child: Focus(
           focusNode: _selectionFocus,
+          onKeyEvent: _previewShortcut,
           skipTraversal: true,
           child: page,
         ),
@@ -1989,9 +2022,9 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                   children: [
                     _ShooterHoverPreview(
                       key: _hover,
-                      focused:
-                          _focus.hasFocus &&
-                          ModalRoute.isCurrentOf(context) == true,
+                      focused: _focus.hasFocus,
+                      pageActive: ModalRoute.isCurrentOf(context) == true,
+                      onOpen: widget.onOpen,
                       clip: clip,
                       child: FutureBuilder<String?>(
                         future: _cover,
@@ -2006,22 +2039,6 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                           ),
                           missingSource: !clip.hasSource,
                         ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: IconButton.filled(
-                        key: Key('shooter-open-${clip.id}'),
-                        tooltip: s.shooterWatch,
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.black54,
-                          foregroundColor: Colors.white,
-                        ),
-                        iconSize: 16,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: widget.onOpen,
-                        icon: const Icon(Icons.open_in_full),
                       ),
                     ),
                     Positioned(

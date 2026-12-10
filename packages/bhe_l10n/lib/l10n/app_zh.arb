@@ -700,7 +700,7 @@
   "shooterBackToGroups": "返回分组",
   "shooterLeaveSelection": "要放弃这次选择并返回吗？",
   "shooterKeepEditing": "继续整理",
-  "shooterHelpPreview": "焦点卡自动循环播放进球前 3 秒到进球后 1 秒。空格暂停或继续，悬停放大画面，点卡片右上角可查看原片。",
+  "shooterHelpPreview": "悬停可放大并循环预览进球前 3 秒到进球后 1 秒。空格播放或暂停焦点卡，点卡片右上角可查看原片。",
   "shooterHelpMove": "单击聚焦并切换勾选，Shift 连选，⌘/Ctrl 点击加选。将片段拖到人名，或按 1–9、Q W E R T Y U I O P 归入第 1–19 组。有勾选时归属已选片段，否则归属焦点卡，然后跳到下一张待辨认片段。",
   "shooterHelpBatch": "方向键移动焦点，Enter 确认焦点卡带 ↩ 的首选，也可按建议分批确认。Esc 清空勾选并保留焦点，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次归属。",
   "shooterWorkspaceHintSelected": "已选 {count} 段，按 1–9 / Q–P 归入第 1–19 组",
