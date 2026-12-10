@@ -3224,6 +3224,12 @@ abstract class BheLocalizations {
   /// **'预览并挑选片段'**
   String get exportPreviewChoose;
 
+  /// No description provided for @exportPreviewShortcuts.
+  ///
+  /// In zh, this message translates to:
+  /// **'↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 保留并继续 · X 不导出并继续'**
+  String get exportPreviewShortcuts;
+
   /// No description provided for @exportPreviewDone.
   ///
   /// In zh, this message translates to:

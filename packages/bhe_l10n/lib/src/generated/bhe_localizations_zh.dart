@@ -1754,6 +1754,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get exportPreviewChoose => '预览并挑选片段';
 
   @override
+  String get exportPreviewShortcuts =>
+      '↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 保留并继续 · X 不导出并继续';
+
+  @override
   String get exportPreviewDone => '完成';
 
   @override

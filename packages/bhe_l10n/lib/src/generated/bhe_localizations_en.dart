@@ -1903,6 +1903,10 @@ class BheLocalizationsEn extends BheLocalizations {
   String get exportPreviewChoose => 'Preview and select clips';
 
   @override
+  String get exportPreviewShortcuts =>
+      '↑/↓ Prev/next · Space Play/pause · C Keep & next · X Exclude & next';
+
+  @override
   String get exportPreviewDone => 'Done';
 
   @override

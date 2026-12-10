@@ -552,6 +552,7 @@
   "shooterRestoreReference": "Use this photo again",
   "shooterSuggestionEnter": "{name} · Press Enter to confirm",
   "exportPreviewChoose": "Preview and select clips",
+  "exportPreviewShortcuts": "↑/↓ Prev/next · Space Play/pause · C Keep & next · X Exclude & next",
   "exportPreviewDone": "Done",
   "exportPreviewUndo": "Undo removal",
   "exportPreviewRemove": "Remove from this export",

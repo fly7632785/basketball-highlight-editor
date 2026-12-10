@@ -137,6 +137,7 @@ class PortraitPreviewCache {
     final first = keys.firstOrNull;
     final selected = _files[first];
     final needsRender = playback && selected?._result.isCompleted != true;
+    final exclusions = options['exclude_candidate_ids'] as List?;
     for (final key in _files.keys.toList()) {
       final file = _files[key]!;
       if ((!keys.contains(key) && !file._result.isCompleted) ||
@@ -166,6 +167,11 @@ class PortraitPreviewCache {
         schedule(
           () => file._load(flush, request, {
             ...options,
+            // An unchecked clip can be revisited without changing the export draft.
+            if (foreground && exclusions?.contains(key.$1) == true)
+              'exclude_candidate_ids': exclusions!
+                  .where((id) => id != key.$1)
+                  .toList(),
             'candidate_id': key.$1,
             'group_index': key.$2,
           }),

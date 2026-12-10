@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +14,7 @@ import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/providers/playback_coordinator.dart';
 import 'package:desktop/providers/export_output_picker.dart';
+import 'package:desktop/theme/app_colors.dart';
 import 'package:desktop/theme/app_theme.dart';
 
 void main() {
@@ -203,6 +205,104 @@ void main() {
     await tester.pumpAndSettle();
     await _exportFiltered(tester, picker);
     expect(notifier.exportedExclusions, isEmpty);
+  });
+
+  testWidgets('picker keys set inclusion and advance without wrapping', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(710, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = _FilterExportNotifier(_filterState());
+    final picker = _TestOutputPicker();
+    await _pumpExport(
+      tester,
+      PlaybackCoordinator(),
+      picker,
+      notifier,
+      localized: true,
+    );
+    await _openExportSetting(tester, 'framing');
+    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+    await tester.pumpAndSettle();
+    final preview = find.byKey(const Key('export-preview-select'));
+    await tester.ensureVisible(preview);
+    await tester.tap(preview);
+    await tester.pump();
+
+    Finder check(String id) => find.byKey(ValueKey('export-preview-check-$id'));
+    bool included(String id) => tester.widget<Checkbox>(check(id)).value!;
+    void expectCurrent(String id) {
+      final row = find.byKey(ValueKey('export-preview-row-$id'));
+      final material = find.ancestor(of: row, matching: find.byType(Material));
+      final shape = tester.widget<Material>(material.first).shape!;
+      expect(
+        (shape as RoundedRectangleBorder).side.color,
+        AppColors.of(tester.element(row)).orange,
+        reason: '$id should be the current clip',
+      );
+    }
+
+    Future<void> press(LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+    }
+
+    expectCurrent('c1');
+    await press(LogicalKeyboardKey.arrowUp);
+    expectCurrent('c1');
+    await press(LogicalKeyboardKey.keyC);
+    expect(included('c1'), isTrue);
+    expectCurrent('c2');
+
+    // Insert two decisions before Flutter rebuilds the export draft.
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+    await tester.pump();
+    expect(included('c2'), isFalse);
+    expect(included('c3'), isFalse);
+    expectCurrent('c3');
+    await press(LogicalKeyboardKey.keyX);
+    await press(LogicalKeyboardKey.arrowDown);
+    expect(included('c3'), isFalse);
+    expectCurrent('c3');
+
+    await press(LogicalKeyboardKey.arrowUp);
+    expectCurrent('c2');
+    await press(LogicalKeyboardKey.keyC);
+    expect(included('c2'), isTrue);
+    expectCurrent('c3');
+    await press(LogicalKeyboardKey.keyC);
+    await press(LogicalKeyboardKey.keyC);
+    expect(included('c3'), isTrue);
+    expectCurrent('c3');
+    await press(LogicalKeyboardKey.keyX);
+
+    final done = find.byKey(const Key('export-preview-done'));
+    unawaited(showDialog<void>(
+      context: tester.element(done),
+      builder: (_) => const AlertDialog(content: TextField(autofocus: true)),
+    ));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    final editor = tester.widget<EditableText>(find.byType(EditableText));
+    expect(editor.focusNode.hasFocus, isTrue);
+    await press(LogicalKeyboardKey.keyC);
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(editor.focusNode.hasFocus, isTrue);
+    Navigator.of(tester.element(find.byType(TextField))).pop();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+    expectCurrent('c3');
+    expect(included('c3'), isFalse);
+
+    await tester.tap(done);
+    await tester.pumpAndSettle();
+    await press(LogicalKeyboardKey.keyX);
+    expect(done, findsNothing);
+    await _exportFiltered(tester, picker);
+    expect(notifier.exportedExclusions, ['c3']);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('portrait settings prewarm before opening the picker and stop on tab exit', (tester) async {

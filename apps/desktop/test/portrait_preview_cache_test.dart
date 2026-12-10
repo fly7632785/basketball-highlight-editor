@@ -91,6 +91,33 @@ void main() {
   });
 
   test(
+    'revisiting an excluded clip only includes it in its own preview',
+    () async {
+      final queue = PreviewQueue();
+      final exclusions = ['a', 'c'];
+      final requests = <String, List<dynamic>>{};
+      final cache = PortraitPreviewCache(
+        queue,
+        {'exclude_candidate_ids': exclusions},
+        () async {},
+        (payload, _) async {
+          requests[payload['candidate_id'] as String] =
+              payload['exclude_candidate_ids'] as List;
+          return {};
+        },
+      );
+      addTearDown(cache.clear);
+      cache.plan(['a', 'b'], playback: true);
+      await queue.idle(() async {});
+      expect(requests, {
+        'a': ['c'],
+        'b': ['a', 'c'],
+      });
+      expect(exclusions, ['a', 'c']);
+    },
+  );
+
+  test(
     'switching groups renders the correct variant and retry replaces a failed entry',
     () async {
       final groups = <int>[];

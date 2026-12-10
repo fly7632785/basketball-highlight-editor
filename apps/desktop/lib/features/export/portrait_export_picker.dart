@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:media_kit/media_kit.dart';
@@ -73,9 +74,12 @@ class PortraitExportPicker extends ConsumerStatefulWidget {
 
 class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   static const _rowHeight = 68.0;
+  final _focus = FocusNode(debugLabel: 'Export preview');
+  final _playback = GlobalKey<_ExportClipPlaybackState>();
   final _scroll = ScrollController();
   final _coverCache = <(String, int), Future<String?>>{};
   final _undo = <String>[];
+  late Set<String> _excluded = widget.excluded;
   String? _selected;
 
   List<String> get _ids =>
@@ -84,19 +88,74 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   @override
   void initState() {
     super.initState();
-    _selected = _ids.where((id) => !widget.excluded.contains(id)).firstOrNull;
+    _selected = _ids.where((id) => !_excluded.contains(id)).firstOrNull;
+    _focus.requestFocus();
+    // Handle the page keys before the focused slider or button uses them.
+    FocusManager.instance.addEarlyKeyEventHandler(_handleKey);
     _revealSelected();
   }
 
   @override
   void didUpdateWidget(covariant PortraitExportPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_selected == null ||
-        !_ids.contains(_selected) ||
-        widget.excluded.contains(_selected)) {
-      _selected = _ids.where((id) => !widget.excluded.contains(id)).firstOrNull;
+    if (widget.excluded != oldWidget.excluded) _excluded = widget.excluded;
+    if (!_ids.contains(_selected)) {
+      _selected = _ids.where((id) => !_excluded.contains(id)).firstOrNull;
       _revealSelected();
     }
+  }
+
+  KeyEventResult _handleKey(KeyEvent event) {
+    if (!_focus.hasFocus || ModalRoute.of(context)?.isCurrent == false) {
+      return KeyEventResult.ignored;
+    }
+    final focus = FocusManager.instance.primaryFocus?.context;
+    final keyboard = HardwareKeyboard.instance;
+    if (focus?.widget is EditableText ||
+        focus?.findAncestorWidgetOfExactType<EditableText>() != null ||
+        keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+
+    final key = event.logicalKey;
+    switch (key) {
+      case LogicalKeyboardKey.arrowUp:
+      case LogicalKeyboardKey.arrowDown:
+        if (event is KeyDownEvent) {
+          _moveSelection(key == LogicalKeyboardKey.arrowUp ? -1 : 1);
+        }
+      case LogicalKeyboardKey.space:
+        if (event is KeyDownEvent) _playback.currentState?._togglePlayback();
+      case LogicalKeyboardKey.keyC:
+      case LogicalKeyboardKey.keyX:
+        final id = _selected;
+        if (event is KeyDownEvent && id != null) {
+          _focus.requestFocus();
+          _setIncluded(id, key == LogicalKeyboardKey.keyC, keepCurrent: true);
+          _moveSelection(1);
+        }
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _moveSelection(int delta) {
+    final ids = _ids;
+    if (ids.isEmpty) return;
+    final current = ids.indexOf(_selected ?? '');
+    final next = current < 0 ? 0 : (current + delta).clamp(0, ids.length - 1);
+    _select(ids[next]);
+  }
+
+  void _select(String id) {
+    if (id == _selected) return;
+    _focus.requestFocus();
+    setState(() => _selected = id);
+    _revealSelected();
   }
 
   void _revealSelected() {
@@ -119,11 +178,12 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
     });
   }
 
-  void _setIncluded(String id, bool included) {
-    if (included == !widget.excluded.contains(id)) return;
-    final next = {...widget.excluded};
+  void _setIncluded(String id, bool included, {bool keepCurrent = false}) {
+    if (included == !_excluded.contains(id)) return;
+    final next = {..._excluded};
     final previous = _selected;
     setState(() {
+      _excluded = next;
       if (included) {
         next.remove(id);
         _undo.remove(id);
@@ -131,7 +191,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
       } else {
         next.add(id);
         _undo.add(id);
-        if (id == _selected) {
+        if (id == _selected && !keepCurrent) {
           final ids = _ids;
           final index = ids.indexOf(id);
           _selected = [
@@ -161,6 +221,8 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeEarlyKeyEventHandler(_handleKey);
+    _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -174,7 +236,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
         .where((clip) => clip['id'] == _selected)
         .firstOrNull;
     final included = widget.clips
-        .where((clip) => !widget.excluded.contains(clip['id']))
+        .where((clip) => !_excluded.contains(clip['id']))
         .length;
     final list = CsCard(
       padding: const EdgeInsets.all(Spacing.sm),
@@ -206,7 +268,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
                 itemBuilder: (context, index) {
                   final clip = widget.clips[index];
                   final id = clip['id'] as String;
-                  final isIncluded = !widget.excluded.contains(id);
+                  final isIncluded = !_excluded.contains(id);
                   final active = id == _selected;
                   final segment = widget.state.segmentOf(
                     clip['video_id'] as String?,
@@ -240,9 +302,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
                           Expanded(
                             child: CsActionInk(
                               key: ValueKey('export-preview-row-$id'),
-                              onTap: isIncluded
-                                  ? () => setState(() => _selected = id)
-                                  : null,
+                              onTap: isIncluded ? () => _select(id) : null,
                               child: Padding(
                                 padding: const EdgeInsets.only(
                                   right: Spacing.xs,
@@ -294,17 +354,19 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
       child: selected == null
           ? Center(child: Text(l10n.exportPreviewEmpty))
           : _ExportClipPlayback(
-              key: ValueKey((_selected, widget.cache)),
+              key: _playback,
               clip: selected,
               cache: widget.cache,
               upcoming: _ids
                   .skipWhile((id) => id != _selected)
-                  .where((id) => !widget.excluded.contains(id)),
-              remove: () => _setIncluded(_selected!, false),
+                  .where((id) => id == _selected || !_excluded.contains(id)),
+              remove: _excluded.contains(_selected)
+                  ? null
+                  : () => _setIncluded(_selected!, false),
             ),
     );
 
-    return LayoutBuilder(
+    final content = LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 550;
         final sideBySide = constraints.maxWidth >= 455;
@@ -328,6 +390,15 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
                     onPressed: widget.onDone,
                   ),
                 ],
+              ),
+              const SizedBox(height: Spacing.xs),
+              FittedBox(
+                alignment: Alignment.centerLeft,
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  l10n.exportPreviewShortcuts,
+                  style: theme.bodySmall?.copyWith(color: colors.textSecondary),
+                ),
               ),
               const SizedBox(height: Spacing.sm),
               Expanded(
@@ -370,6 +441,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
         );
       },
     );
+    return Focus(focusNode: _focus, child: content);
   }
 }
 
@@ -385,7 +457,7 @@ class _ExportClipPlayback extends StatefulWidget {
   final JsonMap clip;
   final PortraitPreviewCache cache;
   final Iterable<String> upcoming;
-  final VoidCallback remove;
+  final VoidCallback? remove;
 
   @override
   State<_ExportClipPlayback> createState() => _ExportClipPlaybackState();
@@ -404,6 +476,22 @@ class _ExportClipPlaybackState extends State<_ExportClipPlayback> {
   void initState() {
     super.initState();
     _prepare();
+  }
+
+  @override
+  void didUpdateWidget(covariant _ExportClipPlayback oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.clip['id'] != widget.clip['id'] ||
+        oldWidget.cache != widget.cache) {
+      _group = 0;
+      _groups = [];
+      _prepare();
+    }
+  }
+
+  void _togglePlayback() {
+    final video = _video;
+    if (!_failed && video != null) unawaited(video.player.playOrPause());
   }
 
   void _prepare({bool retry = false}) {
