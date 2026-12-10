@@ -154,6 +154,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   bool _choosing = false;
   bool _dragging = false;
   bool _renaming = false;
+  bool _showingOriginal = false;
   JsonMap? _target;
   String? _notice;
   bool _canUndoMove = false;
@@ -318,26 +319,17 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       LogicalKeyboardKey.keyV,
       includeRepeats: false,
     ).accepts(event, HardwareKeyboard.instance);
-    final close = const SingleActivator(
-      LogicalKeyboardKey.escape,
-      includeRepeats: false,
-    ).accepts(event, HardwareKeyboard.instance);
-    if ((!watch && !close) || _renaming || _choosing) {
+    if (!watch || _renaming || _choosing || _showingOriginal) {
       return KeyEventResult.ignored;
     }
-    final previews = _cardKeys.values
-        .map((key) => key.currentState)
-        .nonNulls
-        .where((card) => card._hover.currentState?.active == true);
+    final cards = _cardKeys.values.map((key) => key.currentState).nonNulls;
     final card =
-        previews
-            .where((card) => card._hover.currentState!._zoomed)
+        cards
+            .where((card) => card._hover.currentState?._zoomed == true)
             .firstOrNull ??
-        previews.firstOrNull;
+        cards.where((card) => card._focus.hasFocus).firstOrNull;
     if (card == null) return KeyEventResult.ignored;
-    card._hover.currentState!.closePreview();
-    card._focus.requestFocus();
-    if (watch) card.widget.onOpen();
+    card.widget.onOpen();
     return KeyEventResult.handled;
   }
 
@@ -456,23 +448,31 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   }
 
   Future<void> _preview(_WorkspaceClip clip, ShooterGrouping model) async {
-    await widget.onPause();
-    if (!mounted) return;
-    final canSaveReference =
-        clip.crop != null &&
-        !clip.referenceRejected &&
-        clip.assignment?['source'] == 'manual' &&
-        model.members.any((p) => p['id'] == clip.assignment?['shooter_id']);
-    final result = await showDialog<_PreviewAction>(
-      context: context,
-      builder: (_) => _ShooterClipPreview(
-        clip: clip,
-        canSaveReference: canSaveReference && model.editable,
-        canMarkReference: model.editable,
-        canConfirm:
-            clip.assignment?['can_confirm_reference'] == true && model.editable,
-      ),
-    );
+    if (_showingOriginal) return;
+    _showingOriginal = true;
+    final _PreviewAction? result;
+    try {
+      await widget.onPause();
+      if (!mounted) return;
+      final canSaveReference =
+          clip.crop != null &&
+          !clip.referenceRejected &&
+          clip.assignment?['source'] == 'manual' &&
+          model.members.any((p) => p['id'] == clip.assignment?['shooter_id']);
+      result = await showDialog<_PreviewAction>(
+        context: context,
+        builder: (_) => _ShooterClipPreview(
+          clip: clip,
+          canSaveReference: canSaveReference && model.editable,
+          canMarkReference: model.editable,
+          canConfirm:
+              clip.assignment?['can_confirm_reference'] == true &&
+              model.editable,
+        ),
+      );
+    } finally {
+      _showingOriginal = false;
+    }
     if (!mounted) return;
     _cardKeys[clip.id]?.currentState?._focus.requestFocus();
     switch (result) {

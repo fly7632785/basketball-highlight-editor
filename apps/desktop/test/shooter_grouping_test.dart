@@ -1818,7 +1818,7 @@ void main() {
   });
 
   testWidgets(
-    'preview V opens the original and Esc restores the card before clearing checks',
+    'V opens and closes the original once per press and restores checked focus',
     (t) async {
       final transport = _Transport()..state = 'completed';
       final project = harness.FakeProject();
@@ -1838,9 +1838,29 @@ void main() {
       await _tap(t, key('shooter-show-groups'));
       await _tap(t, key('shooter-pick-c1'));
       final cursor = FocusManager.instance.primaryFocus;
-      await t.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: key('shooter-preview-close'),
+          matching: find.text('V'),
+        ),
+        findsOneWidget,
+      );
+      await t.sendKeyRepeatEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsOneWidget);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.keyV);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.keyV);
       await t.pumpAndSettle();
       expect(key('shooter-preview-close'), findsNothing);
+      await t.sendKeyRepeatEvent(LogicalKeyboardKey.keyV);
+      await t.pumpAndSettle();
+      expect(key('shooter-preview-close'), findsNothing);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.keyV);
+      expect(FocusManager.instance.primaryFocus, same(cursor));
+      expect(find.text('已选 1 段'), findsOneWidget);
       await t.sendKeyEvent(LogicalKeyboardKey.space);
       await t.pump();
       await t.sendKeyEvent(LogicalKeyboardKey.keyV);

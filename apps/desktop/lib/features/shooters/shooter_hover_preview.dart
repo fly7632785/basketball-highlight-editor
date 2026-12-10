@@ -47,16 +47,6 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
     if (!_paused) _schedule();
   }
 
-  void closePreview() {
-    setState(() {
-      _keyboardPreview = false;
-      _zoomed = false;
-      _paused = false;
-      _zoomDelay?.cancel();
-      _reset();
-    });
-  }
-
   void _reset() {
     _stop();
     // MemoryImage keys also retain the encoded buffer backing these frame views.
@@ -243,9 +233,7 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
             right: 4,
             child: IconButton.filled(
               key: Key('shooter-open-${widget.clip.id}'),
-              tooltip: active
-                  ? '${shooterStrings(context).shooterWatch} (V)'
-                  : shooterStrings(context).shooterWatch,
+              tooltip: '${shooterStrings(context).shooterWatch} (V)',
               style: IconButton.styleFrom(
                 backgroundColor: Colors.black54,
                 foregroundColor: Colors.white,
@@ -253,15 +241,12 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
               iconSize: 16,
               visualDensity: VisualDensity.compact,
               onPressed: widget.onOpen,
-              icon: Row(
+              icon: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.open_in_full),
-                  if (active)
-                    const Padding(
-                      padding: EdgeInsets.only(left: 4),
-                      child: Text('V'),
-                    ),
+                  Icon(Icons.open_in_full),
+                  SizedBox(width: 4),
+                  Text('V'),
                 ],
               ),
             ),

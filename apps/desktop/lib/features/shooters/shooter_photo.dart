@@ -192,15 +192,8 @@ class _PhotoViewerState extends State<_PhotoViewer> {
                   IconButton(
                     key: const Key('shooter-image-close'),
                     style: actionStyle,
-                    tooltip: '${strings.shooterClose} (Esc)',
-                    icon: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.close),
-                        SizedBox(width: 4),
-                        Text('Esc'),
-                      ],
-                    ),
+                    tooltip: strings.shooterClose,
+                    icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
