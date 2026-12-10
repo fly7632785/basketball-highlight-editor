@@ -51,6 +51,12 @@ class BheLocalizationsZh extends BheLocalizations {
   String get prepareBackground => '正在后台准备';
 
   @override
+  String get prepareDetails => '准备明细';
+
+  @override
+  String get prepareKeepReviewing => '仍可审核';
+
+  @override
   String prepareAnalysisProgress(int done, int total) {
     return '视频分析 · 已完成 $done / $total 段';
   }
@@ -63,6 +69,27 @@ class BheLocalizationsZh extends BheLocalizations {
   @override
   String prepareEstimate(int seconds) {
     return '剩余约 $seconds 秒';
+  }
+
+  @override
+  String prepareEstimateSecondsShort(int seconds) {
+    return '剩余约 $seconds 秒';
+  }
+
+  @override
+  String prepareEstimateMinutes(int minutes) {
+    return '剩余约 $minutes 分钟';
+  }
+
+  @override
+  String prepareEstimateHours(int hours, int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: ' $minutes 分钟',
+      zero: '',
+    );
+    return '剩余约 $hours 小时$_temp0';
   }
 
   @override
@@ -1606,6 +1633,12 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterReadFailed => '暂时读不到投篮人分组';
+
+  @override
+  String get shooterWaitForGroups => '正在等待投篮人分组';
+
+  @override
+  String get shooterWaitForRefresh => '任务结束后自动更新。';
 
   @override
   String get shooterErrorDetails => '查看完整原因';

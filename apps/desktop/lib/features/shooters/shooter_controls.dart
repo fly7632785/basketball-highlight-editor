@@ -151,13 +151,17 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     final m = ref.watch(shooterGroupingProvider);
     if (m.root == null) return const SizedBox.shrink();
     final s = shooterStrings(context);
-    final blocked = ref.watch(
-      projectProvider.select((p) => p.exportRunning || p.analysisRunning || p.preparationActive),
+    final (blocked, projectTaskRunning) = ref.watch(
+      projectProvider.select((p) => (
+        p.exportRunning || p.analysisRunning || p.preparationActive,
+        shooterProjectTaskRunning(p),
+      )),
     );
     final checkpoint = m.job?['checkpoint'] as Map?;
     final failedSources = (checkpoint?['failed_sources'] as List?)?.length ?? 0;
     final dropped = (checkpoint?['dropped_count'] as num?)?.toInt() ?? 0;
     final count = widget.candidates.where(shooterEligible).length;
+    final waiting = m.waitingForProject;
     final failed = m.job?['state'] == 'failed';
     final cancelled = m.job?['state'] == 'cancelled';
     final seen = ref.watch(_helpSeenProvider).asData?.value;
@@ -166,9 +170,10 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
       0,
       100,
     );
-    final problem =
-        m.error?.toString() ??
-        (failed ? (m.job?['error_message']?.toString()) : null);
+    final problem = waiting
+        ? null
+        : m.error?.toString() ??
+              (failed ? (m.job?['error_message']?.toString()) : null);
     final stopped = failed || cancelled;
     final results = m.hasResults;
     final pending = results ? _pending(m, widget.candidates).length : 0;
@@ -203,6 +208,14 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
       actionKey,
       VoidCallback? action,
     ) = switch (m) {
+      _ when waiting => (
+        s.shooterWaitForGroups,
+        Icons.schedule,
+        c.textSecondary,
+        null,
+        null,
+        null,
+      ),
       _ when m.needsReload => (
         s.shooterReadFailed,
         Icons.error_outline,
@@ -245,8 +258,8 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
       ),
     };
     final canShowHelp =
-        !m.needsReload && !m.running && !stopped && m.data.isNotEmpty;
-    final showProgress = m.running && !m.needsReload;
+        !waiting && !m.needsReload && !m.running && !stopped && m.data.isNotEmpty;
+    final showProgress = m.running && !m.needsReload && !waiting;
     final secondary = Theme.of(context).textTheme.bodySmall!.copyWith(
       fontSize: 12,
       height: 1.4,
@@ -272,11 +285,13 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     );
     final guidance = canShowHelp && showHelp && !blocked && count > 0;
     final detail = problem == null ? null : context.bheText(problem);
-    final note = [
-      if (blocked && !showProgress) s.shooterBusy,
-      if (failedSources > 0) '${s.shooterSourceMissing} · $failedSources',
-      if (dropped > 0) '${s.shooterSourceChanged} · $dropped',
-    ].join('  ·  ');
+    final note = waiting
+        ? s.shooterWaitForRefresh
+        : [
+            if (projectTaskRunning && !showProgress) s.shooterBusy,
+            if (failedSources > 0) '${s.shooterSourceMissing} · $failedSources',
+            if (dropped > 0) '${s.shooterSourceChanged} · $dropped',
+          ].join('  ·  ');
     return Container(
       margin: const EdgeInsets.only(bottom: Spacing.sm),
       padding: const EdgeInsets.fromLTRB(10, 5, 4, 5),
@@ -302,14 +317,16 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
-              TextButton(
-                key: Key(actionKey),
-                style: compactButton,
-                onPressed: action,
-                child: Text(actionLabel),
-              ),
-              if (m.editable || canShowHelp)
+              if (actionKey != null && actionLabel != null) ...[
+                const SizedBox(width: 6),
+                TextButton(
+                  key: Key(actionKey),
+                  style: compactButton,
+                  onPressed: action,
+                  child: Text(actionLabel),
+                ),
+              ],
+              if (!waiting && (m.editable || canShowHelp))
                 PopupMenuButton<String>(
                   key: const Key('shooter-options'),
                   tooltip: s.shooterOptions,
@@ -423,7 +440,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
               padding: const EdgeInsets.fromLTRB(23, 2, 8, 3),
               child: Text(note, style: secondary),
             ),
-          if (m.orphans.isNotEmpty)
+          if (!waiting && m.orphans.isNotEmpty)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(

@@ -176,6 +176,18 @@ abstract class BheLocalizations {
   /// **'正在后台准备'**
   String get prepareBackground;
 
+  /// No description provided for @prepareDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'准备明细'**
+  String get prepareDetails;
+
+  /// No description provided for @prepareKeepReviewing.
+  ///
+  /// In zh, this message translates to:
+  /// **'仍可审核'**
+  String get prepareKeepReviewing;
+
   /// No description provided for @prepareAnalysisProgress.
   ///
   /// In zh, this message translates to:
@@ -193,6 +205,24 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'剩余约 {seconds} 秒'**
   String prepareEstimate(int seconds);
+
+  /// No description provided for @prepareEstimateSecondsShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余约 {seconds} 秒'**
+  String prepareEstimateSecondsShort(int seconds);
+
+  /// No description provided for @prepareEstimateMinutes.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余约 {minutes} 分钟'**
+  String prepareEstimateMinutes(int minutes);
+
+  /// No description provided for @prepareEstimateHours.
+  ///
+  /// In zh, this message translates to:
+  /// **'剩余约 {hours} 小时{minutes, plural, =0{} other{ {minutes} 分钟}}'**
+  String prepareEstimateHours(int hours, int minutes);
 
   /// No description provided for @prepareQueued.
   ///
@@ -2971,6 +3001,18 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'暂时读不到投篮人分组'**
   String get shooterReadFailed;
+
+  /// No description provided for @shooterWaitForGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在等待投篮人分组'**
+  String get shooterWaitForGroups;
+
+  /// No description provided for @shooterWaitForRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务结束后自动更新。'**
+  String get shooterWaitForRefresh;
 
   /// No description provided for @shooterErrorDetails.
   ///

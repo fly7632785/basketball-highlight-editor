@@ -1152,7 +1152,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         child: Column(
           children: [
             if (state.preparationActive || state.analysisPrepare?['state'] == 'failed')
-              AnalysisPrepareStatus(state: state, notifier: notifier)
+              AnalysisPrepareStatus(state: state, notifier: notifier, compactReview: true)
             else if (analyzing ||
                 jobState == 'failed' ||
                 jobState == 'cancelled' ||
@@ -8414,19 +8414,8 @@ String _formatCompletedDuration(String? startedAt, String? finishedAt) {
 }
 
 String _formatEstimatedRemaining(String? startedAt, double progress) {
-  if (startedAt == null ||
-      startedAt.isEmpty ||
-      progress < 0.03 ||
-      progress >= 1) {
-    return '';
-  }
-  final started = DateTime.tryParse(startedAt);
-  if (started == null) return '';
-  final elapsed = DateTime.now().toUtc().difference(started.toUtc());
-  if (elapsed.isNegative || elapsed.inSeconds < 10) return '';
-  final remainingMs = (elapsed.inMilliseconds * (1 - progress) / progress)
-      .round();
-  return _formatDuration(Duration(milliseconds: remainingMs));
+  final remaining = estimateAnalysisRemaining(startedAt, progress);
+  return remaining == null ? '' : _formatDuration(remaining);
 }
 
 /// 播放控制条里的音量控制：静音按钮（喇叭/划线喇叭）+ 紧凑音量滑块。

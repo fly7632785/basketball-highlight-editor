@@ -54,6 +54,12 @@ class BheLocalizationsEn extends BheLocalizations {
   String get prepareBackground => 'Preparing in the background';
 
   @override
+  String get prepareDetails => 'Preparation details';
+
+  @override
+  String get prepareKeepReviewing => 'You can keep reviewing';
+
+  @override
   String prepareAnalysisProgress(int done, int total) {
     return 'Video analysis · $done of $total videos complete';
   }
@@ -66,6 +72,27 @@ class BheLocalizationsEn extends BheLocalizations {
   @override
   String prepareEstimate(int seconds) {
     return 'About $seconds seconds remaining';
+  }
+
+  @override
+  String prepareEstimateSecondsShort(int seconds) {
+    return 'About $seconds sec left';
+  }
+
+  @override
+  String prepareEstimateMinutes(int minutes) {
+    return 'About $minutes min left';
+  }
+
+  @override
+  String prepareEstimateHours(int hours, int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: ' $minutes min',
+      zero: '',
+    );
+    return 'About $hours hr$_temp0 left';
   }
 
   @override
@@ -1746,6 +1773,13 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterReadFailed => 'Can’t load shooter groups';
+
+  @override
+  String get shooterWaitForGroups => 'Waiting for shooter groups';
+
+  @override
+  String get shooterWaitForRefresh =>
+      'Updates automatically when the task ends.';
 
   @override
   String get shooterErrorDetails => 'View full error';

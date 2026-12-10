@@ -54,6 +54,9 @@ void main() {
     final status = find.byKey(const Key('analysis-prepare-status'));
     expect(status, findsOneWidget);
     expect(find.text('2 of 6 clips processed'), findsOneWidget);
+    expect(find.text('Queued'), findsNothing);
+    await tester.tap(find.byKey(const Key('preparation-details')));
+    await tester.pumpAndSettle();
     expect(find.text('Queued'), findsOneWidget);
     expect(find.text('Cancel preparation'), findsOneWidget);
     final labels = tester.widgetList<Text>(find.descendant(of: status, matching: find.byType(Text)));
