@@ -150,6 +150,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   final _targetListFocus = FocusNode(canRequestFocus: false);
   final _moveFocus = FocusNode();
   final _clipOffsets = PageStorageBucket();
+  final _coverRequests = <(String, String, int), Future<String?>>{};
+  final _covers = <(String, String, int), String>{};
   bool _selecting = false;
   bool _choosing = false;
   bool _dragging = false;
@@ -167,6 +169,42 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     _targetListFocus.dispose();
     _moveFocus.dispose();
     super.dispose();
+  }
+
+  (String, String, int)? _coverKey(_WorkspaceClip clip) {
+    final vid = clip.video?['id'] as String?;
+    final source = clip.sourcePath;
+    if (!clip.hasSource || vid == null || source == null) return null;
+    if (clip.crop != null && clip.shooterRect == null) return null;
+    return (vid, source, clip.releaseMs);
+  }
+
+  String? _cachedCover(_WorkspaceClip clip) {
+    final key = _coverKey(clip);
+    return key == null ? null : _covers[key];
+  }
+
+  Future<String?>? _loadCover(_WorkspaceClip clip) {
+    final loader = widget.onLoadCover;
+    final key = _coverKey(clip);
+    if (loader == null || key == null) return null;
+    if (_covers.containsKey(key)) return null;
+    return _coverRequests.putIfAbsent(key, () {
+      final future = loader(key.$1, key.$3);
+      future.then(
+        (path) {
+          if (path != null && path.isNotEmpty) {
+            _covers[key] = path;
+          } else {
+            _coverRequests.remove(key);
+          }
+        },
+        onError: (_, _) {
+          _coverRequests.remove(key);
+        },
+      );
+      return future;
+    });
   }
 
   String _groupName(JsonMap group) => group['id'] == null
@@ -984,6 +1022,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                               cacheWidth: 120,
                               fit: BoxFit.cover,
                               alignment: const Alignment(0, -.35),
+                              gaplessPlayback: true,
                               errorBuilder: (_, _, _) => avatar,
                             ),
                     ),
@@ -1367,7 +1406,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                   );
                                 }
                               : null,
-                          onLoadCover: widget.onLoadCover,
+                          cachedCover: _cachedCover(clip),
+                          onLoadCover: () => _loadCover(clip),
                           onPick: model.editable && !_choosing
                               ? () => _pick(clip.id, orderedIds)
                               : null,
@@ -1867,6 +1907,7 @@ class _WorkspaceCard extends StatefulWidget {
     required this.reserveSuggestions,
     required this.autofocusSuggestion,
     required this.onConfirm,
+    this.cachedCover,
     required this.onLoadCover,
     required this.onOpen,
     required this.onFocused,
@@ -1886,7 +1927,8 @@ class _WorkspaceCard extends StatefulWidget {
   final bool reserveSuggestions;
   final bool autofocusSuggestion;
   final ValueChanged<JsonMap>? onConfirm;
-  final Future<String?> Function(String, int)? onLoadCover;
+  final String? cachedCover;
+  final Future<String?>? Function()? onLoadCover;
   final VoidCallback onOpen;
 
   @override
@@ -1894,6 +1936,7 @@ class _WorkspaceCard extends StatefulWidget {
 }
 
 class _WorkspaceCardState extends State<_WorkspaceCard> {
+  String? _cached;
   Future<String?>? _cover;
   final _focus = FocusNode(skipTraversal: true);
   final _hover = GlobalKey<_ShooterHoverPreviewState>();
@@ -1907,13 +1950,15 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
   @override
   void didUpdateWidget(covariant _WorkspaceCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.clip.crop != widget.clip.crop ||
+    if (oldWidget.cachedCover != widget.cachedCover ||
+        oldWidget.clip.crop != widget.clip.crop ||
         oldWidget.clip.shooterRect != widget.clip.shooterRect ||
         oldWidget.clip.fullCover != widget.clip.fullCover ||
         oldWidget.clip.sourcePath != widget.clip.sourcePath ||
         oldWidget.clip.releaseMs != widget.clip.releaseMs ||
         oldWidget.clip.eventMs != widget.clip.eventMs ||
-        oldWidget.clip.hasSource != widget.clip.hasSource) {
+        oldWidget.clip.hasSource != widget.clip.hasSource ||
+        oldWidget.clip.video?['id'] != widget.clip.video?['id']) {
       _loadVisibleCover();
     }
   }
@@ -1925,15 +1970,9 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
   }
 
   void _loadVisibleCover() {
-    final clip = widget.clip;
     // Constructed by the viewport's sliver, so unopened groups and distant rows never request frames.
-    final vid = clip.video?['id'] as String?;
-    _cover =
-        clip.hasSource &&
-            vid != null &&
-            (clip.crop == null || clip.shooterRect != null)
-        ? widget.onLoadCover?.call(vid, clip.releaseMs)
-        : null;
+    _cached = widget.cachedCover;
+    _cover = _cached != null ? null : widget.onLoadCover?.call();
   }
 
   bool _showCard({bool scroll = false}) {
@@ -2026,20 +2065,33 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                       pageActive: ModalRoute.isCurrentOf(context) == true,
                       onOpen: widget.onOpen,
                       clip: clip,
-                      child: FutureBuilder<String?>(
-                        future: _cover,
-                        builder: (_, shot) => _WorkspaceCover(
-                          path: shot.data ?? clip.crop ?? clip.fullCover,
-                          shooterRect: shot.data != null
-                              ? clip.shooterRect
-                              : null,
-                          sourceSize: Size(
-                            (clip.video?['width'] as num?)?.toDouble() ?? 0,
-                            (clip.video?['height'] as num?)?.toDouble() ?? 0,
-                          ),
-                          missingSource: !clip.hasSource,
-                        ),
-                      ),
+                      child: _cached != null
+                          ? _WorkspaceCover(
+                              path: _cached,
+                              shooterRect: clip.shooterRect,
+                              sourceSize: Size(
+                                (clip.video?['width'] as num?)?.toDouble() ?? 0,
+                                (clip.video?['height'] as num?)?.toDouble() ??
+                                    0,
+                              ),
+                              missingSource: !clip.hasSource,
+                            )
+                          : FutureBuilder<String?>(
+                              future: _cover,
+                              builder: (_, shot) => _WorkspaceCover(
+                                path: shot.data ?? clip.crop ?? clip.fullCover,
+                                shooterRect: shot.data != null
+                                    ? clip.shooterRect
+                                    : null,
+                                sourceSize: Size(
+                                  (clip.video?['width'] as num?)?.toDouble() ??
+                                      0,
+                                  (clip.video?['height'] as num?)?.toDouble() ??
+                                      0,
+                                ),
+                                missingSource: !clip.hasSource,
+                              ),
+                            ),
                     ),
                     Positioned(
                       top: 7,
@@ -2245,7 +2297,7 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
   }
 }
 
-class _WorkspaceCover extends StatelessWidget {
+class _WorkspaceCover extends StatefulWidget {
   const _WorkspaceCover({
     required this.path,
     required this.missingSource,
@@ -2259,47 +2311,149 @@ class _WorkspaceCover extends StatelessWidget {
   final bool missingSource;
 
   @override
+  State<_WorkspaceCover> createState() => _WorkspaceCoverState();
+}
+
+class _WorkspaceCoverState extends State<_WorkspaceCover> {
+  String? _committedPath;
+  Rect? _committedRect;
+  Size _committedSize = Size.zero;
+  (String, Rect?)? _pendingCommit;
+
+  @override
+  void didUpdateWidget(covariant _WorkspaceCover oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.path == null || widget.path!.isEmpty) {
+      _committedPath = null;
+      _committedRect = null;
+      _committedSize = Size.zero;
+      _pendingCommit = null;
+    }
+  }
+
+  Widget _buildLayer(
+    BuildContext context, {
+    required String path,
+    required Rect? rect,
+    required Size sourceSize,
+    required Widget placeholder,
+    required bool hideUntilLoaded,
+    required VoidCallback? onReady,
+  }) {
+    final image = Image.file(
+      File(path),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => placeholder,
+      frameBuilder: (_, child, frame, _) {
+        if (frame != null) {
+          if (onReady != null) {
+            final target = (path, rect);
+            if (_pendingCommit != target) {
+              _pendingCommit = target;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && _pendingCommit == target) {
+                  _pendingCommit = null;
+                  onReady();
+                }
+              });
+            }
+          } else {
+            _committedPath = path;
+            _committedRect = rect;
+            _committedSize = sourceSize;
+          }
+        }
+        if (hideUntilLoaded && frame == null) return const SizedBox.shrink();
+        if (!hideUntilLoaded &&
+            frame == null &&
+            _committedPath == null &&
+            rect == null) {
+          return Stack(fit: StackFit.expand, children: [placeholder, child]);
+        }
+        return child;
+      },
+    );
+    return rect == null
+        ? image
+        : FittedBox(
+            fit: BoxFit.contain,
+            child: ClipRect(
+              child: Align(
+                widthFactor: rect.width,
+                heightFactor: rect.height,
+                alignment: Alignment(
+                  rect.width >= 1 ? 0 : 2 * rect.left / (1 - rect.width) - 1,
+                  rect.height >= 1 ? 0 : 2 * rect.top / (1 - rect.height) - 1,
+                ),
+                child: SizedBox(
+                  width: sourceSize.width,
+                  height: sourceSize.height,
+                  child: image,
+                ),
+              ),
+            ),
+          );
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final placeholder = ColoredBox(
       color: c.surface3,
       child: Center(
         child: Icon(
-          missingSource ? Icons.videocam_off_outlined : Icons.image_outlined,
+          widget.missingSource
+              ? Icons.videocam_off_outlined
+              : Icons.image_outlined,
           color: c.textSecondary,
           size: 21,
         ),
       ),
     );
-    if (path == null || path!.isEmpty) return placeholder;
-    final image = Image.file(
-      File(path!),
-      fit: BoxFit.contain,
-      filterQuality: FilterQuality.high,
-      errorBuilder: (_, _, _) => placeholder,
-    );
-    final rect = shooterRect;
+    final path = widget.path;
+    if (path == null || path.isEmpty) return placeholder;
+    final switchingGeometry =
+        _committedPath != null && _committedRect != widget.shooterRect;
     return ColoredBox(
       color: c.surface3,
-      child: rect == null
-          ? image
-          : FittedBox(
-              fit: BoxFit.contain,
-              child: ClipRect(
-                child: Align(
-                  widthFactor: rect.width,
-                  heightFactor: rect.height,
-                  alignment: Alignment(
-                    rect.width >= 1 ? 0 : 2 * rect.left / (1 - rect.width) - 1,
-                    rect.height >= 1 ? 0 : 2 * rect.top / (1 - rect.height) - 1,
-                  ),
-                  child: SizedBox(
-                    width: sourceSize.width,
-                    height: sourceSize.height,
-                    child: image,
-                  ),
+      child: switchingGeometry
+          ? Stack(
+              fit: StackFit.expand,
+              children: [
+                _buildLayer(
+                  context,
+                  path: _committedPath!,
+                  rect: _committedRect,
+                  sourceSize: _committedSize,
+                  placeholder: placeholder,
+                  hideUntilLoaded: false,
+                  onReady: null,
                 ),
-              ),
+                _buildLayer(
+                  context,
+                  path: path,
+                  rect: widget.shooterRect,
+                  sourceSize: widget.sourceSize,
+                  placeholder: placeholder,
+                  hideUntilLoaded: true,
+                  onReady: () => setState(() {
+                    _committedPath = path;
+                    _committedRect = widget.shooterRect;
+                    _committedSize = widget.sourceSize;
+                  }),
+                ),
+              ],
+            )
+          : _buildLayer(
+              context,
+              path: path,
+              rect: widget.shooterRect,
+              sourceSize: widget.sourceSize,
+              placeholder: placeholder,
+              hideUntilLoaded: false,
+              onReady: null,
             ),
     );
   }
