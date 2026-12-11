@@ -3,38 +3,21 @@ from __future__ import annotations
 
 import math
 import os
+import threading
+from functools import lru_cache
 from bisect import bisect_right
 from itertools import count as count_indices
 from pathlib import Path
 
 from .analysis import PipelineCancelled
-from .portrait_tracks import Ball, RIM_GUARD_LEAD_MS, RIM_GUARD_TRAIL_MS, select_shots
+from .portrait_tracks import Ball, game_ball_path, select_shots
 
 SAMPLE_FPS = 10
-MAX_SPEED = .6  # crop widths / second
-MAX_ACCELERATION = .8  # crop widths / second squared
-FAST_SPEED = 1.6
-FAST_ACCELERATION = 3.6
+MAX_SPEED = 1.2  # crop widths / second
+MAX_ACCELERATION = 2.4  # crop widths / second squared
+RIM_GUARD_LEAD_MS = 1200
+RIM_GUARD_TRAIL_MS = 1000
 PEOPLE_STRIDE = 2  # 5 Hz person detections
-
-
-def clean_observations(observations: list[float | None], crop_width: float) -> list[float | None]:
-    """Reject isolated jumps using both neighbours; missing detections are not negatives."""
-    values = [x if x is not None and math.isfinite(x) else None for x in observations]
-    known = [(i, x) for i, x in enumerate(values) if x is not None]
-    for n, (i, x) in enumerate(known):
-        neighbours = known[max(0, n - 2):n] + known[n + 1:n + 3]
-        # A lone detection cannot establish a reliable ball track.
-        if not any(abs(x - y) <= crop_width * (min(.5, .12 + 2.2 * abs(i - j) / SAMPLE_FPS))
-                   for j, y in neighbours if abs(i - j) <= SAMPLE_FPS):
-            values[i] = None
-        elif 0 < n < len(known) - 1:
-            left, right = known[n - 1], known[n + 1]
-            if right[0] - left[0] <= SAMPLE_FPS:
-                expected = left[1] + (right[1] - left[1]) * (i - left[0]) / (right[0] - left[0])
-                if abs(x - expected) > .35 * crop_width and abs(left[1] - right[1]) < .25 * crop_width:
-                    values[i] = None
-    return values
 
 
 def _safe_path(centers, values, half, width, speed_limit, acceleration_limit, margin,
@@ -75,9 +58,10 @@ def _safe_path(centers, values, half, width, speed_limit, acceleration_limit, ma
             path[i] -= change
             path[i + 1] += 2 * change
             path[i + 2] -= change
-        if (np.all(path >= lower - .01) and np.all(path <= upper + .01) and
-                np.all(np.abs(np.diff(path)) <= speed_limit + .01) and
-                np.all(np.abs(np.diff(path, n=2)) <= acceleration_limit + .01)):
+        tolerance = 1e-5
+        if (np.all(path >= lower - tolerance) and np.all(path <= upper + tolerance) and
+                np.all(np.abs(np.diff(path)) <= speed_limit + tolerance) and
+                np.all(np.abs(np.diff(path, n=2)) <= acceleration_limit + tolerance)):
             return np.clip(path, half, width - half)
     # The unconstrained-ball pass has a feasible solution. Its last projection
     # gives a better starting point for the final bounds correction.
@@ -234,195 +218,210 @@ def _supported_positions(values, max_gap):
             for x,ok,l,r,j in zip(interpolated,nearby,left,right,nearest)]
 
 
-def _pan_path(target, ball, sources, width, crop_width, fallback, hoop_bounds):
+def _solve_banded(diagonal, adjacent, second, rhs):
+    """Solve the positive definite system with two off-diagonals on each side."""
+    pivots = diagonal.tolist()
+    adjacent = adjacent.tolist()
+    result = rhs.tolist()
+    # Eliminate only the next two rows; dense solving would grow with the cube
+    # of the sample count on a whole-video standalone export.
+    for i in range(len(pivots) - 2):
+        near = adjacent[i] / pivots[i]
+        far = second / pivots[i]
+        pivots[i + 1] -= near * adjacent[i]
+        pivots[i + 2] -= far * second
+        adjacent[i + 1] -= near * second
+        result[i + 1] -= near * result[i]
+        result[i + 2] -= far * result[i]
+    if adjacent:
+        factor = adjacent[-1] / pivots[-2]
+        pivots[-1] -= factor * adjacent[-1]
+        result[-1] -= factor * result[-2]
+    result[-1] /= pivots[-1]
+    if adjacent:
+        result[-2] = (result[-2] - adjacent[-1] * result[-1]) / pivots[-2]
+    for i in range(len(pivots) - 3, -1, -1):
+        result[i] = (result[i] - adjacent[i] * result[i + 1] - second * result[i + 2]) / pivots[i]
+    return result
+
+
+def _smooth_targets(targets, weights, lower, upper, crop_width, anchor):
+    """Fit all samples with a 12% dead zone and penalties on speed and acceleration."""
     import numpy as np
 
-    def blur(values, seconds):
-        sigma = seconds * SAMPLE_FPS
-        radius = math.ceil(3*sigma)
-        offsets = np.arange(-radius, radius+1)
-        kernel = np.exp(-.5 * (offsets/sigma)**2)
-        return np.convolve(np.pad(values,radius,mode="edge"),kernel/kernel.sum(),mode="valid")
+    known = np.flatnonzero(weights)
+    if not len(known):
+        return np.full(len(targets), anchor)
+    path = np.interp(np.arange(len(targets)), known, targets[known])
+    if np.all(path == path[0]):
+        return np.clip(path, lower, upper)
 
-    # Require two short, same-direction intervals before allowing a fast pan.
-    fast = np.zeros(len(target))
-    points = [(i,x) for i,x in enumerate(ball) if x is not None and sources[i] == "ball"]
-    for (i,a),(j,b),(k,c) in zip(points,points[1:],points[2:]):
-        v1, v2 = (b-a)*SAMPLE_FPS/(j-i), (c-b)*SAMPLE_FPS/(k-j)
-        if j-i <= 4 and k-j <= 4 and v1*v2 > 0 and min(abs(v1),abs(v2)) >= .65*crop_width:
-            fast[max(0,i-5):k+6] = 1.
-    fast = blur(fast,.18)
-    crowd = np.asarray(sources) == "crowd"
-    fast[crowd] = 0.
-    half = crop_width/2
-    target = np.clip(target,half,width-half)
-    # Keep the L438 symmetric dead zone for normal moves; shrink it for fast balls.
-    forward, backward = target.copy(), target.copy()
-    dead = crop_width * (.06 - .035*fast)
-    for i in range(1,len(target)):
-        forward[i] = np.clip(forward[i-1],target[i]-dead[i],target[i]+dead[i])
-    for i in range(len(target)-2,-1,-1):
-        backward[i] = np.clip(backward[i+1],target[i]-dead[i],target[i]+dead[i])
-    target = (forward+backward)/2
-    path = (1-fast)*blur(target,.45) + fast*blur(target,.18)
-    edge_fast = np.where(crowd[:-1] | crowd[1:],0.,(fast[:-1]+fast[1:])/2)
-    speed = crop_width / SAMPLE_FPS * (MAX_SPEED + (FAST_SPEED-MAX_SPEED)*edge_fast)
-    accel = crop_width / SAMPLE_FPS**2 * (MAX_ACCELERATION + (FAST_ACCELERATION-MAX_ACCELERATION)*fast[1:-1])
-    ball_support = [x if source == "ball" else None for x,source in zip(ball,sources)]
-    solved = _safe_path(path,ball_support,half,width,speed,accel,.42,hoop_bounds)
-    if solved is not None:
-        return solved.tolist(), fast.tolist()
-    path = _safe_path(path,[None]*len(path),half,width,speed,accel,.5,hoop_bounds,keep_partial=True)
-    # Correct the remaining numerical error on the projected path instead of
-    # reducing every movement to accommodate the unprojected shot conflict.
-    offsets = path-fallback
-    weight = min(1., np.min(speed/np.maximum(1e-9,abs(np.diff(path))),initial=1.),
-                 np.min(accel/np.maximum(1e-9,abs(np.diff(path,n=2))),initial=1.))
+    # Diagonals of .3 * D1.T @ D1 + 60 * D2.T @ D2, with D1 and D2 the
+    # first and second difference operators. Store only the nonzero bands.
+    alpha, beta = .3, 60.
+    diagonal = weights + 1e-9
+    diagonal[:-1] += alpha
+    diagonal[1:] += alpha
+    diagonal[:-2] += beta
+    diagonal[1:-1] += 4 * beta
+    diagonal[2:] += beta
+    adjacent = np.full(len(targets) - 1, -alpha)
+    adjacent[:-1] -= 2 * beta
+    adjacent[1:] -= 2 * beta
+    pinned = np.zeros(len(targets))
+    pin_targets = np.zeros(len(targets))
+    dead = .12 * crop_width
+    for _ in range(60):
+        goal = np.clip(path, targets - dead, targets + dead)
+        updated = np.asarray(_solve_banded(diagonal + pinned, adjacent, beta,
+                                           weights * goal + pinned * pin_targets))
+        low, high = updated < lower - .5, updated > upper + .5
+        settled = np.max(np.abs(updated - path)) < .05
+        path = updated
+        if settled and not (low | high).any():
+            break
+        pinned[low | high] = 1e5
+        pin_targets[low], pin_targets[high] = lower[low], upper[high]
+    return np.clip(path, lower, upper)
+
+
+def _pan_path(targets, weights, ball, width, crop_width, anchor, hoop_bounds):
+    import numpy as np
+
+    half = crop_width / 2
+    lower = np.full(len(ball), half)
+    upper = np.full(len(ball), width - half)
+    for i, x in enumerate(ball):
+        if x is not None:
+            lower[i] = np.clip(x - .38 * crop_width, half, width - half)
+            upper[i] = np.clip(x + .38 * crop_width, half, width - half)
     if hoop_bounds is not None:
-        guarded, lower, upper = hoop_bounds
-        required = offsets[guarded]
-        common_lower, common_upper = max(lower), min(upper)
-        if common_lower > common_upper:
-            # Distinct baskets do not share a feasible stationary reference.
-            # The projected path above already includes each shot's bounds.
-            return path.tolist(), fast.tolist()
-        anchor = np.clip(fallback, common_lower, common_upper)
-        offsets = path - anchor
-        required = offsets[guarded]
-        positive, negative = required > 0, required < 0
-        weight = min(weight, np.min((upper[positive]-anchor)/required[positive],initial=1.),
-                     np.min((lower[negative]-anchor)/required[negative],initial=1.))
-        fallback = anchor
-    return (fallback+weight*offsets).tolist(), fast.tolist()
+        guarded, minimum, maximum = hoop_bounds
+        lower[guarded], upper[guarded] = minimum, maximum
+    path = _smooth_targets(targets, weights, lower, upper, crop_width, anchor)
+    speed = MAX_SPEED * crop_width / SAMPLE_FPS
+    acceleration = MAX_ACCELERATION * crop_width / SAMPLE_FPS**2
+    solved = _safe_path(path, ball, half, width, speed, acceleration, .45, hoop_bounds)
+    if solved is not None:
+        return solved
+    # A fast pass can conflict with the pan limits. Keep the shot rim bounds
+    # and aim as close to the ball as motion allows.
+    return _safe_path(path, [None] * len(ball), half, width, speed, acceleration, .5,
+                      hoop_bounds, keep_partial=True)
 
 
 def compose_portrait(balls, hoops, width, height, goal_seconds, *, people=None, local_balls=None,
                      ball_candidates=None, event_rims=None, relative_time=False):
-    """Pick a local target, smooth the pan and constrain it near each shot."""
+    """Follow the game ball and constrain framing around verified or marked shots."""
     import numpy as np
 
-    crop_width, crop_height = _crop_size(width,height)
+    crop_width, crop_height = _crop_size(width, height)
     if crop_width < 2 or crop_height < 2:
         raise ValueError("INVALID_PORTRAIT_DIMENSIONS")
-    goals = [goal_seconds] if isinstance(goal_seconds,(float,int)) else goal_seconds
+    goals = [goal_seconds] if isinstance(goal_seconds, (float, int)) else goal_seconds
     period = 1000 // SAMPLE_FPS
     if ball_candidates is None:
-        ball_candidates = [[Ball.from_box(b)] if b is not None and plausible_ball(b,width) else []
-                           for b in balls] or [[]]
+        ball_candidates = [[Ball.from_box(b)] if b is not None and plausible_ball(b, width) else []
+                           for b in balls]
     hints = event_rims or {}
     events = [(round(goal * 1000), hints.get(round(goal * 1000))) for goal in sorted(set(goals))]
     rims = [Ball.from_box(box) for _, box in _hoop_candidates(hoops, width, crop_width)]
-    frames = [(i * period, options) for i, options in enumerate(ball_candidates)]
+    frames = [(i * period, options) for i, options in enumerate(ball_candidates or [[]])]
     shots = select_shots(frames, rims, min(width, height * 9 / 16), events, width, local_balls)
     switches = [(a.time + b.time) / 2 for a, b in zip(shots, shots[1:])]
-    shot_index = [bisect_right(switches, i * period) for i in range(len(ball_candidates))]
-    tracks = [{point.time // period: point.ball.box for point in shot.track} for shot in shots]
-    balls = [tracks[j].get(i) for i, j in enumerate(shot_index)]
+    shot_index = np.asarray([bisect_right(switches, time) for time, _ in frames])
     rim_boxes = [shot.rim.box if shot.rim is not None else None for shot in shots]
     rim = rim_boxes[0]
-    shot_crossings = [{round(time / period) for time in shot.crossings} for shot in shots]
-    crossings = set().union(*shot_crossings)
-    crossing_points = {
-        i for j, times in enumerate(shot_crossings) for cross in times
-        for i in range(max(0, cross - 2), min(len(balls), cross + 3))
-        if shot_index[i] == j and balls[i] is not None
-    }
-    clean = clean_observations([_center(b)[0] if b is not None else None for b in balls],crop_width)
-    for i in crossing_points:
-        clean[i] = _center(balls[i])[0]
-    half = crop_width/2
-    anchor = min(width-half,max(half,_center(rim)[0] if rim else width/2))
-    observed = np.asarray([x is not None for x in clean],dtype=int)
-    indices = np.arange(len(clean))
-    start = np.maximum(0,indices-15)
-    end = np.minimum(len(clean),indices+15)
-    counts = np.r_[0,np.cumsum(observed)]
-    good = (counts[end]-counts[start]) >= .25*(end-start)
-    ball_targets = _supported_positions(clean,4)
-    crowds = (_supported_positions(_crowd_observations(people,rim,width,height),3)
-              if people is not None and len(people) == len(balls) else [None]*len(balls))
 
-    targets, sources = [], []
-    recent = []
-    hold_until = -1
-    last_observation = None
-    last = anchor
-    for i,(ok,x,crowd) in enumerate(zip(good,ball_targets,crowds)):
-        active_rim = rim_boxes[shot_index[i]]
-        rim_width = active_rim[2] - active_rim[0] if active_rim else 0.
-        rim_center = _center(active_rim) if active_rim else None
-        if i and shot_index[i] != shot_index[i-1]:
-            hold_until, last_observation = -1, None
-            recent.clear()
-        raw = clean[i]
-        trusted = raw is not None and (ok or i in crossing_points)
-        point = _center(balls[i]) if trusted else None
-        near = point is not None and rim_center is not None and math.dist(point,rim_center) <= 2*rim_width
-        continuous = (point is not None and last_observation is not None
-                      and i-last_observation[0] <= 2
-                      and math.dist(point,last_observation[1]) <= .15*crop_width)
-        # Keep an established rim lock through the detector gap, including
-        # when a competing full-frame ball appears on the other side.
-        if near:
-            hold_until = i + 2*SAMPLE_FPS
-        if i in shot_crossings[shot_index[i]]:
-            hold_until = max(hold_until,i + 2*SAMPLE_FPS)
-        if i <= hold_until and not (near or continuous or i in crossing_points):
-            source, last = "hoop", rim_center[0]
-        elif (ok and x is not None) or near or i in crossing_points:
-            source, last = "ball", x
-            if trusted:
-                recent = (recent + [(i,raw)])[-4:]
-                last_observation = i,point
-        elif i >= len(balls)-2*SAMPLE_FPS and recent and i-recent[-1][0] <= 2*SAMPLE_FPS:
-            j, position = recent[-1]
-            k, previous = recent[0]
-            velocity = ((position-previous)/(j-k) if 0 < j-k <= .6*SAMPLE_FPS else 0.)
-            speed = MAX_SPEED*crop_width/SAMPLE_FPS
-            source, last = "tail", position + (i-j)*max(-speed,min(speed,velocity))
+    path = game_ball_path(frames, width, crop_width, period)
+    observed = np.asarray([ball is not None for ball in path])
+    count = len(path)
+    ball_x = [ball.x if ball is not None else None for ball in path]
+    crowds = (_supported_positions(_crowd_observations(people, rim, width, height), 3)
+              if people is not None and len(people) == count else [None] * count)
+    indices = np.arange(count)
+    seen = np.r_[0, np.cumsum(observed)]
+    nearby = seen[np.minimum(count, indices + SAMPLE_FPS + 1)] > seen[np.maximum(0, indices - SAMPLE_FPS)]
+    weights = np.zeros(count)
+    targets = np.zeros(count)
+    sources = []
+    for i, (x, crowd) in enumerate(zip(ball_x, crowds)):
+        active_rim = shots[shot_index[i]].rim
+        if x is not None:
+            targets[i], weights[i], source = x, 1., "ball"
+        elif nearby[i]:
+            source = "gap"
         elif crowd is not None:
-            source, last = "crowd", crowd
+            targets[i], weights[i], source = crowd, .03, "crowd"
         else:
-            source, last = "hoop", rim_center[0] if rim_center else last
-        targets.append(last)
+            if active_rim is not None:
+                targets[i], weights[i] = active_rim.x, .03
+            source = "hoop"
         sources.append(source)
-    hoop_bounds = None
-    guarded = np.zeros(len(clean),dtype=bool)
-    lower, upper = np.full(len(clean), half), np.full(len(clean), width-half)
+
+    half = crop_width / 2
+    anchor = min(width - half, max(half, _center(rim)[0] if rim else width / 2))
+    guarded = np.zeros(count, dtype=bool)
+    lower, upper = np.full(count, half), np.full(count, width - half)
+    crossings = set()
     for i, (shot, box) in enumerate(zip(shots, rim_boxes)):
         if box is None:
             continue
-        margin = min(crop_width*.06,(crop_width-(box[2]-box[0]))/2)
+        rim_width = box[2] - box[0]
+        margin = max(0., min(crop_width * .06, (crop_width - rim_width) / 2))
         times = [round(t / period) for t in shot.crossings]
+        crossings.update(times)
         if shot.time is not None:
             times.append(shot.time / period)
         for t in times:
             window = ((indices >= math.floor(t - RIM_GUARD_LEAD_MS / period))
-                      & (indices <= math.ceil(t + RIM_GUARD_TRAIL_MS / period)) & (np.asarray(shot_index) == i))
+                      & (indices <= math.ceil(t + RIM_GUARD_TRAIL_MS / period)) & (shot_index == i))
             guarded |= window
-            lower[window] = min(width-half,max(half,box[2]-half+margin))
-            upper[window] = max(half,min(width-half,box[0]+half-margin))
-    if np.any(guarded):
-        hoop_bounds = guarded, lower[guarded], upper[guarded]
-    centers, fast = _pan_path(targets,clean,sources,width,crop_width,anchor,hoop_bounds)
-    return {"mode":"crop", "filter":portrait_filter(centers, width, height, relative_time=relative_time),
-            "crop_width":crop_width, "crop_height":crop_height, "crop_y":(height-crop_height)/2,
-            "centers":centers, "rim":rim, "tracking_coverage":float(observed.mean()),
-            "sources":sources, "fast":fast, "crossings":[i/SAMPLE_FPS for i in sorted(crossings)],
-            "guarded":guarded.tolist()}
+            lower[window] = min(width - half, max(half, box[2] - half + margin))
+            upper[window] = np.clip(box[0] + half - margin, lower[window], width - half)
+    hoop_bounds = (guarded, lower[guarded], upper[guarded]) if np.any(guarded) else None
+    centers = _pan_path(targets, weights, ball_x, width, crop_width, anchor, hoop_bounds).tolist()
+    return {"mode": "crop", "filter": portrait_filter(centers, width, height, relative_time=relative_time),
+            "crop_width": crop_width, "crop_height": crop_height, "crop_y": (height - crop_height) / 2,
+            "centers": centers, "rim": rim, "tracking_coverage": float(observed.mean()),
+            "sources": sources, "crossings": [i / SAMPLE_FPS for i in sorted(crossings)],
+            "guarded": guarded.tolist()}
+
+
+_model_lock = threading.Lock()
+
+
+@lru_cache(maxsize=1)
+def _load_portrait_models(model_path, person_path):
+    from basketball_highlight.inference import load_detector, select_device, current_device
+
+    select_device("auto", model_path)
+    model = load_detector(model_path)
+    device = current_device()
+    full_model, full_device = model, device
+    if device == "coreml":
+        # The static CoreML detector only accepts 640; full-frame uses 1280.
+        full_model = load_detector(model_path, select_device("mps", model_path))
+        full_device = current_device()
+    person_model = load_detector(person_path, device) if person_path else None
+    return model, device, full_model, full_device, person_model, current_device()
+
+
+def _predict(model, frame, **options):
+    # Preview and export workers may overlap. YOLO mutates predictor settings.
+    with _model_lock:
+        return model.predict(frame, **options)
 
 
 class PortraitTracker:
     def __init__(self, model_path: Path):
-        from basketball_highlight.inference import load_detector, select_device, current_device
-
-        select_device("auto", model_path)
-        self.model = load_detector(model_path)
-        self.device = current_device()
         configured = os.environ.get("BHE_PORTRAIT_PERSON_MODEL")
         person_path = Path(configured).expanduser() if configured else model_path.parent / "local" / "yolo11n.pt"
-        self.person_model = load_detector(person_path, self.device) if person_path.is_file() else None
-        self.person_device = current_device()
+        with _model_lock:
+            (self.model, self.device, self.full_frame_model, self.full_frame_device,
+             self.person_model, self.person_device) = _load_portrait_models(
+                model_path, person_path if person_path.is_file() else None,
+            )
 
     @staticmethod
     def _sample_frames(capture, start, count, fps, cancel_check):
@@ -521,10 +520,14 @@ class PortraitTracker:
                     yield index, cv2.resize(frame, square_size) if square_size else frame
 
             ball_frames, hoop_frames, people = [], [], []
+            full_frame_model, full_frame_device = (
+                (self.full_frame_model, self.full_frame_device) if self.device == "coreml"
+                else (self.model, self.device)
+            )
             person_model = getattr(self, "person_model", None)
             for index, frame in samples():
-                result = self.model.predict(frame, device=self.device, conf=.15, imgsz=640,
-                                            rect=False, verbose=False)[0]
+                result = _predict(full_frame_model, frame, device=full_frame_device, conf=.15, imgsz=1280,
+                                                  rect=False, verbose=False)[0]
                 balls = []
                 hoops = []
                 for box in result.boxes:
@@ -538,7 +541,7 @@ class PortraitTracker:
                 ball_frames.append(balls)
                 persons = None
                 if person_model is not None and index % PEOPLE_STRIDE == 0:
-                    detected = person_model.predict(frame, device=self.person_device, conf=.25, imgsz=640,
+                    detected = _predict(person_model, frame, device=self.person_device, conf=.25, imgsz=640,
                                                     rect=False, classes=[0], verbose=False)[0]
                     persons = [box.xyxy[0].tolist() for box in detected.boxes
                                if detected.names[int(box.cls[0])] == "person"]
@@ -553,7 +556,7 @@ class PortraitTracker:
                 for index, frame in samples():
                     local_hoops = []
                     for x1,y1,x2,y2 in regions:
-                        result = self.model.predict(frame[y1:y2,x1:x2], device=self.device, conf=.35,
+                        result = _predict(self.model, frame[y1:y2,x1:x2], device=self.device, conf=.35,
                                                     imgsz=640, rect=False, verbose=False)[0]
                         for box in result.boxes:
                             name = result.names[int(box.cls[0])]

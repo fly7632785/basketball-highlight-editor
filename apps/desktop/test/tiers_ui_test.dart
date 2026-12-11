@@ -171,6 +171,7 @@ Future<({GoRouter router, ProviderContainer container})> pump(
   String path = '/review',
   Size size = const Size(1600, 1000),
   Locale locale = const Locale('zh'),
+  Brightness brightness = Brightness.dark,
   ReviewScreen reviewScreen = const ReviewScreen(),
   WidgetBuilder? homeBuilder,
   ProjectSession? session,
@@ -253,7 +254,7 @@ Future<({GoRouter router, ProviderContainer container})> pump(
       container: container,
       child: MaterialApp.router(
         routerConfig: router,
-        theme: appTheme(Brightness.dark),
+        theme: appTheme(brightness),
         locale: locale,
         localizationsDelegates: BheLocalizations.localizationsDelegates,
         supportedLocales: BheLocalizations.supportedLocales,

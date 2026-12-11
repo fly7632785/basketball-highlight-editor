@@ -127,6 +127,14 @@ final _mobileCountCopy = <(RegExp, String Function(String))>[
 ];
 
 String? _translateDynamic(String source) {
+  final mergeTiming = RegExp(
+    r'^「(.+)」在 (\S+) 秒的视频时间戳无法用于合并。请选择有画面的时间段，或从原设备重新导出该视频后再试。$',
+  ).firstMatch(source);
+  if (mergeTiming != null) {
+    return 'Video timing in “${mergeTiming[1]}” at ${mergeTiming[2]} seconds '
+        'cannot be used for this merge. Choose a range with playable video '
+        'or export the video again from its original device.';
+  }
   final mobileReviewProgress = RegExp(
     r'^疑似剩 (\d+) · 已审 (\d+)$',
   ).firstMatch(source);

@@ -22,6 +22,8 @@ import 'package:desktop/theme/app_colors.dart';
 import 'package:desktop/theme/tokens.dart';
 import 'package:desktop/theme/app_theme.dart';
 
+import 'tiers_i18n_test_support.dart';
+
 void main() {
   // 默认当作已看过引导，免得遮罩挡住别的用例；引导本身在 onboarding_test 里测。
   setUp(
@@ -29,6 +31,38 @@ void main() {
       onboardingStepsPrefsKey: allOnboardingStepIds,
     }),
   );
+  testWidgets('analysis preparation shows progress and queued grouping in review', (tester) async {
+    if (const String.fromEnvironment('BHE_FILTER_SCREENSHOTS').isNotEmpty) {
+      await tester.runAsync(loadSdkTextFont);
+    }
+    await _pumpReview(tester, const ProjectState(
+      job: {'state': 'completed'},
+      candidates: [{'id': 'c1', 'event_time_ms': 4600, 'tier': 'must'}],
+      analysisPrepare: {
+        'state': 'running', 'stage': 'portrait_follow',
+        'checkpoint': {
+          'video_ids': ['v1'], 'video_index': 1,
+          'stages': {
+            'portrait_follow': {'state': 'running'},
+            'shooter_grouping': {'state': 'queued', 'total': 10},
+          },
+        },
+        'child': {'type': 'portrait_follow', 'progress': .33,
+          'checkpoint': {'processed': 2, 'total': 6}},
+      },
+    ), locale: const Locale('en'));
+    final status = find.byKey(const Key('analysis-prepare-status'));
+    expect(status, findsOneWidget);
+    expect(find.text('2 of 6 clips processed'), findsOneWidget);
+    expect(find.text('Queued'), findsNothing);
+    await tester.tap(find.byKey(const Key('preparation-details')));
+    await tester.pumpAndSettle();
+    expect(find.text('Queued'), findsOneWidget);
+    expect(find.text('Cancel preparation'), findsOneWidget);
+    final labels = tester.widgetList<Text>(find.descendant(of: status, matching: find.byType(Text)));
+    expect(labels.map((label) => label.data).join(' '), isNot(matches(RegExp(r'[\u4e00-\u9fff]'))));
+    await _saveFilterPositionEvidence(tester, 'preparing-en');
+  });
   testWidgets('clicking inside the left edge selects the full candidate row', (tester) async {
     await _pumpReview(tester, ProjectState(candidates: [
       for (var i = 1; i <= 2; i++)

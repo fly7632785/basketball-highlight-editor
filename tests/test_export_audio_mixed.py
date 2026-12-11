@@ -56,6 +56,8 @@ def test_same_audio_uses_video_stream_copy(tmp_path, monkeypatch):
 
 
 def test_bad_merged_packets_do_not_replace_existing_target(tmp_path, monkeypatch):
+    source = tmp_path / 'source.mp4'
+    _make(source)
     destination = tmp_path / 'highlights.mp4'
     destination.write_bytes(b'previous')
     def probe(path, **kwargs):
@@ -67,7 +69,7 @@ def test_bad_merged_packets_do_not_replace_existing_target(tmp_path, monkeypatch
             kwargs['validate_output'](tmp_path / 'unpublished.mp4')
         output_path.write_bytes(b'video')
     monkeypatch.setattr(export, 'run_atomic_ffmpeg', fake)
-    candidates = [{'source_path': 'a.mp4', 'event_time_ms': 500, 'review_start_ms': 0, 'review_end_ms': 1000}]
+    candidates = [{'source_path': str(source), 'event_time_ms': 500, 'review_start_ms': 0, 'review_end_ms': 1000}]
     with pytest.raises(OSError, match='时长校验失败'):
         export.export_goal_clips(candidates, tmp_path / 'out', 'merge', destination)
     assert destination.read_bytes() == b'previous'

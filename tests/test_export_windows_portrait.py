@@ -14,16 +14,17 @@ from tests.test_export_slow_motion import _clip, _probe, _tools_or_skip
 
 
 @pytest.mark.parametrize(
-    "effect,samples,launch_fails",
+    "mode,effect,samples,launch_fails",
     [
-        pytest.param("approach", 40, False, id="short-approach"),
-        pytest.param("approach", 310, False, id="long-approach"),
-        pytest.param("replay", 315, False, id="long-replay"),
-        pytest.param("none", 590, False, id="long-plain"),
-        pytest.param("replay", 315, True, id="long-replay-launch-failure"),
+        pytest.param("separate", "approach", 40, False, id="short-approach"),
+        pytest.param("separate", "approach", 310, False, id="long-approach"),
+        pytest.param("merge", "approach", 310, False, id="merge-long-approach"),
+        pytest.param("separate", "replay", 315, False, id="long-replay"),
+        pytest.param("separate", "none", 590, False, id="long-plain"),
+        pytest.param("separate", "replay", 315, True, id="long-replay-launch-failure"),
     ],
 )
-def test_windows_separate_portrait_filter_budget(tmp_path, monkeypatch, effect, samples, launch_fails):
+def test_windows_portrait_filter_budget(tmp_path, monkeypatch, mode, effect, samples, launch_fails):
     ffmpeg, ffprobe = _tools_or_skip()
     source = tmp_path / "court.mp4"
     duration = samples / SAMPLE_FPS
@@ -42,7 +43,7 @@ def test_windows_separate_portrait_filter_budget(tmp_path, monkeypatch, effect, 
     option = "-filter_complex" if spec else "-vf"
     expected = export.build_clip_command(
         source, 0, candidate["review_end_ms"], tmp_path / "reference.mp4", "mpeg4",
-        effect=spec, uniform_audio=effect != "none", portrait=graph,
+        effect=spec, uniform_audio=effect != "none", portrait=graph, merge=mode == "merge",
     )
     filter_text = expected[expected.index(option) + 1]
     needs_file = samples > 40
@@ -57,9 +58,10 @@ def test_windows_separate_portrait_filter_budget(tmp_path, monkeypatch, effect, 
     submitted = []
     scripts = []
     output = tmp_path / "验收 clips"
+    output.mkdir()
 
     def trace(argv, **kwargs):
-        if str(argv[0]) == ffmpeg:
+        if str(argv[0]) == ffmpeg and str(source) in argv:
             length = len(subprocess.list2cmdline(argv).encode("utf-16-le")) // 2 + 1
             assert length <= 32767
             submitted.append(length)
@@ -77,12 +79,17 @@ def test_windows_separate_portrait_filter_budget(tmp_path, monkeypatch, effect, 
     monkeypatch.setattr(subprocess, "Popen", trace)
     if launch_fails:
         with pytest.raises(OSError, match="synthetic encoder launch failure"):
-            export.export_goal_clips([candidate], output, "separate", effect=effect, framing="portrait_916")
+            export.export_goal_clips([candidate], output, mode, effect=effect, framing="portrait_916")
         assert not list(output.iterdir())
     else:
-        result = export.export_goal_clips([candidate], output, "separate", effect=effect, framing="portrait_916")
+        result = export.export_goal_clips(
+            [candidate], output, mode, effect=effect, framing="portrait_916", temp_dir=tmp_path / "work",
+        )
         (filename,) = result["files"]
-        assert result["files"] == result["clip_files"]
+        if mode == "merge":
+            assert Path(filename) == output / "highlights.mp4"
+        else:
+            assert result["files"] == result["clip_files"]
         assert list(output.iterdir()) == [Path(filename)]
         metadata = _probe(ffprobe, Path(filename))
         video = next(s for s in metadata["streams"] if s["codec_type"] == "video")

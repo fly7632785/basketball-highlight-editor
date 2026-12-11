@@ -534,6 +534,8 @@ class ProjectSession {
     double? proxyFps,
     String? modelPath,
     String? mode,
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
+    List<String>? prepareVideoIds,
   }) {
     return engine.startAnalysis(
       projectRoot: _requireProjectRoot(),
@@ -547,6 +549,8 @@ class ProjectSession {
       proxyFps: proxyFps,
       modelPath: modelPath,
       mode: mode,
+      prepareOptions: prepareOptions,
+      prepareVideoIds: prepareVideoIds,
     );
   }
 

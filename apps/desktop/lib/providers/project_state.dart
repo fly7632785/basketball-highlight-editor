@@ -25,6 +25,7 @@ import '../core/app_log.dart';
 import '../core/draft_flush_registry.dart';
 
 export '../core/work_directory.dart' show recentProjectRootsPrefsKey;
+export '../core/engine_session.dart' show AnalysisPrepareOptions;
 
 /// 项目显示名的长度上限。只约束数据库里的 name，不影响磁盘目录名。
 const projectNameMaxLength = 60;
@@ -104,6 +105,7 @@ class ProjectState {
     this.roiSuggestionError,
     this.roiDetecting = false,
     this.job,
+    this.analysisPrepare,
     this.exportJob,
     this.statistics,
     this.candidates = const <JsonMap>[],
@@ -148,6 +150,7 @@ class ProjectState {
   /// Successful open/create/reset identity, including reopening the same project.
   final int reviewSessionRevision;
   final JsonMap? job;
+  final JsonMap? analysisPrepare;
   final JsonMap? exportJob;
   final JsonMap? statistics;
   final List<JsonMap> candidates;
@@ -189,6 +192,9 @@ class ProjectState {
 
   bool get multiVideo => videos.length > 1;
 
+  bool get preparationActive =>
+      const {'queued', 'running'}.contains(analysisPrepare?['state']);
+
   /// 视频在项目里的段号，从 1 开始；单段项目返回 null。
   int? segmentOf(String? videoId) {
     if (!multiVideo) return null;
@@ -229,6 +235,7 @@ class ProjectState {
     Object? roiSuggestionError = _unset,
     bool? roiDetecting,
     Object? job = _unset,
+    Object? analysisPrepare = _unset,
     Object? exportJob = _unset,
     Object? statistics = _unset,
     Object? recentError = _unset,
@@ -256,6 +263,9 @@ class ProjectState {
     bool? recentLoading,
   }) {
     return ProjectState(
+      analysisPrepare: identical(analysisPrepare, _unset)
+          ? this.analysisPrepare
+          : analysisPrepare as JsonMap?,
       video: identical(video, _unset) ? this.video : video as JsonMap?,
       videoPath: identical(videoPath, _unset)
           ? this.videoPath
@@ -421,6 +431,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
   int _projectLoadGeneration = 0;
   int _recentLoadGeneration = 0;
   int _noticeCounter = 0;
+  int _preparationPoll = 0;
 
   /// 等价 app.dart:_selectVideo(228)。
   @override
@@ -1115,7 +1126,8 @@ class ProjectNotifier extends Notifier<ProjectState> {
       }
       final scope = ref.read(projectSessionProvider).snapshot();
       final jobIds = <String>{
-        if (_isActiveJob(state.job) && state.job?['id'] is String)
+        if (state.preparationActive) state.analysisPrepare!['id'] as String,
+        if (!state.preparationActive && _isActiveJob(state.job) && state.job?['id'] is String)
           state.job!['id'] as String,
         if (_isActiveJob(state.exportJob) && state.exportJob?['id'] is String)
           state.exportJob!['id'] as String,
@@ -1158,7 +1170,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
     final generation = _projectLoadGeneration;
     final scope = session.snapshot();
     final jobIds = <String>{
-      if (_isActiveJob(state.job) && state.job?['id'] is String)
+      if (!state.preparationActive && _isActiveJob(state.job) && state.job?['id'] is String)
         state.job!['id'] as String,
       if (_isActiveJob(state.exportJob) && state.exportJob?['id'] is String)
         state.exportJob!['id'] as String,
@@ -1296,6 +1308,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
         roiConfidence: (calibration?['confidence'] as num?)?.toDouble(),
         roiSuggestionError: null,
         job: null,
+        analysisPrepare: (payload['analysis_prepare'] as Map?)?.cast<String, dynamic>(),
         exportJob: null,
         exportStartUnconfirmed: _uncertainExportStarts.containsKey(
           _exportProjectKey(),
@@ -1317,6 +1330,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
       if (rememberLibrary) await _rememberProjectsRoot(originLibrary);
       opened = true;
       _reviewHistory.clear();
+      if (state.preparationActive && state.analysisPrepare?['recoverable'] != true) {
+        unawaited(_pollPreparation(session.snapshot(), state.analysisPrepare!));
+      }
       if (sourceMissing) {
         _pushNotice('原始视频已移动，请重新定位后再开始分析或导出。', NoticeSeverity.error);
       } else if (video != null && payload['video'] != null) {
@@ -1431,7 +1447,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
               state.analysisMode,
         );
         final analysisId = analysisJob?['id'];
-        if (analysisJob?['recovery_state'] == 'worker_attached' &&
+        if (!state.preparationActive && analysisJob?['recovery_state'] == 'worker_attached' &&
             analysisId is String) {
           if (analysisJob?['video_id'] == state.analysisQueue.firstOrNull) {
             state = state.copyWith(queuePaused: false);
@@ -1819,8 +1835,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
   Future<void> startAnalysisQueue({
     required double beforeSeconds,
     required double afterSeconds,
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
   }) async {
-    if (state.analysisRunning || state.analysisQueueSettling) return;
+    if (state.analysisRunning || state.analysisQueueSettling || state.preparationActive) return;
     appLog(
       'info',
       'analysis',
@@ -1849,6 +1866,24 @@ class ProjectNotifier extends Notifier<ProjectState> {
       if (missingSegments.isEmpty) {
         _pushNotice('没有需要分析的视频段', NoticeSeverity.info);
       }
+      return;
+    }
+    if (prepareOptions.enabled) {
+      await _runBusy(() async {
+        await flushReviewQueue();
+        await ref.read(engineBootstrapProvider.notifier).ensure();
+        final session = ref.read(projectSessionProvider);
+        final result = await session.startAnalysis(
+          videoId: videoIds.first,
+          mode: state.analysisMode,
+          sampleFps: 10,
+          beforeSeconds: beforeSeconds,
+          afterSeconds: afterSeconds,
+          prepareOptions: prepareOptions,
+          prepareVideoIds: videoIds,
+        );
+        _trackPreparation(session.snapshot(), result);
+      });
       return;
     }
     await _saveAnalysisQueue(
@@ -2142,7 +2177,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
     String? mode,
     double? beforeSeconds,
     double? afterSeconds,
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
   }) async {
+    if (state.preparationActive) return false;
     var started = false;
     final requestedMode = mode == 'fast' || mode == 'standard'
         ? mode
@@ -2195,7 +2232,13 @@ class ProjectNotifier extends Notifier<ProjectState> {
         sampleFps: 10,
         beforeSeconds: beforeSeconds ?? 3,
         afterSeconds: afterSeconds ?? 1,
+        prepareOptions: prepareOptions,
       );
+      if (prepareOptions.enabled) {
+        _trackPreparation(session.snapshot(), result);
+        started = true;
+        return;
+      }
       state = state.copyWith(
         job: (result['job'] as Map?)?.cast<String, dynamic>(),
         analysisMode: requestedMode,
@@ -2207,6 +2250,67 @@ class ProjectNotifier extends Notifier<ProjectState> {
       unawaited(pollJob(jobId));
     }, busyMessage: '正在启动分析…');
     return started;
+  }
+
+  void _trackPreparation(ProjectSessionScope scope, JsonMap result) {
+    final job = (result['job'] as Map).cast<String, dynamic>();
+    state = state.copyWith(analysisPrepare: job);
+    unawaited(_pollPreparation(scope, job));
+  }
+
+  Future<void> _pollPreparation(ProjectSessionScope scope, JsonMap initial) async {
+    final poll = ++_preparationPoll;
+    final generation = _projectLoadGeneration;
+    final id = initial['id'] as String;
+    bool stale() => _disposed || poll != _preparationPoll || generation != _projectLoadGeneration;
+    int position(JsonMap job) => (job['checkpoint'] as Map?)?['video_index'] as int? ?? 0;
+    var completedVideos = position(initial);
+    try {
+      await for (final result in scope.pollJob(jobId: id)) {
+        if (stale()) return;
+        final next = (result['job'] as Map).cast<String, dynamic>();
+        final child = (next['child'] as Map?)?.cast<String, dynamic>();
+        final terminal = !_isActiveJob(next);
+        final analysisChanged = position(next) != completedVideos;
+        final currentAnalysis = child?['type'] == 'analysis' ? child : null;
+        state = state.copyWith(
+          analysisPrepare: next,
+          job: currentAnalysis ?? (state.analysisRunning ? null : state.job),
+        );
+        if (analysisChanged) {
+          completedVideos = position(next);
+          await refreshCandidates(generation: generation, scope: scope,
+              pauseReviewAfterAnalysis: true);
+          if (stale()) return;
+        }
+        if (analysisChanged || terminal) {
+          await refreshVideos();
+        }
+        if (terminal || next['recoverable'] == true) return;
+      }
+    } catch (error) {
+      if (stale()) return;
+      state = state.copyWith(analysisPrepare: {...?state.analysisPrepare, 'recoverable': true});
+      _pushNotice(error, NoticeSeverity.error);
+    }
+  }
+
+  Future<void> updatePreparation(String action, {String? stage}) async {
+    final id = state.analysisPrepare?['id'];
+    final scope = _captureScope();
+    if (id is! String || scope == null) return;
+    final generation = _projectLoadGeneration;
+    await _runBusy(() async {
+      await flushReviewQueue();
+      await ref.read(engineBootstrapProvider.notifier).ensure();
+      final result = switch (action) {
+        'cancel' => await scope.cancelJob(jobId: id),
+        'pause' => await scope.engine.pauseAnalysisPrepare(projectRoot: scope.projectRoot, jobId: id),
+        _ => await scope.engine.resumeAnalysisPrepare(projectRoot: scope.projectRoot, jobId: id, stage: stage),
+      };
+      if (_disposed || generation != _projectLoadGeneration) return;
+      _trackPreparation(scope, result);
+    });
   }
 
   Future<bool> _restoreAttachedAnalysis(
@@ -3440,6 +3544,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
     String effect = 'none',
     String framing = 'original',
   }) async {
+    if (state.preparationActive) return;
     if (state.exportStartUnconfirmed) {
       _pushNotice('上一次导出启动结果未确认，请先查看导出任务', NoticeSeverity.warning);
       return;
@@ -3675,6 +3780,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
   }
 
   Future<void> retryExport() async {
+    if (state.preparationActive) return;
     final jobId = state.exportJob?['id'];
     if (jobId is! String || state.busy || _isActiveJob(state.exportJob)) return;
     final generation = _projectLoadGeneration;
@@ -3710,6 +3816,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
     if (state.busy ||
         state.exportRunning ||
         state.analysisRunning ||
+        state.preparationActive ||
         state.exportStartUnconfirmed) {
       return;
     }

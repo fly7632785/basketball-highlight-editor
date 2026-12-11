@@ -60,11 +60,19 @@ class StandalonePortrait:
         if job.temporary:
             job.temporary.cleanup()
 
-    def _launch(self, job, operation, error_code):
+    def _launch(self, job, operation, error_code, lease=None):
         job.cancelled.clear()
         job.state, job.error_code = "running", None
+
+        def run():
+            try:
+                self._run(job, operation, error_code)
+            finally:
+                if lease is not None:
+                    lease.close()
+
         self._thread = Thread(
-            target=self._run, args=(job, operation, error_code),
+            target=run,
             name=f"portrait-{job.id}", daemon=True,
         )
         self._thread.start()
@@ -90,7 +98,7 @@ class StandalonePortrait:
                         job.temporary.cleanup()
                         job.temporary = None
 
-    def start(self, payload):
+    def start(self, payload, *, lease=None):
         raw = payload.get("video_path")
         if not isinstance(raw, str) or not raw.strip():
             raise ProtocolError("INVALID_REQUEST", "缺少 video_path")
@@ -101,7 +109,7 @@ class StandalonePortrait:
                     raise ProtocolError("PORTRAIT_BUSY", "横屏转竖屏正在运行")
                 self._drop(self._job)
             self._job = job = _Conversion()
-            return self._launch(job, lambda: self._render(job, raw, temp_dir), "PORTRAIT_PREPARE_FAILED")
+            return self._launch(job, lambda: self._render(job, raw, temp_dir), "PORTRAIT_PREPARE_FAILED", lease)
 
     def status(self, payload):
         with self._lock:
@@ -209,7 +217,7 @@ class StandalonePortrait:
             job.no_tracking = "ball" not in tracker.last_composition["sources"]
             job.state, job.progress = "ready", 1.
 
-    def save(self, payload):
+    def save(self, payload, *, lease=None):
         raw = payload.get("output_directory")
         if not isinstance(raw, str) or not raw.strip():
             raise ProtocolError("INVALID_REQUEST", "缺少 output_directory")
@@ -220,7 +228,7 @@ class StandalonePortrait:
             if not job.preview:
                 raise ProtocolError("PORTRAIT_NOT_READY", "竖屏预览尚未完成")
             job.stage, job.progress, job.output = "saving", 0., None
-            return self._launch(job, lambda: self._save(job, raw), "PORTRAIT_SAVE_FAILED")
+            return self._launch(job, lambda: self._save(job, raw), "PORTRAIT_SAVE_FAILED", lease)
 
     def _save(self, job, raw):
         self._check(job)

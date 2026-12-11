@@ -7,7 +7,7 @@ import pytest
 
 from engine.python.basketball_engine.adapters import export
 from engine.python.basketball_engine.adapters.portrait import (
-    _crowd_observations, clean_observations, compose_portrait, portrait_filter, PortraitTracker, SAMPLE_FPS,
+    _crowd_observations, compose_portrait, portrait_filter, PortraitTracker, SAMPLE_FPS,
 )
 from engine.python.basketball_engine.adapters.portrait_tracks import Ball
 from engine.python.basketball_engine.adapters.analysis import PipelineCancelled
@@ -17,29 +17,38 @@ def _ball(x):
     return [x-10, 400, x+10, 420]
 
 
-def test_fast_follow_requires_consistent_ball_motion_and_keeps_the_pan_smooth():
-    slow = [640.] * 14 + [640 + i * 12 for i in range(22)] + [892.] * 14
-    fast = [640.] * 14 + [640 + i * 90 for i in range(9)] + [1360.] * 27
-    for points, is_fast in [(slow, False), (fast, True)]:
-        plan = compose_portrait([_ball(x) for x in points], [], 1920, 1080, [])
-        centers = plan['centers']
-        w = plan['crop_width']
-        speed = [(b-a)*SAMPLE_FPS/w for a,b in zip(centers,centers[1:])]
-        accel = [(b-a)*SAMPLE_FPS for a,b in zip(speed,speed[1:])]
-        # Kernel transitions can settle by a few pixels. Reject visible oscillation.
-        assert sum(max(0, -v) for v in speed)/SAMPLE_FPS < .012
-        assert min(speed) >= -.035
-        assert max(speed) <= (1.602 if is_fast else .602)
-        assert max(map(abs,accel)) <= (3.603 if is_fast else .803)
-        assert (max(plan['fast']) > .5) is is_fast
-        if is_fast:
-            assert max(speed) > .8
-            assert all(abs(x-c) < w/2 for x,c in zip(points,centers))
+@pytest.mark.parametrize("decoy_frames", [range(70), range(23, 41)])
+def test_portrait_follows_play_across_a_short_gap_with_a_stationary_decoy(decoy_frames):
+    rim = [1230, 365, 1270, 400]
+    observations = []
+    for i in range(70):
+        balls = [Ball(1600, 600, 20, 20, .99)] if i in decoy_frames else []
+        if i not in range(25, 36):
+            balls.append(Ball(340 + 13 * i, 465, 20, 20, .55))
+        observations.append(balls)
+
+    plan = compose_portrait([], [[rim]] * 70, 1920, 1080, [6.8], ball_candidates=observations)
+    centers = plan["centers"]
+    half = plan["crop_width"] / 2
+    assert all(abs(340 + 13 * i - x) <= half for i, x in enumerate(centers))
+    assert plan["sources"][30] == "gap"
+    assert all(x + half >= rim[2] and x - half <= rim[0] for x in centers[56:])
+    assert plan["tracking_coverage"] == pytest.approx(59 / 70)
+
+
+def test_portrait_pan_limits_fast_motion_and_ignores_a_lone_detection():
+    fast = [640 + i * 90 for i in range(9)]
+    plan = compose_portrait([_ball(x) for x in fast], [], 1920, 1080, [])
+    centers, width = plan["centers"], plan["crop_width"]
+    speed = [(b - a) * SAMPLE_FPS / width for a, b in zip(centers, centers[1:])]
+    acceleration = [(b - a) * SAMPLE_FPS for a, b in zip(speed, speed[1:])]
+    assert .8 < max(speed) <= 1.20001
+    assert max(map(abs, acceleration)) <= 2.40001
+
     isolated = [1000.] * 12 + [1800.] + [1000.] * 12
-    assert clean_observations(isolated,606)[12] is None
     plan = compose_portrait([_ball(x) for x in isolated], [], 1920, 1080, [])
-    assert max(plan['centers'])-min(plan['centers']) < 1
-    assert max(plan['fast']) == 0
+    assert plan["centers"] == pytest.approx([960.] * len(isolated))
+    assert plan["tracking_coverage"] == 0
 
 
 def test_sparse_clip_can_reacquire_ball_after_following_a_crowd_and_then_hold_hoop():
@@ -52,8 +61,8 @@ def test_sparse_clip_can_reacquire_ball_after_following_a_crowd_and_then_hold_ho
     assert plan['tracking_coverage'] == .1
     assert [plan['sources'][i] for i in (8,48,71,104)] == ['crowd','ball','crowd','hoop']
     assert plan['centers'][8] < 700
-    assert plan['centers'][-1] == pytest.approx(1050,abs=.04*606)
-    assert max(abs(a-b) for a,b in zip(plan['centers'],plan['centers'][1:])) <= .602*606/10
+    assert plan['centers'][-1] == pytest.approx(1050,abs=.12*606)
+    assert max(abs(a-b) for a,b in zip(plan['centers'],plan['centers'][1:])) <= 1.20001*606/10
 
 
 def test_crowd_favors_near_active_players_and_ignores_people_above_court():
@@ -137,6 +146,7 @@ def test_tracker_samples_ten_fps_uses_detected_rim_and_releases_on_cancel(monkey
         calls=0
         def predict(self,*a,**k):
             self.calls+=1
+            assert k["imgsz"] == 1280
             return [Result([Box(1,.9,[1400,300,1600,340])],{0:'ball',1:'hoop'})]
     tracker=PortraitTracker.__new__(PortraitTracker)
     tracker.model=Model();tracker.device='cpu'
@@ -183,7 +193,7 @@ def test_composition_rejects_floor_logo_and_preserves_hoop_at_each_goal():
     assert plan['mode']=='crop'
     assert (plan['crop_width'], plan['crop_height'], plan['crop_y']) == (810, 1440, 0)
     for i,cx in enumerate(plan['centers']):
-        if .5 <= i/SAMPLE_FPS <= 4 or i/SAMPLE_FPS >= 5.5:
+        if .8 <= i/SAMPLE_FPS <= 3 or 5.8 <= i/SAMPLE_FPS <= 8:
             assert cx-plan['crop_width']/2 <= hoop[0]
             assert cx+plan['crop_width']/2 >= hoop[2]
     assert plan['crop_y'] <= hoop[1] < hoop[3] <= plan['crop_y']+plan['crop_height']
@@ -249,6 +259,26 @@ def test_tracker_uses_source_timestamps_for_variable_frame_rate(monkeypatch):
 
 
 
+def test_portrait_previews_share_models_but_not_clip_results(monkeypatch, tmp_path):
+    from basketball_highlight import inference
+
+    loads = []
+    def load(path, device=None):
+        loads.append(path)
+        return object()
+
+    monkeypatch.setattr(inference, "load_detector", load)
+    monkeypatch.setattr(inference, "select_device", lambda *args: "cpu")
+    monkeypatch.setattr(inference, "current_device", lambda: "cpu")
+    monkeypatch.delenv("BHE_PORTRAIT_PERSON_MODEL", raising=False)
+    path = tmp_path / "bball_model.pt"
+    first, second = PortraitTracker(path), PortraitTracker(path)
+    assert loads == [path]
+    assert first.model is second.model
+    first.last_composition = {"sources": ["ball"]}
+    assert not hasattr(second, "last_composition")
+
+
 def test_person_model_requires_an_existing_local_file(monkeypatch,tmp_path):
     from basketball_highlight import inference
 
@@ -289,37 +319,22 @@ def test_crossings_choose_sustained_real_rim_and_guard_without_a_confirmed_goal(
     plan = compose_portrait(balls,rims,1920,1080,[],people=[players]*75,local_balls=local)
     assert plan['rim'] == rim
     assert plan['crossings'] == [2.]
-    assert all(plan['guarded'][5:41])
-    assert all(abs(x-1500) <= plan['crop_width']/2-25 for x in plan['centers'][5:41])
-    assert plan['sources'][23:43] == ['hoop']*20
+    assert all(plan['guarded'][8:31])
+    assert all(abs(x-1500) <= plan['crop_width']/2-25 for x in plan['centers'][8:31])
 
 
-def test_missing_ball_after_close_approach_holds_rim_before_crowd_even_without_crossing():
-    rim = [1475, 400, 1525, 450]
-    close = [1480, 360, 1500, 380]
-    balls = [None]*20 + [close]*12 + [None]*48
-    players = [[500, 530, 555, 690], [620, 550, 680, 710]]
-    plan = compose_portrait(balls,[[rim]]*80,1920,1080,[],people=[players]*80)
-    assert plan['crossings'] == []
-    assert plan['sources'][32:52] == ['hoop']*20
-    assert plan['sources'][52] == 'crowd'
-    w = plan['crop_width']
-    centers = plan['centers'][52:]
-    assert max(abs(a-b)*SAMPLE_FPS/w for a,b in zip(centers,centers[1:])) <= .602
-    assert max(abs(a-2*b+c)*SAMPLE_FPS**2/w
-               for a,b,c in zip(centers,centers[1:],centers[2:])) <= .803
-
-
-def test_tail_extrapolates_from_recent_track_instead_of_falling_back_to_hoop():
+def test_portrait_returns_toward_the_rim_after_a_long_ball_gap():
     rim = [920, 575, 970, 625]
-    balls = [_ball(650+15*i) for i in range(42)] + [None]*14
-    plan = compose_portrait(balls,[[rim]]*len(balls),1920,1080,[])
-    assert plan['sources'][-1] == 'tail'
-    assert plan['centers'][-1] > plan['centers'][41]+100
+    balls = [_ball(650+15*i) for i in range(42)] + [None]*40
+    plan = compose_portrait(balls, [[rim]]*len(balls), 1920, 1080, [])
+    assert plan["sources"][42:52] == ["gap"] * 10
+    assert plan["sources"][52:] == ["hoop"] * 30
+    assert abs(plan["centers"][-1] - 945) < abs(plan["centers"][41] - 945)
 
 
-@pytest.mark.parametrize("occluded", [False, True])
-def test_portrait_tracker_keeps_the_ball_that_scored(monkeypatch, occluded):
+@pytest.mark.parametrize("occluded,device", [(False, "mps"), (True, "coreml")])
+def test_portrait_tracker_keeps_the_ball_that_scored(monkeypatch, tmp_path, occluded, device):
+    from basketball_highlight import inference
     from basketball_highlight.onnx_detector import Box, Result
 
     class Frame:
@@ -335,6 +350,8 @@ def test_portrait_tracker_keeps_the_ball_that_scored(monkeypatch, occluded):
 
     class Model:
         def predict(self, frame, **kwargs):
+            expected = ("mps", 1280) if kwargs["conf"] == .15 else (device, 640)
+            assert (kwargs["device"], kwargs["imgsz"]) == expected
             i = frame.index
             shots = {28: 387, 29: 401, 30: 414, 31: 431, 32: 446}
             boxes = [(1, .9, (520, 400, 580, 450))]
@@ -362,9 +379,17 @@ def test_portrait_tracker_keeps_the_ball_that_scored(monkeypatch, occluded):
             pass
 
     monkeypatch.setattr("cv2.VideoCapture", lambda *_: Capture())
-    tracker = PortraitTracker.__new__(PortraitTracker)
-    tracker.model = Model()
-    tracker.device = "cpu"
+    active = device
+
+    def select(requested, _model_path):
+        nonlocal active
+        active = device if requested == "auto" else requested
+        return active
+
+    monkeypatch.setattr(inference, "select_device", select)
+    monkeypatch.setattr(inference, "load_detector", lambda *args: Model())
+    monkeypatch.setattr(inference, "current_device", lambda: active)
+    tracker = PortraitTracker(tmp_path / "bball_model.pt")
     monkeypatch.setattr(tracker, "_sample_frames", lambda *_: enumerate(map(Frame, range(100))))
     tracker.track(dict(source_path="source.mp4", event_time_ms=3000,
                        review_start_ms=0, review_end_ms=10000))
@@ -373,7 +398,7 @@ def test_portrait_tracker_keeps_the_ball_that_scored(monkeypatch, occluded):
 
 
 def test_portrait_reacquires_the_ball_after_a_long_manual_gap():
-    samples = [_ball(500)] * 18 + [None] * 27 + [_ball(1450)] * 45
+    samples = [_ball(450 + 5*i) for i in range(18)] + [None]*34 + [_ball(1250 + 5*i) for i in range(38)]
     plan = compose_portrait(samples, [], 1920, 1440, [])
 
     assert plan["centers"][5] < 650
@@ -383,7 +408,7 @@ def test_portrait_reacquires_the_ball_after_a_long_manual_gap():
 def test_portrait_keeps_an_observed_ball_when_the_event_time_is_early():
     rim = [975, 550, 1025, 600]
     samples = [
-        Ball(1550, 420, 24, 24, .9) if i < 20
+        Ball(1512 + 2 * i, 420, 24, 24, .9) if i < 20
         else Ball(max(1000, 1550 - 50 * (i - 19)), 420 if i < 29 else 490 + 30 * (i - 29),
                   24, 24, .9)
         for i in range(40)

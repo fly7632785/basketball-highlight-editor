@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/engine_client.dart';
 import '../core/engine_session.dart';
+import '../core/project_session.dart';
 import 'project_state.dart';
 import '../features/review/tier_selection.dart';
 
@@ -25,6 +27,21 @@ bool _sameEligibility(List<JsonMap> before, List<JsonMap> after) {
   return true;
 }
 
+bool shooterProjectTaskRunning(ProjectState state) =>
+    state.exportRunning ||
+    (state.preparationActive
+        ? (state.analysisPrepare?['recoverable'] != true)
+        : state.analysisRunning);
+
+Object? _completedGrouping(ProjectState state) {
+  final checkpoint = state.analysisPrepare?['checkpoint'] as Map?;
+  final phases = checkpoint?['stages'] as Map?;
+  final grouping = phases?['shooter_grouping'] as Map?;
+  return grouping?['state'] == 'completed'
+      ? (state.analysisPrepare?['id'])
+      : null;
+}
+
 final shooterGroupingProvider = ChangeNotifierProvider<ShooterGrouping>((ref) {
   ref.watch(
     projectProvider.select(
@@ -32,16 +49,28 @@ final shooterGroupingProvider = ChangeNotifierProvider<ShooterGrouping>((ref) {
     ),
   );
   final session = ref.watch(projectSessionProvider);
-  final model = ShooterGrouping(session.engine, session.projectRoot);
+  final model = ShooterGrouping(
+    session.engine,
+    session.projectRoot,
+    shooterProjectTaskRunning(ref.read(projectProvider)),
+  );
   if (model.root != null) {
     unawaited(model.reload());
     final flush = ref.read(projectProvider.notifier).flushReviewQueue;
     ref.listen(projectProvider, (before, after) {
       // Session or analysis changes replace this model and load a new snapshot.
-      if (before != null &&
-          before.reviewSessionRevision == after.reviewSessionRevision &&
-          before.analysisResultRevision == after.analysisResultRevision &&
-          !identical(before.candidates, after.candidates) &&
+      if (before == null ||
+          before.reviewSessionRevision != after.reviewSessionRevision ||
+          before.analysisResultRevision != after.analysisResultRevision) {
+        return;
+      }
+      final completed = _completedGrouping(after);
+      model._updateProjectTask(
+        shooterProjectTaskRunning(after),
+        groupingCompleted:
+            completed != null && completed != _completedGrouping(before),
+      );
+      if (!identical(before.candidates, after.candidates) &&
           !_sameEligibility(before.candidates, after.candidates)) {
         model.refreshAfterReview(flush);
       }
@@ -53,7 +82,7 @@ final shooterGroupingProvider = ChangeNotifierProvider<ShooterGrouping>((ref) {
 /// This state belongs to the project, independently of the current video,
 /// review filters, and playhead. The engine persists all identity decisions.
 class ShooterGrouping extends ChangeNotifier {
-  ShooterGrouping(this.engine, this.root);
+  ShooterGrouping(this.engine, this.root, this._projectTaskRunning);
   final EngineSession engine;
   final String? root;
   JsonMap data = {};
@@ -61,11 +90,55 @@ class ShooterGrouping extends ChangeNotifier {
   Object? error;
   bool busy = false;
   bool needsReload = false;
+  bool get waitingForProject => _waitingForProject;
+  bool _waitingForProject = false;
+  bool _projectTaskRunning;
+  bool _reloadAfterTask = false;
   bool _closed = false;
   Timer? _timer;
   int _pollGeneration = 0;
   int revision = 0;
   Future<void> Function()? _pendingReview;
+
+  void _updateProjectTask(bool running, {required bool groupingCompleted}) {
+    final finished = _projectTaskRunning && !running;
+    _projectTaskRunning = running;
+    _reloadAfterTask |= groupingCompleted;
+    if (finished || groupingCompleted) scheduleMicrotask(_reloadWhenReady);
+  }
+
+  void _reloadWhenReady() {
+    if (!_reloadAfterTask || _closed || busy || _projectTaskRunning) return;
+    _reloadAfterTask = false;
+    unawaited(_reload(afterTask: true));
+  }
+
+  Future<T> _read<T>(
+    Future<T> Function() fetch, {
+    bool afterTask = false,
+  }) async {
+    final startedDuringTask = _projectTaskRunning;
+    try {
+      // Preparation status can reach its final state before the existing
+      // openProject refresh finishes reading the same project.
+      final result = afterTask
+          ? await retryWhileProjectBusy(
+              'list_shooters',
+              fetch,
+              isCancelled: () => _closed || _projectTaskRunning,
+            )
+          : await fetch();
+      _waitingForProject = false;
+      return result;
+    } catch (error) {
+      _waitingForProject =
+          error is EngineException &&
+          error.code == 'PROJECT_BUSY' &&
+          (_projectTaskRunning || (startedDuringTask && !afterTask));
+      _reloadAfterTask |= _waitingForProject;
+      rethrow;
+    }
+  }
 
   // Review updates are optimistic. Read after the project has queued and
   // persisted them, coalescing changes that arrive during another operation.
@@ -81,7 +154,7 @@ class ShooterGrouping extends ChangeNotifier {
     unawaited(
       _action(() async {
         await flush();
-        if (!_closed) _snapshot(await engine.listShooters(root!));
+        if (!_closed) _snapshot(await _read(() => engine.listShooters(root!)));
       }),
     );
   }
@@ -115,6 +188,7 @@ class ShooterGrouping extends ChangeNotifier {
     } finally {
       busy = false;
       _notify();
+      _reloadWhenReady();
       _refreshWhenIdle();
     }
   }
@@ -128,15 +202,19 @@ class ShooterGrouping extends ChangeNotifier {
     revision++;
   }
 
-  Future<void> reload() => _action(() async {
+  Future<void> reload() => _reload();
+
+  Future<void> _reload({bool afterTask = false}) => _action(() async {
     _pollGeneration++;
     _timer?.cancel();
-    final latest = await engine.getLatestJob(
-      projectRoot: root!,
-      jobType: 'shooter_grouping',
-    );
-    job = (latest['job'] as Map?)?.cast<String, dynamic>();
-    _snapshot(await engine.listShooters(root!));
+    await _read(() async {
+      final latest = await engine.getLatestJob(
+        projectRoot: root!,
+        jobType: 'shooter_grouping',
+      );
+      job = (latest['job'] as Map?)?.cast<String, dynamic>();
+      _snapshot(await engine.listShooters(root!));
+    }, afterTask: afterTask);
     needsReload = false;
     if (running) _schedule();
   });
@@ -170,7 +248,7 @@ class ShooterGrouping extends ChangeNotifier {
     if (running) {
       _schedule();
     } else {
-      _snapshot(await engine.listShooters(root!));
+      _snapshot(await _read(() => engine.listShooters(root!)));
     }
   }
 
@@ -190,6 +268,7 @@ class ShooterGrouping extends ChangeNotifier {
         needsReload = true;
       }
       _notify();
+      _reloadWhenReady();
       _refreshWhenIdle();
     });
   }

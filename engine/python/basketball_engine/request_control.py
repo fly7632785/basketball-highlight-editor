@@ -3,12 +3,31 @@ from __future__ import annotations
 
 import hashlib
 import os
+import sqlite3
+import tempfile
 import threading
 from pathlib import Path
 
 from .protocol import ProtocolError
 
 _local = threading.local()
+
+
+def heavy_worker_lease(*, preparing=False):
+    # Ordinary jobs retain their existing admission rules. Preparation takes an
+    # exclusive lease across engine processes until the last worker has exited.
+    path = Path(tempfile.gettempdir()) / "bhe-heavy-worker.sqlite"
+    db = sqlite3.connect(path, timeout=0, check_same_thread=False)
+    try:
+        db.execute("BEGIN EXCLUSIVE" if preparing else "BEGIN")
+        if not preparing:
+            db.execute("SELECT name FROM sqlite_master").fetchall()
+    except sqlite3.Error as exc:
+        db.close()
+        if exc.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY:
+            raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行") from exc
+        raise
+    return db
 
 
 def set_cancel_event(event: threading.Event | None) -> None:

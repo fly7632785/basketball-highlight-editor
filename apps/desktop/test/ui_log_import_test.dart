@@ -38,6 +38,7 @@ class _TwoSegmentNotifier extends ProjectNotifier {
   Future<void> startAnalysisQueue({
     double? beforeSeconds,
     double? afterSeconds,
+    AnalysisPrepareOptions prepareOptions = const AnalysisPrepareOptions(),
   }) async {}
 
   @override

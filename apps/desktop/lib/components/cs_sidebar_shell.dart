@@ -17,12 +17,14 @@ class CsSidebarShell extends StatelessWidget {
     required this.shell,
     required this.extended,
     required this.onToggle,
+    this.exportLocked = false,
     super.key,
   });
 
   final StatefulNavigationShell shell;
   final bool extended;
   final VoidCallback onToggle;
+  final bool exportLocked;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +68,7 @@ class CsSidebarShell extends StatelessWidget {
             label: l10n?.navExport ?? '导出',
             icon: LucideIcons.download,
             extended: extended,
+            enabled: !exportLocked,
           ),
         ],
       ),
@@ -80,6 +83,7 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.extended,
+    this.enabled = true,
   });
 
   final StatefulNavigationShell shell;
@@ -87,6 +91,7 @@ class _NavItem extends StatelessWidget {
   final String label;
   final IconData icon;
   final bool extended;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +100,7 @@ class _NavItem extends StatelessWidget {
       icon: icon,
       selected: shell.currentIndex == index,
       extended: extended,
-      onTap: () => shell.goBranch(index),
+      onTap: enabled ? () => shell.goBranch(index) : null,
     );
   }
 }
@@ -212,12 +217,12 @@ class CsSidebarItem extends StatelessWidget {
   final IconData? selectedIcon;
   final bool selected;
   final bool extended;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final fg = selected ? c.orange : c.textSecondary;
+    final fg = onTap == null ? c.textTertiary : selected ? c.orange : c.textSecondary;
     final iconData = selected ? (selectedIcon ?? icon) : icon;
 
     final inner = Padding(
@@ -248,7 +253,7 @@ class CsSidebarItem extends StatelessWidget {
                     Text(
                       label,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: selected ? c.textPrimary : c.textSecondary,
+                        color: onTap == null ? c.textTertiary : selected ? c.textPrimary : c.textSecondary,
                         fontWeight: selected
                             ? FontWeight.w600
                             : FontWeight.w400,

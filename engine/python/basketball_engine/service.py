@@ -14,7 +14,7 @@ import time
 import traceback
 from collections.abc import Collection
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from datetime import datetime, timezone
 from pathlib import Path
 from stat import FILE_ATTRIBUTE_REPARSE_POINT, S_ISLNK, S_ISREG
@@ -56,10 +56,10 @@ from .adapters.runtime_preflight import DetectorPreflight, runtime_error
 from .adapters.standalone_portrait import StandalonePortrait
 from basketball_highlight.runtime_errors import is_runtime_failure
 from .protocol import ProtocolError
-from .request_control import fingerprint, check_cancelled, request_cancelled, begin_commit, set_cancel_event
+from .request_control import fingerprint, check_cancelled, request_cancelled, begin_commit, set_cancel_event, heavy_worker_lease
 from .tiers import filter_candidates
 from .storage import ProjectStore, new_id
-from . import shooters, shooter_jobs
+from . import analysis_prepare, portrait_previews, shooters, shooter_jobs
 from .media_tools import resolve_media_tool
 from .diagnostics import folder_summary, log_diagnostic, video_summary
 from basketball_highlight.rim_check import RIM_CHECK_VERSION
@@ -123,6 +123,8 @@ class EngineService:
     def __init__(self) -> None:
         self.stores: dict[str, ProjectStore] = {}
         self._job_threads: dict[str, threading.Thread] = {}
+        self._prepare_threads: dict[str, threading.Thread] = {}
+        self._prepare_stopping: set[str] = set()
         self._job_cancel_events: dict[str, threading.Event] = {}
         self._job_processes: dict[str, set[subprocess.Popen]] = {}
         self._export_projects: dict[str, str] = {}
@@ -137,6 +139,8 @@ class EngineService:
     def shutdown(self, timeout: float = 5.0) -> None:
         self._portrait.shutdown(timeout)
         with self._job_lock:
+            self._prepare_stopping.update(self._prepare_threads)
+            prepare_threads = list(self._prepare_threads.values())
             thread_items = list(self._job_threads.items())
             cancel_events = list(self._job_cancel_events.values())
             processes = [
@@ -154,6 +158,8 @@ class EngineService:
             if remaining <= 0:
                 break
             thread.join(remaining)
+        for thread in prepare_threads:
+            thread.join(max(0, deadline - time.monotonic()))
         unfinished = {
             job_id
             for job_id, thread in thread_items
@@ -191,10 +197,10 @@ class EngineService:
             "delete_project": self.delete_project,
             "list_recent_projects": self.list_recent_projects,
             "inspect_video": self.inspect_video,
-            "start_portrait": self._portrait.start,
+            "start_portrait": lambda payload: self._start_standalone_portrait(self._portrait.start, payload),
             "portrait_status": self._portrait.status,
             "cancel_portrait": self._portrait.cancel,
-            "save_portrait": self._portrait.save,
+            "save_portrait": lambda payload: self._start_standalone_portrait(self._portrait.save, payload),
             "close_portrait": self._portrait.close,
             "link_video": self.link_video,
             "relink_video": self.relink_video,
@@ -205,6 +211,8 @@ class EngineService:
             "save_roi": self.save_roi,
             "set_analysis_range": self.set_analysis_range,
             "start_analysis": self.start_analysis,
+            "resume_analysis_prepare": self.resume_analysis_prepare,
+            "pause_analysis_prepare": lambda payload: analysis_prepare.pause(self, payload),
             "start_shooter_grouping": self.start_shooter_grouping,
             "list_shooters": self.list_shooters,
             "edit_shooters": self.edit_shooters,
@@ -248,6 +256,14 @@ class EngineService:
         if not handler:
             raise ProtocolError("INVALID_REQUEST", f"不支持的 command: {command}")
         return handler(payload)
+
+    def _start_standalone_portrait(self, operation, payload):
+        lease = heavy_worker_lease()
+        try:
+            return operation(payload, lease=lease)
+        except BaseException:
+            lease.close()
+            raise
 
     def hello(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         return {
@@ -314,6 +330,10 @@ class EngineService:
         if corrected:
             context = store.context()
             context["orientation_corrected"] = corrected
+        preparation = store.list_jobs(context["project"]["id"], job_type=analysis_prepare.TYPE, descending=True)
+        if preparation:
+            with self._job_lock:
+                context["analysis_prepare"] = analysis_prepare.snapshot(self, store, store.get_job(preparation[0]["id"]))
         begin_commit()
         return context
 
@@ -1478,7 +1498,7 @@ class EngineService:
             raise ProtocolError("VIDEO_NOT_FOUND", "视频不存在") from exc
         return {"video": video}
 
-    def _create_analysis_job(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def _create_analysis_job(self, payload: Dict[str, Any], *, prepare_id=None) -> Dict[str, Any]:
         store = self._require_store(payload)
         project = store.project()
         if not project:
@@ -1530,14 +1550,22 @@ class EngineService:
             "analysis_end_ms": analysis_end_ms,
             "algorithm_version": ANALYSIS_ALGORITHM_VERSION,
         }
+        if prepare_id is not None:
+            checkpoint.update({key: payload[key] for key in ("prepare_id", "prepare_options", "prepare_video_ids")})
         store.set_analysis_mode(mode)
-        return {"job": store.create_job(project["id"], video_id, "analysis", checkpoint)}
+        return {"job": store.create_job(project["id"], video_id, "analysis", checkpoint, prepare_id=prepare_id)}
+
+    def _require_idle_heavy_worker(self):
+        if self._prepare_threads or any(t.is_alive() for t in self._job_threads.values()):
+            raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
 
     def _unfinished_heavy_jobs(
         self,
         store: ProjectStore,
         project_id: str,
     ) -> list[Dict[str, Any]]:
+        with store.connect() as db:
+            store.guard_preparation(db)
         self._reconcile_export_jobs(store, project_id)
         shooter_jobs.reconcile(self, store, project_id)
         active = store.list_jobs(project_id=project_id, states=("queued", "running"))
@@ -1569,14 +1597,9 @@ class EngineService:
         return {"candidates": rows, "candidate_count": len(rows)}
 
     def start_analysis(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        selected = analysis_prepare.options(payload)
         with self._job_lock:
-            self._job_threads = {
-                job_id: thread
-                for job_id, thread in self._job_threads.items()
-                if thread.is_alive()
-            }
-            if self._job_threads:
-                raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
+            self._require_idle_heavy_worker()
             store = self._require_store(payload)
             project = store.project()
             if project:
@@ -1587,34 +1610,67 @@ class EngineService:
                         "项目存在未完成的分析或导出任务，请先恢复、重试或取消该任务",
                         {"job_ids": [item["id"] for item in active]},
                     )
-            result = self._create_analysis_job(payload)
-            job_id = result["job"]["id"]
-            thread = threading.Thread(
-                target=self._run_analysis,
-                args=(dict(payload), job_id),
-                name=f"analysis-{job_id}",
-                daemon=True,
-            )
-            self._job_threads[job_id] = thread
-            self._job_cancel_events[job_id] = threading.Event()
+            if project and any(selected.values()):
+                return analysis_prepare.start(self, store, project["id"], payload, selected)
+            return self._launch_analysis(payload)
+
+    def _launch_project_worker(self, job_id, worker, args, *, lease=None):
+        def run():
             try:
-                thread.start()
+                worker(*args)
+            finally:
+                if lease is not None:
+                    lease.close()
+
+        thread = threading.Thread(target=run, name=job_id, daemon=True)
+        self._job_threads[job_id] = thread
+        self._job_cancel_events[job_id] = threading.Event()
+        try:
+            thread.start()
+        except RuntimeError:
+            self._job_threads.pop(job_id, None)
+            self._job_cancel_events.pop(job_id, None)
+            raise
+
+    def _launch_analysis(self, payload, *, prepare_id=None):
+        lease = heavy_worker_lease() if prepare_id is None else None
+        worker_payload = dict(payload)
+        if prepare_id is None:
+            for key in ("prepare_id", "prepare_options", "prepare_video_ids"):
+                worker_payload.pop(key, None)
+        try:
+            result = self._create_analysis_job(payload, prepare_id=prepare_id)
+            job_id = result["job"]["id"]
+            try:
+                self._launch_project_worker(job_id, self._run_analysis, (worker_payload, job_id), lease=lease)
             except RuntimeError as exc:
-                self._job_threads.pop(job_id, None)
-                self._job_cancel_events.pop(job_id, None)
                 self._require_store(payload).update_job(
                     job_id, state="failed", stage="analysis",
                     error_code="ANALYSIS_FAILED", error_message=str(exc),
                 )
                 raise ProtocolError("ANALYSIS_FAILED", "无法启动分析任务") from exc
-            return result
+        except BaseException:
+            if lease is not None:
+                lease.close()
+            raise
+        return result
+
+    def resume_analysis_prepare(self, payload):
+        return analysis_prepare.resume(self, payload)
 
     def retry_analysis(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         store = self._require_store(payload)
         job_id = payload.get("job_id")
         if not isinstance(job_id, str) or not job_id:
             raise ProtocolError("INVALID_REQUEST", "缺少 job_id")
+        previous = store.get_job(job_id)
+        parent_id = self._decode_checkpoint(previous or {}).get("prepare_id")
+        parent = store.get_job(parent_id) if parent_id else None
+        if parent and parent["state"] in analysis_prepare.ACTIVE:
+            return self.resume_analysis_prepare({"project_root": str(store.root), "job_id": parent_id})
         with self._job_lock:
+            with store.connect() as db:
+                store.guard_preparation(db)
             thread = self._job_threads.get(job_id)
             if thread and thread.is_alive():
                 raise ProtocolError("JOB_ALREADY_RUNNING", "该分析任务仍在运行")
@@ -1634,6 +1690,13 @@ class EngineService:
             )
         retry_payload = dict(payload)
         retry_payload.pop("job_id", None)
+        if parent:
+            preparation = self._decode_checkpoint(parent)
+            retry_payload.update(
+                video_id=job["video_id"],
+                prepare_options=preparation["prepare_options"],
+                prepare_video_ids=preparation["video_ids"][preparation["video_index"]:],
+            )
         for key in (
             "mode", "device",
             "sample_fps", "window_seconds", "before_seconds", "after_seconds",
@@ -1652,10 +1715,18 @@ class EngineService:
 
     def retry_export(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         store = self._require_store(payload)
+        with store.connect() as db:
+            store.guard_preparation(db)
+        with closing(heavy_worker_lease()):
+            return self._retry_export(store, payload)
+
+    def _retry_export(self, store, payload):
         job_id = payload.get("job_id")
         if not isinstance(job_id, str) or not job_id:
             raise ProtocolError("INVALID_REQUEST", "缺少 job_id")
         with self._job_lock:
+            with store.connect() as db:
+                store.guard_preparation(db)
             thread = self._job_threads.get(job_id)
             if thread and thread.is_alive():
                 raise ProtocolError("JOB_ALREADY_RUNNING", "该导出任务仍在运行")
@@ -1840,7 +1911,9 @@ class EngineService:
     def _run_analysis(self, payload: Dict[str, Any], job_id: str) -> None:
         store = self._require_store(payload)
         analysis_started = time.perf_counter()
-        checkpoint: Dict[str, Any] = {}
+        preparation = {key: payload[key] for key in ("prepare_id", "prepare_options", "prepare_video_ids")
+                       if key in payload}
+        checkpoint: Dict[str, Any] = dict(preparation)
 
         def checkpoint_with_elapsed() -> Dict[str, Any]:
             return {
@@ -2002,6 +2075,7 @@ class EngineService:
             )
 
             checkpoint = {
+                **preparation,
                 "mode": mode,
                 "analysis_key": analysis_key,
                 "analysis_parameters": analysis_parameters,
@@ -2443,6 +2517,8 @@ class EngineService:
         job = store.get_job(job_id)
         if not job:
             raise ProtocolError("JOB_NOT_FOUND", "任务不存在")
+        if job["type"] == analysis_prepare.TYPE:
+            return analysis_prepare.cancel(self, store, job_id)
         if job["state"] in {"completed", "failed", "cancelled"}:
             return {"job": job}
         with self._job_lock:
@@ -2485,6 +2561,9 @@ class EngineService:
         job = store.get_job(payload.get("job_id", ""))
         if not job:
             raise ProtocolError("JOB_NOT_FOUND", "任务不存在")
+        if job["type"] == analysis_prepare.TYPE:
+            with self._job_lock:
+                return {"job": analysis_prepare.snapshot(self, store, store.get_job(job["id"]))}
         if job["type"] == "shooter_grouping" and job["state"] in {"queued", "running"}:
             with self._job_lock:
                 shooter_jobs.reconcile(self, store, job["project_id"])
@@ -2518,7 +2597,7 @@ class EngineService:
                 raise ProtocolError("VIDEO_NOT_FOUND", "视频不存在")
 
         job_type = payload.get("job_type", "analysis")
-        if job_type not in {"analysis", "export", "shooter_grouping"}:
+        if job_type not in {"analysis", "export", "shooter_grouping", analysis_prepare.TYPE}:
             raise ProtocolError("INVALID_REQUEST", "不支持的任务类型")
 
         with self._job_lock:
@@ -2532,6 +2611,9 @@ class EngineService:
                 states=("queued", "running"),
                 video_id=video_id,
             )
+            if job_type == analysis_prepare.TYPE:
+                active = [analysis_prepare.snapshot(self, store, job) for job in jobs]
+                return {"jobs": active, "count": len(active)}
             live_job_ids = {
                 job_id
                 for job_id, thread in self._job_threads.items()
@@ -2577,7 +2659,7 @@ class EngineService:
                 raise ProtocolError("VIDEO_NOT_FOUND", "视频不存在")
 
         job_type = payload.get("job_type", "analysis")
-        if job_type not in {"analysis", "export", "shooter_grouping"}:
+        if job_type not in {"analysis", "export", "shooter_grouping", analysis_prepare.TYPE}:
             raise ProtocolError("INVALID_REQUEST", "不支持的任务类型")
         if job_type == "shooter_grouping":
             with self._job_lock:
@@ -2592,6 +2674,9 @@ class EngineService:
         if not jobs:
             return {"job": None}
         job = jobs[0]
+        if job_type == analysis_prepare.TYPE:
+            with self._job_lock:
+                return {"job": analysis_prepare.snapshot(self, store, store.get_job(job["id"]))}
         return {"job": {**job, "checkpoint": self._decode_checkpoint(job)}}
 
     def list_candidates(self, payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -3368,6 +3453,16 @@ class EngineService:
         return requested_player_ids, include_unassigned, candidate_snapshot
 
     def preview_export_clip(self, payload):
+        store = self._require_store(payload)
+        with self._job_lock:
+            if self._prepare_threads:
+                raise ProtocolError("ANALYSIS_PREPARATION_PENDING", "请先完成或取消分析准备")
+            with store.connect() as db:
+                store.guard_preparation(db)
+        with closing(heavy_worker_lease()):
+            return self._preview_export_clip(store, payload)
+
+    def _preview_export_clip(self, store, payload):
         """Render just the output interval containing the selected candidate."""
         mode = payload.get("mode", "merge")
         effect = payload.get("effect", "none")
@@ -3378,10 +3473,10 @@ class EngineService:
                 or not isinstance(raw_directory, str) or not Path(raw_directory).is_absolute()):
             raise ProtocolError("INVALID_REQUEST", "导出预览参数无效")
         output = Path(raw_directory) / "preview.mp4"
-        store = self._require_store(payload)
         identity = self._project_identity(store)
         _, _, candidates = self._export_candidate_snapshot(store, None, payload)
         group_names = []
+        group_key = None
         if mode == "merge_by_player":
             groups = [group for group in self._batch_export_units({
                 "candidate_snapshot": candidates, "mode": mode,
@@ -3391,22 +3486,23 @@ class EngineService:
             if type(group_index) is not int or not 0 <= group_index < len(groups):
                 raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可预览的片段")
             candidates = groups[group_index][1]
+            group_key = [payload.get("player_scope"), group_names[group_index]]
             mode = "merge"
         if mode == "separate":
             candidates = [item for item in candidates if item["id"] == candidate_id]
         if not any(item["id"] == candidate_id for item in candidates):
             raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可预览的片段")
         try:
+            if portrait_previews.has_entries(store):
+                cached = portrait_previews.lookup_selection(service=self, store=store, candidates=candidates,
+                    mode=mode, effect=effect, group=group_key, candidate_id=candidate_id)
+                if cached is not None:
+                    return {**cached, "group_names": group_names}
             videos = self._export_videos(store, candidates, preview=True)
             self._prepare_export_candidates(candidates, videos)
             with tempfile.TemporaryDirectory(prefix=".bhe-preview-", dir=output.parent.parent) as staging:
-                result = export_goal_clips(
-                    candidates, Path(staging), mode, effect=effect, framing="portrait_916",
-                    cancel_check=request_cancelled, preview_candidate_id=candidate_id,
-                )
-                for video in videos.values():
-                    self._check_source_identity(video["source"], video["identity"])
-                self._check_project_identity(store, identity)
+                result = self._render_portrait_preview(store, identity, candidates, videos,
+                    mode, effect, candidate_id, Path(staging), request_cancelled)
                 begin_commit()
                 Path(result["files"][0]).replace(output)
         except PipelineCancelled:
@@ -3420,13 +3516,21 @@ class EngineService:
             "group_names": group_names,
         }
 
+    def _render_portrait_preview(self, store, identity, candidates, videos, mode, effect,
+                                 candidate_id, staging, cancelled, *, preview_timing=None):
+        result = export_goal_clips(
+            candidates, staging, mode, effect=effect, framing="portrait_916",
+            cancel_check=cancelled, preview_candidate_id=candidate_id,
+            **({"preview_timing": preview_timing} if preview_timing is not None else {}),
+        )
+        for video in videos.values():
+            self._check_source_identity(video["source"], video["identity"])
+        self._check_project_identity(store, identity)
+        return result
+
     def _check_export_available(self, store, project_id, *, replacing_job_id=None):
         # Called under _job_lock for both fresh starts and retries of confirmed snapshots.
-        self._job_threads = {
-            job_id: thread for job_id, thread in self._job_threads.items() if thread.is_alive()
-        }
-        if self._job_threads:
-            raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
+        self._require_idle_heavy_worker()
         active = [
             item for item in self._unfinished_heavy_jobs(store, project_id)
             if item["id"] != replacing_job_id
@@ -3501,6 +3605,8 @@ class EngineService:
         # Called under _job_lock. The worker starts reading only after persistence.
         ready, aborted = threading.Event(), threading.Event()
         project_identity = self._project_identity(store)
+        lease = heavy_worker_lease()
+        started = False
 
         def run_after_commit(worker_payload, worker_id):
             ready.wait()
@@ -3508,20 +3614,16 @@ class EngineService:
                 self._run_export(worker_payload, worker_id)
 
         def start_worker(worker_id):
+            nonlocal started
             worker_payload = {
                 **checkpoint,
                 "project_root": str(store.root),
                 "video_id": video_id,
                 "_project_identity": project_identity,
             }
-            thread = threading.Thread(
-                target=run_after_commit, args=(worker_payload, worker_id),
-                name=f"export-{worker_id}", daemon=True,
-            )
             self._export_projects[str(store.root)] = worker_id
-            self._job_threads[worker_id] = thread
-            self._job_cancel_events[worker_id] = threading.Event()
-            thread.start()
+            self._launch_project_worker(worker_id, run_after_commit, (worker_payload, worker_id), lease=lease)
+            started = True
 
         try:
             if job_id is None:
@@ -3543,6 +3645,8 @@ class EngineService:
                 raise
             raise ProtocolError("EXPORT_FAILED", "无法启动导出任务") from exc
         finally:
+            if not started:
+                lease.close()
             ready.set()
         return job
 
@@ -3552,6 +3656,8 @@ class EngineService:
         if not isinstance(job_id, str) or not job_id:
             raise ProtocolError("INVALID_REQUEST", "缺少 job_id")
         with self._job_lock:
+            with store.connect() as db:
+                store.guard_preparation(db)
             job = store.get_job(job_id)
             if not job or job["type"] != "export":
                 raise ProtocolError("JOB_NOT_FOUND", "导出任务不存在")
@@ -3567,8 +3673,7 @@ class EngineService:
                 return {"job": job}  # A replay of an action already applied.
             if revision != recovery["revision"] or job["state"] == "completed":
                 raise ProtocolError("INVALID_REQUEST", "导出任务已更新")
-            if self._job_threads:
-                raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
+            self._require_idle_heavy_worker()
             if any(item["id"] != job_id for item in self._unfinished_heavy_jobs(store, job["project_id"])):
                 raise ProtocolError("JOB_RECOVERY_REQUIRED", "项目存在其他未完成任务")
             previous_temp = checkpoint.get("temp_dir") if checkpoint.get("mode") != "separate" else None

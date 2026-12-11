@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from engine.python.basketball_engine.media_tools import resolve_media_tool
+from engine.python.basketball_engine.protocol import ProtocolError
 from engine.python.basketball_engine.service import EngineService
 from engine.python.basketball_engine.storage import ProjectStore
 
@@ -201,11 +202,13 @@ def test_per_player_failure_cleans_completed_groups(tmp_path, tagged_project, ca
             cancelled = True
 
     out = tmp_path / 'out'
-    with pytest.raises(PipelineCancelled if cancel else subprocess.CalledProcessError):
+    with pytest.raises(PipelineCancelled if cancel else ProtocolError) as error:
         service._export_merged_per_player(
             store, clips, out, {Path(source)}, progress_callback=progress,
             cancel_check=(lambda: cancelled) if cancel else None,
         )
+    if not cancel:
+        assert 'missing.mp4' in error.value.message
     assert not list(out.glob('*.mp4'))
     assert not list((store.root / 'artifacts' / 'exports').rglob('*.*'))
 

@@ -119,6 +119,14 @@ class ProjectStore:
             );
             CREATE INDEX IF NOT EXISTS idx_players_project_name
                 ON players(project_id, name);
+            CREATE TABLE IF NOT EXISTS portrait_previews (
+                content_key TEXT PRIMARY KEY,
+                path TEXT NOT NULL,
+                start_ms INTEGER NOT NULL,
+                end_ms INTEGER NOT NULL,
+                no_tracking INTEGER NOT NULL,
+                group_key TEXT
+            );
             """
         )
         video_columns = {
@@ -1422,12 +1430,16 @@ class ProjectStore:
             "total": len(rows),
         }
 
-    def create_job(self, project_id: str, video_id: str | None, job_type: str, checkpoint: Dict[str, Any] | None = None, *, connection=None) -> Dict[str, Any]:
+    def create_job(self, project_id: str, video_id: str | None, job_type: str, checkpoint: Dict[str, Any] | None = None, *, connection=None, prepare_id=None) -> Dict[str, Any]:
         if connection is None:
             with self.connect() as connection:
-                return self.create_job(project_id, video_id, job_type, checkpoint, connection=connection)
+                return self.create_job(project_id, video_id, job_type, checkpoint, connection=connection, prepare_id=prepare_id)
         if job_type in {"shooter_grouping", "analysis", "export"}:
             self._guard_shooter_conflict(connection, job_type)
+        if job_type == "analysis_prepare" and not connection.in_transaction:
+            connection.execute("BEGIN IMMEDIATE")
+        if job_type in {"analysis_prepare", "shooter_grouping", "analysis", "export"}:
+            self.guard_preparation(connection, prepare_id=prepare_id)
         job_id = new_id("job")
         timestamp = now_iso()
         connection.execute(
@@ -1437,7 +1449,23 @@ class ProjectStore:
             """,
             (job_id, project_id, video_id, job_type, json.dumps(checkpoint or {}, ensure_ascii=False), timestamp, timestamp),
         )
+        if prepare_id is not None:
+            parent = connection.execute("SELECT checkpoint_json, stage FROM jobs WHERE id=?", (prepare_id,)).fetchone()
+            if parent["stage"] == "cancelling":
+                raise ProtocolError("JOB_CANCELLED", "任务已取消")
+            parent_checkpoint = json.loads(parent["checkpoint_json"])
+            parent_checkpoint["child_id"] = job_id
+            connection.execute("UPDATE jobs SET checkpoint_json=? WHERE id=?", (json.dumps(parent_checkpoint), prepare_id))
         return {"id": job_id, "state": "queued", "stage": "validate_input", "progress": 0.0}
+
+    @staticmethod
+    def guard_preparation(connection, *, prepare_id=None):
+        busy = connection.execute(
+            "SELECT id FROM jobs WHERE type='analysis_prepare' AND state IN ('queued','running') AND id IS NOT ? LIMIT 1",
+            (prepare_id,),
+        ).fetchone()
+        if busy:
+            raise ProtocolError("ANALYSIS_PREPARATION_PENDING", "请先完成或取消分析准备", {"job_ids": [busy[0]]})
 
     @staticmethod
     def _guard_shooter_conflict(connection, operation):
@@ -1736,7 +1764,7 @@ class ProjectStore:
         return exports
 
     def cleanup_artifacts(self, include_exports: bool = False) -> Dict[str, Any]:
-        names = ["proxies", "detections", "review_clips", "previews"]
+        names = ["proxies", "detections", "review_clips", "previews", "portrait_previews"]
         if include_exports:
             names.append("exports")
         removed = []
