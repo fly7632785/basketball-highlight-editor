@@ -19,6 +19,12 @@ void main() => runWithAppErrorLogging(_startApp);
 
 Future<void> _startApp() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 列表缩略图是 640 宽的解码帧（每张约 1MB 位图）。默认 100MB 在长列表里会
+  // 反复驱逐，来回翻页要重新解码。放到 256MB / 2000 张，够覆盖几十段的挑选页
+  // 和审核列表，仍远低于整机内存中视频帧的占用。
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 2000
+    ..maximumSizeBytes = 256 << 20;
   AppDiagnostics.start();
   // Windows 的文件对话框在专用 STA 线程上打开,shell 卡死(如半死的映射
   // 网络盘)时界面保持可操作;测试与 macOS 沿用默认实现。

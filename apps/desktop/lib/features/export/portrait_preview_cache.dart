@@ -111,11 +111,14 @@ class PreviewFile {
   }
 }
 
-/// One export page and one immutable set of render inputs. Three upcoming
-/// clips cover sequential review without tracking a whole unused playlist.
+/// One export page and one immutable set of render inputs. The upcoming
+/// window covers sequential review, and a full-preparation pass can render
+/// the whole playlist on the idle channel behind foreground work.
 class PortraitPreviewCache {
   PortraitPreviewCache(this.queue, this.options, this.flush, this.request);
-  static const ahead = 3;
+  // Six upcoming clips (plus the current one) let fast keyboard review stay
+  // ahead of a ~5s render; the pass from [prepareAll] covers long jumps.
+  static const ahead = 6;
   // In addition to the active window, retain two recently visited clips for backtracking.
   static const capacity = 1 + ahead + 2;
   final PreviewQueue queue;
@@ -123,6 +126,56 @@ class PortraitPreviewCache {
   final Future<void> Function() flush;
   final Future<JsonMap> Function(JsonMap, Future<void>) request;
   final _files = <(String, int), PreviewFile>{};
+  PortraitPrepareAll? _prepareAll;
+  // Clips a full-preparation pass rendered (or is rendering). The window and
+  // its capacity bound must not cancel or delete them; the pass keeps them
+  // until [clear] or a new pass.
+  final _prepared = <String>{};
+
+  /// The running full-preparation pass, if any; kept after it ends so a
+  /// reopened picker can still show the ready state.
+  PortraitPrepareAll? get activePrepareAll => _prepareAll;
+
+  /// Queues every clip in [ids] on the idle channel so flipping through the
+  /// picker plays back already-rendered files. Foreground playback and list
+  /// covers keep priority: the idle queue drains behind them.
+  ///
+  /// Calling again with the same ids returns the running pass. Window
+  /// preloads from [plan] keep working and outrank the pass; only [clear],
+  /// a rebuilt cache (new inputs) or the pass itself stops it.
+  PortraitPrepareAll prepareAll(Iterable<String> ids) {
+    final list = ids.toList();
+    final current = _prepareAll;
+    if (current != null && current._idsEquals(list)) return current;
+    current?.stop();
+    _prepared.retainWhere(list.contains);
+    final next = _prepareAll = PortraitPrepareAll._(this, list);
+    unawaited(next._run());
+    return next;
+  }
+
+  void _finishPrepareAll(PortraitPrepareAll pass) {
+    if (identical(_prepareAll, pass)) _prepareAll = null;
+  }
+
+  /// Queues [id] at idle priority for the full-preparation pass, reusing any
+  /// render already in flight or finished for it.
+  PreviewFile _prepareClip(String id) {
+    final key = (id, 0);
+    _prepared.add(id);
+    final existing = _files.remove(key);
+    if (existing != null) {
+      _files[key] = existing;
+      return existing;
+    }
+    final file = _files[key] = PreviewFile()..result.ignore();
+    unawaited(
+      queue.idle<void>(
+        () => file._load(flush, request, {...options, 'candidate_id': id}),
+      ),
+    );
+    return file;
+  }
 
   PreviewFile? plan(
     Iterable<String> ids, {
@@ -140,6 +193,8 @@ class PortraitPreviewCache {
     final exclusions = options['exclude_candidate_ids'] as List?;
     for (final key in _files.keys.toList()) {
       final file = _files[key]!;
+      // Prepared clips outlive window moves; the record pass owns them.
+      if (_prepared.contains(key.$1) && !(retry && key == first)) continue;
       if ((!keys.contains(key) && !file._result.isCompleted) ||
           (retry && key == first) ||
           (needsRender &&
@@ -178,16 +233,114 @@ class PortraitPreviewCache {
         ),
       );
     }
-    while (_files.length > capacity) {
-      _files.remove(_files.keys.first)!._retire();
+    // The window bound only trims clips no preparation pass is keeping.
+    var kept = 0;
+    for (final key in _files.keys.toList().reversed) {
+      if (_prepared.contains(key.$1)) continue;
+      if (++kept <= capacity) continue;
+      _files.remove(key)!._retire();
     }
     return _files[first];
   }
 
   void clear() {
+    _prepareAll?.stop();
+    _prepareAll = null;
+    _prepared.clear();
     for (final file in _files.values) {
       file._retire();
     }
     _files.clear();
   }
+}
+
+/// Progress and control surface for one full-preparation pass.
+/// [progress] fires with done/total after each clip settles; [status]
+/// completes when the pass ends — all clips, [stop], or page exit.
+class PortraitPrepareAll {
+  PortraitPrepareAll._(this._cache, this._ids);
+
+  final PortraitPreviewCache _cache;
+  final List<String> _ids;
+  final _cancel = Completer<void>();
+  final _progress = StreamController<PortraitPrepareProgress>.broadcast();
+  final _status = Completer<PortraitPrepareStatus>();
+  int _done = 0;
+  int _failed = 0;
+  PortraitPrepareProgress? _last;
+
+  Stream<PortraitPrepareProgress> get progress => _progress.stream;
+  Future<PortraitPrepareStatus> get status => _status.future;
+  PortraitPrepareProgress? get last => _last;
+  bool get running => !_status.isCompleted;
+
+  bool _idsEquals(Iterable<String> ids) {
+    final list = ids.toList();
+    return list.length == _ids.length &&
+        list.length == _ids.where((id) => list.contains(id)).length;
+  }
+
+  /// Stops the pass after the in-flight render; already-rendered clips stay.
+  void stop() {
+    if (!_cancel.isCompleted) _cancel.complete();
+  }
+
+  Future<void> _run() async {
+    _report();
+    try {
+      for (final id in _ids) {
+        if (_cancel.isCompleted) break;
+        // Render at idle priority through the shared cache so a window
+        // preload already in flight for this clip is reused, never repeated.
+        final file = _cache._prepareClip(id);
+        final failed = await file.result.then(
+          (value) => value == null,
+          onError: (_) => true,
+        );
+        if (_cancel.isCompleted) break;
+        if (failed) _failed++;
+        _done++;
+        _report();
+      }
+      _status.complete(
+        _cancel.isCompleted
+            ? PortraitPrepareStatus.cancelled(_done, _ids.length, _failed)
+            : PortraitPrepareStatus.finished(_ids.length, _failed),
+      );
+    } catch (error, stack) {
+      _status.completeError(error, stack);
+    } finally {
+      _cache._finishPrepareAll(this);
+      _progress.close();
+    }
+  }
+
+  void _report() {
+    final value = PortraitPrepareProgress(done: _done, total: _ids.length);
+    _last = value;
+    _progress.add(value);
+  }
+}
+
+class PortraitPrepareProgress {
+  const PortraitPrepareProgress({required this.done, required this.total});
+  final int done;
+  final int total;
+}
+
+class PortraitPrepareStatus {
+  const PortraitPrepareStatus._(
+    this.state,
+    this.done,
+    this.total,
+    this.failed,
+  );
+  const PortraitPrepareStatus.finished(int total, int failed)
+    : this._('finished', total, total, failed);
+  const PortraitPrepareStatus.cancelled(int done, int total, int failed)
+    : this._('cancelled', done, total, failed);
+  final String state;
+  final int done;
+  final int total;
+  final int failed;
 }

@@ -583,6 +583,17 @@
   "exportPreviewFileCount": "{count, plural, one{1 MP4 file} other{{count} MP4 files}}",
   "exportPreviewUntagged": "Untagged",
   "exportPreviewOverlapping": "Merged range {range}",
+  "exportPreviewPrepareAll": "Prepare all previews",
+  "exportPreviewPrepareAllHint": "Render every portrait preview in this export ahead of time so each clip plays instantly. The temporary files are cleared when you leave this page or the export tab.",
+  "exportPreviewPreparing": "Preparing {done} / {total} clips",
+  "exportPreviewPrepared": "All previews ready",
+  "exportPreviewPrepareCancel": "Cancel preparation",
+  "@exportPreviewPreparing": {
+    "placeholders": {
+      "done": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
   "@exportPreviewIncluded": {
     "placeholders": {
       "included": {

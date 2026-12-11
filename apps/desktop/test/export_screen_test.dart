@@ -8,14 +8,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:desktop/components/cs_notice_overlay.dart';
 import 'package:desktop/components/cs_button.dart';
+import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/video_orientation.dart';
 import 'package:desktop/features/export/export_screen.dart';
+import 'package:desktop/features/export/portrait_export_picker.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/providers/playback_coordinator.dart';
 import 'package:desktop/providers/export_output_picker.dart';
 import 'package:desktop/theme/app_colors.dart';
 import 'package:desktop/theme/app_theme.dart';
+
+typedef PreviewRequest = Future<JsonMap> Function(JsonMap, Future<void>);
 
 void main() {
   testWidgets('partial export history continues or skips the original task', (
@@ -185,6 +189,138 @@ void main() {
     expect(notifier.exportedFraming, 'portrait_916');
     expect(notifier.exportedEffect, 'none');
     expect(notifier.exportedExclusions, isNull);
+  });
+
+  testWidgets('picker cancels a running preparation pass', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(710, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = _FilterExportNotifier(_filterState());
+    final picker = _TestOutputPicker();
+    final gates = <String, Completer<void>>{};
+    final requests = <String>[];
+    Future<JsonMap> preview(JsonMap payload, Future<void> _) async {
+      final id = payload['candidate_id'] as String;
+      requests.add(id);
+      // Hold every render so the pass stays in the progress state.
+      await gates.putIfAbsent(id, Completer<void>.new).future;
+      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000};
+    }
+
+    await _pumpExport(
+      tester,
+      PlaybackCoordinator(),
+      picker,
+      notifier,
+      localized: true,
+      previewRequest: preview,
+    );
+    await _openExportSetting(tester, 'framing');
+    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+    await tester.pumpAndSettle();
+    final previewButton = find.byKey(const Key('export-preview-select'));
+    await tester.ensureVisible(previewButton);
+    await tester.tap(previewButton);
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('export-preview-prepare-all-button')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    final cache = tester
+        .widget<PortraitExportPicker>(find.byType(PortraitExportPicker))
+        .cache;
+    final pass = cache.activePrepareAll!;
+    expect(pass.running, isTrue);
+    expect(
+      find.byKey(const ValueKey('export-preview-prepare-all-progress-row')),
+      findsOneWidget,
+    );
+    expect(find.text('正在提前准备 0 / 3 段'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('export-preview-prepare-all-cancel')));
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+    // Release the held render so the stop can settle.
+    for (final gate in gates.values) {
+      if (!gate.isCompleted) gate.complete();
+    }
+    late String state;
+    await tester.runAsync(() async {
+      state = (await pass.status).state;
+    });
+    await tester.pump();
+    expect(state, 'cancelled');
+    expect(
+      find.byKey(const ValueKey('export-preview-prepare-all-progress-row')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('export-preview-prepare-all-button')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('picker prepares every clip ahead and shows ready state', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(710, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = _FilterExportNotifier(_filterState());
+    final picker = _TestOutputPicker();
+    final requests = <String>[];
+    Future<JsonMap> preview(JsonMap payload, Future<void> _) async {
+      final id = payload['candidate_id'] as String;
+      requests.add(id);
+      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000};
+    }
+
+    await _pumpExport(
+      tester,
+      PlaybackCoordinator(),
+      picker,
+      notifier,
+      localized: true,
+      previewRequest: preview,
+    );
+    await _openExportSetting(tester, 'framing');
+    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+    await tester.pumpAndSettle();
+    final previewButton = find.byKey(const Key('export-preview-select'));
+    await tester.ensureVisible(previewButton);
+    await tester.tap(previewButton);
+    await tester.pump();
+
+    final button = find.byKey(const Key('export-preview-prepare-all-button'));
+    expect(button, findsOneWidget);
+    expect(find.text('提前准备全部'), findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    // The picker header switches to progress/ready as the pass advances.
+    expect(find.byKey(const Key('export-preview-prepare-all')), findsNothing);
+    expect(requests, ['c1', 'c2', 'c3']);
+    // Every clip was prepared, so the row settles on the ready state.
+    await tester.pump();
+    expect(
+      find.byKey(const Key('export-preview-prepare-all-done')),
+      findsOneWidget,
+      reason: 'ready state after all clips are prepared',
+    );
   });
 
   testWidgets('finishing the picker confirms an unchanged selection', (tester) async {
@@ -1178,6 +1314,7 @@ Future<void> _pumpExport(
   ProjectNotifier notifier, {
   bool localized = false,
   ValueNotifier<bool>? routeActive,
+  PreviewRequest? previewRequest,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -1185,6 +1322,8 @@ Future<void> _pumpExport(
         projectProvider.overrideWith(() => notifier),
         playbackCoordinatorProvider.overrideWithValue(coordinator),
         exportOutputPickerProvider.overrideWithValue(picker),
+        if (previewRequest != null)
+          exportPreviewRequestProvider.overrideWithValue(previewRequest),
       ],
       child: MaterialApp(
         locale: localized ? const Locale('zh') : null,

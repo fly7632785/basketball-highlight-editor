@@ -19,7 +19,7 @@ void main() {
   );
 
   test(
-    'warms three in order, reuses foreground and recent clips, bounds disk entries',
+    'warms ahead in order, reuses foreground and recent clips, bounds disk entries',
     () async {
       final queue = PreviewQueue();
       final directories = <String, Directory>{};
@@ -40,15 +40,22 @@ void main() {
         },
       );
       addTearDown(cache.clear);
-      const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+      const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
       final first = cache.plan(ids)!;
       await queue.idle(() async {});
-      expect(calls, ['a', 'b', 'c']);
+      expect(calls, ids.take(PortraitPreviewCache.ahead));
       expect(cache.plan(ids, playback: true), same(first));
       first.retain();
       await queue.idle(() async {});
-      expect(calls, ids.take(4));
+      expect(calls, ids.take(PortraitPreviewCache.ahead + 1));
       for (var i = 1; i <= 4; i++) {
+        cache.plan(ids.skip(i), playback: true);
+        await queue.idle(() async {});
+      }
+      expect(calls, ids.take(PortraitPreviewCache.ahead + 5));
+      // Walking the whole playlist: 'a' is evicted by capacity but the
+      // retained reader keeps its file on disk until release.
+      for (var i = 5; i < ids.length; i++) {
         cache.plan(ids.skip(i), playback: true);
         await queue.idle(() async {});
       }
@@ -56,8 +63,7 @@ void main() {
       expect(await directories['a']!.exists(), isTrue);
       await first.release();
       expect(await directories['a']!.exists(), isFalse);
-      expect(await directories['b']!.exists(), isFalse);
-      final back = cache.plan(ids.skip(2), playback: true)!;
+      final back = cache.plan(ids.skip(1), playback: true)!;
       expect(
         await File((await back.result)!['path'] as String).exists(),
         isTrue,

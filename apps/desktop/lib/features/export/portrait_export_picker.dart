@@ -11,6 +11,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../components/cs_action_ink.dart';
 import '../../components/cs_button.dart';
 import '../../components/cs_card.dart';
+import '../../components/cs_progress_track.dart';
 import '../../core/app_diagnostics.dart';
 import '../../core/app_log.dart';
 import '../../core/engine_session.dart';
@@ -81,6 +82,12 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   final _undo = <String>[];
   late Set<String> _excluded = widget.excluded;
   String? _selected;
+  PortraitPrepareAll? _prepareAll;
+  PortraitPrepareProgress? _prepareProgress;
+  PortraitPrepareStatus? _prepareStatus;
+  StreamSubscription<PortraitPrepareProgress>? _prepareSubscription;
+  // True from start/cancel until the adopted pass reports its final status.
+  bool _prepareLoading = false;
 
   List<String> get _ids =>
       widget.clips.map((clip) => clip['id'] as String).toList();
@@ -93,6 +100,34 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
     // Handle the page keys before the focused slider or button uses them.
     FocusManager.instance.addEarlyKeyEventHandler(_handleKey);
     _revealSelected();
+    // A pass that finished before the picker reopened stays "ready" until the
+    // export inputs change (which rebuilds the cache and the picker).
+    final running = widget.cache.activePrepareAll;
+    if (running != null && running.running) _adoptPrepareAll(running);
+  }
+
+  void _adoptPrepareAll(PortraitPrepareAll pass) {
+    _prepareAll = pass;
+    _prepareProgress = pass.last;
+    _prepareLoading = true;
+    _prepareSubscription?.cancel();
+    _prepareSubscription = pass.progress.listen(
+      (value) => setState(() => _prepareProgress = value),
+    );
+    // The first report may already have fired before this listener existed.
+    _prepareProgress = pass.last;
+    unawaited(
+      pass.status.then(
+        (value) {
+          if (!mounted) return;
+          setState(() {
+            _prepareStatus = value;
+            _prepareLoading = false;
+          });
+        },
+        onError: (Object _) {},
+      ),
+    );
   }
 
   @override
@@ -102,6 +137,13 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
     if (!_ids.contains(_selected)) {
       _selected = _ids.where((id) => !_excluded.contains(id)).firstOrNull;
       _revealSelected();
+    }
+    // New export inputs rebuild the cache; a fresh running pass belongs to it.
+    if (widget.cache != oldWidget.cache) {
+      final running = widget.cache.activePrepareAll;
+      if (running != null && running.running) {
+        _adoptPrepareAll(running);
+      }
     }
   }
 
@@ -222,9 +264,114 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   @override
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_handleKey);
+    _prepareSubscription?.cancel();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _startPrepareAll() {
+    appLog('info', 'export preview', '提前准备全部 片段数=${_ids.length}');
+    final pass = widget.cache.prepareAll(_ids);
+    setState(() {
+      // A fresh pass starts from "running", even if a previous one finished.
+      _prepareStatus = null;
+      _prepareLoading = true;
+      _adoptPrepareAll(pass);
+    });
+  }
+
+  void _cancelPrepareAll() {
+    appLog('info', 'export preview', '取消提前准备');
+    _prepareAll?.stop();
+    // Keep the row on the stopping pass until it reports cancelled, then the
+    // status handler drops back to the start button.
+    setState(() => _prepareLoading = true);
+  }
+
+  /// One-line control: a button that starts the idle full pass, or the
+  /// pass progress with a cancel link once running. The finished state
+  /// collapses back to a readiness note.
+  Widget _buildPrepareAllRow(
+    BheLocalizations l10n,
+    TextTheme theme,
+    AppColors colors,
+  ) {
+    final pass = _prepareAll;
+    final status = _prepareStatus;
+    if (status != null && status.state == 'finished' && !_prepareLoading) {
+      return Tooltip(
+        message: l10n.exportPreviewPrepareAllHint,
+        waitDuration: const Duration(milliseconds: 500),
+        child: Row(
+          key: const Key('export-preview-prepare-all-done'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.circleCheck, size: 16, color: colors.success),
+            const SizedBox(width: Spacing.xs),
+            Flexible(
+              child: Text(
+                l10n.exportPreviewPrepared,
+                overflow: TextOverflow.ellipsis,
+                style: theme.bodySmall?.copyWith(color: colors.textSecondary),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    if (!_prepareLoading && (pass == null || !pass.running)) {
+      return Row(
+        key: const Key('export-preview-prepare-all'),
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: l10n.exportPreviewPrepareAllHint,
+            waitDuration: const Duration(milliseconds: 500),
+            child: CsButton(
+              key: const Key('export-preview-prepare-all-button'),
+              label: Text(l10n.exportPreviewPrepareAll),
+              icon: LucideIcons.zap,
+              variant: CsButtonVariant.secondary,
+              size: CsButtonSize.sm,
+              onPressed: _ids.isEmpty ? null : _startPrepareAll,
+            ),
+          ),
+        ],
+      );
+    }
+    final done = status?.done ?? _prepareProgress?.done ?? 0;
+    final total = status?.total ?? _prepareProgress?.total ?? _ids.length;
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        key: const ValueKey('export-preview-prepare-all-progress-row'),
+        children: [
+          SizedBox(
+            width: 112,
+            child: CsProgressTrack(value: total > 0 ? done / total : null),
+          ),
+          const SizedBox(width: Spacing.sm),
+          Expanded(
+            child: Text(
+              l10n.exportPreviewPreparing(done, total),
+              overflow: TextOverflow.ellipsis,
+              style: theme.bodySmall?.copyWith(color: colors.textSecondary),
+            ),
+          ),
+          TextButton(
+            key: const Key('export-preview-prepare-all-cancel'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 28),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: _cancelPrepareAll,
+            child: Text(l10n.exportPreviewPrepareCancel),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -239,6 +386,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
         .where((clip) => !_excluded.contains(clip['id']))
         .length;
     final list = CsCard(
+      key: const Key('export-preview-list-card'),
       padding: const EdgeInsets.all(Spacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -400,6 +548,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
                   style: theme.bodySmall?.copyWith(color: colors.textSecondary),
                 ),
               ),
+              _buildPrepareAllRow(l10n, theme, colors),
               const SizedBox(height: Spacing.sm),
               Expanded(
                 child: sideBySide
