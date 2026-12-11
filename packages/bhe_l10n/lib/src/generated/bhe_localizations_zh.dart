@@ -1862,4 +1862,22 @@ class BheLocalizationsZh extends BheLocalizations {
   String exportPreviewOverlapping(String range) {
     return '合集时间 $range';
   }
+
+  @override
+  String get exportPreviewPrepareAll => '提前准备全部';
+
+  @override
+  String get exportPreviewPrepareAllHint =>
+      '把本次导出的竖屏预览先渲染好，翻到哪段都能直接播放。关闭本页或离开导出后这些临时文件会清掉。';
+
+  @override
+  String exportPreviewPreparing(int done, int total) {
+    return '正在提前准备 $done / $total 段';
+  }
+
+  @override
+  String get exportPreviewPrepared => '已全部准备就绪';
+
+  @override
+  String get exportPreviewPrepareCancel => '取消准备';
 }

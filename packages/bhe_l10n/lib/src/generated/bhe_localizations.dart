@@ -3391,6 +3391,36 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'合集时间 {range}'**
   String exportPreviewOverlapping(String range);
+
+  /// No description provided for @exportPreviewPrepareAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'提前准备全部'**
+  String get exportPreviewPrepareAll;
+
+  /// No description provided for @exportPreviewPrepareAllHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'把本次导出的竖屏预览先渲染好，翻到哪段都能直接播放。关闭本页或离开导出后这些临时文件会清掉。'**
+  String get exportPreviewPrepareAllHint;
+
+  /// No description provided for @exportPreviewPreparing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在提前准备 {done} / {total} 段'**
+  String exportPreviewPreparing(int done, int total);
+
+  /// No description provided for @exportPreviewPrepared.
+  ///
+  /// In zh, this message translates to:
+  /// **'已全部准备就绪'**
+  String get exportPreviewPrepared;
+
+  /// No description provided for @exportPreviewPrepareCancel.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消准备'**
+  String get exportPreviewPrepareCancel;
 }
 
 class _BheLocalizationsDelegate

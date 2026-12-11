@@ -2017,4 +2017,22 @@ class BheLocalizationsEn extends BheLocalizations {
   String exportPreviewOverlapping(String range) {
     return 'Merged range $range';
   }
+
+  @override
+  String get exportPreviewPrepareAll => 'Prepare all previews';
+
+  @override
+  String get exportPreviewPrepareAllHint =>
+      'Render every portrait preview in this export ahead of time so each clip plays instantly. The temporary files are cleared when you leave this page or the export tab.';
+
+  @override
+  String exportPreviewPreparing(int done, int total) {
+    return 'Preparing $done / $total clips';
+  }
+
+  @override
+  String get exportPreviewPrepared => 'All previews ready';
+
+  @override
+  String get exportPreviewPrepareCancel => 'Cancel preparation';
 }
