@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bhe_l10n/bhe_l10n.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -155,6 +156,15 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
     if (!_ids.contains(_selected)) {
       _selected = _ids.where((id) => !_excluded.contains(id)).firstOrNull;
       _revealSelected();
+    }
+    // Checkbox changes never rebuild the cache, only the payloads of later
+    // requests; prepared files and the pass state stay.
+    final sorted = _excluded.toList()..sort();
+    if (widget.excluded != oldWidget.excluded ||
+        !listEquals(widget.cache.exclusions, sorted)) {
+      widget.cache.exclusions
+        ..clear()
+        ..addAll(sorted);
     }
     // New export inputs rebuild the cache; the latest pass belongs to it.
     if (widget.cache != oldWidget.cache) {

@@ -224,9 +224,10 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         'tags': selection.tags?.toList(),
         if (byShooter) 'player_scope': 'shooter',
         if (byShooter && scope.ids != null) 'player_ids': scope.ids!.toList(),
-        'exclude_candidate_ids': exclusions.toList()..sort(),
       };
       // A neighbour's reviewed interval or group can change the merged clip.
+      // Checkbox exclusions are not render inputs: they ride along per request
+      // so toggling a clip keeps every prepared preview.
       final inputs = jsonEncode([
         projectKey.$1,
         projectKey.$2,
@@ -244,6 +245,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           options,
           notifier.flushReviewQueue,
           ref.read(exportPreviewRequestProvider),
+          exclusions: exclusions.toList()..sort(),
         );
       }
       final cache = _previewCache;

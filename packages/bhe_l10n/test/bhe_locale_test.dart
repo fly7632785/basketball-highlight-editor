@@ -76,12 +76,12 @@ void main() {
       ),
     );
     expect(english.text('视频解码不完整'), 'Video decoding was incomplete');
-    expect(english.text('正在添加球员…'), 'Adding player…');
+    expect(english.text('正在添加标签…'), 'Adding tag…');
     expect(english.text('保留'), 'Included');
     expect(english.reviewAllTags, 'All tags');
     expect(english.reviewTagged, 'Tagged');
     expect(english.reviewUntagged, 'Untagged');
-    expect(english.reviewFilterPlayerTags, 'Filter player tags');
+    expect(english.reviewFilterPlayerTags, 'Filter tags');
     expect(english.reviewBatchRangeScope(12), contains('12 candidates'));
     expect(english.reviewFilterCount(2, 389), 'Showing 2 / 389');
     expect(english.reviewInvalidClipRange, contains('at least 1 second'));
@@ -99,8 +99,8 @@ void main() {
     expect(english.text('框出篮筐'), 'Mark the hoop');
     expect(english.text('先选输出方式'), 'Choose how to export');
     expect(english.text('保留 380 / 389'), 'Included 380 / 389');
-    expect(english.text('正在保存球员标签…'), 'Saving player tags…');
-    expect(english.text('正在删除球员…'), 'Deleting player…');
+    expect(english.text('正在保存标签…'), 'Saving tags…');
+    expect(english.text('正在删除标签…'), 'Deleting tag…');
     expect(english.deleteProject, 'Delete project');
     expect(english.text('删除项目'), 'Delete project');
     expect(english.text('删除'), 'Delete');

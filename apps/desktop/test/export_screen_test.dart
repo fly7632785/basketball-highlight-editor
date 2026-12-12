@@ -385,6 +385,71 @@ void main() {
     );
   });
 
+  testWidgets('checking a clip keeps the prepared previews and pass state', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(710, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = _FilterExportNotifier(_filterState());
+    final picker = _TestOutputPicker();
+    var requests = 0;
+    Future<JsonMap> preview(JsonMap payload, Future<void> _) async {
+      requests++;
+      final id = payload['candidate_id'] as String;
+      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000};
+    }
+
+    await _pumpExport(
+      tester,
+      PlaybackCoordinator(),
+      picker,
+      notifier,
+      localized: true,
+      previewRequest: preview,
+    );
+    await _openExportSetting(tester, 'framing');
+    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+    await tester.pumpAndSettle();
+    final previewButton = find.byKey(const Key('export-preview-select'));
+    await tester.ensureVisible(previewButton);
+    await tester.tap(previewButton);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('export-preview-prepare-all-button')));
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    final cache = tester
+        .widget<PortraitExportPicker>(find.byType(PortraitExportPicker))
+        .cache;
+    final pass = cache.activePrepareAll!;
+    expect(find.text('已全部准备就绪'), findsOneWidget);
+    final rendered = requests;
+
+    // Uncheck a clip: same cache, same pass, nothing re-rendered or dropped.
+    await tester.tap(find.byKey(const ValueKey('export-preview-check-c2')));
+    await tester.pump();
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    expect(
+      tester.widget<PortraitExportPicker>(find.byType(PortraitExportPicker)).cache,
+      same(cache),
+      reason: 'a checkbox toggle is not a render input',
+    );
+    expect(cache.activePrepareAll, same(pass));
+    expect(find.text('已全部准备就绪'), findsOneWidget);
+    expect(requests, rendered, reason: 'prepared files are reused, not re-rendered');
+    expect(cache.exclusions, ['c2']);
+  });
+
   testWidgets('finishing the picker confirms an unchanged selection', (tester) async {
     tester.view.physicalSize = const Size(710, 840);
     tester.view.devicePixelRatio = 1;

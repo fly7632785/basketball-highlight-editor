@@ -189,15 +189,18 @@ def test_batch_runs_after_last_success_and_retries_only_the_failed_stage(scenari
     assert calls[-1] == ("portrait", "c3000") and len(calls) == 5
 
 
-def test_prepared_shooter_previews_back_the_grouped_picker(scenario, monkeypatch, tmp_path):
-    """QA 6d2f134: prepared clips must play instantly in the grouped picker too."""
+def test_prepared_previews_back_the_default_picker_with_owned_clips(scenario, monkeypatch, tmp_path):
+    """P2-2/P2-3: the default export request must hit the prepared files.
+
+    The export page starts with merge / no effect / must tier / no per-shooter
+    scope. A project that already has shooter assignments must still prepare
+    every must-tier interval (owned or not) under exactly those settings.
+    """
     service, store, call, video, calls = scenario
-    # Simulate a finished grouping: two identities, manual assignments.
+    # Only one of the two must-tier clips is assigned to a shooter.
     with shooters.session(store) as db:
         db.execute("INSERT INTO shooter_identities VALUES ('p1','张三',0)")
-        db.execute("INSERT INTO shooter_identities VALUES ('p2','李四',0)")
-        db.executemany("INSERT INTO shooter_manual VALUES (?,?,0)", [
-            ("c1000", "p1"), ("c3000", "p2"), ("c5000", "p1")])
+        db.execute("INSERT INTO shooter_manual VALUES (?,?,0)", ("c1000", "p1"))
     renders = []
     render = service._render_portrait_preview
 
@@ -209,22 +212,27 @@ def test_prepared_shooter_previews_back_the_grouped_picker(scenario, monkeypatch
     job = call("start_analysis", video_id=video["id"],
                prepare_options={"portrait_follow": True, "shooter_grouping": True})["job"]
     _final(service, store, call, job["id"])
-    # The export page defaults to the must tier, so only those clips are prepared;
-    # the picker asks for the same filter and hits the prepared files.
+    # Unowned c3000 is prepared too; suspect c5000 is outside the default tier.
     assert sorted(renders) == ["c1000", "c3000"]
     directory = tmp_path / "foreground"
     directory.mkdir()
-    payload = {"candidate_id": "c1000", "mode": "merge_by_player", "player_scope": "shooter",
-               "tiers": ["must"], "preview_directory": str(directory)}
-    cached = call("preview_export_clip", **payload)
-    assert Path(cached["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
-    assert Path(cached["path"]).read_bytes() == b"c1000"
+    default = {"mode": "merge", "effect": "none", "tiers": ["must"],
+               "preview_directory": str(directory)}
+    owned = call("preview_export_clip", **{**default, "candidate_id": "c1000"})
+    assert Path(owned["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
+    assert Path(owned["path"]).read_bytes() == b"c1000"
     assert not list(directory.iterdir())
-    assert cached["group_names"] == ["张三"]
-    # The other group's clip is prepared under its own key.
-    other = call("preview_export_clip", **{**payload, "candidate_id": "c3000"})
-    assert Path(other["path"]).read_bytes() == b"c3000"
-    # A suspect clip outside the default tier is rendered on demand, not prepared.
-    suspect = call("preview_export_clip", **{**payload, "candidate_id": "c5000",
+    unowned = call("preview_export_clip", **{**default, "candidate_id": "c3000"})
+    assert Path(unowned["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
+    assert Path(unowned["path"]).read_bytes() == b"c3000"
+    # Turning on the per-shooter scope selects the same members for 张三, and the
+    # group is not part of the content key, so the prepared file is reused.
+    grouped = call("preview_export_clip", **{**default, "candidate_id": "c1000",
+                                             "mode": "merge_by_player",
+                                             "player_scope": "shooter"})
+    assert Path(grouped["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
+    assert grouped["group_names"] == ["张三"]
+    # A suspect clip is outside the default tier and renders on demand.
+    suspect = call("preview_export_clip", **{**default, "candidate_id": "c5000",
                                              "tiers": ["must", "suspect"]})
     assert Path(suspect["path"]) == directory / "preview.mp4"

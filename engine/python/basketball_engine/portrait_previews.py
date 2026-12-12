@@ -42,11 +42,16 @@ def units(candidates, mode, effect):
     return [[candidate] for candidate in candidates]
 
 
-def content_key(members, videos, mode, effect, group, model_version):
+def content_key(members, videos, mode, effect, model_version):
     # Selection filters only matter when they change the members of this interval.
-    fields = ("id", "event_time_ms", "review_start_ms", "review_end_ms", "rim", "manual", "trail", "tags", "shooter_id")
+    # The group that selected the members is not part of the key: the rendered
+    # interval is fully described by the members and the export settings, so a
+    # per-shooter request whose members match a plain merged unit still hits.
+    # shooter_id is a selection attribute as well (it picks the group, not the
+    # pixels), so it stays out too; the clips' own fields are in the key.
+    fields = ("id", "event_time_ms", "review_start_ms", "review_end_ms", "rim", "manual", "trail", "tags")
     sources = ("source_fingerprint", "source_size_bytes", "source_mtime_ns", "width", "height", "rotation")
-    content = [VERSION, ANALYSIS_ALGORITHM_VERSION, model_version, "portrait_916", mode, effect, group, [
+    content = [VERSION, ANALYSIS_ALGORITHM_VERSION, model_version, "portrait_916", mode, effect, [
         [{key: candidate.get(key) for key in fields},
          {key: videos[candidate["video_id"]].get(key) for key in sources}]
         for candidate in members
@@ -72,13 +77,13 @@ def has_entries(store):
         return db.execute("SELECT 1 FROM portrait_previews LIMIT 1").fetchone() is not None
 
 
-def lookup_selection(service, store, candidates, mode, effect, group, candidate_id):
+def lookup_selection(service, store, candidates, mode, effect, candidate_id):
     videos = {vid: store.video(vid) for vid in dict.fromkeys(c["video_id"] for c in candidates)}
     for candidate in candidates:
         candidate["source_path"] = videos[candidate["video_id"]]["source_path"]
     members = next(items for items in units(candidates, mode, effect)
                    if any(item["id"] == candidate_id for item in items))
-    key = content_key(members, videos, mode, effect, group, _model_version(service))
+    key = content_key(members, videos, mode, effect, _model_version(service))
     hit = lookup(store, key)
     if hit:
         for vid in {candidate["video_id"] for candidate in members}:
@@ -90,7 +95,7 @@ def prepare(service, store, job_id, progress, cancelled):
     units_spec = _prepare_units(service, store)
     if not units_spec:
         return 0
-    candidates = [candidate for members, _, _ in units_spec for candidate in members]
+    candidates = [candidate for members, _ in units_spec for candidate in members]
     identity = service._project_identity(store)
     parent = store.root / DIRECTORY
     parent.mkdir(parents=True, exist_ok=True)
@@ -98,16 +103,16 @@ def prepare(service, store, job_id, progress, cancelled):
     service._prepare_export_candidates(candidates, videos)
     model_version = _model_version(service)
     pending = []
-    for members, group_key, candidate_id in units_spec:
-        key = content_key(members, videos, "merge", "none", group_key, model_version)
+    for members, candidate_id in units_spec:
+        key = content_key(members, videos, "merge", "none", model_version)
         if lookup(store, key) is None:
-            pending.append((key, members, group_key, candidate_id))
+            pending.append((key, members, candidate_id))
     progress(0, len(pending))
     timing = {}
     work = work_path(store, job_id)
     work.mkdir()
     try:
-        for index, (key, members, group_key, candidate_id) in enumerate(pending, 1):
+        for index, (key, members, candidate_id) in enumerate(pending, 1):
             if cancelled():
                 raise PipelineCancelled("JOB_CANCELLED")
             with TemporaryDirectory(dir=work) as staging:
@@ -133,39 +138,20 @@ def prepare(service, store, job_id, progress, cancelled):
 
 
 def _prepare_units(service, store):
-    """Render units keyed like the export picker's preview requests.
+    """Render the units the export picker requests with its default settings.
 
-    With shooter assignments the picker previews per-group merged intervals,
-    so prepare those with the same group key. Otherwise fall back to the
-    plain must-tier merged units the default export selection shows. Both
-    paths use the export page's default tier filter so the content keys match
-    what the picker asks for first.
+    The export page starts in "merge" mode with no effect, the must tier and
+    no per-shooter scope, so prepare exactly that: every merged must-tier
+    interval, whether or not its clips already have a shooter assignment.
+    Other selections (per-shooter scope, suspect tier, effects, separate
+    clips) keep rendering on demand; their members differ from these units.
     """
     try:
-        _, _, candidates = service._export_candidate_snapshot(
-            store, None,
-            {"player_scope": "shooter", "mode": "merge_by_player", "tiers": ["must"]})
+        _, _, candidates = service._export_candidate_snapshot(store, None, {"tiers": ["must"]})
     except ProtocolError as exc:
-        if exc.code != "NO_EXPORT_CANDIDATES":
-            raise
-        candidates = []
-    if not candidates:
-        try:
-            _, _, candidates = service._export_candidate_snapshot(store, None, {"tiers": ["must"]})
-        except ProtocolError as exc:
-            if exc.code == "NO_EXPORT_CANDIDATES":
-                return []
-            raise
+        if exc.code == "NO_EXPORT_CANDIDATES":
+            return []
+        raise
     for candidate in candidates:
         candidate["source_path"] = store.video(candidate["video_id"])["source_path"]
-    if any("shooter_id" in candidate for candidate in candidates):
-        return [
-            (members, ["shooter", name], members[0]["id"])
-            for name, group in service._batch_export_units(
-                {"candidate_snapshot": candidates, "mode": "merge_by_player"})
-            for members in units(group, "merge", "none")
-        ]
-    return [
-        (members, None, members[0]["id"])
-        for members in units(candidates, "merge", "none")
-    ]
+    return [(members, members[0]["id"]) for members in units(candidates, "merge", "none")]

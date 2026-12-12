@@ -3476,7 +3476,6 @@ class EngineService:
         identity = self._project_identity(store)
         _, _, candidates = self._export_candidate_snapshot(store, None, payload)
         group_names = []
-        group_key = None
         if mode == "merge_by_player":
             groups = [group for group in self._batch_export_units({
                 "candidate_snapshot": candidates, "mode": mode,
@@ -3486,7 +3485,6 @@ class EngineService:
             if type(group_index) is not int or not 0 <= group_index < len(groups):
                 raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可预览的片段")
             candidates = groups[group_index][1]
-            group_key = [payload.get("player_scope"), group_names[group_index]]
             mode = "merge"
         if mode == "separate":
             candidates = [item for item in candidates if item["id"] == candidate_id]
@@ -3495,7 +3493,7 @@ class EngineService:
         try:
             if portrait_previews.has_entries(store):
                 cached = portrait_previews.lookup_selection(service=self, store=store, candidates=candidates,
-                    mode=mode, effect=effect, group=group_key, candidate_id=candidate_id)
+                    mode=mode, effect=effect, candidate_id=candidate_id)
                 if cached is not None:
                     return {**cached, "group_names": group_names}
             videos = self._export_videos(store, candidates, preview=True)

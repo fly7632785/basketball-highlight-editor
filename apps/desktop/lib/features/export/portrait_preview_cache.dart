@@ -115,7 +115,13 @@ class PreviewFile {
 /// window covers sequential review, and a full-preparation pass can render
 /// the whole playlist on the idle channel behind foreground work.
 class PortraitPreviewCache {
-  PortraitPreviewCache(this.queue, this.options, this.flush, this.request);
+  PortraitPreviewCache(
+    this.queue,
+    this.options,
+    this.flush,
+    this.request, {
+    this.exclusions = const [],
+  });
   // Six upcoming clips (plus the current one) let fast keyboard review stay
   // ahead of a ~5s render; the pass from [prepareAll] covers long jumps.
   static const ahead = 6;
@@ -125,6 +131,10 @@ class PortraitPreviewCache {
   final JsonMap options;
   final Future<void> Function() flush;
   final Future<JsonMap> Function(JsonMap, Future<void>) request;
+  // Unchecked clips only change the payload of one request, never the render
+  // inputs: a checkbox toggle must keep every rendered preview and the
+  // preparation pass instead of rebuilding the cache.
+  final List<String> exclusions;
   final _files = <(String, int), PreviewFile>{};
   PortraitPrepareAll? _prepareAll;
   // Clips a full-preparation pass rendered (or is rendering). The window and
@@ -174,11 +184,25 @@ class PortraitPreviewCache {
     final file = _files[key] = PreviewFile()..result.ignore();
     unawaited(
       queue.idle<void>(
-        () => file._load(flush, request, {...options, 'candidate_id': id}),
+        () => file._load(flush, request, _payload(id)),
       ),
     );
     return file;
   }
+
+  /// One preview request. Unchecked clips ride along as `exclude_candidate_ids`
+  /// (an unchecked clip can be revisited without changing the export draft),
+  /// and the clip being previewed never excludes itself.
+  JsonMap _payload(String id, {int group = 0}) => {
+    ...options,
+    if (exclusions.isNotEmpty)
+      'exclude_candidate_ids': [
+        for (final excluded in exclusions)
+          if (excluded != id) excluded,
+      ],
+    'candidate_id': id,
+    'group_index': group,
+  };
 
   PreviewFile? plan(
     Iterable<String> ids, {
@@ -193,7 +217,6 @@ class PortraitPreviewCache {
     final first = keys.firstOrNull;
     final selected = _files[first];
     final needsRender = playback && selected?._result.isCompleted != true;
-    final exclusions = options['exclude_candidate_ids'] as List?;
     for (final key in _files.keys.toList()) {
       final file = _files[key]!;
       // Prepared clips outlive window moves; the record pass owns them.
@@ -223,16 +246,11 @@ class PortraitPreviewCache {
       final schedule = foreground ? queue.render<void> : queue.idle<void>;
       unawaited(
         schedule(
-          () => file._load(flush, request, {
-            ...options,
-            // An unchecked clip can be revisited without changing the export draft.
-            if (foreground && exclusions?.contains(key.$1) == true)
-              'exclude_candidate_ids': exclusions!
-                  .where((id) => id != key.$1)
-                  .toList(),
-            'candidate_id': key.$1,
-            'group_index': key.$2,
-          }),
+          () => file._load(
+            flush,
+            request,
+            _payload(key.$1, group: key.$2),
+          ),
         ),
       );
     }

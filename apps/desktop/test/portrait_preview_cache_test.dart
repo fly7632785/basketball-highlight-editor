@@ -104,13 +104,14 @@ void main() {
       final requests = <String, List<dynamic>>{};
       final cache = PortraitPreviewCache(
         queue,
-        {'exclude_candidate_ids': exclusions},
+        {},
         () async {},
         (payload, _) async {
           requests[payload['candidate_id'] as String] =
               payload['exclude_candidate_ids'] as List;
           return {};
         },
+        exclusions: exclusions,
       );
       addTearDown(cache.clear);
       cache.plan(['a', 'b'], playback: true);
@@ -120,6 +121,46 @@ void main() {
         'b': ['a', 'c'],
       });
       expect(exclusions, ['a', 'c']);
+    },
+  );
+
+  test(
+    'checking a clip only changes later payloads, never the cache inputs',
+    () async {
+      final queue = PreviewQueue();
+      final exclusions = <String>['a', 'c'];
+      final requests = <List<dynamic>>[];
+      final cache = PortraitPreviewCache(
+        queue,
+        {},
+        () async {},
+        (payload, _) async {
+          requests.add([
+            payload['candidate_id'],
+            payload['exclude_candidate_ids'],
+          ]);
+          return {};
+        },
+        exclusions: exclusions,
+      );
+      addTearDown(cache.clear);
+      cache.plan(['a', 'b'], playback: true);
+      await queue.idle(() async {});
+      expect(requests, [
+        ['a', ['c']],
+        ['b', ['a', 'c']],
+      ]);
+      // A toggle updates the shared list; the cache object is unchanged, so the
+      // prepared previews survive. New requests carry the new exclusions.
+      exclusions
+        ..clear()
+        ..add('b');
+      requests.clear();
+      cache.plan(['b'], playback: true, retry: true);
+      await queue.idle(() async {});
+      expect(requests, [
+        ['b', <String>[]],
+      ]);
     },
   );
 
