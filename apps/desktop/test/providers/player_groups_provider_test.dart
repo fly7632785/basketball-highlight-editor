@@ -66,8 +66,8 @@ void main() {
   for (final invalid in [
     (name: ' ', players: <String>['Chris'], error: '分组名不能为空'),
     (name: 'Sunday', players: <String>['Chris'], error: '分组名已存在，请使用其他名称'),
-    (name: 'Team', players: <String>[' '], error: '球员名不能为空'),
-    (name: 'Team', players: <String>['Chris', ' Chris '], error: '分组内的球员不能重名'),
+    (name: 'Team', players: <String>[' '], error: '标签名不能为空'),
+    (name: 'Team', players: <String>['Chris', ' Chris '], error: '分组内的标签不能重名'),
   ]) {
     test(
       'invalid edit is rejected without changing groups or default: ${invalid.error}',

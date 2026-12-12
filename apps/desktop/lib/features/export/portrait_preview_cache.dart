@@ -132,7 +132,7 @@ class PortraitPreviewCache {
   // until [clear] or a new pass.
   final _prepared = <String>{};
 
-  /// The running full-preparation pass, if any; kept after it ends so a
+  /// The latest full-preparation pass, if any; kept after it ends so a
   /// reopened picker can still show the ready state.
   PortraitPrepareAll? get activePrepareAll => _prepareAll;
 
@@ -140,22 +140,25 @@ class PortraitPreviewCache {
   /// picker plays back already-rendered files. Foreground playback and list
   /// covers keep priority: the idle queue drains behind them.
   ///
-  /// Calling again with the same ids returns the running pass. Window
-  /// preloads from [plan] keep working and outrank the pass; only [clear],
-  /// a rebuilt cache (new inputs) or the pass itself stops it.
+  /// Calling again with the same ids returns the running pass — or a fully
+  /// finished one, so the ready state stays and the button is inert. A
+  /// finished pass with failures starts a fresh pass that only re-renders
+  /// the clips that are not playable yet. Window preloads from [plan] keep
+  /// working and outrank the pass; only [clear], a rebuilt cache (new
+  /// inputs) or the pass itself stops it.
   PortraitPrepareAll prepareAll(Iterable<String> ids) {
     final list = ids.toList();
     final current = _prepareAll;
-    if (current != null && current._idsEquals(list)) return current;
+    if (current != null && current._idsEquals(list)) {
+      if (current.running) return current;
+      final status = current.last;
+      if (status != null && status.ready >= status.total) return current;
+    }
     current?.stop();
     _prepared.retainWhere(list.contains);
     final next = _prepareAll = PortraitPrepareAll._(this, list);
     unawaited(next._run());
     return next;
-  }
-
-  void _finishPrepareAll(PortraitPrepareAll pass) {
-    if (identical(_prepareAll, pass)) _prepareAll = null;
   }
 
   /// Queues [id] at idle priority for the full-preparation pass, reusing any
@@ -310,21 +313,30 @@ class PortraitPrepareAll {
     } catch (error, stack) {
       _status.completeError(error, stack);
     } finally {
-      _cache._finishPrepareAll(this);
       _progress.close();
     }
   }
 
   void _report() {
-    final value = PortraitPrepareProgress(done: _done, total: _ids.length);
+    final value = PortraitPrepareProgress(
+      done: _done,
+      ready: _done - _failed,
+      total: _ids.length,
+    );
     _last = value;
     _progress.add(value);
   }
 }
 
 class PortraitPrepareProgress {
-  const PortraitPrepareProgress({required this.done, required this.total});
+  const PortraitPrepareProgress({
+    required this.done,
+    this.ready = 0,
+    required this.total,
+  });
   final int done;
+  /// Clips that actually rendered and are playable (failures excluded).
+  final int ready;
   final int total;
 }
 
@@ -332,15 +344,18 @@ class PortraitPrepareStatus {
   const PortraitPrepareStatus._(
     this.state,
     this.done,
+    this.ready,
     this.total,
     this.failed,
   );
   const PortraitPrepareStatus.finished(int total, int failed)
-    : this._('finished', total, total, failed);
+    : this._('finished', total, total - failed, total, failed);
   const PortraitPrepareStatus.cancelled(int done, int total, int failed)
-    : this._('cancelled', done, total, failed);
+    : this._('cancelled', done, done - failed, total, failed);
   final String state;
   final int done;
+  /// Clips that actually rendered and are playable (failures excluded).
+  final int ready;
   final int total;
   final int failed;
 }

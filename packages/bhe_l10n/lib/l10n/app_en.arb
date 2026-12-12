@@ -135,11 +135,11 @@
   "exportScope": "Export scope",
   "allPlayers": "All players",
   "unassigned": "Unassigned",
-  "reviewFilterPlayerTags": "Filter player tags",
+  "reviewFilterPlayerTags": "Filter tags",
   "reviewAllTags": "All tags",
   "reviewTagged": "Tagged",
   "reviewUntagged": "Untagged",
-  "reviewBatchRangeScope": "Applies to the {count} candidates in the current list (follows status and player tag filters)",
+  "reviewBatchRangeScope": "Applies to the {count} candidates in the current list (follows status and tag filters)",
   "@reviewBatchRangeScope": {"placeholders": {"count": {"type": "int"}}},
   "reviewFilterCount": "Showing {count} / {total}",
   "@reviewFilterCount": {
@@ -448,8 +448,8 @@
   "shooterTitle": "Shooter",
   "shooterSearch": "Search name or number",
   "shooterSearchRoster": "Search rosters, names or numbers",
-  "shooterNew": "New player",
-  "shooterName": "Player name",
+  "shooterNew": "New tag",
+  "shooterName": "Tag name",
   "shooterRename": "Rename",
   "shooterMove": "Move selected clips",
   "shooterMerge": "Reassign or merge group",
@@ -585,12 +585,19 @@
   "exportPreviewOverlapping": "Merged range {range}",
   "exportPreviewPrepareAll": "Prepare all previews",
   "exportPreviewPrepareAllHint": "Render every portrait preview in this export ahead of time so each clip plays instantly. The temporary files are cleared when you leave this page or the export tab.",
-  "exportPreviewPreparing": "Preparing {done} / {total} clips",
+  "exportPreviewPreparing": "Prepared {done} / {total} clips",
   "exportPreviewPrepared": "All previews ready",
+  "exportPreviewPrepareRetry": "Retry {retry} unready / {total}",
   "exportPreviewPrepareCancel": "Cancel preparation",
   "@exportPreviewPreparing": {
     "placeholders": {
       "done": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "@exportPreviewPrepareRetry": {
+    "placeholders": {
+      "retry": {"type": "int"},
       "total": {"type": "int"}
     }
   },

@@ -421,7 +421,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get unassigned => '未标记';
 
   @override
-  String get reviewFilterPlayerTags => '筛选球员标签';
+  String get reviewFilterPlayerTags => '筛选标签';
 
   @override
   String get reviewAllTags => '全部标签';
@@ -434,7 +434,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String reviewBatchRangeScope(int count) {
-    return '应用范围：当前列表的 $count 个候选（随状态和球员标签筛选变化）';
+    return '应用范围：当前列表的 $count 个候选（随状态和标签筛选变化）';
   }
 
   @override
@@ -1397,10 +1397,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterSearchRoster => '搜索名单、姓名或号码';
 
   @override
-  String get shooterNew => '新建球员';
+  String get shooterNew => '新建标签';
 
   @override
-  String get shooterName => '球员姓名';
+  String get shooterName => '标签名称';
 
   @override
   String get shooterRename => '改名字';
@@ -1872,11 +1872,16 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String exportPreviewPreparing(int done, int total) {
-    return '正在提前准备 $done / $total 段';
+    return '已准备 $done / $total 段';
   }
 
   @override
   String get exportPreviewPrepared => '已全部准备就绪';
+
+  @override
+  String exportPreviewPrepareRetry(int retry, int total) {
+    return '重试未就绪的 $retry / $total 段';
+  }
 
   @override
   String get exportPreviewPrepareCancel => '取消准备';

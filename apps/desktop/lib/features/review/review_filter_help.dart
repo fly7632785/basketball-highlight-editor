@@ -6,10 +6,10 @@ const tierHelp = {
 };
 const tagFilterHelp = {
   'all': '显示当前档位里的全部片段。',
-  'tagged': '只看已经加了球员标签的片段。',
+  'tagged': '只看已经加了标签的片段。',
   'untagged': '只看还没加标签的片段，方便补标签。',
 };
-const moreFilterHelp = '按球员标签、篮筐复核结果再细分。';
+const moreFilterHelp = '按标签、篮筐复核结果再细分。';
 const rimFilterHelp = {
   'all': '显示所有篮筐复核结果。',
   'made': '放大篮筐逐帧看过，球从网里穿过落下。',

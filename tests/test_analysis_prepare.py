@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from engine.python.basketball_engine import shooter_jobs
+from engine.python.basketball_engine import shooter_jobs, shooters
 from engine.python.basketball_engine.protocol import ProtocolError
 from engine.python.basketball_engine.service import EngineService
 from tests.test_export_by_player import tagged_project  # noqa: F401 - pytest fixture
@@ -76,8 +76,8 @@ def test_analysis_prepare_switches(scenario, tmp_path, portrait, group):
     assert final["state"] == "completed"
     assert calls == [
         ("analysis", video["id"]),
-        *([("portrait", "c1000"), ("portrait", "c3000")] if portrait else []),
         *([("grouping", {"c1000", "c3000", "c5000"})] if group else []),
+        *([("portrait", "c1000"), ("portrait", "c3000")] if portrait else []),
     ]
     if not portrait and not group:
         assert final["type"] == "analysis"
@@ -131,8 +131,7 @@ def test_preparation_cancelling_holds_export_until_worker_stops(scenario, monkey
         allow_exit.set()
     final = _final(service, store, call, job["id"])
     assert final["state"] == "cancelled"
-    assert {phase["state"] for phase in final["checkpoint"]["stages"].values()} == {"cancelled"}
-    assert [phase for phase, _ in calls] == ["analysis", "portrait", "portrait"]
+    assert [phase for phase, _ in calls] == ["analysis", "grouping", "portrait", "portrait"]
     assert len(list((store.root / "artifacts/portrait_previews").glob("*/preview.mp4"))) == 1
     assert not list((store.root / "artifacts/portrait_previews").glob(".working-*"))
     with store.connect() as db:
@@ -183,8 +182,49 @@ def test_batch_runs_after_last_success_and_retries_only_the_failed_stage(scenari
     assert final["checkpoint"]["stages"]["portrait_follow"]["error_code"] == "EXPORT_PREVIEW_FAILED"
     assert final["checkpoint"]["stages"]["shooter_grouping"]["state"] == "completed"
     assert calls == [("analysis", first["id"]), ("analysis", second["id"]),
-                     ("portrait", "c1000"), ("grouping", {"c1000", "c3000", "c5000"})]
+                     ("grouping", {"c1000", "c3000", "c5000"}), ("portrait", "c1000")]
     call("resume_analysis_prepare", job_id=job["id"], stage="portrait_follow")
     final = _final(service, store, call, job["id"])
     assert final["state"] == "completed"
     assert calls[-1] == ("portrait", "c3000") and len(calls) == 5
+
+
+def test_prepared_shooter_previews_back_the_grouped_picker(scenario, monkeypatch, tmp_path):
+    """QA 6d2f134: prepared clips must play instantly in the grouped picker too."""
+    service, store, call, video, calls = scenario
+    # Simulate a finished grouping: two identities, manual assignments.
+    with shooters.session(store) as db:
+        db.execute("INSERT INTO shooter_identities VALUES ('p1','张三',0)")
+        db.execute("INSERT INTO shooter_identities VALUES ('p2','李四',0)")
+        db.executemany("INSERT INTO shooter_manual VALUES (?,?,0)", [
+            ("c1000", "p1"), ("c3000", "p2"), ("c5000", "p1")])
+    renders = []
+    render = service._render_portrait_preview
+
+    def record(*args, **kwargs):
+        renders.append(args[6])
+        return render(*args, **kwargs)
+
+    monkeypatch.setattr(service, "_render_portrait_preview", record)
+    job = call("start_analysis", video_id=video["id"],
+               prepare_options={"portrait_follow": True, "shooter_grouping": True})["job"]
+    _final(service, store, call, job["id"])
+    # The export page defaults to the must tier, so only those clips are prepared;
+    # the picker asks for the same filter and hits the prepared files.
+    assert sorted(renders) == ["c1000", "c3000"]
+    directory = tmp_path / "foreground"
+    directory.mkdir()
+    payload = {"candidate_id": "c1000", "mode": "merge_by_player", "player_scope": "shooter",
+               "tiers": ["must"], "preview_directory": str(directory)}
+    cached = call("preview_export_clip", **payload)
+    assert Path(cached["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
+    assert Path(cached["path"]).read_bytes() == b"c1000"
+    assert not list(directory.iterdir())
+    assert cached["group_names"] == ["张三"]
+    # The other group's clip is prepared under its own key.
+    other = call("preview_export_clip", **{**payload, "candidate_id": "c3000"})
+    assert Path(other["path"]).read_bytes() == b"c3000"
+    # A suspect clip outside the default tier is rendered on demand, not prepared.
+    suspect = call("preview_export_clip", **{**payload, "candidate_id": "c5000",
+                                             "tiers": ["must", "suspect"]})
+    assert Path(suspect["path"]) == directory / "preview.mp4"

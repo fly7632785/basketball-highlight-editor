@@ -206,7 +206,7 @@ List<(String, String)> reviewShortcutRows(BuildContext context, {bool? isMac}) {
           .replaceAll('{modifier}', mac ? 'Option' : 'Alt'),
     ),
     (playerShortcutKeysText(), context.bheText('切换第 N 个标签；Shift+数字只留一个')),
-    (keyCapLabel(reviewPlayerKeys.first.$1), context.bheText('清除球员标签')),
+    (keyCapLabel(reviewPlayerKeys.first.$1), context.bheText('清除标签')),
   ];
 }
 

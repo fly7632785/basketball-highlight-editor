@@ -3170,8 +3170,8 @@ class ProjectNotifier extends Notifier<ProjectState> {
         }
         playerId = id;
       },
-      successMessage: '球员已添加',
-      busyMessage: '正在添加球员…',
+      successMessage: '标签已添加',
+      busyMessage: '正在添加标签…',
     );
     return playerId;
   }
@@ -3192,8 +3192,8 @@ class ProjectNotifier extends Notifier<ProjectState> {
           );
         }
       },
-      successMessage: '球员已导入',
-      busyMessage: '正在导入球员…',
+      successMessage: '标签已导入',
+      busyMessage: '正在导入标签…',
     );
   }
 
@@ -3234,8 +3234,8 @@ class ProjectNotifier extends Notifier<ProjectState> {
         );
         deleted = true;
       },
-      successMessage: '球员已删除',
-      busyMessage: '正在删除球员…',
+      successMessage: '标签已删除',
+      busyMessage: '正在删除标签…',
     );
     return deleted;
   }
@@ -3282,15 +3282,15 @@ class ProjectNotifier extends Notifier<ProjectState> {
     appLog(
       'info',
       'review',
-      '设置球员标签 id=$candidateId player=${playerId ?? '(清除)'}',
+      '设置标签 id=$candidateId tag=${playerId ?? '(清除)'}',
     );
     await _runPlayerChange((generation) async {
       await ref
           .read(projectSessionProvider)
           .setCandidatePlayer(candidateId: candidateId, playerId: playerId);
       if (_disposed || generation != _projectLoadGeneration) return;
-      _setLocalCandidatePlayer([candidateId], playerId);
-    }, busyMessage: '正在保存球员标签…');
+      _setLocalCandidatePlayer([candidateId], playerId, keepOtherTags: true);
+    }, busyMessage: '正在保存标签…');
   }
 
   Future<void> _runPlayerChange(
@@ -3321,17 +3321,23 @@ class ProjectNotifier extends Notifier<ProjectState> {
     return _playerQueue;
   }
 
-  void _setLocalCandidatePlayer(List<String> candidateIds, String? playerId) {
+  String? _playerName(String playerId) => state.players
+      .cast<JsonMap?>()
+      .firstWhere(
+        (player) => player?['id']?.toString() == playerId,
+        orElse: () => null,
+      )?['name']
+      ?.toString();
+
+  /// 局部更新片段标签。[keepOtherTags] 对应引擎的单标签归属：新标签排到最前成为
+  /// 主标签，原有的其他标签保留（一段可挂多个标签）。
+  void _setLocalCandidatePlayer(
+    List<String> candidateIds,
+    String? playerId, {
+    bool keepOtherTags = false,
+  }) {
     final selectedIds = candidateIds.toSet();
-    final playerName = playerId == null
-        ? null
-        : state.players
-              .cast<JsonMap?>()
-              .firstWhere(
-                (player) => player?['id']?.toString() == playerId,
-                orElse: () => null,
-              )?['name']
-              ?.toString();
+    final playerName = playerId == null ? null : _playerName(playerId);
     state = state.copyWith(
       candidates: [
         for (final candidate in state.candidates)
@@ -3342,9 +3348,17 @@ class ProjectNotifier extends Notifier<ProjectState> {
                   'player_name': playerName,
                   'tags': [
                     if (playerId != null) {'id': playerId, 'name': playerName},
+                    if (keepOtherTags && playerId != null)
+                      for (final tag in candidateTagIds(candidate))
+                        if (tag != playerId)
+                          {'id': tag, 'name': _playerName(tag)},
                   ],
                   'players': [
                     if (playerId != null) {'id': playerId, 'name': playerName},
+                    if (keepOtherTags && playerId != null)
+                      for (final tag in candidateTagIds(candidate))
+                        if (tag != playerId)
+                          {'id': tag, 'name': _playerName(tag)},
                   ],
                 }
               : candidate,

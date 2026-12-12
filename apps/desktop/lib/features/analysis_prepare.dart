@@ -150,8 +150,8 @@ class _AnalysisPrepareStatusState extends State<AnalysisPrepareStatus> {
         : strings.prepareBackground;
     final phaseError = checkpoint['analysis_error'] as Map?;
     final phaseLabels = [
-      ('portrait_follow', strings.preparePortrait),
       ('shooter_grouping', strings.prepareShooter),
+      ('portrait_follow', strings.preparePortrait),
     ];
     final showAnalysisDetails = currentPhase != 'analysis' && total > 0;
     final canExpand =

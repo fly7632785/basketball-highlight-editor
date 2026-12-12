@@ -249,7 +249,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final name = await showDialog<String>(
       context: context,
       builder: (_) => _TextEntryDialog(
-        title: context.bheText('添加球员'),
+        title: context.bheText('添加标签'),
         hintText: context.bheText('例如：科比、罗斯'),
         confirmLabel: context.bheText('添加'),
       ),
@@ -377,7 +377,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         context,
                         BheLocalizations,
                       )?.reviewBatchRangeScope(candidates.length) ??
-                      '应用范围：当前列表的 ${candidates.length} 个候选（随状态和球员标签筛选变化）',
+                      '应用范围：当前列表的 ${candidates.length} 个候选（随状态和标签筛选变化）',
                   key: const Key('batch-range-scope'),
                 ),
                 const SizedBox(height: 8),
@@ -467,8 +467,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(context.bheText('删除球员？')),
-        content: Text(context.bheText('删除“$playerName”后，已标记的候选会变为未标记。')),
+        title: Text(context.bheText('删除标签？')),
+        content: Text(
+          context.bheText('删除“$playerName”后，用到这个标签的候选只去掉这个标签，其他标签不变。'),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -1471,8 +1473,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ),
         OnboardingStep(
           id: 'review.tag',
-          title: '给片段打球员标签',
-          body: '点这里选球员；还没有球员就新建，也可以从「球员分组」一键导入。打过标签，导出时可以每个球员各出一个视频。',
+          title: '给片段打标签',
+          body:
+              '点这里选标签，可以多选：一段可以同时挂几个标签。没有合适的就新建，也可以从「标签分组」一键导入。导出时可以按标签各出一条视频。',
           target: _reviewGuideTagKey,
         ),
         OnboardingStep(
@@ -6625,7 +6628,7 @@ class _PlayerTagChips extends StatelessWidget {
     }
     return Semantics(
       container: true,
-      label: l10n?.reviewFilterPlayerTags ?? '筛选球员标签',
+      label: l10n?.reviewFilterPlayerTags ?? '筛选标签',
       child: SizedBox(
         key: const Key('review-player-filter'),
         height: 30,
@@ -6756,7 +6759,7 @@ class _PlayerTagChips extends StatelessWidget {
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     return PopupMenuButton<String>(
       key: const Key('review-tag-more'),
-      tooltip: l10n?.reviewFilterPlayerTags ?? '筛选球员标签',
+      tooltip: l10n?.reviewFilterPlayerTags ?? '筛选标签',
       onSelected: onChanged,
       constraints: const BoxConstraints(maxWidth: 320),
       itemBuilder: (context) => [
@@ -7413,7 +7416,7 @@ class _PlayerChipState extends State<_PlayerChip> {
         ? context.bheText('＋标签').replaceFirst('＋', '+ ')
         : '+';
     return Tooltip(
-      message: names.isEmpty ? context.bheText('设置球员标签') : names.join('、'),
+      message: names.isEmpty ? context.bheText('设置标签') : names.join('、'),
       child: LayoutBuilder(builder: (context, constraints) {
         double textWidth(String text) {
           final painter = TextPainter(
@@ -7427,29 +7430,53 @@ class _PlayerChipState extends State<_PlayerChip> {
           return width;
         }
         final addWidth = textWidth(addLabel);
+        // Narrow cards (1280-wide windows, Windows font metrics) fit fewer
+        // names; keep at least the first one and let it elide instead of
+        // dropping every name or letting labels paint over each other.
         var visible = names.length;
+        var hidden = 0;
         while (visible > 0) {
-          final hidden = names.length - visible;
-          final width = names.take(visible).fold<double>(0, (w, n) => w + textWidth(n) + 4)
-              + (hidden > 0 ? textWidth('+$hidden') + 4 : 0) + addWidth;
-          if (width <= constraints.maxWidth) break;
+          hidden = names.length - visible;
+          final badgeWidth = hidden > 0 ? textWidth('+$hidden') + 4 : 0.0;
+          final width =
+              names.take(visible).fold<double>(0, (w, n) => w + textWidth(n) + 4) +
+              badgeWidth +
+              addWidth;
+          if (width <= constraints.maxWidth || visible == 1) break;
           visible--;
         }
-        final hidden = names.length - visible;
+        final badgeWidth = hidden > 0 ? textWidth('+$hidden') + 4 : 0.0;
+        final namesWidth = (constraints.maxWidth - badgeWidth - addWidth)
+            .clamp(0.0, constraints.maxWidth);
         return SizedBox(
           height: 24,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: _openTags,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final tag in selected.take(visible)) ...[
-                Text(tag.$2, maxLines: 1, style: style.copyWith(color: c.player(tag.$1))),
-                const SizedBox(width: 4),
-              ],
-              if (hidden > 0) ...[
-                Text('+$hidden', key: ValueKey('player-tag-overflow-${widget.candidate['id']}'),
-                    maxLines: 1, style: style.copyWith(color: c.textSecondary)),
-                const SizedBox(width: 4),
+              if (names.isNotEmpty) ...[
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: namesWidth),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        for (final tag in selected.take(visible))
+                          TextSpan(
+                            text: '${tag.$2} ',
+                            style: style.copyWith(color: c.player(tag.$1)),
+                          ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style,
+                  ),
+                ),
+                if (hidden > 0) ...[
+                  Text('+$hidden', key: ValueKey('player-tag-overflow-${widget.candidate['id']}'),
+                      maxLines: 1, style: style.copyWith(color: c.textSecondary)),
+                  const SizedBox(width: 4),
+                ],
               ],
               SizedBox(
                 width: addWidth,
@@ -7469,7 +7496,7 @@ class _PlayerChipState extends State<_PlayerChip> {
                       states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
                           ? c.textPrimary : c.textTertiary),
                   ),
-                  child: Semantics(label: context.bheText('设置球员标签'), child: Text(addLabel)),
+                  child: Semantics(label: context.bheText('设置标签'), child: Text(addLabel)),
                 ),
               ),
             ]),
@@ -7484,7 +7511,7 @@ class _PlayerChipState extends State<_PlayerChip> {
     final ids = candidateTagIds(widget.candidate);
     if (widget.compact) return _compactTags(context, ids);
     return Tooltip(
-      message: context.bheText('设置球员标签'),
+      message: context.bheText('设置标签'),
       child: IntrinsicWidth(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -7542,7 +7569,7 @@ class _PlayerPickerMenuContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    // 标题、未标记、新建和分组这几行约 156，每个球员一行 34；人多时撑高到窗口的 80%。
+    // 标题、未标记、新建和分组这几行约 156，每个标签一行 34；标签多时撑高到窗口的 80%。
     final fitted = 156 + 34.0 * (players.isEmpty ? 1 : players.length);
     final maxHeight = MediaQuery.sizeOf(context).height * 0.8;
     final height = fitted.clamp(330.0, maxHeight < 330 ? 330.0 : maxHeight);
@@ -7608,7 +7635,7 @@ class _PlayerPickerMenuContent extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           child: Text(
-                            context.bheText('暂无球员'),
+                            context.bheText('暂无标签'),
                             style: TextStyle(
                               color: c.textTertiary,
                               fontSize: 12,
@@ -7619,13 +7646,13 @@ class _PlayerPickerMenuContent extends StatelessWidget {
               ),
               const Divider(height: 8),
               _PlayerPickerOption(
-                label: context.bheText('新建球员'),
+                label: context.bheText('新建标签'),
                 icon: Icons.add,
                 color: c.orange,
                 onTap: onCreate,
               ),
               _PlayerPickerOption(
-                label: context.bheText('球员分组'),
+                label: context.bheText('标签分组'),
                 icon: Icons.groups_outlined,
                 color: c.textSecondary,
                 onTap: onManageGroups,
@@ -7673,12 +7700,12 @@ class _PlayerGroupsDialog extends ConsumerWidget {
         borderRadius: BorderRadius.circular(CsRadius.md),
         side: BorderSide(color: c.borderStrong),
       ),
-      title: Text(context.bheText('球员分组')),
+      title: Text(context.bheText('标签分组')),
       content: SizedBox(
         width: 480,
         child: groups.isEmpty
             ? Text(
-                context.bheText('还没有分组。把当前项目的球员存为分组后，其他项目可以一键导入。'),
+                context.bheText('还没有分组。把当前项目的标签存为分组后，其他项目可以一键导入。'),
                 style: TextStyle(color: c.textSecondary, fontSize: 13),
               )
             : ListView(
@@ -7720,7 +7747,7 @@ class _PlayerGroupsDialog extends ConsumerWidget {
                           ),
                           IconButton(
                             key: ValueKey('player-group-edit-${group.name}'),
-                            tooltip: context.bheText('编辑球员分组'),
+                            tooltip: context.bheText('编辑标签分组'),
                             onPressed: () => showDialog<void>(
                               context: context,
                               builder: (_) => PlayerGroupEditor(group: group),
@@ -7758,7 +7785,7 @@ class _PlayerGroupsDialog extends ConsumerWidget {
       actions: [
         TextButton(
           onPressed: hasPlayers ? () => _saveCurrent(context, ref) : null,
-          child: Text(context.bheText('把当前球员存为分组')),
+          child: Text(context.bheText('把当前标签存为分组')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(),

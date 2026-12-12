@@ -13,7 +13,7 @@ from .request_control import heavy_worker_lease, set_cancel_event
 
 
 TYPE = "analysis_prepare"
-STAGES = ("portrait_follow", "shooter_grouping")
+STAGES = ("shooter_grouping", "portrait_follow")
 ACTIVE = {"queued", "running"}
 
 
@@ -271,7 +271,7 @@ def run(service, store, batch_id, owner, lease):
                     phase = next((key for key in STAGES
                                   if checkpoint["stages"].get(key, {}).get("state") == "queued"), None)
                     grouping = checkpoint["stages"].get("shooter_grouping")
-                    if grouping and grouping["state"] == "queued" and phase == "portrait_follow":
+                    if grouping and grouping["state"] == "queued" and phase == "shooter_grouping":
                         grouping["total"] = sum(shooters.eligible(candidate) for candidate in store.list_candidates())
                 if phase is None:
                     failed = any(item["state"] == "failed" for item in checkpoint["stages"].values())

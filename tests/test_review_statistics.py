@@ -252,6 +252,34 @@ def test_players_can_be_created_assigned_and_cleared(tmp_path: Path):
     assert store.list_players() == []
 
 
+def test_setting_the_main_tag_keeps_the_other_tags(tmp_path: Path):
+    service, store, project_root = _create_project(tmp_path)
+    rows = _add_candidates(store, tmp_path, count=1)
+    kobe = service.handle("create_player", {"project_root": str(project_root), "name": "科比"})["player"]
+    three = service.handle("create_player", {"project_root": str(project_root), "name": "三分"})["player"]
+    service.handle("add_candidate_player", {
+        "project_root": str(project_root),
+        "candidate_id": rows[0]["id"],
+        "player_id": kobe["id"],
+    })
+    service.handle("set_candidate_player", {
+        "project_root": str(project_root),
+        "candidate_id": rows[0]["id"],
+        "player_id": three["id"],
+    })
+    candidate = store.list_candidates(rows[0]["video_id"])[0]
+    # A clip can carry several tags; the single-tag setter only picks the main one.
+    assert [tag["name"] for tag in candidate["tags"]] == ["三分", "科比"]
+    assert candidate["player_name"] == "三分"
+    service.handle("set_candidate_player", {
+        "project_root": str(project_root),
+        "candidate_id": rows[0]["id"],
+        "player_id": None,
+    })
+    cleared = store.list_candidates(rows[0]["video_id"])[0]
+    assert cleared["tags"] == [] and cleared["player_id"] is None
+
+
 def test_export_snapshot_filters_by_player_and_unassigned(tmp_path: Path, monkeypatch):
     service, store, project_root = _create_project(tmp_path)
     rows = _add_candidates(store, tmp_path, count=3)

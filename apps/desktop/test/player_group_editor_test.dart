@@ -172,14 +172,14 @@ void main() {
     final container = await _openEditor(tester);
     await tester.tap(find.byKey(const Key('player-group-add-player')));
     await tester.pumpAndSettle();
-    expect(find.text('球员名不能为空'), findsOneWidget);
+    expect(find.text('标签名不能为空'), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('player-group-new-player')),
       ' Chris ',
     );
     await tester.tap(find.byKey(const Key('player-group-add-player')));
     await tester.pumpAndSettle();
-    expect(find.text('分组内的球员不能重名'), findsOneWidget);
+    expect(find.text('分组内的标签不能重名'), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('player-group-new-player')),
       '',
@@ -208,7 +208,7 @@ void main() {
       await _openEditor(tester, english: true);
       await tester.tap(find.byKey(const Key('player-group-add-player')));
       await tester.pumpAndSettle();
-      expect(find.text('Enter a player name.'), findsOneWidget);
+      expect(find.text('Enter a tag name.'), findsOneWidget);
       final texts = tester.widgetList<Text>(
         find.descendant(
           of: find.byType(PlayerGroupEditor),

@@ -40,7 +40,7 @@ void main() {
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('设置球员标签'), findsOneWidget);
+    expect(find.text('设置标签'), findsOneWidget);
     notifier.drop();
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));

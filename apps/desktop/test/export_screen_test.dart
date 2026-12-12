@@ -240,7 +240,7 @@ void main() {
       find.byKey(const ValueKey('export-preview-prepare-all-progress-row')),
       findsOneWidget,
     );
-    expect(find.text('正在提前准备 0 / 3 段'), findsOneWidget);
+    expect(find.text('已准备 0 / 3 段'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('export-preview-prepare-all-cancel')));
     await tester.pump();
@@ -302,6 +302,15 @@ void main() {
     final button = find.byKey(const Key('export-preview-prepare-all-button'));
     expect(button, findsOneWidget);
     expect(find.text('提前准备全部'), findsOneWidget);
+    // The control sits on its own row: standard spacing above, not glued to
+    // the shortcut hint.
+    final hint = find.text(
+      '↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 保留并继续 · X 不导出并继续',
+    );
+    expect(hint, findsOneWidget);
+    final hintBottom = tester.getRect(hint).bottom;
+    final buttonTop = tester.getRect(button).top;
+    expect(buttonTop - hintBottom, greaterThanOrEqualTo(8));
 
     await tester.tap(button);
     await tester.pump();
@@ -320,6 +329,59 @@ void main() {
       find.byKey(const Key('export-preview-prepare-all-done')),
       findsOneWidget,
       reason: 'ready state after all clips are prepared',
+    );
+    // All ready: the row is inert — no actionable button stays behind.
+    expect(find.byKey(const Key('export-preview-prepare-all-button')), findsNothing);
+    expect(find.text('已全部准备就绪'), findsOneWidget);
+  });
+
+  testWidgets('picker retries only the clips that did not render', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(710, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final notifier = _FilterExportNotifier(_filterState());
+    final picker = _TestOutputPicker();
+    final requests = <String>[];
+    Future<JsonMap> preview(JsonMap payload, Future<void> _) async {
+      final id = payload['candidate_id'] as String;
+      requests.add(id);
+      if (id == 'c2') throw StateError('render failed');
+      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000};
+    }
+
+    await _pumpExport(
+      tester,
+      PlaybackCoordinator(),
+      picker,
+      notifier,
+      localized: true,
+      previewRequest: preview,
+    );
+    await _openExportSetting(tester, 'framing');
+    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+    await tester.pumpAndSettle();
+    final previewButton = find.byKey(const Key('export-preview-select'));
+    await tester.ensureVisible(previewButton);
+    await tester.tap(previewButton);
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('export-preview-prepare-all-button')));
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump();
+    }
+    // One clip failed, so the pass is not "all ready": the control offers a
+    // retry for the unready clip instead of claiming everything is prepared.
+    expect(find.byKey(const Key('export-preview-prepare-all-done')), findsNothing);
+    expect(find.text('重试未就绪的 1 / 3 段'), findsOneWidget);
+    expect(
+      find.byKey(const Key('export-preview-prepare-all-button')),
+      findsOneWidget,
     );
   });
 

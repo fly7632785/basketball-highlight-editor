@@ -76,7 +76,7 @@ class PlayerGroupsNotifier extends Notifier<List<PlayerGroup>> {
     final nextName = name.trim();
     if (nextName.isEmpty) throw const PlayerGroupException('分组名不能为空');
     if (!state.any((group) => group.name == originalName)) {
-      throw const PlayerGroupException('球员分组已不存在，请重新选择');
+      throw const PlayerGroupException('标签分组已不存在，请重新选择');
     }
     if (state.any(
       (group) => group.name != originalName && group.name == nextName,
@@ -87,8 +87,8 @@ class PlayerGroupsNotifier extends Notifier<List<PlayerGroup>> {
     final seen = <String>{};
     for (final player in players) {
       final trimmed = player.trim();
-      if (trimmed.isEmpty) throw const PlayerGroupException('球员名不能为空');
-      if (!seen.add(trimmed)) throw const PlayerGroupException('分组内的球员不能重名');
+      if (trimmed.isEmpty) throw const PlayerGroupException('标签名不能为空');
+      if (!seen.add(trimmed)) throw const PlayerGroupException('分组内的标签不能重名');
       nextPlayers.add(trimmed);
     }
     // Move the default in the same in-memory transition as the rename.

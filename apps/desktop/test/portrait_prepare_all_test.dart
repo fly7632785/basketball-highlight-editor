@@ -209,4 +209,47 @@ void main() {
       expect(cache.activePrepareAll, isNull);
     });
   });
+  test('a fully ready pass is returned unchanged and stops being actionable', () async {
+    await run((open) async {
+      final queue = PreviewQueue();
+      final cache = _cache(queue, renders, open, {});
+      addTearDown(cache.clear);
+      const ids = ['a', 'b'];
+      final first = cache.prepareAll(ids);
+      await first.status;
+      // Same ids: the finished pass comes back; no new render is queued.
+      expect(cache.prepareAll(ids), same(first));
+      expect(cache.activePrepareAll, same(first));
+      expect(renders, ids);
+      // Different ids start a fresh pass.
+      final second = cache.prepareAll(['a', 'b', 'c']);
+      expect(second, isNot(same(first)));
+      await second.status;
+      expect(renders, [...ids, 'c']);
+    });
+  });
+
+  test('a finished pass with failures reports only playable clips as ready', () async {
+    await run((open) async {
+      final queue = PreviewQueue();
+      final cache = _cache(queue, renders, open, {'b'});
+      addTearDown(cache.clear);
+      final first = cache.prepareAll(['a', 'b', 'c']);
+      final seen = <PortraitPrepareProgress>[];
+      first.progress.listen(seen.add);
+      final status = await first.status;
+      expect(status.state, 'finished');
+      expect(status.failed, 1);
+      expect(status.ready, 2);
+      expect(seen.last.ready, 2);
+      expect(seen.last.done, 3);
+      // Retry: the failed clip re-renders, the ready ones are reused.
+      final second = cache.prepareAll(['a', 'b', 'c']);
+      expect(second, isNot(same(first)));
+      final next = await second.status;
+      expect(next.failed, 0);
+      expect(next.ready, 3);
+      expect(renders, ['a', 'b', 'c', 'b']);
+    });
+  });
 }

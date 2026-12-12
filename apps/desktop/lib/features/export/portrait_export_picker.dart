@@ -102,8 +102,26 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
     _revealSelected();
     // A pass that finished before the picker reopened stays "ready" until the
     // export inputs change (which rebuilds the cache and the picker).
-    final running = widget.cache.activePrepareAll;
-    if (running != null && running.running) _adoptPrepareAll(running);
+    final latest = widget.cache.activePrepareAll;
+    if (latest != null) {
+      if (latest.running) {
+        _adoptPrepareAll(latest);
+      } else {
+        // Show the finished/cancelled state without re-listening (the
+        // progress stream of an ended pass is closed).
+        _prepareAll = latest;
+        _prepareProgress = latest.last;
+        unawaited(
+          latest.status.then(
+            (value) {
+              if (!mounted) return;
+              setState(() => _prepareStatus = value);
+            },
+            onError: (Object _) {},
+          ),
+        );
+      }
+    }
   }
 
   void _adoptPrepareAll(PortraitPrepareAll pass) {
@@ -138,11 +156,31 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
       _selected = _ids.where((id) => !_excluded.contains(id)).firstOrNull;
       _revealSelected();
     }
-    // New export inputs rebuild the cache; a fresh running pass belongs to it.
+    // New export inputs rebuild the cache; the latest pass belongs to it.
     if (widget.cache != oldWidget.cache) {
-      final running = widget.cache.activePrepareAll;
-      if (running != null && running.running) {
-        _adoptPrepareAll(running);
+      final latest = widget.cache.activePrepareAll;
+      if (latest == null) {
+        _prepareSubscription?.cancel();
+        _prepareAll = null;
+        _prepareProgress = null;
+        _prepareStatus = null;
+        _prepareLoading = false;
+      } else if (latest.running) {
+        _adoptPrepareAll(latest);
+      } else {
+        // Show the settled state of an ended pass without re-listening.
+        _prepareSubscription?.cancel();
+        _prepareAll = latest;
+        _prepareProgress = latest.last;
+        unawaited(
+          latest.status.then(
+            (value) {
+              if (!mounted) return;
+              setState(() => _prepareStatus = value);
+            },
+            onError: (Object _) {},
+          ),
+        );
       }
     }
   }
@@ -273,6 +311,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   void _startPrepareAll() {
     appLog('info', 'export preview', '提前准备全部 片段数=${_ids.length}');
     final pass = widget.cache.prepareAll(_ids);
+    if (identical(pass, _prepareAll)) return;
     setState(() {
       // A fresh pass starts from "running", even if a previous one finished.
       _prepareStatus = null;
@@ -290,8 +329,8 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   }
 
   /// One-line control: a button that starts the idle full pass, or the
-  /// pass progress with a cancel link once running. The finished state
-  /// collapses back to a readiness note.
+  /// pass progress with a cancel link once running. A fully ready pass
+  /// collapses to a readiness note that is not actionable any more.
   Widget _buildPrepareAllRow(
     BheLocalizations l10n,
     TextTheme theme,
@@ -299,7 +338,11 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   ) {
     final pass = _prepareAll;
     final status = _prepareStatus;
-    if (status != null && status.state == 'finished' && !_prepareLoading) {
+    final allReady = !_prepareLoading &&
+        status != null &&
+        status.state == 'finished' &&
+        status.ready >= status.total;
+    if (allReady) {
       return Tooltip(
         message: l10n.exportPreviewPrepareAllHint,
         waitDuration: const Duration(milliseconds: 500),
@@ -321,6 +364,9 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
       );
     }
     if (!_prepareLoading && (pass == null || !pass.running)) {
+      // A finished pass that failed some clips can be retried; those are the
+      // only clips the next pass renders again.
+      final retry = status?.failed ?? 0;
       return Row(
         key: const Key('export-preview-prepare-all'),
         mainAxisSize: MainAxisSize.min,
@@ -330,7 +376,11 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
             waitDuration: const Duration(milliseconds: 500),
             child: CsButton(
               key: const Key('export-preview-prepare-all-button'),
-              label: Text(l10n.exportPreviewPrepareAll),
+              label: Text(
+                retry > 0
+                    ? l10n.exportPreviewPrepareRetry(retry, status!.total)
+                    : l10n.exportPreviewPrepareAll,
+              ),
               icon: LucideIcons.zap,
               variant: CsButtonVariant.secondary,
               size: CsButtonSize.sm,
@@ -340,8 +390,9 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
         ],
       );
     }
-    final done = status?.done ?? _prepareProgress?.done ?? 0;
-    final total = status?.total ?? _prepareProgress?.total ?? _ids.length;
+    final progress = _prepareProgress;
+    final ready = status?.ready ?? progress?.ready ?? 0;
+    final total = status?.total ?? progress?.total ?? _ids.length;
     return Semantics(
       liveRegion: true,
       child: Row(
@@ -349,12 +400,12 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
         children: [
           SizedBox(
             width: 112,
-            child: CsProgressTrack(value: total > 0 ? done / total : null),
+            child: CsProgressTrack(value: total > 0 ? ready / total : null),
           ),
           const SizedBox(width: Spacing.sm),
           Expanded(
             child: Text(
-              l10n.exportPreviewPreparing(done, total),
+              l10n.exportPreviewPreparing(ready, total),
               overflow: TextOverflow.ellipsis,
               style: theme.bodySmall?.copyWith(color: colors.textSecondary),
             ),
@@ -548,6 +599,10 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
                   style: theme.bodySmall?.copyWith(color: colors.textSecondary),
                 ),
               ),
+              // The full-pass control is its own row: give it the standard
+              // vertical spacing above and below instead of gluing it to the
+              // hint line.
+              const SizedBox(height: Spacing.sm),
               _buildPrepareAllRow(l10n, theme, colors),
               const SizedBox(height: Spacing.sm),
               Expanded(

@@ -444,7 +444,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get unassigned => 'Unassigned';
 
   @override
-  String get reviewFilterPlayerTags => 'Filter player tags';
+  String get reviewFilterPlayerTags => 'Filter tags';
 
   @override
   String get reviewAllTags => 'All tags';
@@ -457,7 +457,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String reviewBatchRangeScope(int count) {
-    return 'Applies to the $count candidates in the current list (follows status and player tag filters)';
+    return 'Applies to the $count candidates in the current list (follows status and tag filters)';
   }
 
   @override
@@ -1514,10 +1514,10 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterSearchRoster => 'Search rosters, names or numbers';
 
   @override
-  String get shooterNew => 'New player';
+  String get shooterNew => 'New tag';
 
   @override
-  String get shooterName => 'Player name';
+  String get shooterName => 'Tag name';
 
   @override
   String get shooterRename => 'Rename';
@@ -2027,11 +2027,16 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String exportPreviewPreparing(int done, int total) {
-    return 'Preparing $done / $total clips';
+    return 'Prepared $done / $total clips';
   }
 
   @override
   String get exportPreviewPrepared => 'All previews ready';
+
+  @override
+  String exportPreviewPrepareRetry(int retry, int total) {
+    return 'Retry $retry unready / $total';
+  }
 
   @override
   String get exportPreviewPrepareCancel => 'Cancel preparation';

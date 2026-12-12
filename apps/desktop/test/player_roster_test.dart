@@ -289,7 +289,7 @@ void main() {
     (tester) async {
       final notifier = _RosterProject();
       final container = await _pump(tester, notifier, withGroups: false);
-      expect(find.text('还没有球员分组，可以在审核页把球员存为分组。'), findsOneWidget);
+      expect(find.text('还没有标签分组，可以在审核页把标签存为分组。'), findsOneWidget);
       expect(find.byKey(const Key('player-roster-group')), findsNothing);
       expect(container.read(defaultPlayerGroupProvider), isNull);
       await _analyze(tester);

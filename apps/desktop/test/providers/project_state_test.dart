@@ -1325,6 +1325,43 @@ void main() {
       expect(session.listCandidatesCalls, 1);
     });
 
+    test('单个标签只改主标签，不静默清掉其他标签', () async {
+      final session = _FakeProjectSession()
+        ..seedCandidates([
+          {
+            'id': 'c1',
+            'tags': [
+              {'id': 'p1', 'name': '科比'},
+              {'id': 'p2', 'name': '三分'},
+            ],
+          },
+        ])
+        ..players = [
+          {'id': 'p1', 'name': '科比'},
+          {'id': 'p2', 'name': '三分'},
+        ];
+      final container = playerContainer(session);
+      final notifier = container.read(projectProvider.notifier);
+      await notifier.refreshCandidates();
+      await notifier.setCandidatePlayer('c1', 'p2');
+      final candidate = container.read(projectProvider).candidates.first;
+      expect(candidate['player_id'], 'p2');
+      expect(candidate['player_name'], '三分');
+      expect(
+        [for (final tag in candidate['tags'] as List) tag['id']],
+        ['p2', 'p1'],
+        reason: 'the new tag leads; the existing one stays attached',
+      );
+      expect(
+        [for (final tag in candidate['players'] as List) tag['id']],
+        ['p2', 'p1'],
+      );
+      await notifier.setCandidatePlayer('c1', null);
+      final cleared = container.read(projectProvider).candidates.first;
+      expect(cleared['player_id'], isNull);
+      expect(cleared['tags'], isEmpty);
+    });
+
     test('保存失败不更新本地标签，后续保存仍能完成', () async {
       final session = _FakeProjectSession()
         ..seedCandidates([

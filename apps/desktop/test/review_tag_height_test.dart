@@ -108,6 +108,59 @@ void main() {
     },
   );
   testWidgets(
+    'L441b narrow 1280 card keeps one tag readable and never overlaps the add button',
+    (tester) async {
+      final notifier = harness.FakeProject();
+      final players = [
+        {'id': 'p1', 'name': '勒布朗詹姆斯'},
+        {'id': 'p2', 'name': '持球突破后的三分球'},
+        {'id': 'p3', 'name': '斯蒂芬库里'},
+        {'id': 'p4', 'name': '反击快攻上篮'},
+      ];
+      notifier.initial = harness.fixture().copyWith(
+        players: players,
+        candidates: [
+          for (final i in [3, 4, 5])
+            {
+              ...harness.fixture().candidates[i],
+              'tags': [
+                if (i > 3) players[0],
+                if (i == 5) ...players.skip(1),
+              ],
+            },
+        ],
+      );
+      await harness.pump(tester, notifier, size: const Size(1280, 800));
+      final row = find.byKey(const ValueKey('candidate-row-c5'));
+      final rowRect = tester.getRect(row);
+      final add = find.byKey(const ValueKey('player-tag-add-c5'));
+      // The widest assignment still shows its first tag instead of collapsing
+      // into a bare "+4"; the label is elided inside the card, not painted over
+      // the neighbouring "+" button or the next card.
+      final firstTag = find.descendant(
+        of: row,
+        matching: find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText().contains('勒布朗詹姆斯'),
+        ),
+      );
+      expect(firstTag, findsOneWidget);
+      final tagRect = tester.getRect(firstTag);
+      final addRect = tester.getRect(add);
+      expect(tagRect.right, lessThanOrEqualTo(addRect.left));
+      expect(tagRect.right, lessThanOrEqualTo(rowRect.right));
+      expect(addRect.right, lessThanOrEqualTo(rowRect.right));
+      expect(tagRect.top, greaterThanOrEqualTo(rowRect.top));
+      expect(addRect.bottom, lessThanOrEqualTo(rowRect.bottom));
+      expect(tester.takeException(), isNull);
+      final tag = tester.widget<RichText>(firstTag);
+      expect(tag.text.style?.fontSize, 11);
+      expect(tag.maxLines, 1);
+      expect(tag.overflow, TextOverflow.ellipsis);
+      await harness.screenshot(tester, 'l441b-1280-narrow-tags');
+    },
+  );
+
+  testWidgets(
     'L439b supplement three consecutive cards each grow from 0 to 4 tags without movement',
     (tester) async {
       final notifier = harness.FakeProject();

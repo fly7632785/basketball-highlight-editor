@@ -31,15 +31,15 @@ class _PlayerGroupEditorState extends ConsumerState<PlayerGroupEditor> {
     super.initState();
     _nameFocus = FocusNode()..addListener(_logNameFocus);
     _newPlayerFocus = FocusNode()..addListener(_logNewPlayerFocus);
-    appLog('info', 'input', '打开球员分组输入框');
+    appLog('info', 'input', '打开标签分组输入框');
   }
 
   void _logNameFocus() {
-    appLog('info', 'input', '球员分组·分组名称 ${_nameFocus.hasFocus ? '获得焦点' : '失去焦点'}');
+    appLog('info', 'input', '标签分组·分组名称 ${_nameFocus.hasFocus ? '获得焦点' : '失去焦点'}');
   }
 
   void _logNewPlayerFocus() {
-    appLog('info', 'input', '球员分组·球员姓名 ${_newPlayerFocus.hasFocus ? '获得焦点' : '失去焦点'}');
+    appLog('info', 'input', '标签分组·标签名称 ${_newPlayerFocus.hasFocus ? '获得焦点' : '失去焦点'}');
   }
 
   @override
@@ -56,9 +56,9 @@ class _PlayerGroupEditorState extends ConsumerState<PlayerGroupEditor> {
   bool _addPlayer() {
     final name = _newPlayer.text.trim();
     final error = name.isEmpty
-        ? '球员名不能为空'
+        ? '标签名不能为空'
         : _players.contains(name)
-        ? '分组内的球员不能重名'
+        ? '分组内的标签不能重名'
         : null;
     setState(() {
       _error = error;
@@ -109,7 +109,7 @@ class _PlayerGroupEditorState extends ConsumerState<PlayerGroupEditor> {
           borderRadius: BorderRadius.circular(CsRadius.md),
           side: BorderSide(color: c.borderStrong),
         ),
-        title: Text(context.bheText('编辑球员分组')),
+        title: Text(context.bheText('编辑标签分组')),
         content: SizedBox(
           width: 440,
           height: height,
@@ -126,7 +126,7 @@ class _PlayerGroupEditorState extends ConsumerState<PlayerGroupEditor> {
               ),
               const SizedBox(height: Spacing.md),
               Text(
-                context.bheText('拖动调整顺序，顺序对应球员快捷键（1–9、Q–P）。'),
+                context.bheText('拖动调整顺序，顺序对应标签快捷键（1–9、Q–P）。'),
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
@@ -134,7 +134,7 @@ class _PlayerGroupEditorState extends ConsumerState<PlayerGroupEditor> {
               const SizedBox(height: Spacing.sm),
               Expanded(
                 child: _players.isEmpty
-                    ? Center(child: Text(context.bheText('还没有球员，请添加。')))
+                    ? Center(child: Text(context.bheText('还没有标签，请添加。')))
                     : ReorderableListView.builder(
                         key: const Key('player-group-players'),
                         buildDefaultDragHandles: false,
@@ -163,7 +163,7 @@ class _PlayerGroupEditorState extends ConsumerState<PlayerGroupEditor> {
                               children: [
                                 IconButton(
                                   key: ValueKey('group-editor-remove-$name'),
-                                  tooltip: context.bheText('移除球员'),
+                                  tooltip: context.bheText('移除标签'),
                                   onPressed: _saving
                                       ? null
                                       : () => setState(() {
@@ -203,7 +203,7 @@ class _PlayerGroupEditorState extends ConsumerState<PlayerGroupEditor> {
                       focusNode: _newPlayerFocus,
                       enabled: !_saving,
                       decoration: InputDecoration(
-                        labelText: context.bheText('球员姓名'),
+                        labelText: context.bheText('标签名称'),
                       ),
                       onSubmitted: _saving ? null : (_) => _addPlayer(),
                     ),
@@ -211,7 +211,7 @@ class _PlayerGroupEditorState extends ConsumerState<PlayerGroupEditor> {
                   const SizedBox(width: Spacing.sm),
                   IconButton(
                     key: const Key('player-group-add-player'),
-                    tooltip: context.bheText('添加球员'),
+                    tooltip: context.bheText('添加标签'),
                     onPressed: _saving ? null : _addPlayer,
                     icon: const Icon(Icons.add),
                   ),

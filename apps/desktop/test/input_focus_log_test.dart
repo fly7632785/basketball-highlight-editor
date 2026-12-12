@@ -126,7 +126,7 @@ void main() {
     });
   });
 
-  group('球员分组编辑窗口', () {
+  group('标签分组编辑窗口', () {
     Future<void> pumpEditor(WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({
         playerGroupsPrefsKey: '[{"name":"Saturday","players":["Chris","Alex"]}]',
@@ -177,10 +177,10 @@ void main() {
       await tester.pumpAndSettle();
 
       final log = _log();
-      expect(log, contains('[info] [input] 打开球员分组输入框'));
-      expect(log, contains('[info] [input] 球员分组·分组名称 获得焦点'));
-      expect(log, contains('[info] [input] 球员分组·球员姓名 获得焦点'));
-      expect(log, contains('[info] [input] 球员分组·球员姓名 失去焦点'));
+      expect(log, contains('[info] [input] 打开标签分组输入框'));
+      expect(log, contains('[info] [input] 标签分组·分组名称 获得焦点'));
+      expect(log, contains('[info] [input] 标签分组·标签名称 获得焦点'));
+      expect(log, contains('[info] [input] 标签分组·标签名称 失去焦点'));
       expect(log, isNot(contains('秘密球员')));
       expect(log, isNot(contains('Chris')));
     });

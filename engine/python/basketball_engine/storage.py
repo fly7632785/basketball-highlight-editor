@@ -1143,7 +1143,20 @@ class ProjectStore:
                     WHERE candidate_id=? ORDER BY position LIMIT 1) WHERE candidate_id=?""", (candidate_id,candidate_id))
 
     def set_candidate_player(self, candidate_id, player_id):
-        self.set_candidates_players([candidate_id], [] if player_id is None else [player_id])
+        """Assign the main tag of a clip without dropping its other tags.
+
+        A clip can carry several tags; the single-tag setter only decides
+        which one leads (it also becomes the review's player_id).
+        """
+        if player_id is None:
+            self.set_candidates_players([candidate_id], [])
+            return
+        with self.connect() as connection:
+            existing = [row[0] for row in connection.execute(
+                "SELECT player_id FROM candidate_tags WHERE candidate_id=? ORDER BY position",
+                (candidate_id,))]
+        self.set_candidates_players(
+            [candidate_id], [player_id] + [other for other in existing if other != player_id])
 
     def set_candidates_player(self, candidate_ids, player_id):
         return self.set_candidates_players(candidate_ids, [] if player_id is None else [player_id])

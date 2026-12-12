@@ -87,12 +87,10 @@ def lookup_selection(service, store, candidates, mode, effect, group, candidate_
 
 
 def prepare(service, store, job_id, progress, cancelled):
-    try:
-        _, _, candidates = service._export_candidate_snapshot(store, None, {"tiers": ["must"]})
-    except ProtocolError as exc:
-        if exc.code == "NO_EXPORT_CANDIDATES":
-            return 0
-        raise
+    units_spec = _prepare_units(service, store)
+    if not units_spec:
+        return 0
+    candidates = [candidate for members, _, _ in units_spec for candidate in members]
     identity = service._project_identity(store)
     parent = store.root / DIRECTORY
     parent.mkdir(parents=True, exist_ok=True)
@@ -100,21 +98,21 @@ def prepare(service, store, job_id, progress, cancelled):
     service._prepare_export_candidates(candidates, videos)
     model_version = _model_version(service)
     pending = []
-    for members in units(candidates, "merge", "none"):
-        key = content_key(members, videos, "merge", "none", None, model_version)
+    for members, group_key, candidate_id in units_spec:
+        key = content_key(members, videos, "merge", "none", group_key, model_version)
         if lookup(store, key) is None:
-            pending.append((key, members[0]["id"]))
+            pending.append((key, members, group_key, candidate_id))
     progress(0, len(pending))
     timing = {}
     work = work_path(store, job_id)
     work.mkdir()
     try:
-        for index, (key, candidate_id) in enumerate(pending, 1):
+        for index, (key, members, group_key, candidate_id) in enumerate(pending, 1):
             if cancelled():
                 raise PipelineCancelled("JOB_CANCELLED")
             with TemporaryDirectory(dir=work) as staging:
                 result = service._render_portrait_preview(
-                    store, identity, candidates, videos, "merge", "none", candidate_id,
+                    store, identity, members, videos, "merge", "none", candidate_id,
                     Path(staging), cancelled, preview_timing=timing,
                 )
                 output = parent / key / "preview.mp4"
@@ -132,3 +130,42 @@ def prepare(service, store, job_id, progress, cancelled):
     finally:
         work.rmdir()
     return len(pending)
+
+
+def _prepare_units(service, store):
+    """Render units keyed like the export picker's preview requests.
+
+    With shooter assignments the picker previews per-group merged intervals,
+    so prepare those with the same group key. Otherwise fall back to the
+    plain must-tier merged units the default export selection shows. Both
+    paths use the export page's default tier filter so the content keys match
+    what the picker asks for first.
+    """
+    try:
+        _, _, candidates = service._export_candidate_snapshot(
+            store, None,
+            {"player_scope": "shooter", "mode": "merge_by_player", "tiers": ["must"]})
+    except ProtocolError as exc:
+        if exc.code != "NO_EXPORT_CANDIDATES":
+            raise
+        candidates = []
+    if not candidates:
+        try:
+            _, _, candidates = service._export_candidate_snapshot(store, None, {"tiers": ["must"]})
+        except ProtocolError as exc:
+            if exc.code == "NO_EXPORT_CANDIDATES":
+                return []
+            raise
+    for candidate in candidates:
+        candidate["source_path"] = store.video(candidate["video_id"])["source_path"]
+    if any("shooter_id" in candidate for candidate in candidates):
+        return [
+            (members, ["shooter", name], members[0]["id"])
+            for name, group in service._batch_export_units(
+                {"candidate_snapshot": candidates, "mode": "merge_by_player"})
+            for members in units(group, "merge", "none")
+        ]
+    return [
+        (members, None, members[0]["id"])
+        for members in units(candidates, "merge", "none")
+    ]

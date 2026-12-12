@@ -1276,7 +1276,7 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(find.text('选择标签 · 可多选'), findsOneWidget);
     expect(find.text('科比'), findsOneWidget);
-    expect(find.text('新建球员'), findsOneWidget);
+    expect(find.text('新建标签'), findsOneWidget);
   });
 
   testWidgets('player groups save the roster and import it into a project', (
@@ -1311,12 +1311,12 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('player-chip-candidate-1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('球员分组'));
+    await tester.tap(find.text('标签分组'));
     await tester.pumpAndSettle();
     expect(find.text('周六队'), findsOneWidget);
     expect(find.text('科比、罗斯'), findsOneWidget);
 
-    await tester.tap(find.text('把当前球员存为分组'));
+    await tester.tap(find.text('把当前标签存为分组'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '新队');
     await tester.tap(find.text('保存'));
@@ -1358,7 +1358,7 @@ void main() {
     await _pumpReview(tester, notifier.initialState, notifier: notifier);
     await tester.tap(find.byKey(const ValueKey('player-chip-c1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('球员分组'));
+    await tester.tap(find.text('标签分组'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('player-group-default-Saturday')));
     await tester.pumpAndSettle();
@@ -1366,7 +1366,7 @@ void main() {
     expect(prefs.getString('bhe.default_player_group'), 'Saturday');
     await tester.tap(find.byKey(const ValueKey('player-group-edit-Saturday')));
     await tester.pumpAndSettle();
-    expect(find.text('编辑球员分组'), findsOneWidget);
+    expect(find.text('编辑标签分组'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('player-group-name')), 'Weekday');
     await tester.tap(find.byKey(const Key('player-group-save')));
     await tester.pumpAndSettle();

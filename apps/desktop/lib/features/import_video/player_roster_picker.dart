@@ -127,15 +127,15 @@ class _PlayerRosterPickerState extends ConsumerState<PlayerRosterPicker> {
         ),
         const SizedBox(height: 6),
         if (!_loaded)
-          Text(context.bheText('正在读取球员分组…'))
+          Text(context.bheText('正在读取标签分组…'))
         else if (groups.isEmpty)
           Text(
-            context.bheText('还没有球员分组，可以在审核页把球员存为分组。'),
+            context.bheText('还没有标签分组，可以在审核页把标签存为分组。'),
             style: TextStyle(fontSize: 12, color: c.textSecondary),
           )
         else ...[
           InputDecorator(
-            decoration: InputDecoration(labelText: context.bheText('选择球员分组')),
+            decoration: InputDecoration(labelText: context.bheText('选择标签分组')),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
                 key: const Key('player-roster-group'),
@@ -169,7 +169,7 @@ class _PlayerRosterPickerState extends ConsumerState<PlayerRosterPicker> {
           if (widget.hasExistingPlayers) ...[
             const SizedBox(height: Spacing.sm),
             Text(
-              context.bheText('项目已有球员。选择分组可追加名单，不会删除或调整现有球员。'),
+              context.bheText('项目已有标签。选择分组可追加名单，不会删除或调整现有标签。'),
               style: TextStyle(color: c.textSecondary),
             ),
           ],
@@ -195,7 +195,7 @@ class _PlayerRosterPickerState extends ConsumerState<PlayerRosterPicker> {
               ),
             ),
             Text(
-              context.bheText('只勾选本次出场的球员，不会修改分组。'),
+              context.bheText('只勾选本次用到的标签，不会修改分组。'),
               style: TextStyle(color: c.textSecondary),
             ),
             for (final name in group.players)

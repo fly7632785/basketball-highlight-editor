@@ -869,7 +869,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewFilterPlayerTags.
   ///
   /// In zh, this message translates to:
-  /// **'筛选球员标签'**
+  /// **'筛选标签'**
   String get reviewFilterPlayerTags;
 
   /// No description provided for @reviewAllTags.
@@ -893,7 +893,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewBatchRangeScope.
   ///
   /// In zh, this message translates to:
-  /// **'应用范围：当前列表的 {count} 个候选（随状态和球员标签筛选变化）'**
+  /// **'应用范围：当前列表的 {count} 个候选（随状态和标签筛选变化）'**
   String reviewBatchRangeScope(int count);
 
   /// No description provided for @reviewFilterCount.
@@ -2585,13 +2585,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterNew.
   ///
   /// In zh, this message translates to:
-  /// **'新建球员'**
+  /// **'新建标签'**
   String get shooterNew;
 
   /// No description provided for @shooterName.
   ///
   /// In zh, this message translates to:
-  /// **'球员姓名'**
+  /// **'标签名称'**
   String get shooterName;
 
   /// No description provided for @shooterRename.
@@ -3407,7 +3407,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportPreviewPreparing.
   ///
   /// In zh, this message translates to:
-  /// **'正在提前准备 {done} / {total} 段'**
+  /// **'已准备 {done} / {total} 段'**
   String exportPreviewPreparing(int done, int total);
 
   /// No description provided for @exportPreviewPrepared.
@@ -3415,6 +3415,12 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'已全部准备就绪'**
   String get exportPreviewPrepared;
+
+  /// No description provided for @exportPreviewPrepareRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试未就绪的 {retry} / {total} 段'**
+  String exportPreviewPrepareRetry(int retry, int total);
 
   /// No description provided for @exportPreviewPrepareCancel.
   ///
