@@ -34,6 +34,15 @@ final exportPreviewRequestProvider =
           client.requestCancellable('preview_export_clip', payload, cancelled);
     });
 
+final exportPreviewStatusProvider = Provider<Future<JsonMap> Function(JsonMap)>(
+  (ref) {
+    final client = ref.read(engineClientProvider);
+    return (payload) => client.request('portrait_preview_status', payload);
+  },
+);
+
+final exportPreviewPlayerProvider = Provider<Player Function()?>((ref) => null);
+
 final exportPreviewQueueProvider = Provider((ref) => PreviewQueue());
 
 String _clipTime(int ms) {
@@ -83,12 +92,14 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   final _undo = <String>[];
   late Set<String> _excluded = widget.excluded;
   String? _selected;
-  PortraitPrepareAll? _prepareAll;
-  PortraitPrepareProgress? _prepareProgress;
-  PortraitPrepareStatus? _prepareStatus;
-  StreamSubscription<PortraitPrepareProgress>? _prepareSubscription;
-  // True from start/cancel until the adopted pass reports its final status.
-  bool _prepareLoading = false;
+  StreamSubscription<void>? _changes;
+
+  void _listen() {
+    _changes?.cancel();
+    _changes = widget.cache.changes.listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
 
   List<String> get _ids =>
       widget.clips.map((clip) => clip['id'] as String).toList();
@@ -101,52 +112,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
     // Handle the page keys before the focused slider or button uses them.
     FocusManager.instance.addEarlyKeyEventHandler(_handleKey);
     _revealSelected();
-    // A pass that finished before the picker reopened stays "ready" until the
-    // export inputs change (which rebuilds the cache and the picker).
-    final latest = widget.cache.activePrepareAll;
-    if (latest != null) {
-      if (latest.running) {
-        _adoptPrepareAll(latest);
-      } else {
-        // Show the finished/cancelled state without re-listening (the
-        // progress stream of an ended pass is closed).
-        _prepareAll = latest;
-        _prepareProgress = latest.last;
-        unawaited(
-          latest.status.then(
-            (value) {
-              if (!mounted) return;
-              setState(() => _prepareStatus = value);
-            },
-            onError: (Object _) {},
-          ),
-        );
-      }
-    }
-  }
-
-  void _adoptPrepareAll(PortraitPrepareAll pass) {
-    _prepareAll = pass;
-    _prepareProgress = pass.last;
-    _prepareLoading = true;
-    _prepareSubscription?.cancel();
-    _prepareSubscription = pass.progress.listen(
-      (value) => setState(() => _prepareProgress = value),
-    );
-    // The first report may already have fired before this listener existed.
-    _prepareProgress = pass.last;
-    unawaited(
-      pass.status.then(
-        (value) {
-          if (!mounted) return;
-          setState(() {
-            _prepareStatus = value;
-            _prepareLoading = false;
-          });
-        },
-        onError: (Object _) {},
-      ),
-    );
+    _listen();
   }
 
   @override
@@ -157,42 +123,15 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
       _selected = _ids.where((id) => !_excluded.contains(id)).firstOrNull;
       _revealSelected();
     }
-    // Checkbox changes never rebuild the cache, only the payloads of later
-    // requests; prepared files and the pass state stay.
     final sorted = _excluded.toList()..sort();
     if (widget.excluded != oldWidget.excluded ||
         !listEquals(widget.cache.exclusions, sorted)) {
       widget.cache.exclusions
         ..clear()
         ..addAll(sorted);
+      widget.cache.syncExclusions();
     }
-    // New export inputs rebuild the cache; the latest pass belongs to it.
-    if (widget.cache != oldWidget.cache) {
-      final latest = widget.cache.activePrepareAll;
-      if (latest == null) {
-        _prepareSubscription?.cancel();
-        _prepareAll = null;
-        _prepareProgress = null;
-        _prepareStatus = null;
-        _prepareLoading = false;
-      } else if (latest.running) {
-        _adoptPrepareAll(latest);
-      } else {
-        // Show the settled state of an ended pass without re-listening.
-        _prepareSubscription?.cancel();
-        _prepareAll = latest;
-        _prepareProgress = latest.last;
-        unawaited(
-          latest.status.then(
-            (value) {
-              if (!mounted) return;
-              setState(() => _prepareStatus = value);
-            },
-            onError: (Object _) {},
-          ),
-        );
-      }
-    }
+    if (widget.cache != oldWidget.cache) _listen();
   }
 
   KeyEventResult _handleKey(KeyEvent event) {
@@ -312,7 +251,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   @override
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_handleKey);
-    _prepareSubscription?.cancel();
+    _changes?.cancel();
     _focus.dispose();
     _scroll.dispose();
     super.dispose();
@@ -320,89 +259,67 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
 
   void _startPrepareAll() {
     appLog('info', 'export preview', '提前准备全部 片段数=${_ids.length}');
-    final pass = widget.cache.prepareAll(_ids);
-    if (identical(pass, _prepareAll)) return;
-    setState(() {
-      // A fresh pass starts from "running", even if a previous one finished.
-      _prepareStatus = null;
-      _prepareLoading = true;
-      _adoptPrepareAll(pass);
-    });
+    setState(() => widget.cache.prepareAll(_ids));
   }
 
-  void _cancelPrepareAll() {
-    appLog('info', 'export preview', '取消提前准备');
-    _prepareAll?.stop();
-    // Keep the row on the stopping pass until it reports cancelled, then the
-    // status handler drops back to the start button.
-    setState(() => _prepareLoading = true);
-  }
-
-  /// One-line control: a button that starts the idle full pass, or the
-  /// pass progress with a cancel link once running. A fully ready pass
-  /// collapses to a readiness note that is not actionable any more.
   Widget _buildPrepareAllRow(
     BheLocalizations l10n,
     TextTheme theme,
     AppColors colors,
   ) {
-    final pass = _prepareAll;
-    final status = _prepareStatus;
-    final allReady = !_prepareLoading &&
-        status != null &&
-        status.state == 'finished' &&
-        status.ready >= status.total;
-    if (allReady) {
-      return Tooltip(
-        message: l10n.exportPreviewPrepareAllHint,
-        waitDuration: const Duration(milliseconds: 500),
-        child: Row(
-          key: const Key('export-preview-prepare-all-done'),
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(LucideIcons.circleCheck, size: 16, color: colors.success),
-            const SizedBox(width: Spacing.xs),
-            Flexible(
-              child: Text(
-                l10n.exportPreviewPrepared,
-                overflow: TextOverflow.ellipsis,
-                style: theme.bodySmall?.copyWith(color: colors.textSecondary),
-              ),
-            ),
-          ],
-        ),
-      );
+    final cache = widget.cache;
+    final pass = cache.activePrepareAll;
+    final total = widget.clips.length;
+    final ready = cache.ready(_ids);
+    if (cache.checking) {
+      return Text(l10n.exportPreviewChecking, style: theme.bodySmall);
     }
-    if (!_prepareLoading && (pass == null || !pass.running)) {
-      // A finished pass that failed some clips can be retried; those are the
-      // only clips the next pass renders again.
-      final retry = status?.failed ?? 0;
+    if (total > 0 && ready == total) {
       return Row(
-        key: const Key('export-preview-prepare-all'),
+        key: const Key('export-preview-prepare-all-done'),
         mainAxisSize: MainAxisSize.min,
         children: [
-          Tooltip(
-            message: l10n.exportPreviewPrepareAllHint,
-            waitDuration: const Duration(milliseconds: 500),
-            child: CsButton(
-              key: const Key('export-preview-prepare-all-button'),
-              label: Text(
-                retry > 0
-                    ? l10n.exportPreviewPrepareRetry(retry, status!.total)
-                    : l10n.exportPreviewPrepareAll,
-              ),
-              icon: LucideIcons.zap,
-              variant: CsButtonVariant.secondary,
-              size: CsButtonSize.sm,
-              onPressed: _ids.isEmpty ? null : _startPrepareAll,
-            ),
+          Icon(LucideIcons.circleCheck, size: 16, color: colors.success),
+          const SizedBox(width: Spacing.xs),
+          Flexible(
+            child: Text(l10n.exportPreviewPrepared(ready, total),
+                style: theme.bodySmall),
           ),
         ],
       );
     }
-    final progress = _prepareProgress;
-    final ready = status?.ready ?? progress?.ready ?? 0;
-    final total = status?.total ?? progress?.total ?? _ids.length;
+    if (pass == null || !pass.running) {
+      final retry = cache.playbackFailed ||
+          (pass != null && (pass.last?.done ?? 0) > (pass.last?.ready ?? 0));
+      return Wrap(
+        key: const Key('export-preview-prepare-all'),
+        spacing: Spacing.sm,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          if (cache.preloading || ready > 0 || retry)
+            Text(
+              cache.preloading
+                  ? l10n.exportPreviewPreloading(ready, total)
+                  : l10n.exportPreviewPreparing(ready, total),
+              style: theme.bodySmall,
+            ),
+          CsButton(
+            key: const Key('export-preview-prepare-all-button'),
+            label: Text(
+              retry
+                  ? l10n.exportPreviewPrepareRetry(total - ready, total)
+                  : ready > 0
+                  ? l10n.exportPreviewRemaining
+                  : l10n.exportPreviewPrepareAll,
+            ),
+            icon: LucideIcons.zap,
+            variant: CsButtonVariant.secondary,
+            size: CsButtonSize.sm,
+            onPressed: total == 0 ? null : _startPrepareAll,
+          ),
+        ],
+      );
+    }
     return Semantics(
       liveRegion: true,
       child: Row(
@@ -427,7 +344,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
               padding: const EdgeInsets.symmetric(horizontal: 6),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            onPressed: _cancelPrepareAll,
+            onPressed: pass.stop,
             child: Text(l10n.exportPreviewPrepareCancel),
           ),
         ],
@@ -659,7 +576,7 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
   }
 }
 
-class _ExportClipPlayback extends StatefulWidget {
+class _ExportClipPlayback extends ConsumerStatefulWidget {
   const _ExportClipPlayback({
     super.key,
     required this.clip,
@@ -674,15 +591,16 @@ class _ExportClipPlayback extends StatefulWidget {
   final VoidCallback? remove;
 
   @override
-  State<_ExportClipPlayback> createState() => _ExportClipPlaybackState();
+  ConsumerState<_ExportClipPlayback> createState() => _ExportClipPlaybackState();
 }
 
-class _ExportClipPlaybackState extends State<_ExportClipPlayback> {
+class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
   static const _label = 'export preview';
   var _cancel = Completer<void>();
   VideoController? _video;
   JsonMap? _rendered;
   bool _failed = false;
+  PreviewFile? _file;
   int _group = 0;
   List<String> _groups = [];
 
@@ -700,6 +618,12 @@ class _ExportClipPlaybackState extends State<_ExportClipPlayback> {
       _group = 0;
       _groups = [];
       _prepare();
+    } else if (widget.cache.checking || _file == null || !widget.cache.isCurrent(
+      widget.clip['id'] as String,
+      _group,
+      _file!,
+    )) {
+      _prepare();
     }
   }
 
@@ -712,34 +636,40 @@ class _ExportClipPlaybackState extends State<_ExportClipPlayback> {
     final previous = _cancel;
     if (!previous.isCompleted) previous.complete();
     final cancel = _cancel = Completer<void>();
-    final file = widget.cache.plan(
+    setState(() {
+      _failed = false;
+      _video = null;
+      _rendered = null;
+      _file = null;
+    });
+    if (widget.cache.checking) return;
+    final file = _file = widget.cache.plan(
       widget.upcoming,
       playback: true,
       group: _group,
       retry: retry,
     )!;
     file.retain();
-    setState(() {
-      _failed = false;
-      _video = null;
-      _rendered = null;
-    });
     unawaited(() async {
       Player? player;
       StreamSubscription<String>? errorSubscription;
       try {
         final result = await file.result;
         if (!mounted || cancel.isCompleted || result == null) return;
-        MediaKit.ensureInitialized();
-        final opened = player = createLoggedPlayer(_label);
-        final controller = VideoController(
-          opened,
-          configuration: VideoControllerConfiguration(
-            enableHardwareAcceleration: !useSoftwareVideo(),
-          ),
-        );
+        final factory = ref.read(exportPreviewPlayerProvider);
+        if (factory == null) MediaKit.ensureInitialized();
+        final opened = player = factory?.call() ?? createLoggedPlayer(_label);
+        final controller = factory == null
+            ? VideoController(
+                opened,
+                configuration: VideoControllerConfiguration(
+                  enableHardwareAcceleration: !useSoftwareVideo(),
+                ),
+              )
+            : null;
         errorSubscription = opened.stream.error.listen((error) {
           if (!mounted || cancel.isCompleted) return;
+          widget.cache.failPlayback(file);
           appLog('warn', _label, error);
           setState(() => _failed = true);
         });
@@ -753,11 +683,13 @@ class _ExportClipPlaybackState extends State<_ExportClipPlayback> {
         setState(() {
           _video = controller;
           _rendered = result;
-          _groups = (result['group_names'] as List).cast<String>();
+          _groups = widget.cache.groupNames(widget.clip['id'] as String) ??
+              (result['group_names'] as List).cast<String>();
         });
         await cancel.future;
       } catch (error) {
         if (mounted && !cancel.isCompleted) {
+          widget.cache.failPlayback(file);
           appLog('warn', _label, 'failed: $error');
           setState(() => _failed = true);
         }
@@ -854,6 +786,8 @@ class _ExportClipPlaybackState extends State<_ExportClipPlayback> {
                       ],
                     ),
                   )
+                : video == null && rendered != null
+                ? const SizedBox.expand()
                 : video == null
                 ? Center(
                     child: Column(

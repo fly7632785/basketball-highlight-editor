@@ -226,8 +226,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         if (byShooter && scope.ids != null) 'player_ids': scope.ids!.toList(),
       };
       // A neighbour's reviewed interval or group can change the merged clip.
-      // Checkbox exclusions are not render inputs: they ride along per request
-      // so toggling a clip keeps every prepared preview.
+      // Keep the cache across checkbox changes and recheck merged members.
       final inputs = jsonEncode([
         projectKey.$1,
         projectKey.$2,
@@ -246,6 +245,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           notifier.flushReviewQueue,
           ref.read(exportPreviewRequestProvider),
           exclusions: exclusions.toList()..sort(),
+          check: ref.read(exportPreviewStatusProvider),
         );
       }
       final cache = _previewCache;

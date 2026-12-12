@@ -1867,16 +1867,25 @@ class BheLocalizationsZh extends BheLocalizations {
   String get exportPreviewPrepareAll => '提前准备全部';
 
   @override
-  String get exportPreviewPrepareAllHint =>
-      '把本次导出的竖屏预览先渲染好，翻到哪段都能直接播放。关闭本页或离开导出后这些临时文件会清掉。';
+  String get exportPreviewChecking => '正在核对预览…';
+
+  @override
+  String get exportPreviewRemaining => '准备剩余片段';
 
   @override
   String exportPreviewPreparing(int done, int total) {
-    return '已准备 $done / $total 段';
+    return '已就绪 $done/$total';
   }
 
   @override
-  String get exportPreviewPrepared => '已全部准备就绪';
+  String exportPreviewPreloading(int done, int total) {
+    return '正在预加载 · 已就绪 $done/$total';
+  }
+
+  @override
+  String exportPreviewPrepared(int done, int total) {
+    return '已全部就绪 $done/$total';
+  }
 
   @override
   String exportPreviewPrepareRetry(int retry, int total) {

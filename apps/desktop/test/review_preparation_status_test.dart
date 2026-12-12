@@ -295,6 +295,16 @@ void main() {
     expect(project.actions.single, ('continue', null));
     expect(read.reads, 1);
     await harness.screenshot(tester, 'paused-zh-dark');
+    await tester.tap(_key('preparation-details'));
+    await tester.pumpAndSettle();
+    final status = _key('analysis-prepare-status');
+    double labelY(String text) => tester.getTopLeft(
+      find.descendant(of: status, matching: find.text(text)),
+    ).dy;
+    await harness.screenshot(tester, 'paused-details');
+    expect(labelY('竖屏跟球'), lessThan(labelY('投篮人分组')));
+    await tester.tap(_key('preparation-details'));
+    await tester.pumpAndSettle();
     project.show(_preparation(state: 'failed'));
     await tester.pumpAndSettle();
     expect(find.text('有准备阶段失败'), findsOneWidget);

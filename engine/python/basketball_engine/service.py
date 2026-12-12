@@ -245,6 +245,7 @@ class EngineService:
             "update_clip_ranges": self.update_clip_ranges,
             "start_export": self.start_export,
             "preview_export_clip": self.preview_export_clip,
+            "portrait_preview_status": self.portrait_preview_status,
             "list_exports": self.list_exports,
             "get_statistics": self.get_statistics,
             "set_telemetry_consent": self.set_telemetry_consent,
@@ -3452,6 +3453,12 @@ class EngineService:
             raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可导出的候选片段")
         return requested_player_ids, include_unassigned, candidate_snapshot
 
+    def portrait_preview_status(self, payload):
+        if (payload.get("mode", "merge") not in {"merge", "separate", "merge_by_player"}
+                or payload.get("effect", "none") not in EFFECTS):
+            raise ProtocolError("INVALID_REQUEST", "导出预览参数无效")
+        return portrait_previews.status(self, self._require_store(payload), payload)
+
     def preview_export_clip(self, payload):
         store = self._require_store(payload)
         with self._job_lock:
@@ -3491,7 +3498,7 @@ class EngineService:
         if not any(item["id"] == candidate_id for item in candidates):
             raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可预览的片段")
         try:
-            if portrait_previews.has_entries(store):
+            if payload.get("skip_saved") is not True and portrait_previews.has_entries(store):
                 cached = portrait_previews.lookup_selection(service=self, store=store, candidates=candidates,
                     mode=mode, effect=effect, candidate_id=candidate_id)
                 if cached is not None:

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'dart:async';
@@ -18,6 +19,17 @@ import 'package:desktop/providers/playback_coordinator.dart';
 import 'package:desktop/providers/export_output_picker.dart';
 import 'package:desktop/theme/app_colors.dart';
 import 'package:desktop/theme/app_theme.dart';
+
+import 'package:media_kit/media_kit.dart' show Player, Playable;
+import 'review_advance_playback_test.dart' show MemoryPlayback;
+import 'tiers_ui_test.dart' as harness;
+
+class _BrokenPreview extends MemoryPlayback {
+  @override
+  Future<void> open(Playable playable, {bool play = true}) async {
+    throw StateError('unplayable preview');
+  }
+}
 
 typedef PreviewRequest = Future<JsonMap> Function(JsonMap, Future<void>);
 
@@ -191,6 +203,129 @@ void main() {
     expect(notifier.exportedExclusions, isNull);
   });
 
+  for (final english in [false, true]) {
+    testWidgets('picker counts existing and preloaded clips en=$english', (tester) async {
+      await harness.pump(tester, harness.FakeProject(),
+          path: '/home', size: const Size(710, 840));
+      final notifier = _FilterExportNotifier(_filterState().copyWith(candidates: [
+        for (var i = 0; i < 10; i++)
+          {'id': 'v$i', 'tier': 'must', 'video_id': 'v',
+            'review_start_ms': i * 5000, 'review_end_ms': i * 5000 + 4000},
+      ]));
+      final calls = <String>[];
+      final warm = Completer<void>();
+      final manual = Completer<void>();
+      final lang = english ? 'en' : 'zh';
+      Future<JsonMap> preview(JsonMap payload, Future<void> _) async {
+        final id = payload['candidate_id'] as String;
+        calls.add(id);
+        if (id == 'v6') await warm.future;
+        if (id == 'v7') await manual.future;
+        return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
+      }
+
+      await _pumpExport(tester, PlaybackCoordinator(), _TestOutputPicker(), notifier,
+          localized: true, previewRequest: preview, english: english,
+          brightness: english ? Brightness.light : Brightness.dark,
+          previewStatus: (_) async => {'clips': <String, dynamic>{
+            for (var i = 0; i < 10; i++) 'v$i': <String, dynamic>{
+              'content_key': 'v$i', 'group_names': [],
+              if (i < 2) ...{'path': '/tmp/v$i.mp4', 'start_ms': 0, 'end_ms': 4000},
+            }
+          }});
+      await _openExportSetting(tester, 'framing');
+      await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+      await tester.pumpAndSettle();
+      await _openExportSetting(tester, 'framing');
+      final open = find.byKey(const Key('export-preview-select'));
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await _drainPreviews(tester);
+      await harness.screenshot(tester, 'preload-$lang');
+      expect(find.text(english ? 'Preloading · 6/10 ready' : '正在预加载 · 已就绪 6/10'), findsOneWidget);
+      warm.complete();
+      await _drainPreviews(tester);
+      await harness.screenshot(tester, 'partial-$lang');
+      expect(find.text(english ? '7/10 ready' : '已就绪 7/10'), findsOneWidget);
+      expect(calls.length, 5);
+      final button = find.byKey(const Key('export-preview-prepare-all-button'));
+      await tester.tap(button);
+      await _drainPreviews(tester);
+      await harness.screenshot(tester, 'manual-$lang');
+      expect(find.text(english ? '7/10 ready' : '已就绪 7/10'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('export-preview-prepare-all-cancel')));
+      manual.complete();
+      await _drainPreviews(tester);
+      expect(find.text(english ? '8/10 ready' : '已就绪 8/10'), findsOneWidget);
+      await tester.tap(button);
+      await _drainPreviews(tester);
+      await harness.screenshot(tester, 'all-$lang');
+      expect(find.text(english ? 'All ready 10/10' : '已全部就绪 10/10'), findsOneWidget);
+      debugPrint('existing=2 requests=$calls');
+      expect(calls, [for (var i = 2; i < 10; i++) 'v$i']);
+      if (english) {
+        expect(tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).join(),
+            isNot(matches(RegExp(r'[一-鿿]'))));
+      }
+    });
+  }
+
+  testWidgets('saved previews reopen without renders and a playback error expires only its unit', (tester) async {
+    await harness.pump(tester, harness.FakeProject(), path: '/home', size: const Size(710, 840));
+    final statusGate = Completer<void>();
+    final calls = <String>[];
+    var checks = 0;
+    var players = 0;
+    await _pumpExport(
+      tester, PlaybackCoordinator(), _TestOutputPicker(), _FilterExportNotifier(_filterState()),
+      localized: true,
+      playerFactory: () => Player(platformPlayer: ++players == 2 ? _BrokenPreview() : MemoryPlayback()),
+      previewStatus: (_) async {
+        checks++;
+        await statusGate.future;
+        return {'clips': <String, dynamic>{
+          for (final id in ['c1', 'c2', 'c3'])
+            id: <String, dynamic>{'content_key': id, 'group_names': [],
+              'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000},
+        }};
+      },
+      previewRequest: (p, _) async {
+        calls.add("${p['candidate_id']} skip=${p['skip_saved']}");
+        return {'start_ms': 0, 'end_ms': 4000, 'group_names': []};
+      },
+    );
+    await _openExportSetting(tester, 'framing');
+    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+    await tester.pumpAndSettle();
+    await _openExportSetting(tester, 'framing');
+    final open = find.byKey(const Key('export-preview-select'));
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await tester.pump();
+    expect(find.text('正在核对预览…'), findsOneWidget);
+    expect(find.textContaining('已就绪'), findsNothing);
+    expect(calls, isEmpty);
+    statusGate.complete();
+    await _drainPreviews(tester);
+    expect(find.text('已全部就绪 3/3'), findsOneWidget);
+    final button = find.byKey(const Key('export-preview-prepare-all-button'));
+    expect(button, findsNothing);
+    await tester.tap(find.byKey(const Key('export-preview-done')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(open);
+    await tester.tap(open);
+    await _drainPreviews(tester);
+    expect(checks, 2);
+    expect(calls, isEmpty);
+    expect(find.text('已就绪 2/3'), findsOneWidget);
+    expect(find.text('重试未就绪的 1 / 3 段'), findsOneWidget);
+    await harness.screenshot(tester, 'playback-failed-zh');
+    await tester.tap(button);
+    await _drainPreviews(tester);
+    expect(calls, ['c1 skip=true']);
+    expect(find.text('已全部就绪 3/3'), findsOneWidget);
+  });
+
   testWidgets('picker cancels a running preparation pass', (
     tester,
   ) async {
@@ -206,7 +341,7 @@ void main() {
       requests.add(id);
       // Hold every render so the pass stays in the progress state.
       await gates.putIfAbsent(id, Completer<void>.new).future;
-      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000};
+      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
     }
 
     await _pumpExport(
@@ -240,7 +375,7 @@ void main() {
       find.byKey(const ValueKey('export-preview-prepare-all-progress-row')),
       findsOneWidget,
     );
-    expect(find.text('已准备 0 / 3 段'), findsOneWidget);
+    expect(find.text('已就绪 0/3'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('export-preview-prepare-all-cancel')));
     await tester.pump();
@@ -252,12 +387,9 @@ void main() {
     for (final gate in gates.values) {
       if (!gate.isCompleted) gate.complete();
     }
-    late String state;
-    await tester.runAsync(() async {
-      state = (await pass.status).state;
-    });
-    await tester.pump();
-    expect(state, 'cancelled');
+    await _drainPreviews(tester);
+    expect(pass.running, isFalse);
+    expect((await pass.status).state, 'cancelled');
     expect(
       find.byKey(const ValueKey('export-preview-prepare-all-progress-row')),
       findsNothing,
@@ -280,7 +412,7 @@ void main() {
     Future<JsonMap> preview(JsonMap payload, Future<void> _) async {
       final id = payload['candidate_id'] as String;
       requests.add(id);
-      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000};
+      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
     }
 
     await _pumpExport(
@@ -314,12 +446,7 @@ void main() {
 
     await tester.tap(button);
     await tester.pump();
-    for (var i = 0; i < 8; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)),
-      );
-      await tester.pump();
-    }
+    await _drainPreviews(tester);
     // The picker header switches to progress/ready as the pass advances.
     expect(find.byKey(const Key('export-preview-prepare-all')), findsNothing);
     expect(requests, ['c1', 'c2', 'c3']);
@@ -332,7 +459,7 @@ void main() {
     );
     // All ready: the row is inert — no actionable button stays behind.
     expect(find.byKey(const Key('export-preview-prepare-all-button')), findsNothing);
-    expect(find.text('已全部准备就绪'), findsOneWidget);
+    expect(find.text('已全部就绪 3/3'), findsOneWidget);
   });
 
   testWidgets('picker retries only the clips that did not render', (
@@ -348,7 +475,7 @@ void main() {
       final id = payload['candidate_id'] as String;
       requests.add(id);
       if (id == 'c2') throw StateError('render failed');
-      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000};
+      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
     }
 
     await _pumpExport(
@@ -383,7 +510,107 @@ void main() {
       find.byKey(const Key('export-preview-prepare-all-button')),
       findsOneWidget,
     );
+    await tester.tap(find.byKey(const Key('export-preview-prepare-all-button')));
+    await _drainPreviews(tester);
+    expect(requests, ['c1', 'c2', 'c3', 'c2']);
+    expect(find.text('重试未就绪的 1 / 3 段'), findsOneWidget);
   });
+
+  for (final scenario in ['retry', 'exclude', 'restore', 'rapid']) {
+    testWidgets('portrait picker taps $scenario', (tester) async {
+      await harness.pump(tester, harness.FakeProject(),
+          path: '/home', size: const Size(1180, 720));
+      final notifier = _FilterExportNotifier(_filterState().copyWith(
+        candidates: [
+          for (var i = 0; i < 2; i++)
+            {
+              'id': i == 0 ? 'A' : 'B',
+              'video_id': 'v',
+              'tier': 'must',
+              'review_start_ms': i * (scenario == 'retry' ? 10000 : 7000),
+              'review_end_ms': i * 7000 + 9000,
+              'event_time_ms': i * 7000 + 6000,
+            },
+        ],
+      ));
+      final picker = _TestOutputPicker();
+      final calls = <String>[];
+      final delayed = Completer<void>();
+      Future<JsonMap> preview(JsonMap p, Future<void> _) async {
+        final id = p['candidate_id'] as String;
+        final excluded = p['exclude_candidate_ids'] as List? ?? [];
+        final end = scenario == 'retry'
+            ? (id == 'A' ? 9000 : 16000)
+            : excluded.contains('B') ? 9000 : 16000;
+        calls.add('$id:$end');
+        if (scenario == 'retry' && id == 'B' && calls.length == 2) {
+          throw StateError('transient');
+        }
+        if (scenario == 'rapid' && end == 9000) await delayed.future;
+        return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': end};
+      }
+
+      Future<void> tap(String key) async {
+        final target = find.byKey(Key(key));
+        await tester.ensureVisible(target);
+        await tester.pump();
+        await tester.tap(target);
+        await _drainPreviews(tester);
+        debugPrint('$key $calls');
+      }
+
+      await _pumpExport(tester, PlaybackCoordinator(), picker, notifier,
+          localized: true, previewRequest: preview,
+          previewStatus: (p) async {
+            final single = (p['exclude_candidate_ids'] as List).contains('B');
+            return {'clips': <String, dynamic>{
+              'A': <String, dynamic>{'content_key': single || scenario == 'retry' ? 'A' : 'AB', 'group_names': []},
+              'B': <String, dynamic>{'content_key': scenario == 'retry' ? 'B' : 'AB', 'group_names': []},
+            }};
+          });
+      await _openExportSetting(tester, 'framing');
+      await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+      await tester.pumpAndSettle();
+      await _openExportSetting(tester, 'framing');
+      await tap('export-preview-select');
+      if (scenario == 'retry') {
+        await tap('export-preview-prepare-all-button');
+      }
+      if (scenario == 'retry') {
+        expect(calls, ['A:9000', 'B:16000']);
+        expect(find.text('重试未就绪的 1 / 2 段'), findsOneWidget);
+        await tap('export-preview-prepare-all-button');
+        await harness.screenshot(tester, 'retry');
+        expect(calls, ['A:9000', 'B:16000', 'B:16000']);
+        expect(find.text('已全部就绪 2/2'), findsOneWidget);
+        return;
+      }
+      expect(calls, ['A:16000']);
+      expect(find.text('已全部就绪 2/2'), findsOneWidget);
+      await tap('export-preview-check-B');
+      final restore = scenario == 'restore' || scenario == 'rapid';
+      if (restore) await tap('export-preview-check-B');
+      if (scenario == 'rapid') {
+        delayed.complete();
+        await _drainPreviews(tester);
+        expect(find.text('已全部就绪 2/2'), findsOneWidget);
+        final cache = tester.widget<PortraitExportPicker>(
+          find.byType(PortraitExportPicker),
+        ).cache;
+        expect((await cache.plan(['A'], playback: true)!.result)!['end_ms'], 16000);
+      }
+      final current = tester.widget<PortraitExportPicker>(find.byType(PortraitExportPicker)).cache;
+      final interval = await current.plan(['A'], playback: true)!.result;
+      debugPrint('A end=${interval!['end_ms']} ready=${current.ready(['A','B'])}');
+      expect(interval['end_ms'], restore ? 16000 : 9000);
+      await tap('export-preview-done');
+      await harness.screenshot(tester, 'plan-$scenario');
+      expect(find.textContaining(restore ? '00:16' : '00:09'), findsOneWidget);
+      await _exportFiltered(tester, picker);
+      expect(notifier.exportedExclusions, restore ? <String>[] : ['B']);
+      expect(calls, ['A:16000', 'A:9000']);
+    });
+  }
 
   testWidgets('checking a clip keeps the prepared previews and pass state', (
     tester,
@@ -397,7 +624,7 @@ void main() {
     Future<JsonMap> preview(JsonMap payload, Future<void> _) async {
       requests++;
       final id = payload['candidate_id'] as String;
-      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000};
+      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
     }
 
     await _pumpExport(
@@ -427,7 +654,7 @@ void main() {
         .widget<PortraitExportPicker>(find.byType(PortraitExportPicker))
         .cache;
     final pass = cache.activePrepareAll!;
-    expect(find.text('已全部准备就绪'), findsOneWidget);
+    expect(find.text('已全部就绪 3/3'), findsOneWidget);
     final rendered = requests;
 
     // Uncheck a clip: same cache, same pass, nothing re-rendered or dropped.
@@ -442,10 +669,10 @@ void main() {
     expect(
       tester.widget<PortraitExportPicker>(find.byType(PortraitExportPicker)).cache,
       same(cache),
-      reason: 'a checkbox toggle is not a render input',
+      reason: 'independent intervals keep their renders',
     );
     expect(cache.activePrepareAll, same(pass));
-    expect(find.text('已全部准备就绪'), findsOneWidget);
+    expect(find.text('已全部就绪 3/3'), findsOneWidget);
     expect(requests, rendered, reason: 'prepared files are reused, not re-rendered');
     expect(cache.exclusions, ['c2']);
   });
@@ -1434,6 +1661,15 @@ Future<void> _exportFiltered(
   await tester.pumpAndSettle();
 }
 
+Future<void> _drainPreviews(WidgetTester tester) async {
+  for (var i = 0; i < 24; i++) {
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 4)),
+    );
+  }
+}
+
 Future<void> _pumpExport(
   WidgetTester tester,
   PlaybackCoordinator coordinator,
@@ -1442,6 +1678,10 @@ Future<void> _pumpExport(
   bool localized = false,
   ValueNotifier<bool>? routeActive,
   PreviewRequest? previewRequest,
+  Future<JsonMap> Function(JsonMap)? previewStatus,
+  Player Function()? playerFactory,
+  bool english = false,
+  Brightness brightness = Brightness.dark,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -1449,11 +1689,27 @@ Future<void> _pumpExport(
         projectProvider.overrideWith(() => notifier),
         playbackCoordinatorProvider.overrideWithValue(coordinator),
         exportOutputPickerProvider.overrideWithValue(picker),
-        if (previewRequest != null)
-          exportPreviewRequestProvider.overrideWithValue(previewRequest),
+        if (previewRequest != null) ...[
+          exportPreviewRequestProvider.overrideWithValue((payload, cancel) async {
+            final response = await previewRequest(payload, cancel);
+            final file = File("${payload['preview_directory']}/preview.mp4");
+            file.writeAsBytesSync([1]);
+            return {...response, 'path': file.path};
+          }),
+          exportPreviewStatusProvider.overrideWithValue(
+            previewStatus ?? (_) async => {'clips': <String, dynamic>{
+              for (final id in ['c1', 'c2', 'c3'])
+                id: <String, dynamic>{'content_key': id, 'group_names': []},
+            }},
+          ),
+          exportPreviewPlayerProvider.overrideWithValue(
+            playerFactory ?? () => Player(platformPlayer: MemoryPlayback()),
+          ),
+        ],
       ],
       child: MaterialApp(
-        locale: localized ? const Locale('zh') : null,
+        theme: previewRequest == null ? null : appTheme(brightness),
+        locale: localized ? Locale(english ? 'en' : 'zh') : null,
         localizationsDelegates: localized ? BheLocalizations.localizationsDelegates : null,
         supportedLocales: localized ? BheLocalizations.supportedLocales : const [Locale('en')],
         builder: (context, child) => CsNoticeOverlay(child: child!),

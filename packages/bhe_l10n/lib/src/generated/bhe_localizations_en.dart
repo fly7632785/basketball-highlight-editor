@@ -2022,16 +2022,25 @@ class BheLocalizationsEn extends BheLocalizations {
   String get exportPreviewPrepareAll => 'Prepare all previews';
 
   @override
-  String get exportPreviewPrepareAllHint =>
-      'Render every portrait preview in this export ahead of time so each clip plays instantly. The temporary files are cleared when you leave this page or the export tab.';
+  String get exportPreviewChecking => 'Checking previews…';
+
+  @override
+  String get exportPreviewRemaining => 'Prepare remaining clips';
 
   @override
   String exportPreviewPreparing(int done, int total) {
-    return 'Prepared $done / $total clips';
+    return '$done/$total ready';
   }
 
   @override
-  String get exportPreviewPrepared => 'All previews ready';
+  String exportPreviewPreloading(int done, int total) {
+    return 'Preloading · $done/$total ready';
+  }
+
+  @override
+  String exportPreviewPrepared(int done, int total) {
+    return 'All ready $done/$total';
+  }
 
   @override
   String exportPreviewPrepareRetry(int retry, int total) {

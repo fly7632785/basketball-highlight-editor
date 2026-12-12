@@ -60,9 +60,13 @@ def content_key(members, videos, mode, effect, model_version):
 
 
 def lookup(store, key):
-    expected = DIRECTORY / key / "preview.mp4"
     with store.connect() as db:
         row = db.execute("SELECT * FROM portrait_previews WHERE content_key=?", (key,)).fetchone()
+    return _saved_file(store, key, row)
+
+
+def _saved_file(store, key, row):
+    expected = DIRECTORY / key / "preview.mp4"
     if not row or row["path"] != expected.as_posix():
         return None
     path = store.root / expected
@@ -89,6 +93,62 @@ def lookup_selection(service, store, candidates, mode, effect, candidate_id):
         for vid in {candidate["video_id"] for candidate in members}:
             service._validated_source(videos[vid], verify_content=False)
     return hit
+
+
+def status(service, store, payload):
+    """Resolve default picker previews in one read, without launching the encoder."""
+    mode = payload.get("mode", "merge")
+    effect = payload.get("effect", "none")
+    excluded = payload.get("exclude_candidate_ids", [])
+    if not isinstance(excluded, list) or not all(isinstance(item, str) for item in excluded):
+        raise ProtocolError("INVALID_REQUEST", "排除片段清单无效")
+    excluded = set(excluded)
+    _, _, clips = service._export_candidate_snapshot(store, None, {**payload, "exclude_candidate_ids": []})
+    videos = {vid: store.video(vid) for vid in dict.fromkeys(c["video_id"] for c in clips)}
+    invalid = set()
+    for vid, video in videos.items():
+        try:
+            service._validated_source(video, verify_content=False)
+        except (ProtocolError, OSError):
+            invalid.add(vid)
+    for clip in clips:
+        clip["source_path"] = videos[clip["video_id"]]["source_path"]
+    with store.connect() as db:
+        saved = {row["content_key"]: row for row in db.execute("SELECT * FROM portrait_previews")}
+    version = _model_version(service)
+    result = {}
+    render_mode = "merge" if mode == "merge_by_player" else mode
+
+    def collect(selection, only=None):
+        groups = service._batch_export_units({
+            "candidate_snapshot": selection, "mode": mode,
+        }) if mode == "merge_by_player" else [(None, selection)]
+        for name, group in groups:
+            if only is not None and not any(c["id"] == only for c in group):
+                continue
+            for members in units(group, render_mode, effect):
+                if only is not None and not any(c["id"] == only for c in members):
+                    continue
+                key = content_key(members, videos, render_mode, effect, version)
+                if any(c["video_id"] in invalid for c in members):
+                    continue
+                hit = _saved_file(store, key, saved.get(key))
+                for member in members:
+                    cid = member["id"]
+                    if only is not None and cid != only:
+                        continue
+                    # The picker opens group zero; retain all names for its menu.
+                    info = result.setdefault(cid, {"content_key": key, "group_names": [], **(hit or {})})
+                    if name is not None:
+                        info["group_names"].append(name)
+
+    collect([c for c in clips if c["id"] not in excluded])
+    # An unchecked card can still be visited. Include just that card in its
+    # own selection, preserving the original ordering for group zero.
+    for clip in clips:
+        if clip["id"] in excluded:
+            collect([c for c in clips if c["id"] not in excluded or c is clip], clip["id"])
+    return {"clips": result}
 
 
 def prepare(service, store, job_id, progress, cancelled):

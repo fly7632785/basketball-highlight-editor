@@ -584,12 +584,26 @@
   "exportPreviewUntagged": "Untagged",
   "exportPreviewOverlapping": "Merged range {range}",
   "exportPreviewPrepareAll": "Prepare all previews",
-  "exportPreviewPrepareAllHint": "Render every portrait preview in this export ahead of time so each clip plays instantly. The temporary files are cleared when you leave this page or the export tab.",
-  "exportPreviewPreparing": "Prepared {done} / {total} clips",
-  "exportPreviewPrepared": "All previews ready",
+  "exportPreviewChecking": "Checking previews…",
+  "exportPreviewRemaining": "Prepare remaining clips",
+  "exportPreviewPreparing": "{done}/{total} ready",
+  "exportPreviewPreloading": "Preloading · {done}/{total} ready",
+  "exportPreviewPrepared": "All ready {done}/{total}",
   "exportPreviewPrepareRetry": "Retry {retry} unready / {total}",
   "exportPreviewPrepareCancel": "Cancel preparation",
   "@exportPreviewPreparing": {
+    "placeholders": {
+      "done": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "@exportPreviewPrepared": {
+    "placeholders": {
+      "done": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "@exportPreviewPreloading": {
     "placeholders": {
       "done": {"type": "int"},
       "total": {"type": "int"}

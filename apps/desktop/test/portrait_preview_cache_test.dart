@@ -102,17 +102,14 @@ void main() {
       final queue = PreviewQueue();
       final exclusions = ['a', 'c'];
       final requests = <String, List<dynamic>>{};
-      final cache = PortraitPreviewCache(
-        queue,
-        {},
-        () async {},
-        (payload, _) async {
-          requests[payload['candidate_id'] as String] =
-              payload['exclude_candidate_ids'] as List;
-          return {};
-        },
-        exclusions: exclusions,
-      );
+      final cache = PortraitPreviewCache(queue, {}, () async {}, (
+        payload,
+        _,
+      ) async {
+        requests[payload['candidate_id'] as String] =
+            payload['exclude_candidate_ids'] as List;
+        return {};
+      }, exclusions: exclusions);
       addTearDown(cache.clear);
       cache.plan(['a', 'b'], playback: true);
       await queue.idle(() async {});
@@ -130,25 +127,28 @@ void main() {
       final queue = PreviewQueue();
       final exclusions = <String>['a', 'c'];
       final requests = <List<dynamic>>[];
-      final cache = PortraitPreviewCache(
-        queue,
-        {},
-        () async {},
-        (payload, _) async {
-          requests.add([
-            payload['candidate_id'],
-            payload['exclude_candidate_ids'],
-          ]);
-          return {};
-        },
-        exclusions: exclusions,
-      );
+      final cache = PortraitPreviewCache(queue, {}, () async {}, (
+        payload,
+        _,
+      ) async {
+        requests.add([
+          payload['candidate_id'],
+          payload['exclude_candidate_ids'],
+        ]);
+        return {};
+      }, exclusions: exclusions);
       addTearDown(cache.clear);
       cache.plan(['a', 'b'], playback: true);
       await queue.idle(() async {});
       expect(requests, [
-        ['a', ['c']],
-        ['b', ['a', 'c']],
+        [
+          'a',
+          ['c'],
+        ],
+        [
+          'b',
+          ['a', 'c'],
+        ],
       ]);
       // A toggle updates the shared list; the cache object is unchanged, so the
       // prepared previews survive. New requests carry the new exclusions.
@@ -161,6 +161,85 @@ void main() {
       expect(requests, [
         ['b', <String>[]],
       ]);
+    },
+  );
+
+  test('a late merged preview cannot replace the latest selection', () async {
+    final excluded = <String>[];
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final calls = <int>[];
+    final cache = PortraitPreviewCache(
+      PreviewQueue(),
+      {'mode': 'merge', 'effect': 'none'},
+      () async {},
+      (payload, _) async {
+        final end =
+            (payload['exclude_candidate_ids'] as List?)?.contains('B') == true
+            ? 9000
+            : 16000;
+        calls.add(end);
+        if (calls.length == 1) {
+          started.complete();
+          await release.future;
+        }
+        return {'end_ms': end};
+      },
+      exclusions: excluded,
+    );
+    addTearDown(cache.clear);
+    final old = cache.plan(['A'], playback: true)!;
+    await started.future;
+    excluded.add('B');
+    final latest = cache.plan(['A'], playback: true)!;
+    release.complete();
+    expect((await old.result)!['end_ms'], 16000);
+    expect((await latest.result)!['end_ms'], 9000);
+    expect(cache.plan(['A'], playback: true), same(latest));
+    excluded.clear();
+    expect((await cache.plan(['A'], playback: true)!.result)!['end_ms'], 16000);
+    expect(calls, [16000, 9000, 16000]);
+  });
+
+  test(
+    'a missing temporary unit is dropped on refresh and only that unit is retried',
+    () async {
+      final queue = PreviewQueue();
+      final excluded = <String>[];
+      final paths = <String, File>{};
+      final calls = <String>[];
+      final cache = PortraitPreviewCache(
+        queue,
+        {'mode': 'merge', 'effect': 'none'},
+        () async {},
+        (payload, _) async {
+          final id = payload['candidate_id'] as String;
+          calls.add(id);
+          final file = File("${payload['preview_directory']}/preview.mp4");
+          paths[id] = await file.writeAsBytes([1]);
+          return {'path': file.path};
+        },
+        exclusions: excluded,
+        check: (_) async => {
+          'clips': <String, dynamic>{
+            for (final id in ['A', 'B'])
+              id: <String, dynamic>{'content_key': id},
+          },
+        },
+      );
+      addTearDown(cache.clear);
+      const ids = ['A', 'B'];
+      cache.plan(ids);
+      await queue.idle(() async {});
+      await queue.idle(() async {});
+      expect(cache.ready(ids), 2);
+      await paths['A']!.rename('${paths['A']!.path}.moved');
+      excluded.add('B');
+      cache.syncExclusions();
+      await queue.idle(() async {});
+      expect(cache.ready(ids), 1);
+      expect((await cache.prepareAll(ids).status).ready, 2);
+      expect(calls, ['A', 'B', 'A']);
     },
   );
 

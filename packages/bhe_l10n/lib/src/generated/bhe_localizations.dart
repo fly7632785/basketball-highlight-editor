@@ -3398,23 +3398,35 @@ abstract class BheLocalizations {
   /// **'提前准备全部'**
   String get exportPreviewPrepareAll;
 
-  /// No description provided for @exportPreviewPrepareAllHint.
+  /// No description provided for @exportPreviewChecking.
   ///
   /// In zh, this message translates to:
-  /// **'把本次导出的竖屏预览先渲染好，翻到哪段都能直接播放。关闭本页或离开导出后这些临时文件会清掉。'**
-  String get exportPreviewPrepareAllHint;
+  /// **'正在核对预览…'**
+  String get exportPreviewChecking;
+
+  /// No description provided for @exportPreviewRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'准备剩余片段'**
+  String get exportPreviewRemaining;
 
   /// No description provided for @exportPreviewPreparing.
   ///
   /// In zh, this message translates to:
-  /// **'已准备 {done} / {total} 段'**
+  /// **'已就绪 {done}/{total}'**
   String exportPreviewPreparing(int done, int total);
+
+  /// No description provided for @exportPreviewPreloading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在预加载 · 已就绪 {done}/{total}'**
+  String exportPreviewPreloading(int done, int total);
 
   /// No description provided for @exportPreviewPrepared.
   ///
   /// In zh, this message translates to:
-  /// **'已全部准备就绪'**
-  String get exportPreviewPrepared;
+  /// **'已全部就绪 {done}/{total}'**
+  String exportPreviewPrepared(int done, int total);
 
   /// No description provided for @exportPreviewPrepareRetry.
   ///

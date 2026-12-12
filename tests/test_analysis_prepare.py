@@ -76,8 +76,8 @@ def test_analysis_prepare_switches(scenario, tmp_path, portrait, group):
     assert final["state"] == "completed"
     assert calls == [
         ("analysis", video["id"]),
-        *([("grouping", {"c1000", "c3000", "c5000"})] if group else []),
         *([("portrait", "c1000"), ("portrait", "c3000")] if portrait else []),
+        *([("grouping", {"c1000", "c3000", "c5000"})] if group else []),
     ]
     if not portrait and not group:
         assert final["type"] == "analysis"
@@ -131,7 +131,8 @@ def test_preparation_cancelling_holds_export_until_worker_stops(scenario, monkey
         allow_exit.set()
     final = _final(service, store, call, job["id"])
     assert final["state"] == "cancelled"
-    assert [phase for phase, _ in calls] == ["analysis", "grouping", "portrait", "portrait"]
+    assert [phase for phase, _ in calls] == ["analysis", "portrait", "portrait"]
+    assert final["checkpoint"]["stages"]["shooter_grouping"]["state"] == "cancelled"
     assert len(list((store.root / "artifacts/portrait_previews").glob("*/preview.mp4"))) == 1
     assert not list((store.root / "artifacts/portrait_previews").glob(".working-*"))
     with store.connect() as db:
@@ -182,7 +183,7 @@ def test_batch_runs_after_last_success_and_retries_only_the_failed_stage(scenari
     assert final["checkpoint"]["stages"]["portrait_follow"]["error_code"] == "EXPORT_PREVIEW_FAILED"
     assert final["checkpoint"]["stages"]["shooter_grouping"]["state"] == "completed"
     assert calls == [("analysis", first["id"]), ("analysis", second["id"]),
-                     ("grouping", {"c1000", "c3000", "c5000"}), ("portrait", "c1000")]
+                     ("portrait", "c1000"), ("grouping", {"c1000", "c3000", "c5000"})]
     call("resume_analysis_prepare", job_id=job["id"], stage="portrait_follow")
     final = _final(service, store, call, job["id"])
     assert final["state"] == "completed"
@@ -236,3 +237,50 @@ def test_prepared_previews_back_the_default_picker_with_owned_clips(scenario, mo
     suspect = call("preview_export_clip", **{**default, "candidate_id": "c5000",
                                              "tiers": ["must", "suspect"]})
     assert Path(suspect["path"]) == directory / "preview.mp4"
+
+
+def test_preview_status_reopens_merged_units_without_rendering(scenario, monkeypatch, tmp_path):
+    service, store, call, video, calls = scenario
+    store.update_clip_range("c1000", 0, 3000)
+    store.update_clip_range("c3000", 2000, 4000)
+    job = call("start_analysis", video_id=video["id"], prepare_options={"portrait_follow": True})["job"]
+    assert _final(service, store, call, job["id"])["state"] == "completed"
+    assert [kind for kind, _ in calls] == ["analysis", "portrait"]
+    reopened = EngineService()
+    reopened.open_project({"project_root": str(store.root)})
+    monkeypatch.setattr(reopened, "_render_portrait_preview", lambda *a: pytest.fail("status rendered"))
+
+    def status(**options):
+        return reopened.handle("portrait_preview_status", {
+            "project_root": str(store.root), "mode": "merge", "effect": "none",
+            "tiers": ["must"], **options,
+        })["clips"]
+
+    try:
+        ready = status()
+        assert set(ready) == {"c1000", "c3000"}
+        assert ready["c1000"]["path"] == ready["c3000"]["path"]
+        assert ready["c1000"]["content_key"] == ready["c3000"]["content_key"]
+        subset = status(exclude_candidate_ids=["c3000"])
+        assert "path" not in subset["c1000"]
+        assert subset["c3000"] == ready["c3000"]
+        assert all("path" not in item for item in status(effect="replay").values())
+        assert all("path" not in item for item in status(mode="merge_by_player").values())
+        assert "path" not in status(tiers=["must", "suspect"])["c5000"]
+        store.update_clip_range("c3000", 2300, 4000)
+        assert all("path" not in item for item in status().values())
+        store.update_clip_range("c3000", 2000, 4000)
+        saved = Path(ready["c1000"]["path"])
+        assert status() == ready
+        directory = tmp_path / "retry"
+        directory.mkdir()
+        retry = call("preview_export_clip", candidate_id="c1000", tiers=["must"],
+                     preview_directory=str(directory), skip_saved=True)
+        assert Path(retry["path"]) == directory / "preview.mp4"
+        assert status() == ready
+        saved.rename(tmp_path / "missing.mp4")
+        assert all("path" not in item for item in status().values())
+        saved.touch()
+        assert all("path" not in item for item in status().values())
+    finally:
+        reopened.shutdown()

@@ -50,10 +50,36 @@ class PreviewQueue {
 }
 
 class PreviewFile {
+  PreviewFile();
+  PreviewFile.saved(JsonMap value) {
+    _started = true;
+    _saved = true;
+    _ready = true;
+    _result.complete(value);
+  }
+  bool _saved = false;
+  File? _temporary;
+
+  Future<bool> get missing async {
+    final file = _temporary;
+    if (file == null) return false;
+    try {
+      return await file.length() == 0;
+    } on FileSystemException {
+      return true;
+    }
+  }
+
+  bool _ready = false;
+  bool _playbackFailed = false;
+
   final _result = Completer<JsonMap?>();
   final _cancel = Completer<void>();
   Directory? _directory;
   bool _started = false;
+  // A failed window preload must count in the first pass. Only a subsequent
+  // explicit retry should replace the failed render.
+  bool _failedPreparation = false;
   bool _foregroundQueued = false;
   int _readers = 0;
 
@@ -69,8 +95,9 @@ class PreviewFile {
   Future<void> _load(
     Future<void> Function() flush,
     Future<JsonMap> Function(JsonMap, Future<void>) request,
-    JsonMap payload,
-  ) async {
+    JsonMap payload, {
+    required bool verifyFile,
+  }) async {
     if (_started) return;
     _started = true;
     try {
@@ -86,6 +113,14 @@ class PreviewFile {
               ...payload,
               'preview_directory': _directory!.path,
             }, _cancel.future);
+      if (verifyFile && result != null) {
+        _temporary = File(result['path'] as String);
+        if (await missing) {
+          _temporary = null;
+          throw FileSystemException('Missing or empty preview', result['path']);
+        }
+      }
+      _ready = result != null;
       _result.complete(result);
     } catch (error, stack) {
       _result.completeError(error, stack);
@@ -121,7 +156,10 @@ class PortraitPreviewCache {
     this.flush,
     this.request, {
     this.exclusions = const [],
-  });
+    this.check,
+  }) : _previousExclusions = exclusions.toSet() {
+    if (check != null) _refresh();
+  }
   // Six upcoming clips (plus the current one) let fast keyboard review stay
   // ahead of a ~5s render; the pass from [prepareAll] covers long jumps.
   static const ahead = 6;
@@ -131,10 +169,105 @@ class PortraitPreviewCache {
   final JsonMap options;
   final Future<void> Function() flush;
   final Future<JsonMap> Function(JsonMap, Future<void>) request;
-  // Unchecked clips only change the payload of one request, never the render
-  // inputs: a checkbox toggle must keep every rendered preview and the
-  // preparation pass instead of rebuilding the cache.
   final List<String> exclusions;
+  final Set<String> _previousExclusions;
+  final Future<JsonMap> Function(JsonMap)? check;
+  final _changes = StreamController<void>.broadcast();
+  Stream<void> get changes => _changes.stream;
+  int _revision = 0;
+  bool checking = false;
+  JsonMap _clips = {};
+  List<String> _warm = [];
+  final _unplayable = <String>{};
+
+  // Group zero is what opens by default. Different cards sharing a merged
+  // interval use one file, but each contributes to the count.
+  String _key(String id) => _clips[id]?['content_key'] as String? ?? id;
+  List<String>? groupNames(String id) =>
+      (_clips[id]?['group_names'] as List?)?.cast<String>();
+  int ready(Iterable<String> ids) =>
+      ids.where((id) => _files[(_key(id), 0)]?._ready == true).length;
+  bool get preloading => _files.values.any((file) => !file._result.isCompleted);
+  bool get playbackFailed => _files.values.any((file) => file._playbackFailed);
+
+  void _notify() {
+    if (!_changes.isClosed) _changes.add(null);
+  }
+
+  void failPlayback(PreviewFile file) {
+    if (!file._ready) return;
+    file._ready = false;
+    file._playbackFailed = true;
+    for (final entry in _files.entries) {
+      if (entry.value == file) _unplayable.add(entry.key.$1);
+    }
+    _notify();
+  }
+
+  void _refresh() {
+    final revision = ++_revision;
+    checking = true;
+    final payload = {
+      ...options,
+      'exclude_candidate_ids': [...exclusions],
+    };
+    unawaited(
+      queue.render<void>(() async {
+        if (revision != _revision) return;
+        JsonMap clips = {};
+        try {
+          await flush();
+          if (revision != _revision) return;
+          final response = await check!(payload);
+          clips = response['clips'] as JsonMap;
+        } catch (error) {
+          appLog('warn', 'export preview', 'read preview status: $error');
+        }
+        if (revision != _revision) return;
+        // Recheck the files created since the last engine snapshot. Saved
+        // files are validated by the engine as part of the batch lookup.
+        final lost = <PreviewFile>{};
+        await Future.wait(
+          _files.values.where((f) => f._ready && !f._saved).map((file) async {
+            if (await file.missing) lost.add(file);
+          }),
+        );
+        if (revision != _revision) return;
+        final previous = _clips;
+        _clips = clips;
+        checking = false;
+        final keys = clips.keys.map(_key).toSet();
+        final changed = previous.keys.any(
+          (id) => previous[id]['content_key'] != clips[id]?['content_key'],
+        );
+        for (final key in _files.keys.toList()) {
+          final file = _files[key]!;
+          if (file._saved ||
+              lost.contains(file) ||
+              !keys.contains(key.$1) ||
+              key.$2 != 0) {
+            _files.remove(key)!._retire();
+          }
+        }
+        for (final id in clips.keys) {
+          final info = clips[id] as JsonMap;
+          final key = _key(id);
+          if (info['path'] != null && !_unplayable.contains(key)) {
+            _files.putIfAbsent((key, 0), () => PreviewFile.saved(info));
+          }
+        }
+        _prepared.retainWhere(keys.contains);
+        if (changed) _restartPass();
+        if (_warm.isNotEmpty) {
+          final ids = _warm;
+          _warm = [];
+          plan(ids);
+        }
+        _notify();
+      }),
+    );
+  }
+
   final _files = <(String, int), PreviewFile>{};
   PortraitPrepareAll? _prepareAll;
   // Clips a full-preparation pass rendered (or is rendering). The window and
@@ -145,6 +278,42 @@ class PortraitPreviewCache {
   /// The latest full-preparation pass, if any; kept after it ends so a
   /// reopened picker can still show the ready state.
   PortraitPrepareAll? get activePrepareAll => _prepareAll;
+
+  // A preview always includes its own clip. Toggling it can change the
+  // merged content of its neighbours, including an unchecked current card.
+  void syncExclusions() {
+    final next = exclusions.toSet();
+    final changed = {
+      ..._previousExclusions.difference(next),
+      ...next.difference(_previousExclusions),
+    };
+    if (changed.isEmpty) return;
+    _previousExclusions
+      ..clear()
+      ..addAll(next);
+    if (check != null) {
+      _refresh();
+      return;
+    }
+    if (options['mode'] == 'separate' || options['effect'] != 'none') return;
+    for (final key in _files.keys.toList()) {
+      if (changed.any((id) => id != key.$1)) _files.remove(key)!._retire();
+    }
+    _restartPass();
+  }
+
+  void _restartPass() {
+    final pass = _prepareAll;
+    if (pass == null) return;
+    _prepareAll = null;
+    if (!pass._cancel.isCompleted) {
+      pass.stop();
+      _startPass(pass._ids, retryFailures: false);
+    }
+  }
+
+  bool isCurrent(String id, int group, PreviewFile file) =>
+      identical(_files[(group == 0 ? _key(id) : id, group)], file);
 
   /// Queues every clip in [ids] on the idle channel so flipping through the
   /// picker plays back already-rendered files. Foreground playback and list
@@ -157,37 +326,56 @@ class PortraitPreviewCache {
   /// working and outrank the pass; only [clear], a rebuilt cache (new
   /// inputs) or the pass itself stops it.
   PortraitPrepareAll prepareAll(Iterable<String> ids) {
+    syncExclusions();
     final list = ids.toList();
     final current = _prepareAll;
     if (current != null && current._idsEquals(list)) {
       if (current.running) return current;
       final status = current.last;
-      if (status != null && status.ready >= status.total) return current;
+      if (status != null && ready(list) == list.length) return current;
     }
     current?.stop();
-    _prepared.retainWhere(list.contains);
+    _prepared.retainWhere(list.map(_key).toSet().contains);
+    return _startPass(list);
+  }
+
+  PortraitPrepareAll _startPass(
+    List<String> list, {
+    bool retryFailures = true,
+  }) {
+    if (retryFailures) {
+      for (final id in list) {
+        final key = (_key(id), 0);
+        if (_files[key]?._failedPreparation == true ||
+            _files[key]?._playbackFailed == true) {
+          _files.remove(key)!._retire();
+        }
+      }
+    }
     final next = _prepareAll = PortraitPrepareAll._(this, list);
-    unawaited(next._run());
+    unawaited(next._run().whenComplete(_notify));
     return next;
   }
 
   /// Queues [id] at idle priority for the full-preparation pass, reusing any
   /// render already in flight or finished for it.
   PreviewFile _prepareClip(String id) {
-    final key = (id, 0);
-    _prepared.add(id);
+    final key = (_key(id), 0);
+    _prepared.add(key.$1);
     final existing = _files.remove(key);
     if (existing != null) {
       _files[key] = existing;
       return existing;
     }
     final file = _files[key] = PreviewFile()..result.ignore();
-    unawaited(
-      queue.idle<void>(
-        () => file._load(flush, request, _payload(id)),
-      ),
-    );
+    final payload = _payload(id);
+    unawaited(queue.idle<void>(() => _load(file, payload)));
     return file;
+  }
+
+  Future<void> _load(PreviewFile file, JsonMap payload) async {
+    await file._load(flush, request, payload, verifyFile: check != null);
+    _notify();
   }
 
   /// One preview request. Unchecked clips ride along as `exclude_candidate_ids`
@@ -200,6 +388,7 @@ class PortraitPreviewCache {
         for (final excluded in exclusions)
           if (excluded != id) excluded,
       ],
+    if (_unplayable.contains(group == 0 ? _key(id) : id)) 'skip_saved': true,
     'candidate_id': id,
     'group_index': group,
   };
@@ -210,10 +399,17 @@ class PortraitPreviewCache {
     int group = 0,
     bool retry = false,
   }) {
-    final keys = [
-      for (final (i, id) in ids.take(playback ? ahead + 1 : ahead).indexed)
-        (id, i == 0 ? group : 0),
-    ];
+    syncExclusions();
+    if (checking) {
+      _warm = ids.take(ahead).toList();
+      return null;
+    }
+    final window = <(String, int), String>{};
+    for (final (i, id) in ids.take(playback ? ahead + 1 : ahead).indexed) {
+      final variant = i == 0 ? group : 0;
+      window.putIfAbsent((variant == 0 ? _key(id) : id, variant), () => id);
+    }
+    final keys = window.keys;
     final first = keys.firstOrNull;
     final selected = _files[first];
     final needsRender = playback && selected?._result.isCompleted != true;
@@ -230,6 +426,7 @@ class PortraitPreviewCache {
         _files.remove(key)!._retire();
       }
     }
+    var scheduled = false;
     for (final key in keys) {
       final foreground = playback && key == first;
       // Move the active window to the newest end of the insertion-ordered map.
@@ -244,20 +441,17 @@ class PortraitPreviewCache {
       file.result.ignore();
       if (foreground) file._foregroundQueued = true;
       final schedule = foreground ? queue.render<void> : queue.idle<void>;
-      unawaited(
-        schedule(
-          () => file._load(
-            flush,
-            request,
-            _payload(key.$1, group: key.$2),
-          ),
-        ),
-      );
+      // Capture the selection paired with this content key, even if the
+      // queue only starts after another checkbox change.
+      final payload = _payload(window[key]!, group: key.$2);
+      unawaited(schedule(() => _load(file, payload)));
+      scheduled = true;
     }
+    if (scheduled) _notify();
     // The window bound only trims clips no preparation pass is keeping.
     var kept = 0;
     for (final key in _files.keys.toList().reversed) {
-      if (_prepared.contains(key.$1)) continue;
+      if (_prepared.contains(key.$1) || _files[key]!._saved) continue;
       if (++kept <= capacity) continue;
       _files.remove(key)!._retire();
     }
@@ -265,6 +459,8 @@ class PortraitPreviewCache {
   }
 
   void clear() {
+    _revision++;
+    _changes.close();
     _prepareAll?.stop();
     _prepareAll = null;
     _prepared.clear();
@@ -319,7 +515,10 @@ class PortraitPrepareAll {
           onError: (_) => true,
         );
         if (_cancel.isCompleted) break;
-        if (failed) _failed++;
+        if (failed) {
+          file._failedPreparation = true;
+          _failed++;
+        }
         _done++;
         _report();
       }
@@ -353,6 +552,7 @@ class PortraitPrepareProgress {
     required this.total,
   });
   final int done;
+
   /// Clips that actually rendered and are playable (failures excluded).
   final int ready;
   final int total;
@@ -372,6 +572,7 @@ class PortraitPrepareStatus {
     : this._('cancelled', done, done - failed, total, failed);
   final String state;
   final int done;
+
   /// Clips that actually rendered and are playable (failures excluded).
   final int ready;
   final int total;
