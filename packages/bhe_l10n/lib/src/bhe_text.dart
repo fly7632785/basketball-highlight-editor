@@ -1352,6 +1352,7 @@ const _englishText = <String, String>{
       'Check the task status in a moment. The source video will not be modified.',
   '暂无标签': 'No tags yet',
   '新建标签': 'New tag',
+  '球员分组': 'Player groups',
   '标签分组': 'Tag groups',
   '这场比赛的视频': 'Videos of this game',
   '篮筐已设置的段会按顺序逐段分析，分析完的段可以先去审核。':
