@@ -92,6 +92,12 @@ def snapshot(service, store, job):
 def _record(job):
     return {key: job[key] for key in ("state", "error_code", "error_message")}
 
+NO_HOOP_MARKER = "No hoop detections found"
+NO_HOOP_SKIP_MESSAGE = "已跳过：未检测到篮筐"
+
+def _missing_hoop(record):
+    return NO_HOOP_MARKER in (record.get("error_message") or "")
+
 
 def _interrupted_child(service, store, checkpoint):
     child_id = checkpoint["child_id"]
@@ -247,9 +253,19 @@ def run(service, store, batch_id, owner, lease):
                         if child["state"] == "completed":
                             checkpoint["video_index"] += 1
                         elif not initial:
-                            checkpoint["analysis_error"] = _record(child)
-                            store.update_job(batch_id, stage="analysis_paused", checkpoint=checkpoint)
-                            return
+                            record = _record(child)
+                            if _missing_hoop(record):
+                                checkpoint.setdefault("skipped", []).append({
+                                    "video_id": checkpoint["video_ids"][checkpoint["video_index"]],
+                                    "reason": "NO_HOOP",
+                                    "message": NO_HOOP_SKIP_MESSAGE,
+                                })
+                                checkpoint["video_index"] += 1
+                                store.update_job(batch_id, checkpoint=checkpoint)
+                            else:
+                                checkpoint["analysis_error"] = record
+                                store.update_job(batch_id, stage="analysis_paused", checkpoint=checkpoint)
+                                return
                     elif not initial or child["state"] == "completed":
                         checkpoint["stages"][phase] = _record(child)
                         if child["stage"] == "skipped":

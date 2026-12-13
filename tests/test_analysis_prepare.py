@@ -190,6 +190,43 @@ def test_batch_runs_after_last_success_and_retries_only_the_failed_stage(scenari
     assert calls[-1] == ("portrait", "c3000") and len(calls) == 5
 
 
+def test_missing_hoop_video_is_skipped_and_batch_continues(scenario, monkeypatch):
+    service, store, call, first, calls = scenario
+    path = Path(first["source_path"])
+    second_path = path.with_name("second.mp4")
+    second_path.write_bytes(path.read_bytes())
+    second = store.link_video({**first, "id": None, "source_path": str(second_path),
+                               "source_mtime_ns": second_path.stat().st_mtime_ns})
+    store.save_roi(second["id"], {"x1": 100, "x2": 180, "y1": 60, "y2": 170})
+    analyze = service._run_analysis
+
+    def fail_no_hoop(payload, job_id):
+        if payload["video_id"] != second["id"]:
+            return analyze(payload, job_id)
+        calls.append(("analysis", payload["video_id"]))
+        with service._job_lock:
+            store.update_job(
+                job_id, state="failed", stage="analysis", error_code="ANALYSIS_FAILED",
+                error_message="generate_candidates.py 执行失败: ValueError: "
+                              "No hoop detections found; check the ROI or provide a manual rim calibration.",
+            )
+            service._job_cancel_events.pop(job_id)
+            service._job_threads.pop(job_id)
+
+    monkeypatch.setattr(service, "_run_analysis", fail_no_hoop)
+    job = call("start_analysis", video_id=first["id"], prepare_video_ids=[first["id"], second["id"]],
+               prepare_options={"portrait_follow": True, "shooter_grouping": False})["job"]
+    final = _final(service, store, call, job["id"])
+    assert final["state"] == "completed", final
+    prepared = EngineService().open_project({"project_root": str(store.root)})["analysis_prepare"]
+    checkpoint = prepared["checkpoint"]
+    assert checkpoint["video_index"] == 2
+    assert [item["video_id"] for item in checkpoint["skipped"]] == [second["id"]]
+    assert checkpoint["skipped"][0]["reason"] == "NO_HOOP"
+    assert [entry for entry in calls if entry[0] == "analysis"] == [
+        ("analysis", first["id"]), ("analysis", second["id"])]
+
+
 def test_prepared_previews_back_the_default_picker_with_owned_clips(scenario, monkeypatch, tmp_path):
     """P2-2/P2-3: the default export request must hit the prepared files.
 

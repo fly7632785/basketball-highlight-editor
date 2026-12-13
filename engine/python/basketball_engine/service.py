@@ -1293,6 +1293,7 @@ class EngineService:
         # 分析留下的代理文件小很多，覆盖到的时间点优先用它取帧（16GB 原片每张约 47 秒）；
         # 代理保持原片宽高比，帧率只有 3–5 帧，预览帧最多偏差一个采样间隔。
         frame_input, frame_time_ms = source, time_ms
+        proxy_tonemap = False
         proxy = None if shooter_cover else self._latest_proxy_video(store, video["id"])
         if proxy is not None and proxy[1] <= time_ms < proxy[2] - 1000:
             try:
@@ -1306,14 +1307,21 @@ class EngineService:
                     or int(info.get("rotation") or 0) != 0):
                     raise ValueError("proxy geometry or duration invalid")
                 frame_input, frame_time_ms = proxy[0], time_ms - proxy[1]
+                # 新代理在生成时已转成 SDR；旧代理可能仍带 HDR 标记（HLG/PQ），
+                # 按其自身色彩信息决定是否映射，避免预览发白。
+                proxy_tonemap, _ = color_plan(info)
             except (ProtocolError, OSError, ValueError, TypeError):
                 check_cancelled()
         def extract(frame: Path, offset: int) -> None:
-            # 源片可能显 HDR（PQ/HLG），抽帧时与导出同条件映射到 SDR；代理已是 SDR。
+            # 源片可能显 HDR（PQ/HLG），抽帧时与导出同条件映射到 SDR。
             if shooter_cover:
                 vf = self._preview_frame_vf(frame, "scale='min(iw,1920)':-2")
+            elif frame == source:
+                vf = self._preview_frame_vf(frame)
+            elif proxy_tonemap:
+                vf = f"{TONEMAP_FILTER},scale=640:-2"
             else:
-                vf = self._preview_frame_vf(frame) if frame == source else "scale=640:-2"
+                vf = "scale=640:-2"
             command = [
                 resolve_media_tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error",
                 "-ss", f"{offset / 1000:.3f}", "-i", str(frame),
