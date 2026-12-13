@@ -139,6 +139,10 @@ class ProjectStore:
             ("sort_index", "INTEGER NOT NULL DEFAULT 0"),
             ("recorded_at", "TEXT"),
             ("rotation", "INTEGER NOT NULL DEFAULT 0"),
+            ("pix_fmt", "TEXT"),
+            ("color_transfer", "TEXT"),
+            ("color_primaries", "TEXT"),
+            ("color_space", "TEXT"),
         ):
             if name not in video_columns:
                 connection.execute(f"ALTER TABLE videos ADD COLUMN {name} {definition}")
@@ -635,6 +639,10 @@ class ProjectStore:
             0,
             metadata.get("duration_ms"),
             metadata.get("recorded_at"),
+            metadata.get("pix_fmt"),
+            metadata.get("color_transfer"),
+            metadata.get("color_primaries"),
+            metadata.get("color_space"),
             timestamp,
             timestamp,
         )
@@ -646,9 +654,10 @@ class ProjectStore:
                     source_fingerprint, duration_ms, width, height, rotation, fps,
                     video_codec, audio_codec,
                     analysis_start_ms, analysis_end_ms, recorded_at, sort_index,
+                    pix_fmt, color_transfer, color_primaries, color_space,
                     created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                          (SELECT COALESCE(MAX(sort_index), -1) + 1 FROM videos), ?, ?)
+                          (SELECT COALESCE(MAX(sort_index), -1) + 1 FROM videos), ?, ?, ?, ?, ?, ?)
                 """,
                 values,
             )
@@ -658,6 +667,19 @@ class ProjectStore:
         with self.connect() as connection:
             row = connection.execute("SELECT * FROM videos WHERE id = ?", (video_id,)).fetchone()
         return dict(row) if row else None
+
+    def set_video_color(self, video_id: str, pix_fmt, color_transfer, color_primaries, color_space) -> None:
+        """持久化源片色彩元数据，供播放器判断是否启用 HDR 色调映射。
+
+        只补元数据，不参与指纹与失效判定：色彩标签不改变文件内容身份，
+        也不动 updated_at——补色不算一次内容变更，避免打断并发打开的核对。
+        """
+        with self.connect() as connection:
+            connection.execute(
+                "UPDATE videos SET pix_fmt = ?, color_transfer = ?, color_primaries = ?, color_space = ?"
+                " WHERE id = ?",
+                (pix_fmt, color_transfer, color_primaries, color_space, video_id),
+            )
 
     def set_video_rotation(self, video_id: str, rotation: int) -> Dict[str, Any] | None:
         """Record the source rotation without invalidating analysis.
@@ -728,6 +750,7 @@ class ProjectStore:
                     source_fingerprint = ?, duration_ms = ?, width = ?, height = ?,
                     rotation = ?, fps = ?,
                     video_codec = ?, audio_codec = ?,
+                    pix_fmt = ?, color_transfer = ?, color_primaries = ?, color_space = ?,
                     status = 'linked', updated_at = ?
                 WHERE id = ?
                 """,
@@ -743,6 +766,10 @@ class ProjectStore:
                     metadata.get("fps"),
                     metadata.get("video_codec"),
                     metadata.get("audio_codec"),
+                    metadata.get("pix_fmt"),
+                    metadata.get("color_transfer"),
+                    metadata.get("color_primaries"),
+                    metadata.get("color_space"),
                     timestamp,
                     video_id,
                 ),
