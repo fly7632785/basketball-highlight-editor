@@ -66,6 +66,61 @@ def resolve_media_tool(name):
     return shutil.which(name) or shutil.which(f"{name}.exe")
 
 
+HDR_TRANSFERS = {"arib-std-b67", "smpte2084"}
+
+
+def probe_color(ffprobe, video):
+    """Return the first video stream's colour description, or {} on failure."""
+    try:
+        result = subprocess.run(
+            [
+                ffprobe, "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=color_transfer,color_primaries,color_space",
+                "-of", "json", str(video),
+            ],
+            check=True, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=15,
+        )
+        streams = json.loads(result.stdout or "{}").get("streams") or [{}]
+        stream = streams[0] or {}
+        return {
+            "color_transfer": stream.get("color_transfer"),
+            "color_primaries": stream.get("color_primaries"),
+            "color_space": stream.get("color_space"),
+        }
+    except (OSError, ValueError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return {}
+
+
+def has_filter(ffmpeg, name):
+    try:
+        result = subprocess.run(
+            [ffmpeg, "-hide_banner", "-filters"],
+            check=False, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return f" {name} " in (result.stdout or "")
+
+
+def tonemap_filter(transfer, primaries, matrix):
+    """HLG/PQ -> SDR (bt709) chain so analysis frames are not blown out.
+
+    The analysis proxy is 8-bit SDR; feeding it raw HLG/PQ pixel values makes
+    the detector see an overexposed frame. zscale needs explicit input
+    properties here because the proxy pipeline may drop the source tags.
+    """
+    tin = transfer if transfer in HDR_TRANSFERS else "arib-std-b67"
+    pin = primaries or "bt2020"
+    min_ = matrix or "bt2020nc"
+    return (
+        f"zscale=tin={tin}:min={min_}:pin={pin}:t=linear:npl=100,"
+        "format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+        "zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+    )
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description="Create a low-cost CFR proxy for coarse video scanning.")
     parser.add_argument("--video", required=True)
@@ -106,7 +161,7 @@ def proxy_attempts(codec, hwaccel, system):
 
 
 def build_proxy_command(
-    ffmpeg, video, output, args, codec, hwaccel,
+    ffmpeg, video, output, args, codec, hwaccel, tonemap=None,
 ):
     command = [ffmpeg, "-y", "-progress", "pipe:1", "-nostats"]
     if hwaccel != "none":
@@ -116,14 +171,18 @@ def build_proxy_command(
     command += ["-i", str(video)]
     if args.duration is not None:
         command += ["-t", str(args.duration)]
+    scale = (
+        f"scale={args.width}:{args.height}:"
+        f"force_original_aspect_ratio=decrease:flags=lanczos,fps={args.fps}"
+    )
+    video_filter = f"{tonemap},{scale}" if tonemap else scale
     command += [
-        "-vf", (
-            f"scale={args.width}:{args.height}:"
-            f"force_original_aspect_ratio=decrease:flags=lanczos,fps={args.fps}"
-        ),
+        "-vf", video_filter,
         "-an", "-map_metadata", "-1", "-fps_mode", "cfr",
         "-c:v", codec,
     ]
+    if tonemap:
+        command += ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
     if codec == "libx264":
         command += ["-preset", "veryfast", "-crf", "28"]
     else:
@@ -165,12 +224,23 @@ def main(args):
     temporary = output.with_name(f".{output.stem}.{uuid4().hex}.part{output.suffix}")
     temporary_metadata = output.with_suffix(output.suffix + f".{uuid4().hex}.part")
     try:
+        color = probe_color(ffprobe, video) if ffprobe else {}
+        tonemap = None
+        if color.get("color_transfer") in HDR_TRANSFERS and has_filter(ffmpeg, "zscale"):
+            tonemap = tonemap_filter(
+                color.get("color_transfer"),
+                color.get("color_primaries"),
+                color.get("color_space"),
+            )
         attempts = proxy_attempts(args.codec, args.hwaccel, platform.system())
+        if tonemap:
+            # GPU frames cannot feed the CPU zscale chain; decode on the CPU.
+            attempts = list(dict.fromkeys((codec, "none") for codec, _ in attempts))
         last_command = None
         for attempt_codec, attempt_hwaccel in attempts:
             temporary.unlink(missing_ok=True)
             last_command = build_proxy_command(
-                ffmpeg, video, temporary, args, attempt_codec, attempt_hwaccel,
+                ffmpeg, video, temporary, args, attempt_codec, attempt_hwaccel, tonemap,
             )
             returncode = run_proxy_command(last_command, source_duration)
             if returncode == 0:
@@ -197,6 +267,9 @@ def main(args):
             "start_time": args.start_time,
             "codec": codec,
             "hwaccel": hwaccel,
+            "tonemap": "hable" if tonemap else None,
+            "source_color_transfer": color.get("color_transfer"),
+            "source_color_primaries": color.get("color_primaries"),
             "timestamp_policy": "CFR proxy; source timestamps remain authoritative for final cuts",
         }
         temporary_metadata.write_text(
