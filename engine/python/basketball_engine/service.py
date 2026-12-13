@@ -69,6 +69,9 @@ from basketball_highlight.tracking import link_ball_detections
 
 
 
+# 源片色彩元数据列：入库与补齐用，不影响分析指纹与失效判定。
+_COLOR_COLUMNS = ("pix_fmt", "color_transfer", "color_primaries", "color_space")
+
 if sys.platform == "win32":
     from ctypes import WinDLL, WinError, get_last_error
     from ctypes.wintypes import DWORD, LPCWSTR
@@ -327,9 +330,12 @@ class EngineService:
         store, context = self._existing_store(payload)
         with self._job_lock:
             shooter_jobs.reconcile(self, store, context["project"]["id"])
+        store._color_backfilled = False
         corrected = self._correct_video_orientations(store)
-        if corrected:
+        if corrected or store._color_backfilled:
+            # 返回的 context 是补色/修正前读的，重读一次才能带上新字段。
             context = store.context()
+        if corrected:
             context["orientation_corrected"] = corrected
         preparation = store.list_jobs(context["project"]["id"], job_type=analysis_prepare.TYPE, descending=True)
         if preparation:
@@ -354,6 +360,19 @@ class EngineService:
                 probed = self.inspect_video({"video_path": str(source)})
             except (ProtocolError, OSError):
                 continue
+            if video.get("pix_fmt") is None and video.get("color_transfer") is None:
+                # 旧库没存过色彩字段（HDR 色调映射修复前写入）：补齐元数据，
+                # 让重开项目后播放器仍能判定 HDR。色彩标签不影响分析指纹，
+                # 也不改变本地 video dict 的行序（后面的方向核对仍以原行为准）。
+                self._check_project_identity(store, identity)
+                store.set_video_color(
+                    video["id"],
+                    probed.get("pix_fmt"),
+                    probed.get("color_transfer"),
+                    probed.get("color_primaries"),
+                    probed.get("color_space"),
+                )
+                store._color_backfilled = True
             # 只修正横竖互换的记录（旧版本存的是编码尺寸），其它差异不动。
             # 宽高相等的视频（1:1）互换后还是一样，不能算方向错，否则每次打开项目
             # 都会重跑 relink，指纹为空的老库还会被清掉篮筐和候选。
@@ -382,7 +401,13 @@ class EngineService:
             if orientation_wrong and not source_fingerprint:
                 source_fingerprint = self._source_fingerprint(source)
             self._check_project_identity(store, identity)
-            if store.video(video["id"]) != video:
+            current = store.video(video["id"])
+            if current is None or (
+                current != video
+                # set_video_color 只补色彩字段；除色彩列外任何差异都是并发修改。
+                and {k: v for k, v in current.items() if k not in _COLOR_COLUMNS}
+                != {k: v for k, v in video.items() if k not in _COLOR_COLUMNS}
+            ):
                 raise ProtocolError("PROJECT_CHANGED", "视频已被修改，请重试")
             begin_commit()
             if orientation_wrong:

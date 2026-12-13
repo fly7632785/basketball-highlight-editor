@@ -256,3 +256,78 @@ def test_open_project_leaves_a_square_video_alone(tmp_path: Path):
     assert "orientation_corrected" not in context
     assert context["videos"][0]["roi"] is not None
     assert context["videos"][0]["candidate_count"] == 1
+
+
+def test_link_video_persists_color_metadata_for_hdr_playback(tmp_path: Path):
+    project_root = tmp_path / "project"
+    service = EngineService()
+    service.handle("create_project", {"name": "色彩入库", "root_path": str(project_root)})
+    store = ProjectStore(project_root)
+    source = tmp_path / "hlg.mp4"
+    source.write_bytes(b"video")
+    video = store.link_video({
+        "source_path": str(source),
+        "source_size_bytes": 5,
+        "source_mtime_ns": 1,
+        "duration_ms": 60_000,
+        "width": 1920,
+        "height": 1080,
+        "fps": 30.0,
+        "video_codec": "hevc",
+        "audio_codec": "aac",
+        "pix_fmt": "yuv420p10le",
+        "color_transfer": "arib-std-b67",
+        "color_primaries": "bt2020",
+        "color_space": "bt2020nc",
+    })
+
+    reread = store.video(video["id"])
+    assert reread["pix_fmt"] == "yuv420p10le"
+    assert reread["color_transfer"] == "arib-std-b67"
+    assert reread["color_primaries"] == "bt2020"
+    assert reread["color_space"] == "bt2020nc"
+
+    # 摘要(open_project/切视频用)也必须带色彩字段,播放器才能判定 HDR。
+    summaries = store.video_summaries(store.project()["id"])
+    assert summaries[0]["color_transfer"] == "arib-std-b67"
+
+
+def test_open_project_backfills_color_for_projects_linked_before_the_fix(
+    tmp_path: Path, monkeypatch
+):
+    project_root = tmp_path / "project"
+    service = EngineService()
+    service.handle("create_project", {"name": "旧库补色", "root_path": str(project_root)})
+    store = ProjectStore(project_root)
+    source = tmp_path / "dolby.mp4"
+    source.write_bytes(b"video")
+    store.link_video({
+        "source_path": str(source),
+        "source_size_bytes": 5,
+        "source_mtime_ns": 1,
+        "duration_ms": 60_000,
+        "width": 1920,
+        "height": 1080,
+        "fps": 30.0,
+        "video_codec": "hevc",
+        "audio_codec": "aac",
+        # 旧版本入库:没有色彩字段
+    })
+
+    _probe_with(monkeypatch, [{
+        "codec_type": "video",
+        "width": 1920,
+        "height": 1080,
+        "r_frame_rate": "30/1",
+        "pix_fmt": "yuv420p10le",
+        "color_transfer": "arib-std-b67",
+        "color_primaries": "bt2020",
+        "color_space": "bt2020nc",
+    }])
+
+    context = service.handle("open_project", {"project_root": str(project_root)})
+
+    assert context["videos"][0]["pix_fmt"] == "yuv420p10le"
+    assert context["videos"][0]["color_transfer"] == "arib-std-b67"
+    again = service.handle("open_project", {"project_root": str(project_root)})
+    assert again["videos"][0]["color_transfer"] == "arib-std-b67"
