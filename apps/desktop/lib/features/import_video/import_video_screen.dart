@@ -5523,6 +5523,16 @@ class _VideoSegmentRow extends StatelessWidget {
     final job = (video['analysis_job'] as Map?)?.cast<String, dynamic>();
     final liveJob = state.job?['video_id'] == id ? state.job : job;
     final jobState = liveJob?['state']?.toString();
+    final prepareSkipped = (state.analysisPrepare?['checkpoint'] as Map?)?['skipped'];
+    Map? skippedEntry;
+    if (prepareSkipped is List) {
+      for (final entry in prepareSkipped) {
+        if (entry is Map && entry['video_id']?.toString() == id) {
+          skippedEntry = entry;
+        }
+      }
+    }
+    final skippedMessage = skippedEntry?['message']?.toString();
     final queueIndex = state.analysisQueue.indexOf(id ?? '');
     final running =
         state.analysisRunning && state.job?['video_id'] == id;
@@ -5541,6 +5551,9 @@ class _VideoSegmentRow extends StatelessWidget {
       analysisLabel =
           '${context.bheText('已完成')} · $candidateCount ${context.bheText('个候选')}';
       analysisColor = c.success;
+    } else if (skippedMessage != null) {
+      analysisLabel = context.bheText(skippedMessage);
+      analysisColor = c.warning;
     } else if (jobState == 'failed') {
       analysisLabel = context.bheText('分析失败');
       analysisColor = c.error;
@@ -5651,6 +5664,7 @@ class _VideoSegmentRow extends StatelessWidget {
                 ),
                 if (jobState == 'failed' &&
                     !running &&
+                    skippedMessage == null &&
                     liveJob?['error_message'] != null)
                   Text(
                     context.bheText(liveJob!['error_message'].toString()),
