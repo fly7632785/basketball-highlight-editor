@@ -346,6 +346,8 @@ class ProjectState {
 
 const Object _unset = Object();
 
+enum _ReviewUndoKind { status, tags, nonShot, shotPoints }
+
 /// 审核撤销快照(原 app.dart:_ReviewSnapshot)。Notifier 私有,不入 ProjectState。
 class _ReviewSnapshot {
   const _ReviewSnapshot({
@@ -353,28 +355,45 @@ class _ReviewSnapshot {
     required this.status,
     required this.reason,
     required this.note,
+    this.kind = _ReviewUndoKind.status,
     this.tagIds,
     this.tier,
     this.tierSource,
     this.selectionStatus,
+    this.isNonShot = false,
+    this.nonShotAt,
+    this.shotPoints,
   });
 
-  factory _ReviewSnapshot.fromCandidate(JsonMap candidate) => _ReviewSnapshot(
+  factory _ReviewSnapshot.fromCandidate(
+    JsonMap candidate, {
+    _ReviewUndoKind kind = _ReviewUndoKind.status,
+    List<String>? tagIds,
+  }) => _ReviewSnapshot(
     candidateId: candidate['id'].toString(),
     status: candidate['review_status']?.toString() ?? 'pending',
     reason: candidate['review_reason']?.toString(),
     note: candidate['note']?.toString(),
+    kind: tagIds != null ? _ReviewUndoKind.tags : kind,
+    tagIds: tagIds,
     tier: candidate['tier']?.toString(),
     tierSource: candidate['tier_source']?.toString(),
     selectionStatus: candidate['selection_status']?.toString(),
+    isNonShot: isCandidateNonShot(candidate),
+    nonShotAt: candidate['non_shot_at']?.toString(),
+    shotPoints: (candidate['shot_points'] as num?)?.toInt(),
   );
 
   final String candidateId;
   final String status;
   final String? reason;
   final String? note;
+  final _ReviewUndoKind kind;
   final List<String>? tagIds;
   final String? tier, tierSource, selectionStatus;
+  final bool isNonShot;
+  final String? nonShotAt;
+  final int? shotPoints;
 }
 
 /// 同一候选的排队请求共享保存基线，仅在引擎确认成功后推进。
@@ -2868,7 +2887,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
             'deferred' => '已暂缓审核',
             'second_review' => '已标记二次复核',
             'pending' => '已保留片段',
-            _ => '已排除候选',
+            _ => '已判未进',
           }, NoticeSeverity.success);
         }
         result.complete(true);
@@ -3013,6 +3032,146 @@ class ProjectNotifier extends Notifier<ProjectState> {
       _reviewHistory.lastOrNull?.firstOrNull?.candidateId;
   int get reviewUndoDepth => _reviewHistory.length;
 
+  Future<bool> setCandidatesNonShot(
+    List<String> ids, {
+    required bool nonShot,
+    bool showNotice = true,
+  }) async {
+    if (_disposed || ids.isEmpty) return false;
+    final generation = _projectLoadGeneration;
+    var ok = false;
+    await _runBusy(() async {
+      await flushReviewQueue();
+      if (_disposed || generation != _projectLoadGeneration) return;
+      final uniqueIds = ids.toSet();
+      final targets = <JsonMap>[
+        for (final candidate in state.candidates)
+          if (uniqueIds.contains(candidate['id']?.toString()) &&
+              isCandidateNonShot(candidate) != nonShot)
+            candidate,
+      ];
+      if (targets.isEmpty) {
+        ok = true;
+        return;
+      }
+      final snapshots = [
+        for (final candidate in targets)
+          _ReviewSnapshot.fromCandidate(
+            candidate,
+            kind: _ReviewUndoKind.nonShot,
+          ),
+      ];
+      final targetIds = [for (final s in snapshots) s.candidateId];
+      appLog(
+        'info',
+        'review',
+        '设置非投篮 count=${targetIds.length} nonShot=$nonShot',
+      );
+      final reply = await ref
+          .read(projectSessionProvider)
+          .setCandidatesNonShot(candidateIds: targetIds, nonShot: nonShot);
+      if (_disposed || generation != _projectLoadGeneration) return;
+      final stamp = nonShot
+          ? (reply['non_shot_at']?.toString() ??
+                DateTime.now().toUtc().toIso8601String())
+          : null;
+      final targetIdSet = targetIds.toSet();
+      state = state.copyWith(
+        candidates: [
+          for (final candidate in state.candidates)
+            if (targetIdSet.contains(candidate['id']?.toString()))
+              <String, dynamic>{
+                ...candidate,
+                'is_non_shot': nonShot,
+                'non_shot_at': stamp,
+              }
+            else
+              candidate,
+        ],
+      );
+      _reviewHistory.add(snapshots);
+      unawaited(refreshStatistics(generation: generation));
+      if (showNotice) {
+        _pushNotice(
+          nonShot ? '已标为非投篮' : '已恢复片段',
+          NoticeSeverity.success,
+        );
+      }
+      ok = true;
+    });
+    return ok;
+  }
+
+  Future<bool> setCandidatesShotPoints(
+    List<String> ids,
+    int? shotPoints, {
+    bool showNotice = false,
+  }) async {
+    if (_disposed || ids.isEmpty) return false;
+    if (shotPoints != null && (shotPoints < 1 || shotPoints > 3)) return false;
+    final generation = _projectLoadGeneration;
+    var ok = false;
+    await _runBusy(() async {
+      await flushReviewQueue();
+      if (_disposed || generation != _projectLoadGeneration) return;
+      final uniqueIds = ids.toSet();
+      final targets = <JsonMap>[
+        for (final candidate in state.candidates)
+          if (uniqueIds.contains(candidate['id']?.toString()) &&
+              (candidate['shot_points'] as num?)?.toInt() != shotPoints)
+            candidate,
+      ];
+      if (targets.isEmpty) {
+        ok = true;
+        return;
+      }
+      final snapshots = [
+        for (final candidate in targets)
+          _ReviewSnapshot.fromCandidate(
+            candidate,
+            kind: _ReviewUndoKind.shotPoints,
+          ),
+      ];
+      final targetIds = [for (final s in snapshots) s.candidateId];
+      final targetIdSet = targetIds.toSet();
+      appLog(
+        'info',
+        'review',
+        '设置分值 count=${targetIds.length} shotPoints=$shotPoints',
+      );
+      await ref
+          .read(projectSessionProvider)
+          .setCandidatesShotPoints(
+            candidateIds: targetIds,
+            shotPoints: shotPoints,
+          );
+      if (_disposed || generation != _projectLoadGeneration) return;
+      state = state.copyWith(
+        candidates: [
+          for (final candidate in state.candidates)
+            if (targetIdSet.contains(candidate['id']?.toString()))
+              <String, dynamic>{...candidate, 'shot_points': shotPoints}
+            else
+              candidate,
+        ],
+      );
+      _reviewHistory.add(snapshots);
+      unawaited(refreshStatistics(generation: generation));
+      if (showNotice) {
+        _pushNotice(
+          shotPoints == 1
+              ? '标 1 分（罚球）'
+              : shotPoints == 3
+              ? '标 3 分'
+              : '清除分值（回默认 2 分）',
+          NoticeSeverity.success,
+        );
+      }
+      ok = true;
+    });
+    return ok;
+  }
+
   /// 等价 app.dart:_undoReview(599)。
   Future<void> undoReview() {
     appLog('info', 'review', '撤销上一步审核');
@@ -3032,25 +3191,68 @@ class ProjectNotifier extends Notifier<ProjectState> {
           final session = ref.read(projectSessionProvider);
           final restored = <String, _ReviewSnapshot>{};
           try {
-            while (group.isNotEmpty) {
-              final snapshot = group.last;
-              if (snapshot.tagIds != null) {
-                await session.changeCandidateTags(
-                  candidateId: snapshot.candidateId,
-                  operation: 'set_candidate_players',
-                  playerIds: snapshot.tagIds,
-                );
-              } else {
-                await session.reviewCandidate(
-                  snapshot.candidateId,
-                  status: snapshot.status,
-                  reason: snapshot.reason,
-                  note: snapshot.note,
-                );
-                restored[snapshot.candidateId] = snapshot;
-              }
+            if (group.isNotEmpty &&
+                group.every((s) => s.kind == _ReviewUndoKind.nonShot) &&
+                group.map((s) => s.isNonShot).toSet().length == 1) {
+              final targetNonShot = group.first.isNonShot;
+              final ids = [for (final s in group) s.candidateId];
+              await session.setCandidatesNonShot(
+                candidateIds: ids,
+                nonShot: targetNonShot,
+              );
               if (_disposed || generation != _projectLoadGeneration) return;
-              group.removeLast();
+              for (final s in group) {
+                restored[s.candidateId] = s;
+              }
+              group.clear();
+            } else if (group.isNotEmpty &&
+                group.every((s) => s.kind == _ReviewUndoKind.shotPoints) &&
+                group.map((s) => s.shotPoints).toSet().length == 1) {
+              final targetPoints = group.first.shotPoints;
+              final ids = [for (final s in group) s.candidateId];
+              await session.setCandidatesShotPoints(
+                candidateIds: ids,
+                shotPoints: targetPoints,
+              );
+              if (_disposed || generation != _projectLoadGeneration) return;
+              for (final s in group) {
+                restored[s.candidateId] = s;
+              }
+              group.clear();
+            } else {
+              while (group.isNotEmpty) {
+                final snapshot = group.last;
+                switch (snapshot.kind) {
+                  case _ReviewUndoKind.tags:
+                    await session.changeCandidateTags(
+                      candidateId: snapshot.candidateId,
+                      operation: 'set_candidate_players',
+                      playerIds: snapshot.tagIds,
+                    );
+                  case _ReviewUndoKind.nonShot:
+                    await session.setCandidatesNonShot(
+                      candidateIds: [snapshot.candidateId],
+                      nonShot: snapshot.isNonShot,
+                    );
+                    restored[snapshot.candidateId] = snapshot;
+                  case _ReviewUndoKind.shotPoints:
+                    await session.setCandidatesShotPoints(
+                      candidateIds: [snapshot.candidateId],
+                      shotPoints: snapshot.shotPoints,
+                    );
+                    restored[snapshot.candidateId] = snapshot;
+                  case _ReviewUndoKind.status:
+                    await session.reviewCandidate(
+                      snapshot.candidateId,
+                      status: snapshot.status,
+                      reason: snapshot.reason,
+                      note: snapshot.note,
+                    );
+                    restored[snapshot.candidateId] = snapshot;
+                }
+                if (_disposed || generation != _projectLoadGeneration) return;
+                group.removeLast();
+              }
             }
           } finally {
             if (!_disposed && generation == _projectLoadGeneration) {
@@ -3060,14 +3262,26 @@ class ProjectNotifier extends Notifier<ProjectState> {
                   candidates: state.candidates.map((candidate) {
                     final snapshot = restored[candidate['id']?.toString()];
                     if (snapshot == null) return candidate;
-                    return <String, dynamic>{
-                      ...candidate,
-                      'review_status': snapshot.status,
-                      'selection_status': snapshot.selectionStatus,
-                      'review_reason': snapshot.reason,
-                      'note': snapshot.note,
-                      'tier': snapshot.tier,
-                      'tier_source': snapshot.tierSource,
+                    return switch (snapshot.kind) {
+                      _ReviewUndoKind.nonShot => <String, dynamic>{
+                        ...candidate,
+                        'is_non_shot': snapshot.isNonShot,
+                        'non_shot_at': snapshot.nonShotAt,
+                      },
+                      _ReviewUndoKind.shotPoints => <String, dynamic>{
+                        ...candidate,
+                        'shot_points': snapshot.shotPoints,
+                      },
+                      _ReviewUndoKind.status => <String, dynamic>{
+                        ...candidate,
+                        'review_status': snapshot.status,
+                        'selection_status': snapshot.selectionStatus,
+                        'review_reason': snapshot.reason,
+                        'note': snapshot.note,
+                        'tier': snapshot.tier,
+                        'tier_source': snapshot.tierSource,
+                      },
+                      _ReviewUndoKind.tags => candidate,
                     };
                   }).toList(),
                 );
@@ -3266,13 +3480,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
           );
       if (_disposed || generation != _projectLoadGeneration) return;
       _reviewHistory.add([
-        _ReviewSnapshot(
-          candidateId: id,
-          status: candidate['review_status']?.toString() ?? 'pending',
-          reason: candidate['review_reason']?.toString(),
-          note: candidate['note']?.toString(),
-          tagIds: oldTags,
-        ),
+        _ReviewSnapshot.fromCandidate(candidate, tagIds: oldTags),
       ]);
       await refreshCandidates(generation: generation);
     }, busyMessage: '正在保存标签…');

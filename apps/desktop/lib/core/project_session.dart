@@ -748,6 +748,28 @@ class ProjectSession {
     );
   }
 
+  Future<JsonMap> setCandidatesNonShot({
+    required List<String> candidateIds,
+    required bool nonShot,
+  }) {
+    return engine.setCandidatesNonShot(
+      projectRoot: _requireProjectRoot(),
+      candidateIds: candidateIds,
+      nonShot: nonShot,
+    );
+  }
+
+  Future<JsonMap> setCandidatesShotPoints({
+    required List<String> candidateIds,
+    required int? shotPoints,
+  }) {
+    return engine.setCandidatesShotPoints(
+      projectRoot: _requireProjectRoot(),
+      candidateIds: candidateIds,
+      shotPoints: shotPoints,
+    );
+  }
+
   Future<JsonMap> updateClipRange({
     required String candidateId,
     required int startMs,

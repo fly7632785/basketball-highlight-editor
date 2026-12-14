@@ -65,7 +65,7 @@ void main() {
     // 四档 chip
     expect(find.text('Goals 3'), findsOneWidget);
     expect(find.text('Uncertain 2'), findsOneWidget);
-    expect(find.text('Excluded 3'), findsOneWidget);
+    expect(find.text('Missed 3'), findsOneWidget);
     expect(find.textContaining('All 9'), findsOneWidget);
     // 可能没进折叠组
     expect(
@@ -129,6 +129,8 @@ void main() {
       );
       await harness.pump(tester, notifier, locale: Locale(language));
       await tester.tap(find.byKey(const ValueKey('review-status-excluded')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('review-never-near-rim-group')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('candidate-row-c6')));
       await tester.pumpAndSettle();
@@ -196,14 +198,14 @@ void main() {
 
     expect(find.text('进球 3'), findsOneWidget);
     expect(find.text('疑似 2'), findsOneWidget);
-    expect(find.text('排除 3'), findsOneWidget);
+    expect(find.text('未进 3'), findsOneWidget);
     expect(find.text('可能没进 1 · 没看到球穿过篮筐'), findsOneWidget);
     expect(find.text('更多筛选'), findsOneWidget);
     await tester.tap(
       find.byKey(const Key('candidate-evidence-details-toggle')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('依据详情'), findsOneWidget);
+    expect(find.byKey(const Key('candidate-evidence-overlay')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
   testWidgets('English guide walks all nine review steps and export guide', (
@@ -266,7 +268,13 @@ void main() {
     app.router.go('/export');
     await tester.pumpAndSettle();
     for (var i = 1; i <= 3; i++) {
-      expect(find.text('$i/3'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('onboarding-overlay')),
+          matching: find.text('$i/3'),
+        ),
+        findsOneWidget,
+      );
       expectEnglish();
       await tester.tap(find.byKey(const Key('onboarding-next')));
       await tester.pumpAndSettle();

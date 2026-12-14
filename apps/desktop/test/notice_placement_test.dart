@@ -143,8 +143,8 @@ void main() {
 
           final zh = lang == 'zh';
           final buttons = [
-            _buttonRect(tester, zh ? '保留 · 进' : 'Keep · Scored'),
-            _buttonRect(tester, zh ? '排除 · 没进' : 'Exclude · Miss'),
+            _buttonRect(tester, zh ? '保留 · 进' : 'Keep · Made'),
+            _buttonRect(tester, zh ? '未进' : 'Missed'),
             _buttonRect(tester, zh ? '跳过' : 'Skip'),
             _buttonRect(tester, zh ? '撤销上一步' : 'Undo last'),
             tester.getRect(find.byKey(const Key('candidate-actions-inset'))),

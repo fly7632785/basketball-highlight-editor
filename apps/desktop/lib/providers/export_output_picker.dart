@@ -22,4 +22,21 @@ class ExportOutputPicker {
     await prepareFileDialog();
     return getDirectoryPath(confirmButtonText: confirmLabel);
   }
+
+  Future<String?> statsCsvPath({
+    required String typeLabel,
+    String projectName = 'Project',
+    bool english = false,
+  }) async {
+    await prepareFileDialog();
+    final safe = safeFileName(projectName);
+    final suggested = english ? '${safe}_game_stats.csv' : '${safe}_比赛数据.csv';
+    final location = await getSaveLocation(
+      suggestedName: suggested,
+      acceptedTypeGroups: [
+        XTypeGroup(label: typeLabel, extensions: ['csv']),
+      ],
+    );
+    return location?.path;
+  }
 }

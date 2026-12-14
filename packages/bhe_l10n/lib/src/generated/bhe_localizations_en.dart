@@ -1824,16 +1824,16 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintSelected(int count) {
-    return '$count selected · Press 1–9 / Q–P to assign to groups 1–19';
+    return '$count selected · 1–9 / Q–P assign · Del / ⇧X Non-Shot';
   }
 
   @override
   String get shooterWorkspaceHintShort =>
-      'Focused clip · 1–9 / Q–P assign · Arrows move · Space plays/pauses';
+      'Arrows move · Space play · V original · 1–9/Q–P assign · Del/⇧X Non-Shot';
 
   @override
   String get shooterWorkspaceHint =>
-      'Focused clip · Arrows move · Space plays/pauses · Enter confirms first suggestion · 1–9 / Q–P assign';
+      'Arrows move · Space play/pause · V original · Enter confirm · 1–9 / Q–P assign · ⌘Z undo · Del / ⇧X Non-Shot';
 
   @override
   String get shooterSelectAll => 'Select all';
@@ -2049,4 +2049,404 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get exportPreviewPrepareCancel => 'Cancel preparation';
+
+  @override
+  String get reviewStatusMissed => 'Missed';
+
+  @override
+  String get reviewStatusNonShot => 'Non-Shot';
+
+  @override
+  String get reviewMarkNonShot => 'Non-Shot';
+
+  @override
+  String get reviewMarkNonShotShort => 'Non-Shot (Del / ⇧X)';
+
+  @override
+  String get reviewMarkNonShotTooltip =>
+      'Mark as Non-Shot (excluded from stats, keeps footage, restorable anytime)';
+
+  @override
+  String get reviewRestoreClip => 'Restore';
+
+  @override
+  String get reviewRestoreClipTooltip =>
+      'Restore original review status and points';
+
+  @override
+  String get reviewRestoreHint => 'Restores original review status and points';
+
+  @override
+  String reviewNonShotBanner(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Non-Shot · $count clips (excluded from stats, footage kept)',
+      one: 'Non-Shot · 1 clip (excluded from stats, footage kept)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewBackToReview => 'Back to review';
+
+  @override
+  String get reviewMoreFilterNonShotSection => 'Non-Shot (Restorable)';
+
+  @override
+  String reviewMoreFilterNonShotChip(int count) {
+    return 'Non-Shot ($count)';
+  }
+
+  @override
+  String get reviewPointsLabel => 'Points';
+
+  @override
+  String get reviewPointsOne => '1PT (FT)';
+
+  @override
+  String get reviewPointsThree => '3PT';
+
+  @override
+  String get reviewPointsOneBadge => '1PT';
+
+  @override
+  String get reviewPointsThreeBadge => '3PT';
+
+  @override
+  String reviewPointsTooltipOne(String mod) {
+    return 'Mark 1PT (FT); press again or ${mod}0 for default 2PT';
+  }
+
+  @override
+  String reviewPointsTooltipThree(String mod) {
+    return 'Mark 3PT; press again or ${mod}0 for default 2PT';
+  }
+
+  @override
+  String get reviewTagsLabel => 'Tags';
+
+  @override
+  String get reviewAddTag => '+ Tag';
+
+  @override
+  String reviewNeverNearRimGroup(int count) {
+    return 'Auto-filtered: Not near rim $count · Excluded from FG%';
+  }
+
+  @override
+  String get reviewNeverNearRimHelp =>
+      'Ball never came near the rim; excluded from FG% automatically. Expand to rescue if needed.';
+
+  @override
+  String get reviewNonShotFirstHint =>
+      '\"Missed\" counts in FG%. \"Non-Shot\" (Del / ⇧X) excludes clips from stats without deleting footage and can be restored under More filters → Non-Shot.';
+
+  @override
+  String get reviewInspectorNavHint => 'Space play · ↑↓ nav';
+
+  @override
+  String get reviewDecisionKeep => 'Keep · Made';
+
+  @override
+  String get reviewDecisionMissed => 'Missed';
+
+  @override
+  String get reviewNoticeMarkedNonShot => 'Marked as Non-Shot';
+
+  @override
+  String get reviewNoticeRestored => 'Clip restored';
+
+  @override
+  String get reviewNoticeMarkedMissed => 'Marked as missed';
+
+  @override
+  String shooterWorkspaceMarkedNonShot(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Marked $count clips as Non-Shot',
+      one: 'Marked 1 clip as Non-Shot',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shortcutsModalSubtitle => 'Grouped by workspace';
+
+  @override
+  String get shortcutsTabReview => 'Review';
+
+  @override
+  String get shortcutsTabShooters => 'Shooters';
+
+  @override
+  String get shortcutsTabPortrait => '9:16 Portrait';
+
+  @override
+  String get shortcutsGroupDecision => 'Decisions & Status';
+
+  @override
+  String get shortcutsGroupPointsTags => 'Points & Tags';
+
+  @override
+  String get shortcutsGroupPlayback => 'Playback & Navigation';
+
+  @override
+  String get shortcutsGroupRange => 'Range Editor';
+
+  @override
+  String get shortcutsGroupFilterTip => 'Filter Tip';
+
+  @override
+  String get shortcutsFilterTipBody =>
+      'Unmarked shots count as 2 points by default. Clips marked as Non-Shot stay under \"More filters → Non-Shot (N)\" and can be restored anytime.';
+
+  @override
+  String get shortcutsPlatformNote =>
+      'On Windows, ⌘ maps to Ctrl and ⌥ maps to Alt';
+
+  @override
+  String get shortcutsCloseEsc => 'Close (Esc)';
+
+  @override
+  String get shortcutsReviewKeep => 'Keep · Mark as Made';
+
+  @override
+  String get shortcutsReviewMissed => 'Mark as Missed (counts in FG%)';
+
+  @override
+  String get shortcutsReviewNonShot =>
+      'Mark as Non-Shot (excluded from stats, keeps footage)';
+
+  @override
+  String get shortcutsReviewSkip => 'Skip current clip';
+
+  @override
+  String get shortcutsReviewUndo => 'Undo last action';
+
+  @override
+  String get shortcutsReviewPointOne =>
+      'Mark 1PT (FT); press again for default 2PT';
+
+  @override
+  String get shortcutsReviewPointThree =>
+      'Mark 3PT; press again for default 2PT';
+
+  @override
+  String get shortcutsReviewPointClear => 'Clear points (back to default 2PT)';
+
+  @override
+  String get shortcutsReviewTags => 'Toggle tactical/action tags (0 clears)';
+
+  @override
+  String get shortcutsReviewShooters => 'Assign shooter (also works on Missed)';
+
+  @override
+  String get shortcutsReviewPlay => 'Play / pause current clip';
+
+  @override
+  String get shortcutsReviewPrevNext => 'Previous / next candidate';
+
+  @override
+  String get shortcutsReviewSeek => 'Seek -2s / +2s (add Shift for 0.1s)';
+
+  @override
+  String get shortcutsReviewAnnotations => 'Toggle overlay annotations';
+
+  @override
+  String get shortcutsReviewLoop => 'Toggle clip loop';
+
+  @override
+  String get shortcutsReviewAudio => 'Mute / volume -10% / +10%';
+
+  @override
+  String get shortcutsShooterMove => 'Move focus card';
+
+  @override
+  String get shortcutsShooterPlay => 'Play / pause focused clip';
+
+  @override
+  String get shortcutsShooterOriginal => 'Watch original footage';
+
+  @override
+  String get shortcutsShooterConfirm => 'Confirm top suggestion';
+
+  @override
+  String get shortcutsShooterAssign => 'Assign to shooter group 1–19';
+
+  @override
+  String get shortcutsShooterNonShot =>
+      'Mark as Non-Shot (excluded from stats)';
+
+  @override
+  String get shortcutsShooterSelectAll => 'Select all in current group';
+
+  @override
+  String get shortcutsShooterUndo => 'Undo last action';
+
+  @override
+  String get shortcutsShooterClear => 'Clear selection';
+
+  @override
+  String get shortcutsPortraitPrevNext => 'Previous / next clip';
+
+  @override
+  String get shortcutsPortraitPlay => 'Play / pause portrait preview';
+
+  @override
+  String get shortcutsPortraitKeep => 'Keep clip for this export';
+
+  @override
+  String get shortcutsPortraitExclude => 'Remove clip from this export';
+
+  @override
+  String get statsTitle => 'Game Stats';
+
+  @override
+  String get statsByShooter => 'By Shooter';
+
+  @override
+  String get statsByTag => 'By Tag';
+
+  @override
+  String get statsExportCsv => 'Export Table (CSV)';
+
+  @override
+  String get statsCsvTypeLabel => 'CSV Table';
+
+  @override
+  String get statsCsvExported => 'Game stats exported';
+
+  @override
+  String statsCsvExportFailed(String error) {
+    return 'Could not export CSV: $error';
+  }
+
+  @override
+  String get statsTotalPoints => 'Total Points';
+
+  @override
+  String get statsPointsUnit => 'pts';
+
+  @override
+  String get statsDefaultTwoHint => 'Unmarked shots count as 2 pts';
+
+  @override
+  String get statsOverallHitRate => 'Overall Hit Rate';
+
+  @override
+  String statsEffectiveAttempts(int made, int attempts) {
+    return '$made / $attempts effective shots';
+  }
+
+  @override
+  String statsFieldGoalRate(String rate) {
+    return 'FG% $rate';
+  }
+
+  @override
+  String get statsShotBreakdown => 'Effective Shots';
+
+  @override
+  String statsMadeCount(int count) {
+    return '$count Made';
+  }
+
+  @override
+  String statsMissedCount(int count) {
+    return '$count Missed';
+  }
+
+  @override
+  String statsMissedSplit(int manual, int auto) {
+    return 'Manual missed $manual · Auto missed $auto';
+  }
+
+  @override
+  String get statsFreeThrowLabel => 'Free Throws (1PT)';
+
+  @override
+  String get statsTwoPointLabel => '2-Point (Default)';
+
+  @override
+  String get statsThreePointLabel => '3-Point (3PT)';
+
+  @override
+  String get statsTableShooterTitle => 'By Shooter';
+
+  @override
+  String get statsTableTagTitle => 'By Tag';
+
+  @override
+  String get statsTableTagNote =>
+      'Multi-tag clips count under each tag; rows do not sum to total';
+
+  @override
+  String get statsColShooter => 'Shooter';
+
+  @override
+  String get statsColTag => 'Tag';
+
+  @override
+  String get statsColPoints => 'Pts';
+
+  @override
+  String get statsColMadeAttempts => 'M / A';
+
+  @override
+  String get statsColHitRate => 'Hit%';
+
+  @override
+  String get statsColTwoPt => '2PT';
+
+  @override
+  String get statsColThreePt => '3PT';
+
+  @override
+  String get statsColFreeThrow => '1PT';
+
+  @override
+  String get statsUnassignedShooter => 'Unassigned';
+
+  @override
+  String get statsUntagged => 'Untagged';
+
+  @override
+  String get statsTimeBucketsTitle => 'Goals per 10 Minutes';
+
+  @override
+  String statsBucketLabel(int start, int end) {
+    return '$start–${end}m';
+  }
+
+  @override
+  String statsBucketSegmentLabel(int segment, int start, int end) {
+    return 'Seg $segment $start–${end}m';
+  }
+
+  @override
+  String statsBucketCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String statsFootnoteWithUnreviewed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unreviewed uncertain clips excluded from FG%',
+      one: '1 unreviewed uncertain clip excluded from FG%',
+    );
+    return '$_temp0 · Unmarked shots default to 2 pts';
+  }
+
+  @override
+  String get statsFootnoteDefaultTwo =>
+      'Unmarked shots count as 2 points by default';
+
+  @override
+  String statsFootnoteNonShots(int total, int manual, int auto) {
+    return 'Excluded $total non-shots ($manual manual · $auto not near rim)';
+  }
 }

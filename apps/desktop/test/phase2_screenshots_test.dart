@@ -1,0 +1,754 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:bhe_l10n/bhe_l10n.dart';
+import 'package:desktop/core/engine_session.dart';
+import 'package:desktop/core/project_session.dart';
+import 'package:desktop/features/export/export_screen.dart';
+import 'package:desktop/features/review/review_screen.dart';
+import 'package:desktop/features/review/review_shortcuts.dart';
+import 'package:desktop/features/shooters/shooter_controls.dart'
+    show shooterWorkspaceRoute;
+import 'package:desktop/providers/onboarding_provider.dart';
+import 'package:desktop/providers/project_state.dart';
+import 'package:desktop/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const _screenshotDir = String.fromEnvironment('BHE_PHASE2_SCREENSHOTS');
+
+Future<void> _loadRealFonts() async {
+  // Load a real CJK+Latin TTF font when available on macOS so screenshots render readable text.
+  final candidates = [
+    '/System/Library/Fonts/Supplemental/Arial Unicode.ttf',
+    '/Library/Fonts/Arial Unicode.ttf',
+  ];
+  ByteData? textFont;
+  for (final path in candidates) {
+    final f = File(path);
+    if (f.existsSync()) {
+      textFont = ByteData.sublistView(await f.readAsBytes());
+      break;
+    }
+  }
+  if (textFont == null) {
+    final root = Platform.environment['FLUTTER_ROOT'];
+    if (root != null) {
+      final roboto = File(
+        '$root/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+      );
+      if (roboto.existsSync()) {
+        textFont = ByteData.sublistView(await roboto.readAsBytes());
+      }
+    }
+  }
+  if (textFont != null) {
+    for (final family in ['Inter', 'Roboto', 'Ahem', '.SF Pro Text']) {
+      await (FontLoader(family)..addFont(Future.value(textFont))).load();
+    }
+  }
+  // Load MaterialIcons and Lucide icon fonts from the test asset bundle.
+  try {
+    final manifestJson = await rootBundle.loadString('FontManifest.json');
+    final manifest = jsonDecode(manifestJson) as List<dynamic>;
+    for (final entry in manifest.whereType<Map<String, dynamic>>()) {
+      final family = entry['family']?.toString();
+      final fonts = entry['fonts'] as List<dynamic>?;
+      if (family == null || fonts == null) continue;
+      final loader = FontLoader(family);
+      for (final font in fonts.whereType<Map<String, dynamic>>()) {
+        final asset = font['asset']?.toString();
+        if (asset != null) {
+          loader.addFont(rootBundle.load(asset));
+        }
+      }
+      await loader.load();
+    }
+  } catch (_) {}
+}
+
+Future<void> _saveScreenshot(WidgetTester tester, String name) async {
+  if (_screenshotDir.isEmpty) return;
+  await tester.runAsync(() async {
+    final dir = Directory(_screenshotDir);
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    final rootFinder = find.byKey(const Key('screenshot-root'));
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      rootFinder.evaluate().isNotEmpty
+          ? rootFinder
+          : find.byType(RepaintBoundary).first,
+    );
+    final image = await boundary.toImage(pixelRatio: 1);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    await File('$_screenshotDir/$name.png').writeAsBytes(
+      bytes!.buffer.asUint8List(),
+    );
+    image.dispose();
+  });
+}
+
+class _ShotTransport implements EngineTransport {
+  _ShotTransport({
+    required this.candidates,
+    required this.players,
+    required this.shooterGroups,
+    required this.shooterAssignments,
+  });
+
+  final List<JsonMap> candidates;
+  final List<JsonMap> players;
+  final List<JsonMap> shooterGroups;
+  final List<JsonMap> shooterAssignments;
+
+  Future<void> start() async {}
+
+  Future<void> close() async {}
+
+  @override
+  Future<JsonMap> request(
+    String command,
+    JsonMap payload, {
+    Duration? timeout,
+  }) async {
+    return switch (command) {
+      'list_candidates' => {'candidates': candidates},
+      'list_players' => {'players': players},
+      'get_statistics' => {
+        'project': {'id': 'proj-shot', 'name': '周六城南球场 5v5'},
+      },
+      'get_latest_job' => {'job': {'id': 'job-1', 'state': 'completed'}},
+      'list_shooters' => {
+        'groups': shooterGroups,
+        'assignments': shooterAssignments,
+        'orphans': <JsonMap>[],
+        'rosters': <JsonMap>[],
+        'roster_id': null,
+        'can_undo': false,
+      },
+      _ => {'ok': true},
+    };
+  }
+}
+
+class _StaticProjectNotifier extends ProjectNotifier {
+  _StaticProjectNotifier(this._initial);
+  final ProjectState _initial;
+
+  @override
+  ProjectState build() => _initial;
+
+  @override
+  Future<void> refreshStatistics({
+    int? generation,
+    ProjectSessionScope? scope,
+  }) async {}
+
+  @override
+  Future<void> startReview(String id) async {}
+}
+
+ProjectSession _makeSession(_ShotTransport transport) {
+  final session = ProjectSession(EngineSession(transport));
+  session.restore(
+    const ProjectSessionCheckpoint(
+      projectRoot: '/tmp/phase2-shots',
+      projectId: 'proj-shot',
+      videoId: 'v1',
+    ),
+  );
+  return session;
+}
+
+({
+  List<JsonMap> candidates,
+  List<JsonMap> players,
+  List<JsonMap> groups,
+  List<JsonMap> assignments,
+})
+_richFixture() {
+  final players = <JsonMap>[
+    {'id': 't1', 'name': '3分空心'},
+    {'id': 't2', 'name': '底角接球'},
+    {'id': 't3', 'name': '快攻'},
+    {'id': 't4', 'name': '关键球'},
+    {'id': 't5', 'name': '挡拆顺下'},
+    {'id': 't6', 'name': '干拔跳投'},
+  ];
+  final candidates = <JsonMap>[
+    // 疑似片段（用于审核页首屏）
+    {
+      'id': 'c1',
+      'video_id': 'v1',
+      'event_time_ms': 23000,
+      'default_start_ms': 16000,
+      'default_end_ms': 24000,
+      'tier': 'suspect',
+      'tier_source': 'algorithm',
+      'tier_reason': 'weak_net_motion',
+      'review_status': 'pending',
+      'selection_status': 'pending',
+      'shot_points': 3,
+      'tags': [players[0], players[1], players[2], players[3], players[4], players[5]],
+      'players': [players[0], players[1], players[2], players[3], players[4], players[5]],
+      'player_id': 't1',
+      'player_name': '3分空心',
+      'evidence_json': jsonEncode({
+        'net_motion': 0.18,
+        'rim_check': {'status': 'unsure', 'reason': 'no_crossing'},
+      }),
+    },
+    {
+      'id': 'c2',
+      'video_id': 'v1',
+      'event_time_ms': 27000,
+      'default_start_ms': 20000,
+      'default_end_ms': 28000,
+      'tier': 'suspect',
+      'tier_source': 'algorithm',
+      'review_status': 'pending',
+      'selection_status': 'pending',
+      'shot_points': null, // 默认 2 分不贴标
+      'tags': [players[2]],
+      'players': [players[2]],
+      'player_id': 't3',
+      'player_name': '快攻',
+    },
+    {
+      'id': 'c3',
+      'video_id': 'v1',
+      'event_time_ms': 31000,
+      'default_start_ms': 24000,
+      'default_end_ms': 32000,
+      'tier': 'suspect',
+      'tier_source': 'algorithm',
+      'review_status': 'pending',
+      'selection_status': 'pending',
+      'shot_points': 1,
+      'tags': <JsonMap>[],
+      'players': <JsonMap>[],
+    },
+    // 进球片段（用于统计与投篮人页）
+    for (var i = 0; i < 6; i++)
+      {
+        'id': 'made-s1-$i',
+        'video_id': 'v1',
+        'event_time_ms': (60 + i * 180) * 1000,
+        'default_start_ms': (55 + i * 180) * 1000,
+        'default_end_ms': (63 + i * 180) * 1000,
+        'tier': 'must',
+        'tier_source': 'user',
+        'review_status': 'goal',
+        'selection_status': 'included',
+        'shot_points': i < 2 ? 3 : (i < 4 ? 1 : null),
+        'tags': [players[i % 3]],
+        'players': [players[i % 3]],
+      },
+    for (var i = 0; i < 4; i++)
+      {
+        'id': 'miss-s1-$i',
+        'video_id': 'v1',
+        'event_time_ms': (90 + i * 200) * 1000,
+        'default_start_ms': (85 + i * 200) * 1000,
+        'default_end_ms': (93 + i * 200) * 1000,
+        'tier': 'excluded',
+        'tier_source': i < 2 ? 'user' : 'algorithm',
+        'review_status': 'excluded',
+        'review_reason': i < 2 ? null : 'auto_rim_check',
+        'selection_status': 'excluded',
+        'shot_points': i == 0 ? 3 : null,
+        'tags': [players[0]],
+        'players': [players[0]],
+      },
+    for (var i = 0; i < 5; i++)
+      {
+        'id': 'made-s2-$i',
+        'video_id': 'v1',
+        'event_time_ms': (700 + i * 210) * 1000,
+        'default_start_ms': (695 + i * 210) * 1000,
+        'default_end_ms': (703 + i * 210) * 1000,
+        'tier': 'must',
+        'tier_source': 'user',
+        'review_status': 'goal',
+        'selection_status': 'included',
+        'shot_points': i < 2 ? 3 : (i == 2 ? 1 : null),
+        'tags': [players[1], players[2]],
+        'players': [players[1], players[2]],
+      },
+    for (var i = 0; i < 4; i++)
+      {
+        'id': 'miss-s2-$i',
+        'video_id': 'v1',
+        'event_time_ms': (750 + i * 220) * 1000,
+        'default_start_ms': (745 + i * 220) * 1000,
+        'default_end_ms': (753 + i * 220) * 1000,
+        'tier': 'excluded',
+        'tier_source': 'user',
+        'review_status': 'excluded',
+        'selection_status': 'excluded',
+        'shot_points': i == 0 ? 3 : (i == 1 ? 1 : null),
+        'tags': [players[1]],
+        'players': [players[1]],
+      },
+    // 未归属命中 + 打铁
+    {
+      'id': 'made-unassigned',
+      'video_id': 'v1',
+      'event_time_ms': 1500000,
+      'default_start_ms': 1495000,
+      'default_end_ms': 1503000,
+      'tier': 'must',
+      'tier_source': 'user',
+      'review_status': 'goal',
+      'selection_status': 'included',
+      'shot_points': null,
+      'tags': <JsonMap>[],
+      'players': <JsonMap>[],
+    },
+    {
+      'id': 'miss-unassigned',
+      'video_id': 'v1',
+      'event_time_ms': 1560000,
+      'default_start_ms': 1555000,
+      'default_end_ms': 1563000,
+      'tier': 'excluded',
+      'tier_source': 'algorithm',
+      'review_status': 'excluded',
+      'review_reason': 'auto_rim_check',
+      'selection_status': 'excluded',
+      'shot_points': null,
+      'tags': <JsonMap>[],
+      'players': <JsonMap>[],
+    },
+    // 自动未近筐（不计入分母）
+    {
+      'id': 'nnr-1',
+      'video_id': 'v1',
+      'event_time_ms': 1620000,
+      'default_start_ms': 1615000,
+      'default_end_ms': 1623000,
+      'tier': 'excluded',
+      'tier_source': 'algorithm',
+      'tier_reason': 'never_near_rim',
+      'review_status': 'pending',
+      'selection_status': 'excluded',
+    },
+    // 手动标为非投篮（移出主队列与统计，可恢复）
+    {
+      'id': 'nonshot-1',
+      'video_id': 'v1',
+      'event_time_ms': 42000,
+      'default_start_ms': 38000,
+      'default_end_ms': 45000,
+      'tier': 'suspect',
+      'tier_source': 'algorithm',
+      'review_status': 'pending',
+      'selection_status': 'pending',
+      'is_non_shot': true,
+      'non_shot_at': '2026-12-14T11:30:00Z',
+      'shot_points': 3,
+      'note': '发底线球传球误检',
+    },
+    {
+      'id': 'nonshot-2',
+      'video_id': 'v1',
+      'event_time_ms': 86000,
+      'default_start_ms': 82000,
+      'default_end_ms': 89000,
+      'tier': 'excluded',
+      'tier_source': 'user',
+      'review_status': 'excluded',
+      'selection_status': 'excluded',
+      'is_non_shot': true,
+      'non_shot_at': '2026-12-14T11:32:00Z',
+    },
+  ];
+  final groups = <JsonMap>[
+    {
+      'id': 's1',
+      'name': '7号陈宇',
+      'candidate_ids': ['c1', for (var i = 0; i < 6; i++) 'made-s1-$i'],
+    },
+    {
+      'id': 's2',
+      'name': '23号林枫',
+      'candidate_ids': [for (var i = 0; i < 5; i++) 'made-s2-$i'],
+    },
+  ];
+  final assignments = <JsonMap>[
+    {'candidate_id': 'c1', 'shooter_id': 's1', 'source': 'manual', 'eligible': true},
+    {'candidate_id': 'c2', 'shooter_id': null, 'source': 'unknown', 'eligible': true},
+    {'candidate_id': 'c3', 'shooter_id': null, 'source': 'unknown', 'eligible': true},
+    for (var i = 0; i < 6; i++)
+      {'candidate_id': 'made-s1-$i', 'shooter_id': 's1', 'source': 'manual', 'eligible': true},
+    for (var i = 0; i < 4; i++)
+      {'candidate_id': 'miss-s1-$i', 'shooter_id': 's1', 'source': 'manual', 'eligible': false},
+    for (var i = 0; i < 5; i++)
+      {'candidate_id': 'made-s2-$i', 'shooter_id': 's2', 'source': 'manual', 'eligible': true},
+    for (var i = 0; i < 4; i++)
+      {'candidate_id': 'miss-s2-$i', 'shooter_id': 's2', 'source': 'manual', 'eligible': false},
+  ];
+  return (
+    candidates: candidates,
+    players: players,
+    groups: groups,
+    assignments: assignments,
+  );
+}
+
+void main() {
+  setUpAll(_loadRealFonts);
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({
+      onboardingStepsPrefsKey: allOnboardingStepIds,
+      'courtside.sidebar_extended': false,
+      'shooter_workspace_guide_seen_v1': true,
+    });
+  });
+
+  Future<void> pumpReviewShot(
+    WidgetTester tester, {
+    required Size size,
+    required Brightness brightness,
+    required Locale locale,
+    required String filename,
+    bool openNonShotView = false,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final data = _richFixture();
+    final transport = _ShotTransport(
+      candidates: data.candidates,
+      players: data.players,
+      shooterGroups: data.groups,
+      shooterAssignments: data.assignments,
+    );
+    final session = _makeSession(transport);
+    final notifier = _StaticProjectNotifier(
+      ProjectState(
+        video: const {'id': 'v1', 'duration_ms': 2400000, 'source_exists': false},
+        videos: const [
+          {'id': 'v1', 'duration_ms': 2400000, 'source_exists': false},
+        ],
+        job: const {'state': 'completed'},
+        statistics: const {
+          'project': {'id': 'proj-shot', 'name': '周六城南球场 5v5'},
+        },
+        players: data.players,
+        candidates: data.candidates,
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          projectSessionProvider.overrideWithValue(session),
+          projectProvider.overrideWith(() => notifier),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(brightness).copyWith(platform: TargetPlatform.macOS),
+          locale: locale,
+          supportedLocales: BheLocalizations.supportedLocales,
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+          home: const Scaffold(body: ReviewScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    if (openNonShotView) {
+      await tester.tap(find.byKey(const Key('review-tag-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('review-filter-non-shot')));
+      await tester.pumpAndSettle();
+    }
+
+    expect(tester.takeException(), isNull);
+    await _saveScreenshot(tester, filename);
+  }
+
+  testWidgets('screenshot: review 1440x900 dark zh', (tester) async {
+    await pumpReviewShot(
+      tester,
+      size: const Size(1440, 900),
+      brightness: Brightness.dark,
+      locale: const Locale('zh'),
+      filename: '01-review-1440x900-dark-zh',
+    );
+  });
+
+  testWidgets('screenshot: review 1440x900 light zh', (tester) async {
+    await pumpReviewShot(
+      tester,
+      size: const Size(1440, 900),
+      brightness: Brightness.light,
+      locale: const Locale('zh'),
+      filename: '02-review-1440x900-light-zh',
+    );
+  });
+
+  testWidgets('screenshot: review 1180x720 dark zh', (tester) async {
+    await pumpReviewShot(
+      tester,
+      size: const Size(1180, 720),
+      brightness: Brightness.dark,
+      locale: const Locale('zh'),
+      filename: '03-review-1180x720-dark-zh',
+    );
+  });
+
+  testWidgets('screenshot: review 1180x720 light en', (tester) async {
+    await pumpReviewShot(
+      tester,
+      size: const Size(1180, 720),
+      brightness: Brightness.light,
+      locale: const Locale('en'),
+      filename: '04-review-1180x720-light-en',
+    );
+  });
+
+  testWidgets('screenshot: non-shot recovery view 1440x900 dark zh', (
+    tester,
+  ) async {
+    await pumpReviewShot(
+      tester,
+      size: const Size(1440, 900),
+      brightness: Brightness.dark,
+      locale: const Locale('zh'),
+      filename: '05-review-non-shot-restore-1440x900-dark-zh',
+      openNonShotView: true,
+    );
+  });
+
+  testWidgets('screenshot: export stats by shooter (dark zh) and by tag (light en)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final data = _richFixture();
+    final transport = _ShotTransport(
+      candidates: data.candidates,
+      players: data.players,
+      shooterGroups: data.groups,
+      shooterAssignments: data.assignments,
+    );
+    final session = _makeSession(transport);
+    final notifier = _StaticProjectNotifier(
+      ProjectState(
+        video: const {'id': 'v1', 'duration_ms': 2400000, 'source_exists': false},
+        job: const {'state': 'completed'},
+        statistics: const {
+          'project': {'id': 'proj-shot', 'name': '周六城南球场 5v5'},
+        },
+        players: data.players,
+        candidates: data.candidates,
+      ),
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: ExportScreen()),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          projectSessionProvider.overrideWithValue(session),
+          projectProvider.overrideWith(() => notifier),
+        ],
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          routerConfig: router,
+          theme: appTheme(Brightness.dark),
+          locale: const Locale('zh'),
+          supportedLocales: BheLocalizations.supportedLocales,
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('export-game-stats')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await _saveScreenshot(tester, '06-export-stats-shooter-1440x900-dark-zh');
+
+    // Light English + By Tag view
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          projectSessionProvider.overrideWithValue(session),
+          projectProvider.overrideWith(() => notifier),
+        ],
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          routerConfig: router,
+          theme: appTheme(Brightness.light),
+          locale: const Locale('en'),
+          supportedLocales: BheLocalizations.supportedLocales,
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('stats-group-by-tag')));
+    await tester.tap(find.byKey(const Key('stats-group-by-tag')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('export-game-stats')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await _saveScreenshot(tester, '07-export-stats-tag-1440x900-light-en');
+  });
+
+  testWidgets('screenshot: shooter workspace 1440x900 dark zh', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final data = _richFixture();
+    final transport = _ShotTransport(
+      candidates: data.candidates,
+      players: data.players,
+      shooterGroups: data.groups,
+      shooterAssignments: data.assignments,
+    );
+    final session = _makeSession(transport);
+    final notifier = _StaticProjectNotifier(
+      ProjectState(
+        video: const {'id': 'v1', 'duration_ms': 2400000, 'source_exists': false},
+        videos: const [
+          {'id': 'v1', 'duration_ms': 2400000, 'source_exists': false},
+        ],
+        job: const {'state': 'completed'},
+        statistics: const {
+          'project': {'id': 'proj-shot', 'name': '周六城南球场 5v5'},
+        },
+        players: data.players,
+        candidates: data.candidates,
+      ),
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: ReviewScreen()),
+        ),
+        shooterWorkspaceRoute(),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          projectSessionProvider.overrideWithValue(session),
+          projectProvider.overrideWith(() => notifier),
+        ],
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          routerConfig: router,
+          theme: appTheme(Brightness.dark),
+          locale: const Locale('zh'),
+          supportedLocales: BheLocalizations.supportedLocales,
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('shooter-show-groups')));
+    await tester.pumpAndSettle();
+    // Pick 2 clips so footer with 非投篮 (Del / ⇧X) is visible
+    await tester.tap(find.byKey(const Key('shooter-pick-c2')));
+    await tester.tap(find.byKey(const Key('shooter-pick-c3')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await _saveScreenshot(tester, '08-shooter-workspace-1440x900-dark-zh');
+  });
+
+  testWidgets('screenshot: shortcuts modal dark zh', (tester) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const Key('screenshot-root'),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(Brightness.dark).copyWith(
+            platform: TargetPlatform.macOS,
+          ),
+          locale: const Locale('zh'),
+          supportedLocales: BheLocalizations.supportedLocales,
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  key: const Key('open-shortcuts'),
+                  onPressed: () => showReviewShortcutsDialog(context),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open-shortcuts')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shortcuts-dialog')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _saveScreenshot(tester, '09-shortcuts-modal-1440x900-dark-zh');
+  });
+
+  testWidgets('screenshot: shortcuts modal light en 1180x720', (tester) async {
+    tester.view.physicalSize = const Size(1180, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const Key('screenshot-root'),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: appTheme(Brightness.light).copyWith(
+            platform: TargetPlatform.windows,
+          ),
+          locale: const Locale('en'),
+          supportedLocales: BheLocalizations.supportedLocales,
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  key: const Key('open-shortcuts'),
+                  onPressed: () => showReviewShortcutsDialog(context),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('open-shortcuts')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('shortcuts-dialog')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _saveScreenshot(tester, '10-shortcuts-modal-1180x720-light-en');
+  });
+}

@@ -2,7 +2,10 @@ import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// 审核页的单键快捷键。键盘处理（review_screen 的 `_handleShortcut`）和新手引导、
+import '../../theme/app_colors.dart';
+import '../../theme/tokens.dart';
+
+/// 审核页的快捷键。键盘处理（review_screen 的 `_handleShortcut`）和新手引导、
 /// 「快捷键一览」都读这一张表，改键只改这里。
 enum ReviewShortcutAction {
   skip,
@@ -13,6 +16,10 @@ enum ReviewShortcutAction {
   nextCandidate,
   include,
   exclude,
+  markNonShot,
+  toggleOnePoint,
+  toggleThreePoint,
+  clearShotPoints,
   undo,
   loop,
   annotations,
@@ -33,11 +40,16 @@ class ReviewShortcut {
   /// 补充说明（中文原文），例如 Shift 的细调。
   final String? note;
 
-  bool get needsShift => action == ReviewShortcutAction.annotations ||
+  bool get needsShift =>
+      action == ReviewShortcutAction.annotations ||
       action == ReviewShortcutAction.loop;
 
   /// 需要同时按 Cmd（Mac）/ Ctrl（Windows）。
-  bool get needsCommand => action == ReviewShortcutAction.undo;
+  bool get needsCommand =>
+      action == ReviewShortcutAction.undo ||
+      action == ReviewShortcutAction.toggleOnePoint ||
+      action == ReviewShortcutAction.toggleThreePoint ||
+      action == ReviewShortcutAction.clearShotPoints;
 }
 
 const List<ReviewShortcut> reviewShortcuts = [
@@ -50,15 +62,15 @@ const List<ReviewShortcut> reviewShortcuts = [
   ReviewShortcut(
     ReviewShortcutAction.seekBack,
     '后退 2 秒',
-    [LogicalKeyboardKey.arrowLeft,
-  ],
-    note: '加 Shift 后退 0.1 秒'),
+    [LogicalKeyboardKey.arrowLeft],
+    note: '加 Shift 后退 0.1 秒',
+  ),
   ReviewShortcut(
     ReviewShortcutAction.seekForward,
     '前进 2 秒',
-    [LogicalKeyboardKey.arrowRight,
-  ],
-    note: '加 Shift 前进 0.1 秒'),
+    [LogicalKeyboardKey.arrowRight],
+    note: '加 Shift 前进 0.1 秒',
+  ),
   ReviewShortcut(ReviewShortcutAction.previousCandidate, '上一个候选', [
     LogicalKeyboardKey.arrowUp,
   ]),
@@ -69,10 +81,25 @@ const List<ReviewShortcut> reviewShortcuts = [
     LogicalKeyboardKey.keyC,
     LogicalKeyboardKey.enter,
   ]),
-  ReviewShortcut(ReviewShortcutAction.exclude, '排除这个候选', [
+  ReviewShortcut(ReviewShortcutAction.exclude, '标为未进', [
     LogicalKeyboardKey.keyX,
     LogicalKeyboardKey.backquote,
     LogicalKeyboardKey.backspace,
+  ]),
+  ReviewShortcut(ReviewShortcutAction.markNonShot, '标为非投篮', [
+    LogicalKeyboardKey.delete,
+  ]),
+  ReviewShortcut(ReviewShortcutAction.toggleOnePoint, '标 1 分（罚球）', [
+    LogicalKeyboardKey.digit1,
+    LogicalKeyboardKey.numpad1,
+  ]),
+  ReviewShortcut(ReviewShortcutAction.toggleThreePoint, '标 3 分', [
+    LogicalKeyboardKey.digit3,
+    LogicalKeyboardKey.numpad3,
+  ]),
+  ReviewShortcut(ReviewShortcutAction.clearShotPoints, '清除分值（回默认 2 分）', [
+    LogicalKeyboardKey.digit0,
+    LogicalKeyboardKey.numpad0,
   ]),
   ReviewShortcut(ReviewShortcutAction.undo, '撤销上一步审核', [
     LogicalKeyboardKey.keyZ,
@@ -96,13 +123,41 @@ const List<ReviewShortcut> reviewShortcuts = [
   ]),
 ];
 
-/// 按键对应的审核动作；不是快捷键返回 null。组合键（Cmd/Ctrl+Z）由调用方先判断修饰键。
+/// 按键对应的审核动作；不是快捷键返回 null。
+/// 严禁绑定 Cmd/Ctrl+Backspace；非投篮仅绑定 Delete 与 Shift+X。
 ReviewShortcutAction? reviewShortcutActionFor(
   LogicalKeyboardKey key, {
   required bool commandPressed,
   bool shiftPressed = false,
+  PhysicalKeyboardKey? physicalKey,
 }) {
+  if (!commandPressed &&
+      ((!shiftPressed && key == LogicalKeyboardKey.delete) ||
+          (shiftPressed && key == LogicalKeyboardKey.keyX))) {
+    return ReviewShortcutAction.markNonShot;
+  }
+  if (commandPressed && !shiftPressed) {
+    if (key == LogicalKeyboardKey.digit1 ||
+        key == LogicalKeyboardKey.numpad1 ||
+        physicalKey == PhysicalKeyboardKey.digit1 ||
+        physicalKey == PhysicalKeyboardKey.numpad1) {
+      return ReviewShortcutAction.toggleOnePoint;
+    }
+    if (key == LogicalKeyboardKey.digit3 ||
+        key == LogicalKeyboardKey.numpad3 ||
+        physicalKey == PhysicalKeyboardKey.digit3 ||
+        physicalKey == PhysicalKeyboardKey.numpad3) {
+      return ReviewShortcutAction.toggleThreePoint;
+    }
+    if (key == LogicalKeyboardKey.digit0 ||
+        key == LogicalKeyboardKey.numpad0 ||
+        physicalKey == PhysicalKeyboardKey.digit0 ||
+        physicalKey == PhysicalKeyboardKey.numpad0) {
+      return ReviewShortcutAction.clearShotPoints;
+    }
+  }
   for (final shortcut in reviewShortcuts) {
+    if (shortcut.action == ReviewShortcutAction.markNonShot) continue;
     if (shortcut.needsCommand != commandPressed) continue;
     if (!shortcut.keys.contains(key)) continue;
     final shiftOptional =
@@ -153,14 +208,31 @@ String keyCapLabel(LogicalKeyboardKey key) {
   if (key == LogicalKeyboardKey.space) return 'Space';
   if (key == LogicalKeyboardKey.enter) return 'Enter';
   if (key == LogicalKeyboardKey.backspace) return 'Backspace';
+  if (key == LogicalKeyboardKey.delete) return 'Del';
+  if (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0) {
+    return '0';
+  }
+  if (key == LogicalKeyboardKey.digit1 || key == LogicalKeyboardKey.numpad1) {
+    return '1';
+  }
+  if (key == LogicalKeyboardKey.digit3 || key == LogicalKeyboardKey.numpad3) {
+    return '3';
+  }
   return key.keyLabel.toUpperCase();
 }
 
-/// 一行快捷键的按键文字，例如「C / Enter」「⌘+Z」。
+/// 一行快捷键的按键文字，例如「C / Enter」「⌘+Z」「Del / Shift+X」。
 String shortcutKeysText(ReviewShortcut shortcut, {required bool isMac}) {
+  if (shortcut.action == ReviewShortcutAction.markNonShot) {
+    return 'Del / Shift+X';
+  }
+  final mod = isMac ? '⌘' : 'Ctrl';
+  if (shortcut.action == ReviewShortcutAction.toggleOnePoint) return '$mod+1';
+  if (shortcut.action == ReviewShortcutAction.toggleThreePoint) return '$mod+3';
+  if (shortcut.action == ReviewShortcutAction.clearShotPoints) return '$mod+0';
   final caps = [for (final key in shortcut.keys) keyCapLabel(key)];
   if (shortcut.needsCommand) {
-    return '${isMac ? '⌘' : 'Ctrl'}+${caps.join(' / ')}';
+    return '$mod+${caps.join(' / ')}';
   }
   if (shortcut.needsShift) return 'Shift+${caps.single}';
   return caps.join(' / ');
@@ -216,64 +288,375 @@ String reviewShortcutGuideText(BuildContext context, {bool? isMac}) => [
     '$keys   $label',
 ].join('\n');
 
-Future<void> showReviewShortcutsDialog(BuildContext context) {
+BheLocalizations _l10nOf(BuildContext context) =>
+    Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+    lookupBheLocalizations(const Locale('zh'));
+
+Future<void> showReviewShortcutsDialog(
+  BuildContext context, {
+  int initialTab = 0,
+}) {
   return showDialog<void>(
     context: context,
-    builder: (context) {
-      Widget section(String title, List<(String, String)> rows) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    builder: (context) => _ShortcutsModalDialog(initialTab: initialTab),
+  );
+}
+
+class _ShortcutsModalDialog extends StatefulWidget {
+  const _ShortcutsModalDialog({this.initialTab = 0});
+
+  final int initialTab;
+
+  @override
+  State<_ShortcutsModalDialog> createState() => _ShortcutsModalDialogState();
+}
+
+class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
+  late int _tab = widget.initialTab.clamp(0, 2);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final theme = Theme.of(context);
+    final s = _l10nOf(context);
+    final isMac = theme.platform == TargetPlatform.macOS;
+    final cmd = isMac ? '⌘' : 'Ctrl';
+    final alt = isMac ? '⌥' : 'Alt';
+
+    final tabs = [
+      s.shortcutsTabReview,
+      s.shortcutsTabShooters,
+      s.shortcutsTabPortrait,
+    ];
+
+    Widget keyCap(String label) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: c.surface3,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: c.borderStrong),
+      ),
+      child: Text(
+        label,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: c.textPrimary,
+          fontWeight: FontWeight.w600,
+          fontSize: 11,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+
+    Widget keyCombo(List<String> parts) => Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (var i = 0; i < parts.length; i++) ...[
+          if (i > 0)
+            Text(
+              '/',
+              style: TextStyle(color: c.textTertiary, fontSize: 11),
+            ),
+          keyCap(parts[i]),
+        ],
+      ],
+    );
+
+    Widget shortcutRow(List<String> keys, String desc) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3.5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
+          SizedBox(width: 150, child: keyCombo(keys)),
+          const SizedBox(width: 12),
+          Expanded(
             child: Text(
-              context.bheText(title),
-              style: Theme.of(context).textTheme.titleSmall,
+              desc,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: c.textPrimary,
+                fontSize: 12.5,
+              ),
             ),
           ),
-          for (final (keys, label) in rows)
+        ],
+      ),
+    );
+
+    Widget groupTitle(String title) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(
+        title,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: c.textTertiary,
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+        ),
+      ),
+    );
+
+    Widget reviewTabContent() => LayoutBuilder(
+      builder: (context, constraints) {
+        final twoColumn = constraints.maxWidth >= 620;
+        final leftColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            groupTitle(s.shortcutsGroupDecision),
+            shortcutRow(['C', 'Enter'], s.shortcutsReviewKeep),
+            shortcutRow(['X', '`', 'Backspace'], s.shortcutsReviewMissed),
+            shortcutRow(['Del', 'Shift + X'], s.shortcutsReviewNonShot),
+            shortcutRow(['Z'], s.shortcutsReviewSkip),
+            shortcutRow(['$cmd + Z'], s.shortcutsReviewUndo),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Divider(height: 1, color: c.border),
+            ),
+            groupTitle(s.shortcutsGroupPointsTags),
+            shortcutRow(['$cmd + 1'], s.shortcutsReviewPointOne),
+            shortcutRow(['$cmd + 3'], s.shortcutsReviewPointThree),
+            shortcutRow(['$cmd + 0'], s.shortcutsReviewPointClear),
+            shortcutRow(['1–9', 'Q–P'], s.shortcutsReviewTags),
+            shortcutRow(['A–L', '$alt+A–L'], s.shortcutsReviewShooters),
+          ],
+        );
+
+        final rightColumn = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            groupTitle(s.shortcutsGroupPlayback),
+            shortcutRow(['Space'], s.shortcutsReviewPlay),
+            shortcutRow(['↑', '↓'], s.shortcutsReviewPrevNext),
+            shortcutRow(['←', '→'], s.shortcutsReviewSeek),
+            shortcutRow(['Shift + A'], s.shortcutsReviewAnnotations),
+            shortcutRow(['Shift + L'], s.shortcutsReviewLoop),
+            shortcutRow(['M', '-', '='], s.shortcutsReviewAudio),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Divider(height: 1, color: c.border),
+            ),
+            groupTitle(s.shortcutsGroupRange),
+            for (final (keys, label) in rangeEditorShortcutRows())
+              shortcutRow(keys.split(' / '), context.bheText(label)),
+            const SizedBox(height: 10),
+            groupTitle(s.shortcutsGroupFilterTip),
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
+              decoration: BoxDecoration(
+                color: c.surface2,
+                borderRadius: BorderRadius.circular(CsRadius.sm),
+                border: Border(
+                  left: BorderSide(color: c.borderStrong, width: 2.5),
+                ),
+              ),
+              child: Text(
+                s.shortcutsFilterTipBody,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: c.textSecondary,
+                  height: 1.5,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        );
+
+        if (!twoColumn) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              leftColumn,
+              const SizedBox(height: 16),
+              rightColumn,
+            ],
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: leftColumn),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: VerticalDivider(width: 1, thickness: 1, color: c.border),
+              ),
+              Expanded(child: rightColumn),
+            ],
+          ),
+        );
+      },
+    );
+
+    Widget shootersTabContent() => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        shortcutRow(['↑', '↓', '←', '→'], s.shortcutsShooterMove),
+        shortcutRow(['Space'], s.shortcutsShooterPlay),
+        shortcutRow(['V'], s.shortcutsShooterOriginal),
+        shortcutRow(['Enter'], s.shortcutsShooterConfirm),
+        shortcutRow(['1–9', 'Q–P'], s.shortcutsShooterAssign),
+        shortcutRow(['Del', 'Shift + X'], s.shortcutsShooterNonShot),
+        shortcutRow(['$cmd + A'], s.shortcutsShooterSelectAll),
+        shortcutRow(['$cmd + Z'], s.shortcutsShooterUndo),
+        shortcutRow(['Esc'], s.shortcutsShooterClear),
+      ],
+    );
+
+    Widget portraitTabContent() => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        shortcutRow(['↑', '↓'], s.shortcutsPortraitPrevNext),
+        shortcutRow(['Space'], s.shortcutsPortraitPlay),
+        shortcutRow(['C'], s.shortcutsPortraitKeep),
+        shortcutRow(['X'], s.shortcutsPortraitExclude),
+      ],
+    );
+
+    final mediaSize = MediaQuery.sizeOf(context);
+    final dialogWidth = (mediaSize.width - 56).clamp(320.0, 860.0);
+    final dialogMaxHeight = (mediaSize.height - 56).clamp(320.0, 740.0);
+
+    return Dialog(
+      key: const Key('shortcuts-dialog'),
+      backgroundColor: c.surface,
+      constraints: BoxConstraints(minWidth: 280, maxWidth: dialogWidth),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CsRadius.lg),
+        side: BorderSide(color: c.borderStrong),
+      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      child: SizedBox(
+        width: dialogWidth,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: dialogMaxHeight),
+          child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 16, 12),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 130,
-                    child: Text(
-                      keys,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          context.bheText('快捷键一览'),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          s.shortcutsModalSubtitle,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: c.textTertiary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  Expanded(child: Text(label)),
+                  IconButton(
+                    tooltip: s.close,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Icons.close, size: 18, color: c.textSecondary),
+                  ),
                 ],
               ),
             ),
-        ],
-      );
-      return AlertDialog(
-        key: const Key('shortcuts-dialog'),
-        title: Text(context.bheText('快捷键一览')),
-        content: SizedBox(
-          width: 460,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                section('审核页', reviewShortcutRows(context)),
-                section('调整范围窗口', [
-                  for (final (keys, label) in rangeEditorShortcutRows())
-                    (keys, context.bheText(label)),
-                ]),
-              ],
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border(bottom: BorderSide(color: c.border)),
+                ),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < tabs.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 20),
+                        child: InkWell(
+                          key: ValueKey('shortcuts-tab-$i'),
+                          onTap: () => setState(() => _tab = i),
+                          borderRadius: BorderRadius.circular(4),
+                          child: Container(
+                            padding: const EdgeInsets.only(bottom: 10, top: 4),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: _tab == i
+                                      ? c.orange
+                                      : Colors.transparent,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              tabs[i],
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: _tab == i
+                                    ? c.textPrimary
+                                    : c.textSecondary,
+                                fontWeight: _tab == i
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
+                child: switch (_tab) {
+                  0 => reviewTabContent(),
+                  1 => shootersTabContent(),
+                  _ => portraitTabContent(),
+                },
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(24, 12, 20, 14),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: c.border)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.shortcutsPlatformNote,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: c.textTertiary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  OutlinedButton(
+                    key: const Key('shortcuts-dialog-close'),
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: c.textPrimary,
+                      side: BorderSide(color: c.borderStrong),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                    ),
+                    child: Text(s.shortcutsCloseEsc),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(context.bheText('关闭')),
-          ),
-        ],
-      );
-    },
-  );
+        ),
+      ),
+    );
+  }
 }

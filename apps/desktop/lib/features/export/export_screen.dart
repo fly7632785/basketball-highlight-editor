@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:bhe_core/bhe_core.dart' show ShotTally, encodeGameStatsCsv;
 import 'package:bhe_l10n/bhe_l10n.dart';
 
 import '../../components/cs_banner.dart';
@@ -63,6 +64,7 @@ class ExportScreen extends ConsumerStatefulWidget {
 class _ExportScreenState extends ConsumerState<ExportScreen> {
   bool _showFastRisk = true;
   bool _choosingOutput = false;
+  bool _exportingCsv = false;
   final _guideModeKey = GlobalKey();
   final _guideTagModeKey = GlobalKey();
   final _guideStartKey = GlobalKey();
@@ -616,14 +618,54 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             ),
           ),
         ),
-        if (state.candidates.isNotEmpty) ...[
-          const SizedBox(height: Spacing.xl),
-          _GameStatsSection(
-            stats: computeGameStats(state.candidates, state.players),
-          ),
-        ],
       ],
     );
+
+    final shooterModel = ref.watch(shooterGroupingProvider);
+    final shooterNames = <String, String>{
+      for (final g in shooterModel.groups)
+        if (g['id'] is String) g['id'] as String: shooterName(context, g),
+      for (final m in shooterModel.members)
+        if (m['id'] is String &&
+            !shooterModel.groups.any((g) => g['id'] == m['id']))
+          m['id'] as String: shooterName(context, m),
+    };
+    final shooterAssignments = <String, String?>{
+      for (final row in shooterModel.assignments)
+        if (row['candidate_id'] != null)
+          row['candidate_id'].toString(): row['shooter_id']?.toString(),
+    };
+    final gameStats = state.candidates.isEmpty
+        ? null
+        : computeGameStats(
+            state.candidates,
+            state.players,
+            shooterAssignments: shooterAssignments,
+            shooterNames: shooterNames,
+          );
+    final projectName =
+        state.statistics?['project']?['name']?.toString().trim().isNotEmpty ==
+            true
+        ? state.statistics!['project']['name'].toString()
+        : 'Project';
+    final gameStatsWidget = gameStats == null
+        ? null
+        : _GameStatsSection(
+            stats: gameStats,
+            exportingCsv: _exportingCsv,
+            onExportCsv: _exportingCsv
+                ? null
+                : () => unawaited(
+                    _exportStatsCsv(
+                      projectName: projectName,
+                      stats: gameStats,
+                      candidates: state.candidates,
+                      players: state.players,
+                      shooterAssignments: shooterAssignments,
+                      shooterNames: shooterNames,
+                    ),
+                  ),
+          );
 
     final history = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -711,18 +753,31 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1240),
                 child: wide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(flex: 6, child: settings),
-                          const SizedBox(width: Spacing.xl),
-                          Expanded(flex: 5, child: history),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(flex: 6, child: settings),
+                              const SizedBox(width: Spacing.xl),
+                              Expanded(flex: 5, child: history),
+                            ],
+                          ),
+                          if (gameStatsWidget != null) ...[
+                            const SizedBox(height: Spacing.xl),
+                            gameStatsWidget,
+                          ],
                         ],
                       )
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           settings,
+                          if (gameStatsWidget != null) ...[
+                            const SizedBox(height: Spacing.xl),
+                            gameStatsWidget,
+                          ],
                           const SizedBox(height: Spacing.xxl),
                           history,
                         ],
@@ -733,6 +788,106 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         },
       ),
     );
+  }
+
+  Future<void> _exportStatsCsv({
+    required String projectName,
+    required GameStats stats,
+    required List<Map<String, dynamic>> candidates,
+    required List<Map<String, dynamic>> players,
+    required Map<String, String?> shooterAssignments,
+    required Map<String, String> shooterNames,
+  }) async {
+    if (_exportingCsv) return;
+    setState(() => _exportingCsv = true);
+    final l10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
+    final english = Localizations.localeOf(context).languageCode == 'en';
+    try {
+      final picker = ref.read(exportOutputPickerProvider);
+      final chosen = await ref
+          .read(playbackCoordinatorProvider)
+          .withNativeDialog(() async {
+            if (!mounted || !TickerMode.valuesOf(context).enabled) return null;
+            return picker.statsCsvPath(
+              typeLabel: l10n.statsCsvTypeLabel,
+              projectName: projectName,
+              english: english,
+            );
+          });
+      if (!mounted || chosen == null || chosen.trim().isEmpty) return;
+      final finalPath = chosen.toLowerCase().endsWith('.csv')
+          ? chosen
+          : '$chosen.csv';
+      final csvData = buildGameStatsCsvData(
+        projectName: projectName,
+        stats: stats,
+        candidates: candidates,
+        players: players,
+        shooterAssignments: shooterAssignments,
+        shooterNames: shooterNames,
+        english: english,
+      );
+      final bytes = encodeGameStatsCsv(csvData, english: english);
+      final targetFile = File(finalPath);
+      final parentDir = targetFile.parent;
+      if (!parentDir.existsSync()) {
+        await parentDir.create(recursive: true);
+      }
+      final tempFile = File(
+        '${parentDir.path}${Platform.pathSeparator}.bhe-stats-${DateTime.now().microsecondsSinceEpoch}.part.csv',
+      );
+      try {
+        await tempFile.writeAsBytes(bytes, flush: true);
+        if (targetFile.existsSync()) {
+          await targetFile.delete();
+        }
+        await tempFile.rename(finalPath);
+      } catch (_) {
+        if (tempFile.existsSync()) {
+          try {
+            await tempFile.delete();
+          } catch (_) {}
+        }
+        rethrow;
+      }
+      if (!mounted) return;
+      ref
+          .read(noticeProvider.notifier)
+          .push(
+            NoticeMessage(
+              id: 'export-stats-csv-done',
+              severity: NoticeSeverity.success,
+              title: l10n.statsCsvExported,
+              description: finalPath,
+              actionLabel: l10n.openFolder,
+              action: () {
+                if (!mounted) return;
+                unawaited(
+                  openExportDirectory(
+                    context,
+                    parentDir.path,
+                    targetPath: finalPath,
+                  ),
+                );
+              },
+            ),
+          );
+    } catch (error) {
+      if (!mounted) return;
+      ref
+          .read(noticeProvider.notifier)
+          .push(
+            NoticeMessage(
+              id: 'export-stats-csv-failed',
+              severity: NoticeSeverity.error,
+              title: l10n.statsCsvExportFailed(error.toString()),
+            ),
+          );
+    } finally {
+      if (mounted) setState(() => _exportingCsv = false);
+    }
   }
 
   Future<void> _chooseOutput(
@@ -848,216 +1003,727 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   }
 }
 
-class _ExportSection extends StatelessWidget {
-  const _ExportSection({
-    required this.title,
-    required this.hint,
-    required this.child,
+class _GameStatsSection extends StatefulWidget {
+  const _GameStatsSection({
+    required this.stats,
+    this.exportingCsv = false,
+    this.onExportCsv,
   });
 
-  final String title;
-  final String hint;
-  final Widget child;
+  final GameStats stats;
+  final bool exportingCsv;
+  final VoidCallback? onExportCsv;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final c = AppColors.of(context);
-    return CsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 20,
-            child: Row(
-              children: [
-                Text(title, style: theme.textTheme.titleSmall),
-                const SizedBox(width: Spacing.sm),
-                Flexible(
-                  child: Text(
-                    hint,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: c.textTertiary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: Spacing.sm),
-          child,
-        ],
-      ),
-    );
-  }
+  State<_GameStatsSection> createState() => _GameStatsSectionState();
 }
 
-class _GameStatsSection extends StatelessWidget {
-  const _GameStatsSection({required this.stats});
+class _GameStatsSectionState extends State<_GameStatsSection> {
+  bool _preferTag = false;
 
-  final GameStats stats;
+  String _formatRate(double? rate) =>
+      rate == null ? '—' : '${(rate * 100).toStringAsFixed(1)}%';
+
+  String _formatTallyPair(ShotTally tally) =>
+      tally.attempts == 0 ? '—' : '${tally.made}/${tally.attempts}';
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
+    final s =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
+    final stats = widget.stats;
+    final hasShooters = stats.shooterStats.isNotEmpty;
+    final hasTags = stats.tagStats.isNotEmpty;
+    final showSwitch = hasShooters && hasTags;
+    final showTagTable = hasTags && (!hasShooters || _preferTag);
+    final activeRows = showTagTable ? stats.tagStats : stats.shooterStats;
     final hitRate = stats.overallHitRate;
-    final playerRows = [
-      for (final item in stats.playerCounts)
-        (label: item.name, count: item.count, color: c.player(item.index)),
-      if (stats.unassignedCount > 0)
-        (
-          label: context.bheText('未标记'),
-          count: stats.unassignedCount,
-          color: c.textTertiary,
+    final fgRate = stats.fieldGoalRate;
+    final nonShotTotal =
+        stats.manualNonShotCount + stats.autoFilteredNonShotCount;
+
+    Widget segmentButton({
+      required Key key,
+      required String label,
+      required bool active,
+      required VoidCallback onTap,
+    }) => InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(CsRadius.sm),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: active ? c.surface3 : Colors.transparent,
+          borderRadius: BorderRadius.circular(CsRadius.sm),
         ),
-    ];
-    final timeRows = [
-      for (final bucket in stats.timeBuckets)
-        (
-          label: context.bheText(
-            bucket.segment == null
-                ? '${bucket.startMinute}–${bucket.endMinute} 分钟'
-                : '第 ${bucket.segment} 段 ${bucket.startMinute}–${bucket.endMinute} 分钟',
+        child: Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: active ? c.textPrimary : c.textSecondary,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
           ),
-          count: bucket.count,
-          color: c.orange,
         ),
-    ];
-    return _ExportSection(
-      title: context.bheText('比赛数据'),
-      hint: context.bheText('按当前审核结果统计'),
-      child: Column(
-        key: const Key('export-game-stats'),
+      ),
+    );
+
+    Widget shotSplitCell(String label, ShotTally tally) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(color: c.textTertiary),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Flexible(
+              flex: 0,
+              child: Text(
+                _formatRate(tally.rate),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                '·  ${tally.made} / ${tally.attempts}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: c.textSecondary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        CsProgressTrack(
+          value: tally.rate ?? 0,
+          height: 3,
+          color: tally.attempts == 0 ? c.borderStrong : c.textPrimary,
+        ),
+      ],
+    );
+
+    Widget buildBreakdownTable() {
+      const mono = TextStyle(
+        fontFeatures: [FontFeature.tabularFigures()],
+        fontSize: 12,
+      );
+      final headerStyle = theme.textTheme.labelSmall?.copyWith(
+        color: c.textTertiary,
+        fontSize: 11,
+      );
+
+      Widget cell(
+        String text, {
+        int flex = 2,
+        TextAlign align = TextAlign.right,
+        Color? color,
+        FontWeight? weight,
+      }) => Expanded(
+        flex: flex,
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: align,
+          style: mono.copyWith(
+            color: color ?? c.textPrimary,
+            fontWeight: weight,
+          ),
+        ),
+      );
+
+      return Column(
+        key: Key(showTagTable ? 'stats-table-tag' : 'stats-table-shooter'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
-                child: _ExportStat(
-                  label: context.bheText('候选'),
-                  value: '${stats.candidateCount}',
+              Text(
+                showTagTable ? s.statsTableTagTitle : s.statsTableShooterTitle,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: c.textSecondary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              Expanded(
-                child: _ExportStat(
-                  label: context.bheText('进球'),
-                  value: '${stats.madeCount}',
-                ),
-              ),
-              Expanded(
-                child: _ExportStat(
-                  label: context.bheText('疑似未审核'),
-                  value: '${stats.unreviewedCount}',
-                ),
-              ),
-              Expanded(
-                child: _ExportStat(
-                  label: context.bheText('你判没进的'),
-                  value: '${stats.manuallyExcludedCount}',
-                ),
-              ),
-              Expanded(
-                child: _ExportStat(
-                  label: context.bheText('复核判定没进'),
-                  value: '${stats.rimRejectedCount}',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: Spacing.md),
-          _ExportStat(
-            label: context.bheText('命中率'),
-            value: hitRate == null
-                ? '—'
-                : '${(hitRate * 100).toStringAsFixed(1)}%  ·  ${stats.madeCount} / ${stats.attemptCount}',
-          ),
-          const SizedBox(height: 4),
-          Text(
-            context.bheText(
-              '进球 ÷ 有效出手（进球加没进）。还没审核的疑似片段、标为非投篮的片段和球没到筐口的片段都不计入。',
-            ),
-            style: theme.textTheme.labelSmall?.copyWith(color: c.textTertiary),
-          ),
-          if (playerRows.isNotEmpty) ...[
-            const SizedBox(height: Spacing.md),
-            Text(context.bheText('每人进球'), style: theme.textTheme.labelMedium),
-            const SizedBox(height: Spacing.xs),
-            _CountBars(rows: playerRows),
-          ],
-          if (timeRows.isNotEmpty) ...[
-            const SizedBox(height: Spacing.md),
-            Text(context.bheText('进球时间分布'), style: theme.textTheme.labelMedium),
-            const SizedBox(height: Spacing.xs),
-            _CountBars(rows: timeRows),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _CountBars extends StatelessWidget {
-  const _CountBars({required this.rows});
-
-  final List<({String label, int count, Color color})> rows;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final theme = Theme.of(context);
-    final most = rows.fold<int>(
-      1,
-      (value, row) => row.count > value ? row.count : value,
-    );
-    return Column(
-      children: [
-        for (final row in rows)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 140,
+              if (showTagTable) ...[
+                const SizedBox(width: 8),
+                Expanded(
                   child: Text(
-                    row.label,
+                    s.statsTableTagNote,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelSmall,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: c.textTertiary,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    showTagTable ? s.statsColTag : s.statsColShooter,
+                    style: headerStyle,
                   ),
                 ),
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(
-                      widthFactor: row.count / most,
-                      child: Container(
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: row.color.withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(CsRadius.full),
-                        ),
-                      ),
-                    ),
+                  flex: 2,
+                  child: Text(
+                    s.statsColPoints,
+                    textAlign: TextAlign.right,
+                    style: headerStyle,
                   ),
                 ),
-                SizedBox(
-                  width: 36,
+                Expanded(
+                  flex: 2,
                   child: Text(
-                    '${row.count}',
+                    s.statsColMadeAttempts,
                     textAlign: TextAlign.right,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: c.textSecondary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    style: headerStyle,
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    s.statsColHitRate,
+                    textAlign: TextAlign.right,
+                    style: headerStyle,
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    s.statsColTwoPt,
+                    textAlign: TextAlign.right,
+                    style: headerStyle,
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    s.statsColThreePt,
+                    textAlign: TextAlign.right,
+                    style: headerStyle,
+                  ),
+                ),
+                Expanded(
+                  flex: 2,
+                  child: Text(
+                    s.statsColFreeThrow,
+                    textAlign: TextAlign.right,
+                    style: headerStyle,
                   ),
                 ),
               ],
             ),
           ),
-      ],
+          Divider(height: 1, color: c.border),
+          for (final row in activeRows)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: c.border)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      row.unassigned
+                          ? (showTagTable
+                                ? s.statsUntagged
+                                : s.statsUnassignedShooter)
+                          : row.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: row.unassigned ? c.textTertiary : c.textPrimary,
+                        fontWeight: row.unassigned
+                            ? FontWeight.w400
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  cell(
+                    '${row.points}',
+                    color: row.unassigned ? c.textSecondary : c.textPrimary,
+                    weight: row.unassigned ? FontWeight.w400 : FontWeight.w600,
+                  ),
+                  cell(
+                    '${row.overall.made} / ${row.overall.attempts}',
+                    color: row.unassigned ? c.textSecondary : c.textPrimary,
+                  ),
+                  cell(
+                    _formatRate(row.overall.rate),
+                    color: row.overall.rate != null && row.overall.rate! >= 0.60
+                        ? c.goal
+                        : row.unassigned
+                        ? c.textSecondary
+                        : c.textPrimary,
+                    weight:
+                        row.overall.rate != null && row.overall.rate! >= 0.60
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                  ),
+                  cell(
+                    _formatTallyPair(row.twoPoint),
+                    color: row.twoPoint.attempts == 0
+                        ? c.textTertiary
+                        : c.textSecondary,
+                  ),
+                  cell(
+                    _formatTallyPair(row.threePoint),
+                    color: row.threePoint.attempts == 0
+                        ? c.textTertiary
+                        : c.textSecondary,
+                  ),
+                  cell(
+                    _formatTallyPair(row.freeThrow),
+                    color: row.freeThrow.attempts == 0
+                        ? c.textTertiary
+                        : c.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+
+    Widget buildTimeBuckets() {
+      final most = stats.timeBuckets.fold<int>(
+        1,
+        (maxVal, row) => row.count > maxVal ? row.count : maxVal,
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.statsTimeBucketsTitle,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: c.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          for (final bucket in stats.timeBuckets)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 88,
+                    child: Text(
+                      bucket.segment == null
+                          ? s.statsBucketLabel(
+                              bucket.startMinute,
+                              bucket.endMinute,
+                            )
+                          : s.statsBucketSegmentLabel(
+                              bucket.segment!,
+                              bucket.startMinute,
+                              bucket.endMinute,
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: c.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: CsProgressTrack(
+                      value: bucket.count / most,
+                      height: 5,
+                      color: c.orange,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 44,
+                    child: Text(
+                      s.statsBucketCount(bucket.count),
+                      textAlign: TextAlign.right,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: c.textPrimary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+
+    return CsCard(
+      child: Column(
+        key: const Key('export-game-stats'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 顶栏：标题 + 按投篮人/按标签分段切换 + 导出表格 (CSV)
+          Row(
+            children: [
+              Text(
+                s.statsTitle,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (showSwitch) ...[
+                const SizedBox(width: 14),
+                Container(
+                  key: const Key('stats-group-switch'),
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: c.surface2,
+                    borderRadius: BorderRadius.circular(CsRadius.md),
+                    border: Border.all(color: c.borderStrong),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      segmentButton(
+                        key: const Key('stats-group-by-shooter'),
+                        label: s.statsByShooter,
+                        active: !showTagTable,
+                        onTap: () => setState(() => _preferTag = false),
+                      ),
+                      const SizedBox(width: 2),
+                      segmentButton(
+                        key: const Key('stats-group-by-tag'),
+                        label: s.statsByTag,
+                        active: showTagTable,
+                        onTap: () => setState(() => _preferTag = true),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const Spacer(),
+              OutlinedButton.icon(
+                key: const Key('export-stats-csv'),
+                onPressed: widget.onExportCsv,
+                icon: const Icon(LucideIcons.table, size: 14),
+                label: Text(s.statsExportCsv),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: c.textPrimary,
+                  side: BorderSide(color: c.borderStrong),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: theme.textTheme.labelMedium,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Spacing.lg),
+          // 汇总指标三列：总得分 | 总命中率 | 有效出手分布
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.statsTotalPoints,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: c.textTertiary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '${stats.totalPoints}',
+                            key: const Key('stats-total-points-value'),
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            s.statsPointsUnit,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        s.statsDefaultTwoHint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: c.textTertiary,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: VerticalDivider(width: 1, color: c.border),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.statsOverallHitRate,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: c.textTertiary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _formatRate(hitRate),
+                        key: const Key('stats-overall-hit-rate'),
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        fgRate != null
+                            ? '${s.statsEffectiveAttempts(stats.madeCount, stats.attemptCount)} · ${s.statsFieldGoalRate(_formatRate(fgRate))}'
+                            : s.statsEffectiveAttempts(
+                                stats.madeCount,
+                                stats.attemptCount,
+                              ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: c.textTertiary,
+                          fontSize: 11,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: VerticalDivider(width: 1, color: c.border),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.statsShotBreakdown,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: c.textTertiary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            s.statsMadeCount(stats.madeCount),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: c.goal,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            s.statsMissedCount(stats.missedCount),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              color: c.textSecondary,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        s.statsMissedSplit(
+                          stats.manuallyExcludedCount,
+                          stats.rimRejectedCount,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: c.textTertiary,
+                          fontSize: 11,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: Spacing.md),
+          CsProgressTrack(
+            value: hitRate ?? 0,
+            height: 4,
+            color: hitRate == null ? c.borderStrong : c.goal,
+          ),
+          const SizedBox(height: Spacing.lg),
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: Spacing.md),
+          // 固定三栏分项：罚球 (1分) | 两分 (默认) | 三分 (3分)
+          Row(
+            children: [
+              Expanded(
+                child: shotSplitCell(
+                  s.statsFreeThrowLabel,
+                  stats.freeThrowStats,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: shotSplitCell(
+                  s.statsTwoPointLabel,
+                  stats.twoPointStats,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: shotSplitCell(
+                  s.statsThreePointLabel,
+                  stats.threePointStats,
+                ),
+              ),
+            ],
+          ),
+          if (activeRows.isNotEmpty || stats.timeBuckets.isNotEmpty) ...[
+            const SizedBox(height: Spacing.lg),
+            Divider(height: 1, color: c.border),
+            const SizedBox(height: Spacing.lg),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final sideBySide =
+                    constraints.maxWidth >= 700 &&
+                    activeRows.isNotEmpty &&
+                    stats.timeBuckets.isNotEmpty;
+                if (sideBySide) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 7, child: buildBreakdownTable()),
+                      const SizedBox(width: 28),
+                      Expanded(flex: 4, child: buildTimeBuckets()),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (activeRows.isNotEmpty) buildBreakdownTable(),
+                    if (activeRows.isNotEmpty && stats.timeBuckets.isNotEmpty)
+                      const SizedBox(height: Spacing.lg),
+                    if (stats.timeBuckets.isNotEmpty) buildTimeBuckets(),
+                  ],
+                );
+              },
+            ),
+          ],
+          const SizedBox(height: Spacing.md),
+          Divider(height: 1, color: c.border),
+          const SizedBox(height: Spacing.sm),
+          // 底部口径说明
+          Wrap(
+            spacing: 16,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (stats.unreviewedCount > 0) ...[
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: c.warning,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Flexible(
+                    child: Text(
+                      stats.unreviewedCount > 0
+                          ? s.statsFootnoteWithUnreviewed(stats.unreviewedCount)
+                          : s.statsFootnoteDefaultTwo,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: c.textSecondary,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (nonShotTotal > 0)
+                Text(
+                  s.statsFootnoteNonShots(
+                    nonShotTotal,
+                    stats.manualNonShotCount,
+                    stats.autoFilteredNonShotCount,
+                  ),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: c.textTertiary,
+                    fontSize: 11,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1313,39 +1979,6 @@ class _ExportSetting extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _ExportStat extends StatelessWidget {
-  const _ExportStat({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.labelSmall?.copyWith(color: c.textTertiary),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
     );
   }
 }

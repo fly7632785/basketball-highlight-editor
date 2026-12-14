@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -48,6 +49,7 @@ import 'review_video_viewport.dart';
 import '../../core/app_log.dart';
 
 bool _annotationHintSeen = false;
+const _nonShotHintSeenKey = 'bhe.review.non_shot_hint_dismissed_v1';
 
 String _bulkMissText(BuildContext context, String zh, String en) =>
     context.bheText(Localizations.localeOf(context).languageCode == 'en' ? en : zh);
@@ -87,6 +89,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   final Set<String> _reviewStartedCandidateIds = <String>{};
   String _candidateFilter = 'suspect';
   bool _likelyMissExpanded = false;
+  bool _neverNearRimExpanded = false;
+  bool _nonShotHintDismissed = true;
   String? _likelyMissProjectId;
   ExportReviewSelection? _exportReview;
   final Set<String> _retainedIds = {};
@@ -145,18 +149,25 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       candidates, filter, playerFilter: playerFilter, retainedIds: retainedIds,
       rimFilter: rimFilter, segmentFilter: segmentFilter,
     ),
-    includeLikelyMiss: filter == 'all',
+    filter: filter,
   );
 
   List<Map<String, dynamic>> _arrangeReviewCandidates(
     List<Map<String, dynamic>> candidates, {
-    bool includeLikelyMiss = false,
-  }) => includeLikelyMiss
-      ? candidates
-      : [
-          ...candidates.where((c) => !candidateLikelyMiss(c)),
-          if (_likelyMissExpanded) ...candidates.where(candidateLikelyMiss),
-        ];
+    String filter = 'suspect',
+  }) {
+    if (filter == 'all' || filter == 'non_shot') return candidates;
+    if (filter == 'excluded') {
+      return [
+        ...candidates.where((c) => !candidateNeverNearRim(c)),
+        if (_neverNearRimExpanded) ...candidates.where(candidateNeverNearRim),
+      ];
+    }
+    return [
+      ...candidates.where((c) => !candidateLikelyMiss(c)),
+      if (_likelyMissExpanded) ...candidates.where(candidateLikelyMiss),
+    ];
+  }
 
   Map<String, dynamic>? _selectedCandidate(
     List<Map<String, dynamic>> candidates,
@@ -543,7 +554,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         !model.editable ||
         bindings.isLoading ||
         selected == null ||
-        !shooterEligible(selected)) {
+        !shooterManualAssignable(selected)) {
       return KeyEventResult.ignored;
     }
     final owner = bindings.asData?.value.entries
@@ -615,6 +626,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       key,
       commandPressed: commandPressed,
       shiftPressed: shift,
+      physicalKey: event.physicalKey,
     );
     if (action != null) {
       if (_shortcutLocked(state) &&
@@ -623,6 +635,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               action == ReviewShortcutAction.annotations)) {
         return KeyEventResult.ignored;
       }
+      final selectedIsNonShot =
+          selected != null && isCandidateNonShot(selected);
       switch (action) {
         case ReviewShortcutAction.skip:
           _moveCandidate(candidates, 1);
@@ -644,13 +658,30 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           if (!reviewLocked) unawaited(_undoReview());
         case ReviewShortcutAction.exclude:
           final id = selected?['id']?.toString();
-          if (!reviewLocked && id != null) {
+          if (!reviewLocked && id != null && !selectedIsNonShot) {
             unawaited(_setCandidateStatus(id, 'excluded'));
           }
         case ReviewShortcutAction.include:
           final id = selected?['id']?.toString();
-          if (!reviewLocked && id != null) {
+          if (!reviewLocked && id != null && !selectedIsNonShot) {
             unawaited(_setCandidateStatus(id, 'included'));
+          }
+        case ReviewShortcutAction.markNonShot:
+          final id = selected?['id']?.toString();
+          if (!reviewLocked && id != null && !selectedIsNonShot) {
+            unawaited(_setCandidateNonShot(id, nonShot: true));
+          }
+        case ReviewShortcutAction.toggleOnePoint:
+          if (!reviewLocked && selected != null && !selectedIsNonShot) {
+            unawaited(_toggleCandidateShotPoints(selected, 1));
+          }
+        case ReviewShortcutAction.toggleThreePoint:
+          if (!reviewLocked && selected != null && !selectedIsNonShot) {
+            unawaited(_toggleCandidateShotPoints(selected, 3));
+          }
+        case ReviewShortcutAction.clearShotPoints:
+          if (!reviewLocked && selected != null && !selectedIsNonShot) {
+            unawaited(_setCandidateShotPoints(selected['id'].toString(), null));
           }
         case ReviewShortcutAction.toggleMute:
           playerAudioSettings.toggleMute();
@@ -820,6 +851,102 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         .updateCandidateNote(candidate['id']?.toString() ?? '', note.trim());
   }
 
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadNonShotHint());
+  }
+
+  Future<void> _loadNonShotHint() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final dismissed = prefs.getBool(_nonShotHintSeenKey) ?? false;
+      if (mounted && dismissed != _nonShotHintDismissed) {
+        setState(() => _nonShotHintDismissed = dismissed);
+      }
+    } catch (_) {
+      // Ignore storage errors; keep hint closed.
+    }
+  }
+
+  Future<void> _dismissNonShotHint() async {
+    setState(() => _nonShotHintDismissed = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_nonShotHintSeenKey, true);
+    } catch (_) {}
+  }
+
+  Future<void> _setCandidateNonShot(String id, {required bool nonShot}) async {
+    _focusReviewShortcuts();
+    if (_reviewAdvancing) return;
+    final before = _reviewCandidates(
+      _orderedCandidates(ref.read(projectProvider).candidates),
+      _candidateFilter,
+      playerFilter: _playerFilter,
+      retainedIds: _retainedIds,
+      rimFilter: _rimFilter,
+      segmentFilter: _segmentFilter,
+    );
+    final previousIndex = before.indexWhere((c) => c['id']?.toString() == id);
+    final notifier = ref.read(projectProvider.notifier);
+    setState(() {
+      _reviewAdvancing = true;
+      _retainedIds.remove(id);
+    });
+    try {
+      final saved = await notifier.setCandidatesNonShot(
+        [id],
+        nonShot: nonShot,
+        showNotice: true,
+      );
+      if (!mounted || !saved) return;
+      final after = _reviewCandidates(
+        _orderedCandidates(ref.read(projectProvider).candidates),
+        _candidateFilter,
+        playerFilter: _playerFilter,
+        retainedIds: _retainedIds,
+        rimFilter: _rimFilter,
+        segmentFilter: _segmentFilter,
+      );
+      final nextIndex = after.isEmpty
+          ? -1
+          : (previousIndex < 0 ? 0 : previousIndex)
+                .clamp(0, after.length - 1)
+                .toInt();
+      final nextId = nextIndex < 0 ? null : after[nextIndex]['id']?.toString();
+      setState(() {
+        _selectedCandidateId = nextId;
+        _pausePositionToken++;
+      });
+      if (nextId != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _ensureCandidateVisible(nextId);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _reviewAdvancing = false);
+    }
+  }
+
+  Future<void> _toggleCandidateShotPoints(
+    Map<String, dynamic> candidate,
+    int points,
+  ) async {
+    final current = candidateExplicitShotPoints(candidate);
+    final next = current == points ? null : points;
+    await _setCandidateShotPoints(candidate['id'].toString(), next);
+  }
+
+  Future<void> _setCandidateShotPoints(String id, int? points) async {
+    _focusReviewShortcuts();
+    await ref.read(projectProvider.notifier).setCandidatesShotPoints(
+      [id],
+      points,
+      showNotice: false,
+    );
+  }
+
   Future<void> _setCandidateStatus(String id, String status) async {
     _focusReviewShortcuts();
     final before = _reviewCandidates(
@@ -925,12 +1052,27 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       return;
     }
     setState(() {
-      _retainedIds.add(id);
-      final restored = ref.read(projectProvider).candidates.where((c) => c['id'] == id).firstOrNull;
+      final restored = ref
+          .read(projectProvider)
+          .candidates
+          .where((c) => c['id'] == id)
+          .firstOrNull;
+      final restoredIsNonShot = restored != null && isCandidateNonShot(restored);
+      if (!restoredIsNonShot) {
+        _retainedIds.add(id);
+      } else {
+        _retainedIds.remove(id);
+      }
       if (_candidateFilter != 'all' &&
+          _candidateFilter != 'non_shot' &&
           restored != null &&
           candidateLikelyMiss(restored)) {
         _likelyMissExpanded = true;
+      }
+      if (_candidateFilter == 'excluded' &&
+          restored != null &&
+          candidateNeverNearRim(restored)) {
+        _neverNearRimExpanded = true;
       }
       _selectedCandidateId = id;
       _pausePositionToken++;
@@ -1017,6 +1159,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (projectId != _likelyMissProjectId) {
       _likelyMissProjectId = projectId;
       _likelyMissExpanded = false;
+      _neverNearRimExpanded = false;
     }
     final notifier = ref.read(projectProvider.notifier);
     _syncPreviewScope(state);
@@ -1037,8 +1180,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       }
     }
     final allCandidates = _orderedCandidates(state.candidates);
+    final activeCandidates = allCandidates
+        .where((c) => !isCandidateNonShot(c))
+        .toList();
+    final nonShotCount = allCandidates.length - activeCandidates.length;
     _suspectIds.addAll(
-      allCandidates
+      activeCandidates
           .where((c) => candidateTier(c) == 'suspect')
           .map((c) => c['id'].toString()),
     );
@@ -1065,26 +1212,34 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     );
     final matchingCandidates = _filterCandidates(
       statusCandidates,
-      'all',
+      _candidateFilter == 'non_shot' ? 'non_shot' : 'all',
       playerFilter: _playerFilter,
       retainedIds: _retainedIds,
       rimFilter: _rimFilter,
       segmentFilter: _segmentFilter,
     );
-    final showAllCandidates = _candidateFilter == 'all';
-    final likelyMissCandidates = showAllCandidates
+    final showAllCandidates =
+        _candidateFilter == 'all' || _candidateFilter == 'non_shot';
+    final likelyMissCandidates =
+        showAllCandidates || _candidateFilter == 'excluded'
         ? <Map<String, dynamic>>[]
         : matchingCandidates.where(candidateLikelyMiss).toList();
+    final neverNearRimCandidates = _candidateFilter == 'excluded'
+        ? matchingCandidates.where(candidateNeverNearRim).toList()
+        : <Map<String, dynamic>>[];
     final bulkMissIds = {
       for (final candidate in likelyMissCandidates.where(canMarkLikelyMiss))
         candidate['id'].toString(),
     };
     final candidates = _arrangeReviewCandidates(
       matchingCandidates,
-      includeLikelyMiss: showAllCandidates,
+      filter: _candidateFilter,
     );
     final selected = _selectedCandidate(candidates);
     final selectedId = selected?['id']?.toString();
+    final selectedDisplayIndex = selected == null
+        ? 0
+        : _candidateIndex(candidates, selected) + 1;
     final selectedVideoId = selected?['video_id']?.toString();
     if (state.multiVideo &&
         selectedVideoId != null &&
@@ -1129,7 +1284,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         });
       }
     }
-    final includedCount = allCandidates
+    final includedCount = activeCandidates
         .where((candidate) => candidateTier(candidate) == 'must')
         .length;
     final fastCompleted =
@@ -1186,7 +1341,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 key: const Key('review-status-inset'),
                 padding: EdgeInsets.zero,
                 child: _CompletedLine(
-                  candidateCount: state.candidates.length,
+                  candidateCount: activeCandidates.length,
                   startedAt: job?['started_at']?.toString(),
                   finishedAt: job?['finished_at']?.toString(),
                   mode: state.analysisMode,
@@ -1202,6 +1357,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     pausePositionToken: _pausePositionToken,
                     videoPath: playbackPath,
                     candidate: selected,
+                    candidateIndex: selectedDisplayIndex,
                     isOriginalVideo: showingOriginalVideo,
                     sourceSwitchToken: _videoSourceSwitchToken,
                     replayToken: _replayToken,
@@ -1255,6 +1411,23 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         unawaited(_setCandidateStatus(id, 'excluded'));
                       }
                     },
+                    onMarkNonShot: () {
+                      final id = selectedId;
+                      if (id != null) {
+                        unawaited(_setCandidateNonShot(id, nonShot: true));
+                      }
+                    },
+                    onRestoreNonShot: () {
+                      final id = selectedId;
+                      if (id != null) {
+                        unawaited(_setCandidateNonShot(id, nonShot: false));
+                      }
+                    },
+                    onToggleShotPoints: (points) {
+                      if (selected != null) {
+                        unawaited(_toggleCandidateShotPoints(selected, points));
+                      }
+                    },
                     onSetPlayer: (playerId) {
                       if (selected != null) {
                         unawaited(
@@ -1282,6 +1455,25 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     candidates: candidates,
                     likelyMissCandidates: likelyMissCandidates,
                     likelyMissExpanded: _likelyMissExpanded,
+                    neverNearRimCandidates: neverNearRimCandidates,
+                    neverNearRimExpanded: _neverNearRimExpanded,
+                    onToggleNeverNearRim: () {
+                      _focusReviewShortcuts();
+                      setState(() {
+                        _neverNearRimExpanded = !_neverNearRimExpanded;
+                        _pausePositionToken++;
+                        if (!_neverNearRimExpanded &&
+                            selected != null &&
+                            candidateNeverNearRim(selected)) {
+                          _selectedCandidateId = null;
+                        }
+                      });
+                    },
+                    nonShotCount: nonShotCount,
+                    showNonShotHint: !_nonShotHintDismissed,
+                    onDismissNonShotHint: _dismissNonShotHint,
+                    onRestoreNonShot: (id) =>
+                        _setCandidateNonShot(id, nonShot: false),
                     onBulkMiss: bulkMissIds.isEmpty ||
                             reviewLocked ||
                             analyzing ||
@@ -1298,16 +1490,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         }
                       });
                     },
-                    overlappingIds: _overlappingCandidateIds(allCandidates),
+                    overlappingIds: _overlappingCandidateIds(activeCandidates),
                     selectedId: selected?['id']?.toString(),
                     includedCount: includedCount,
-                    reviewedCount: allCandidates.where(_isReviewed).length,
-                    allCandidates: allCandidates,
-                    suspectCandidates: allCandidates
+                    reviewedCount: activeCandidates.where(_isReviewed).length,
+                    allCandidates: activeCandidates,
+                    suspectCandidates: activeCandidates
                         .where((c) => _suspectIds.contains(c['id'].toString()))
                         .toList(),
                     exportReview: _exportReview,
-                    totalCount: state.candidates.length,
+                    totalCount: activeCandidates.length,
                     filter: _candidateFilter,
                     playerFilter: _playerFilter,
                     rimFilter: _rimFilter,
@@ -1452,13 +1644,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         OnboardingStep(
           id: 'review.queue',
           title: '这里是找到的候选',
-          body: '每一行是系统认为可能进球的一段。逐个看一遍，是进球就保留，不是就排除。',
+          body: '每一行是系统认为可能进球的一段。逐个看一遍，是进球就保留，没进就判未进，不是投篮可标为非投篮。',
           target: _guideQueueKey,
         ),
         OnboardingStep(
           id: 'review.filter',
-          title: '进球 / 疑似 / 排除 / 全部',
-          body: '打开默认审疑似；判进的片段进入进球，判没进进入排除。打标签不改变档位。导出页默认只勾进球，其他档位可以自己勾选。',
+          title: '进球 / 疑似 / 未进 / 全部',
+          body: '打开默认审疑似；判进的片段进入进球，判没进进入未进，非投篮移出统计不删原片。打标签不改变档位。导出页默认只勾进球，其他档位可以自己勾选。',
           target: _reviewGuideFilterKey,
         ),
         OnboardingStep(
@@ -2007,6 +2199,7 @@ class _VideoPane extends ConsumerStatefulWidget {
     required this.pausePositionToken,
     required this.videoPath,
     required this.candidate,
+    required this.candidateIndex,
     required this.isOriginalVideo,
     required this.sourceSwitchToken,
     required this.replayToken,
@@ -2030,6 +2223,9 @@ class _VideoPane extends ConsumerStatefulWidget {
     required this.playerColor,
     required this.onInclude,
     required this.onExclude,
+    required this.onMarkNonShot,
+    required this.onRestoreNonShot,
+    required this.onToggleShotPoints,
     required this.onSetPlayer,
     required this.onCreatePlayer,
     required this.onDeletePlayer,
@@ -2040,6 +2236,7 @@ class _VideoPane extends ConsumerStatefulWidget {
   final int pausePositionToken;
   final String? videoPath;
   final Map<String, dynamic>? candidate;
+  final int candidateIndex;
   final bool isOriginalVideo;
   final int sourceSwitchToken;
   final int replayToken;
@@ -2063,6 +2260,9 @@ class _VideoPane extends ConsumerStatefulWidget {
   final Color playerColor;
   final VoidCallback onInclude;
   final VoidCallback onExclude;
+  final VoidCallback onMarkNonShot;
+  final VoidCallback onRestoreNonShot;
+  final ValueChanged<int> onToggleShotPoints;
   final ValueChanged<String?> onSetPlayer;
   final VoidCallback onCreatePlayer;
   final Future<void> Function(String, String) onDeletePlayer;
@@ -2882,6 +3082,7 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
           if (widget.candidate != null)
             _CandidateInspector(
               candidate: widget.candidate!,
+              candidateIndex: widget.candidateIndex,
               detailsExpanded: _detailsExpanded,
               onToggleDetails: () => _setEvidenceDetails(!_detailsExpanded),
               excluded: widget.excluded,
@@ -2890,6 +3091,9 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
               playerColor: widget.playerColor,
               onInclude: widget.onInclude,
               onExclude: widget.onExclude,
+              onMarkNonShot: widget.onMarkNonShot,
+              onRestoreNonShot: widget.onRestoreNonShot,
+              onToggleShotPoints: widget.onToggleShotPoints,
               onSetPlayer: widget.onSetPlayer,
               onCreatePlayer: widget.onCreatePlayer,
               onDeletePlayer: widget.onDeletePlayer,
@@ -3971,7 +4175,9 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
-    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final l10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
     final evidence = _candidateEvidence(candidate);
     final trajectory = _candidateEvidenceValue(candidate, evidence, const [
       ['verification', 'trajectory_cross'],
@@ -4034,7 +4240,7 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
           Expanded(
             flex: 10,
             child: _InspectorMetricRow(
-              label: l10n?.reviewScores ?? '评分',
+              label: l10n.reviewScores,
               cells: [
                 _InspectorMetric(
                   label: context.bheText('候选置信度'),
@@ -4084,7 +4290,7 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _InspectorMetricRow(
-                  label: l10n?.reviewSignals ?? '信号',
+                  label: l10n.reviewSignals,
                   cells: [
                     _InspectorMetric(
                       label: context.bheText('轨迹穿框'),
@@ -4184,6 +4390,7 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
 class _CandidateInspector extends StatelessWidget {
   const _CandidateInspector({
     required this.candidate,
+    required this.candidateIndex,
     required this.detailsExpanded,
     required this.onToggleDetails,
     required this.excluded,
@@ -4192,6 +4399,9 @@ class _CandidateInspector extends StatelessWidget {
     required this.playerColor,
     required this.onInclude,
     required this.onExclude,
+    required this.onMarkNonShot,
+    required this.onRestoreNonShot,
+    required this.onToggleShotPoints,
     required this.onSetPlayer,
     required this.onCreatePlayer,
     required this.onDeletePlayer,
@@ -4202,6 +4412,7 @@ class _CandidateInspector extends StatelessWidget {
   });
 
   final Map<String, dynamic> candidate;
+  final int candidateIndex;
   final bool detailsExpanded;
   final VoidCallback onToggleDetails;
   final bool excluded;
@@ -4210,6 +4421,9 @@ class _CandidateInspector extends StatelessWidget {
   final Color playerColor;
   final VoidCallback onInclude;
   final VoidCallback onExclude;
+  final VoidCallback onMarkNonShot;
+  final VoidCallback onRestoreNonShot;
+  final ValueChanged<int> onToggleShotPoints;
   final ValueChanged<String?> onSetPlayer;
   final VoidCallback onCreatePlayer;
   final Future<void> Function(String, String) onDeletePlayer;
@@ -4222,264 +4436,539 @@ class _CandidateInspector extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
-    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final l10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
+    final isMac = theme.platform == TargetPlatform.macOS;
+    final mod = isMac ? '⌘' : 'Ctrl+';
     final evidence = _candidateEvidence(candidate);
-    final clip = context.bheText(
-      '片段 ${_formatMs(_clipStart(candidate))} - ${_formatMs(_clipEnd(candidate))} · '
-      '时长 ${_formatClipDuration(_clipEnd(candidate) - _clipStart(candidate))}',
-    );
+    final isNonShot = isCandidateNonShot(candidate);
+    final explicitPoints = candidateExplicitShotPoints(candidate);
     final note = candidate['note']?.toString().trim() ?? '';
-    final mono = theme.textTheme.labelSmall?.copyWith(
-      color: c.textSecondary,
-      fontFeatures: const [FontFeature.tabularFigures()],
+    final clipRangeText =
+        '${_formatMs(_clipStart(candidate))}–${_formatMs(_clipEnd(candidate))} · '
+        '${context.bheText(_formatClipDuration(_clipEnd(candidate) - _clipStart(candidate)))}';
+    final reasonText = _primaryTierReason(
+      candidate,
+      evidence,
+      neverNearRimReason: l10n.reviewNeverNearRim,
+      translate: context.bheText,
     );
 
     final tier = candidateTier(candidate);
-    final tierColor = tier == 'must'
+    final badgeLabel = isNonShot
+        ? l10n.reviewStatusNonShot
+        : context.bheText(tierLabels[tier]!);
+    final badgeColor = isNonShot
+        ? c.textTertiary
+        : tier == 'must'
         ? c.goal
         : tier == 'excluded'
         ? c.excluded
         : c.warning;
-    final summary = Column(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Flexible(
+    final titleText = _candidateSegment(candidate) > 0
+        ? context.bheText(
+            '第 ${_candidateSegment(candidate)} 段 · ${_formatMs(_candidateTime(candidate))}',
+          )
+        : context.bheText('候选 ${_formatMs(_candidateTime(candidate))}');
+
+    Widget pointPill(int points, String label, String tooltip) {
+      final active = explicitPoints == points;
+      return Tooltip(
+        message: tooltip,
+        child: Material(
+          color: active ? c.orange.withValues(alpha: 0.16) : c.surface3,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(CsRadius.sm),
+            side: BorderSide(
+              color: active ? c.orange.withValues(alpha: 0.7) : c.borderStrong,
+            ),
+          ),
+          child: InkWell(
+            key: Key('inspector-points-$points'),
+            onTap: busy || isNonShot ? null : () => onToggleShotPoints(points),
+            borderRadius: BorderRadius.circular(CsRadius.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               child: Text(
-                context.bheText(
-                  _candidateSegment(candidate) > 0
-                      ? '第 ${_candidateSegment(candidate)} 段 · ${_formatMs(_candidateTime(candidate))}'
-                      : '候选 ${_formatMs(_candidateTime(candidate))}',
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: active ? c.orange : c.textSecondary,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  fontSize: 12,
                 ),
               ),
             ),
-            const SizedBox(width: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: c.surface3,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+          ),
+        ),
+      );
+    }
+
+    // Row 1: 序号/时间 + 状态胶囊 + 片段范围 + 依据摘要（点击看详情） + 调整范围 + 备注
+    final row1 = Row(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, leftBounds) {
+              final isEn = l10n.localeName.startsWith('en');
+              final textScaler = MediaQuery.textScalerOf(context);
+              final indexStyle = theme.textTheme.labelSmall?.copyWith(
+                color: c.textTertiary,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              );
+              final titleStyle = theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              );
+              final badgeStyle = theme.textTheme.labelSmall?.copyWith(
+                color: badgeColor,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              );
+              double measureText(String text, TextStyle? style) {
+                final painter = TextPainter(
+                  text: TextSpan(text: text, style: style),
+                  maxLines: 1,
+                  textDirection: TextDirection.ltr,
+                  textScaler: textScaler,
+                )..layout();
+                return painter.width;
+              }
+
+              final indexWidth = candidateIndex > 0
+                  ? measureText('#$candidateIndex', indexStyle) + 5
+                  : 0.0;
+              final titleWidth = measureText(titleText, titleStyle);
+              final badgeWidth = measureText(badgeLabel, badgeStyle) + 16;
+              final fixedLeading = indexWidth + titleWidth + 6 + badgeWidth + 8;
+              final showClipRange = isEn
+                  ? leftBounds.maxWidth >= fixedLeading + 150
+                  : leftBounds.maxWidth >= 300;
+              final fixedFits =
+                  leftBounds.maxWidth >=
+                  fixedLeading + (showClipRange ? 80 : 48);
+
+              final badgeWidget = Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 2,
+                ),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(
+                    color: badgeColor.withValues(alpha: 0.32),
+                  ),
+                ),
+                child: Text(
+                  badgeLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: badgeStyle,
+                ),
+              );
+
+              return Row(
                 children: [
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: tierColor,
-                      shape: BoxShape.circle,
+                  if (candidateIndex > 0) ...[
+                    Text('#$candidateIndex', style: indexStyle),
+                    const SizedBox(width: 5),
+                  ],
+                  if (fixedFits)
+                    Text(
+                      titleText,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: titleStyle,
+                    )
+                  else
+                    Flexible(
+                      flex: 3,
+                      fit: FlexFit.loose,
+                      child: Text(
+                        titleText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle,
+                      ),
+                    ),
+                  const SizedBox(width: 6),
+                  if (fixedFits)
+                    badgeWidget
+                  else
+                    Flexible(
+                      flex: 2,
+                      fit: FlexFit.loose,
+                      child: badgeWidget,
+                    ),
+                  if (showClipRange) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      flex: 3,
+                      fit: FlexFit.loose,
+                      child: Text(
+                        clipRangeText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: c.textSecondary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 6),
+                  Expanded(
+                    flex: 2,
+                    child: Tooltip(
+                      message:
+                          '$clipRangeText · $reasonText · ${context.bheText('依据详情')}',
+                      child: InkWell(
+                        key: const Key('candidate-evidence-details-toggle'),
+                        onTap: onToggleDetails,
+                        borderRadius: BorderRadius.circular(4),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 2,
+                          ),
+                          child: KeyedSubtree(
+                            key: const Key('candidate-evidence-summary'),
+                            child: Text(
+                              reasonText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: tier == 'must' && !isNonShot
+                                    ? c.goal
+                                    : c.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    context.bheText(tierLabels[tier]!),
-                    style: theme.textTheme.labelSmall,
-                  ),
                 ],
-              ),
-            ),
-          ],
-        ),
-        Text(clip, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono),
-        Row(
-          key: const Key('candidate-evidence-summary'),
-          children: [
-            Icon(
-              tier == 'must' ? Icons.check_circle_outline : Icons.info_outline,
-              size: 16,
-              color: tier == 'must' ? c.goal : c.textSecondary,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                _primaryTierReason(
-                  candidate,
-                  evidence,
-                  neverNearRimReason:
-                      l10n?.reviewNeverNearRim ?? '系统排除：没看到球到筐',
-                  translate: context.bheText,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: c.textSecondary,
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (note.isNotEmpty)
-          Text(
-            note,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall,
+              );
+            },
           ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ShooterInline(candidateId: candidate['id'].toString()),
-              KeyedSubtree(
-                key: _reviewGuideTagKey,
-                child: _PlayerChip(
-                  key: const ValueKey('inspector-player-chip'),
-                  name: candidate['player_name']?.toString(),
-                  candidate: candidate,
-                  color: playerColor,
-                  players: players,
-                  onSelected: onSetPlayer,
-                  onCreate: onCreatePlayer,
-                  onDelete: onDeletePlayer,
-                ),
+        ),
+        const SizedBox(width: 8),
+        KeyedSubtree(
+          key: _reviewGuideRangeKey,
+          child: Tooltip(
+            message: context.bheText('调整片段范围'),
+            child: _InspectorAction(
+              icon: Icons.tune_rounded,
+              label: l10n.reviewAdjustRange,
+              onPressed: onEditRange,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Tooltip(
+          message: context.bheText('编辑备注'),
+          child: _InspectorAction(
+            icon: Icons.edit_outlined,
+            label: l10n.reviewNote,
+            active: note.isNotEmpty,
+            onPressed: onEditNote,
+          ),
+        ),
+      ],
+    );
+
+    // Row 2: 投篮人归属（如有分组） + 分值切换（仅 1分(罚球) / 3分，默认 2 分均不亮）
+    final row2 = Wrap(
+      spacing: 16,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        ShooterInline(
+          candidateId: candidate['id'].toString(),
+          enabled: !busy && !isNonShot && shooterManualAssignable(candidate),
+          compact: true,
+        ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              l10n.reviewPointsLabel,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: c.textTertiary,
+                fontSize: 12,
               ),
-              KeyedSubtree(
-                key: _reviewGuideRangeKey,
-                child: Tooltip(
-                  message: context.bheText('调整片段范围'),
-                  child: _InspectorAction(
-                    icon: Icons.tune_rounded,
-                    label: l10n?.reviewAdjustRange ?? '调整范围',
-                    onPressed: onEditRange,
+            ),
+            pointPill(
+              1,
+              l10n.reviewPointsOne,
+              l10n.reviewPointsTooltipOne(mod),
+            ),
+            pointPill(
+              3,
+              l10n.reviewPointsThree,
+              l10n.reviewPointsTooltipThree(mod),
+            ),
+            Text(
+              '${mod}1 / ${mod}3',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: c.textTertiary,
+                fontSize: 11,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    // Row 3: 纯战术标签池 + 溢出与「+ 标签」
+    final row3 = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(
+          l10n.reviewTagsLabel,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: c.textTertiary,
+            fontSize: 12,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: KeyedSubtree(
+            key: _reviewGuideTagKey,
+            child: _PlayerChip(
+              key: const ValueKey('inspector-player-chip'),
+              inspectorPills: true,
+              name: candidate['player_name']?.toString(),
+              candidate: candidate,
+              color: playerColor,
+              players: players,
+              onSelected: onSetPlayer,
+              onCreate: onCreatePlayer,
+              onDelete: onDeletePlayer,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final summary = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row1,
+        const SizedBox(height: 8),
+        row2,
+        const SizedBox(height: 8),
+        row3,
+        if (note.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(Icons.notes_rounded, size: 13, color: c.textTertiary),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  note,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: c.textSecondary,
                   ),
                 ),
-              ),
-              Tooltip(
-                message: context.bheText('编辑备注'),
-                child: _InspectorAction(
-                  icon: Icons.edit_outlined,
-                  label: l10n?.reviewNote ?? '备注',
-                  onPressed: onEditNote,
-                ),
-              ),
-              TextButton.icon(
-                key: const Key('candidate-evidence-details-toggle'),
-                onPressed: onToggleDetails,
-                icon: Icon(
-                  detailsExpanded ? Icons.expand_less : Icons.info_outline,
-                  size: 15,
-                ),
-                label: Text(context.bheText('依据详情')),
               ),
             ],
           ),
-        ),
+        ],
       ],
     );
 
     final keep = _InspectorDecision(
       key: const Key('inspector-keep'),
       icon: Icons.check_rounded,
-      label: context.bheText('保留 · 进'),
+      label: l10n.reviewDecisionKeep,
       shortcut: 'C / Enter',
-      active: !excluded,
+      keyCap: 'C',
+      active: !excluded && !isNonShot,
       color: c.goal,
       onPressed: busy ? null : onInclude,
     );
     final exclude = _InspectorDecision(
       key: const Key('inspector-exclude'),
       icon: Icons.close_rounded,
-      label: context.bheText('排除 · 没进'),
+      label: l10n.reviewDecisionMissed,
       shortcut: 'X / ` / Backspace',
-      active: excluded,
+      keyCap: 'X',
+      active: excluded && !isNonShot,
       color: c.error,
       onPressed: busy ? null : onExclude,
     );
-    final undo = Tooltip(
-      message: context.bheText('撤销上一次审核 (Cmd/Ctrl+Z)'),
-      child: OutlinedButton.icon(
-        key: const Key('inspector-undo'),
-        onPressed: busy ? null : onUndo,
-        icon: const Icon(Icons.undo_rounded, size: 15),
-        label: Text(
-          l10n?.reviewUndoLast ?? '撤销上一步',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
+    final undo = _InspectorSecondaryButton(
+      key: const Key('inspector-undo'),
+      tooltip: context.bheText('撤销上一次审核 (Cmd/Ctrl+Z)'),
+      icon: Icons.undo_rounded,
+      label: l10n.reviewUndoLast,
+      keyCap: isMac ? '⌘Z' : 'Ctrl+Z',
+      onPressed: busy ? null : onUndo,
     );
-    final skip = Tooltip(
-      message: context.bheText('跳过 (Z)'),
-      child: OutlinedButton(
-        key: const Key('inspector-skip'),
-        onPressed: busy ? null : onSkip,
-        child: Text(context.bheText('跳过')),
-      ),
+    final skip = _InspectorSecondaryButton(
+      key: const Key('inspector-skip'),
+      tooltip: context.bheText('跳过 (Z)'),
+      label: context.bheText('跳过'),
+      keyCap: 'Z',
+      onPressed: busy ? null : onSkip,
     );
+
+    final Widget rightActions = isNonShot
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Tooltip(
+                message: l10n.reviewRestoreClipTooltip,
+                child: FilledButton.icon(
+                  key: const Key('inspector-restore'),
+                  onPressed: busy ? null : onRestoreNonShot,
+                  icon: const Icon(Icons.restore_rounded, size: 16),
+                  label: Text(l10n.reviewRestoreClip),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.orange,
+                    foregroundColor: c.onOrange,
+                    minimumSize: const Size(0, 38),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(CsRadius.md),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                l10n.reviewRestoreHint,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: c.textTertiary,
+                  fontSize: 11,
+                ),
+              ),
+              const SizedBox(height: 8),
+              undo,
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: keep),
+                  const SizedBox(width: 8),
+                  Expanded(child: exclude),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: skip),
+                  const SizedBox(width: 8),
+                  Expanded(child: undo),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.reviewInspectorNavHint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: c.textTertiary,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    flex: 0,
+                    child: Tooltip(
+                      message: l10n.reviewMarkNonShotTooltip,
+                      child: InkWell(
+                        key: const Key('inspector-non-shot'),
+                        onTap: busy ? null : onMarkNonShot,
+                        borderRadius: BorderRadius.circular(CsRadius.sm),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 3,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.trash2,
+                                size: 12,
+                                color: c.textTertiary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                l10n.reviewMarkNonShotShort,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: c.textSecondary,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
 
     return Semantics(
       container: true,
-      label: l10n?.reviewCurrentClip ?? '当前片段',
+      label: l10n.reviewCurrentClip,
       child: Container(
         key: const Key('candidate-inspector'),
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(Spacing.md, 12, Spacing.md, 14),
+        padding: const EdgeInsets.fromLTRB(Spacing.md, 10, Spacing.md, 12),
         decoration: BoxDecoration(
           color: c.surface2,
           border: Border(top: BorderSide(color: c.border)),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final bodyWidth = constraints.maxWidth < 520
-                ? 600.0
+            final bodyWidth = constraints.maxWidth < 740
+                ? 740.0
                 : constraints.maxWidth;
-            final actionsWidth = (bodyWidth * .42).clamp(180.0, 300.0);
-            final body = SizedBox(
-              height: note.isEmpty ? 132 : 150,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: summary),
-                  const SizedBox(width: 16),
-                  VerticalDivider(width: 1, thickness: 1, color: c.border),
-                  const SizedBox(width: 16),
-                  SizedBox(
-                    width: actionsWidth,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: keep),
-                            const SizedBox(width: 8),
-                            Expanded(child: exclude),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            Expanded(child: skip),
-                            const SizedBox(width: 8),
-                            Expanded(child: undo),
-                          ],
-                        ),
-                        Text(
-                          context.bheText('C 保留 · X 排除 · Z 跳过 · {undo} 撤销').replaceAll(
-                            '{undo}',
-                            theme.platform == TargetPlatform.macOS ? '⌘Z' : 'Ctrl+Z',
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: c.textTertiary,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+            final actionsWidth = (bodyWidth * .35).clamp(282.0, 300.0);
+            final body = Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: summary),
+                const SizedBox(width: 14),
+                Container(
+                  width: 1,
+                  height: isNonShot ? 76 : 96,
+                  color: c.border,
+                ),
+                const SizedBox(width: 14),
+                SizedBox(width: actionsWidth, child: rightActions),
+              ],
             );
-            return constraints.maxWidth < 520
+            return constraints.maxWidth < 740
                 ? SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: SizedBox(width: bodyWidth, child: body),
@@ -4492,30 +4981,125 @@ class _CandidateInspector extends StatelessWidget {
   }
 }
 
+class _InspectorSecondaryButton extends StatelessWidget {
+  const _InspectorSecondaryButton({
+    super.key,
+    required this.tooltip,
+    required this.label,
+    required this.keyCap,
+    required this.onPressed,
+    this.icon,
+  });
+
+  final String tooltip;
+  final String label;
+  final String keyCap;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: c.surface3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CsRadius.md),
+          side: BorderSide(color: c.border),
+        ),
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(CsRadius.md),
+          child: SizedBox(
+            height: 34,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                children: [
+                  if (icon != null) ...[
+                    Icon(icon, size: 13, color: c.textSecondary),
+                    const SizedBox(width: 4),
+                  ],
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: onPressed == null
+                            ? c.textTertiary
+                            : c.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.surface2,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Text(
+                      keyCap,
+                      style: TextStyle(
+                        color: c.textTertiary,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _InspectorAction extends StatelessWidget {
   const _InspectorAction({
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.active = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return OutlinedButton.icon(
       onPressed: onPressed,
-      icon: Icon(icon, size: 15),
+      icon: Icon(icon, size: 13),
       label: Text(label),
       style: OutlinedButton.styleFrom(
-        foregroundColor: c.textPrimary,
-        side: BorderSide(color: c.borderStrong),
+        foregroundColor: active ? c.orange : c.textPrimary,
+        backgroundColor: active
+            ? c.orange.withValues(alpha: 0.10)
+            : c.surface3,
+        side: BorderSide(
+          color: active ? c.orange.withValues(alpha: 0.45) : c.borderStrong,
+        ),
         visualDensity: VisualDensity.compact,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        textStyle: Theme.of(context).textTheme.labelMedium,
+        minimumSize: const Size(0, 28),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        textStyle: Theme.of(context).textTheme.labelSmall?.copyWith(
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }
@@ -4637,6 +5221,7 @@ class _InspectorDecision extends StatelessWidget {
     required this.active,
     required this.color,
     required this.onPressed,
+    this.keyCap,
     super.key,
   });
 
@@ -4646,6 +5231,7 @@ class _InspectorDecision extends StatelessWidget {
   final bool active;
   final Color color;
   final VoidCallback? onPressed;
+  final String? keyCap;
 
   @override
   Widget build(BuildContext context) {
@@ -4668,13 +5254,13 @@ class _InspectorDecision extends StatelessWidget {
             onTap: onPressed,
             borderRadius: BorderRadius.circular(CsRadius.md),
             child: SizedBox(
-              height: 44,
+              height: 36,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   children: [
-                    Icon(icon, size: 17, color: foreground),
-                    const SizedBox(width: Spacing.sm),
+                    Icon(icon, size: 16, color: foreground),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         label,
@@ -4687,6 +5273,29 @@ class _InspectorDecision extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (keyCap != null) ...[
+                      const SizedBox(width: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? color.withValues(alpha: 0.16)
+                              : c.surface2,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          keyCap!,
+                          style: TextStyle(
+                            color: active ? color : c.textTertiary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -5625,6 +6234,13 @@ class _CandidatePanel extends StatelessWidget {
     required this.candidates,
     required this.likelyMissCandidates,
     required this.likelyMissExpanded,
+    required this.neverNearRimCandidates,
+    required this.neverNearRimExpanded,
+    required this.onToggleNeverNearRim,
+    required this.nonShotCount,
+    required this.showNonShotHint,
+    required this.onDismissNonShotHint,
+    required this.onRestoreNonShot,
     required this.onBulkMiss,
     required this.onToggleLikelyMiss,
     required this.overlappingIds,
@@ -5678,8 +6294,16 @@ class _CandidatePanel extends StatelessWidget {
     required this.canUndo,
   });
 
-  final List<Map<String, dynamic>> candidates, likelyMissCandidates;
+  final List<Map<String, dynamic>> candidates,
+      likelyMissCandidates,
+      neverNearRimCandidates;
   final bool likelyMissExpanded;
+  final bool neverNearRimExpanded;
+  final VoidCallback onToggleNeverNearRim;
+  final int nonShotCount;
+  final bool showNonShotHint;
+  final VoidCallback onDismissNonShotHint;
+  final Future<void> Function(String) onRestoreNonShot;
   final VoidCallback? onBulkMiss;
   final VoidCallback onToggleLikelyMiss;
   final Set<String> overlappingIds;
@@ -5737,7 +6361,9 @@ class _CandidatePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
-    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final l10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
     return Container(
       key: const Key('candidate-panel-inset'),
       color: c.surface,
@@ -5803,7 +6429,7 @@ class _CandidatePanel extends StatelessWidget {
                 if (hasVideo)
                   PopupMenuButton<String>(
                     key: const Key('review-more-actions'),
-                    tooltip: l10n?.reviewMoreActions ?? '更多操作',
+                    tooltip: l10n.reviewMoreActions,
                     icon: Icon(
                       Icons.more_horiz,
                       size: 18,
@@ -5936,6 +6562,43 @@ class _CandidatePanel extends StatelessWidget {
                                   },
                                 ),
                               ],
+                              const Divider(),
+                              Text(
+                                l10n.reviewMoreFilterNonShotSection,
+                                style: theme.textTheme.labelMedium,
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  ChoiceChip(
+                                    key: const Key('review-filter-non-shot'),
+                                    selected: filter == 'non_shot',
+                                    avatar: Icon(
+                                      LucideIcons.trash2,
+                                      size: 13,
+                                      color: filter == 'non_shot'
+                                          ? c.orange
+                                          : c.textSecondary,
+                                    ),
+                                    label: Text(
+                                      l10n.reviewMoreFilterNonShotChip(
+                                        nonShotCount,
+                                      ),
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                    onSelected: (selected) {
+                                      MenuController.maybeOf(
+                                        menuContext,
+                                      )?.close();
+                                      onFilterChanged(
+                                        selected ? 'non_shot' : 'suspect',
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
                             ],
                           ),
                         ),
@@ -5967,6 +6630,93 @@ class _CandidatePanel extends StatelessWidget {
               ),
             ],
           ),
+          if (showNonShotHint &&
+              totalCount > 0 &&
+              filter != 'non_shot' &&
+              MediaQuery.sizeOf(context).height >= 640) ...[
+            const SizedBox(height: Spacing.xs),
+            Container(
+              key: const Key('review-non-shot-hint'),
+              padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+              decoration: BoxDecoration(
+                color: c.surface2,
+                borderRadius: BorderRadius.circular(CsRadius.sm),
+                border: Border.all(color: c.border),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.info_outline,
+                      size: 14,
+                      color: c.textTertiary,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.reviewNonShotFirstHint,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: c.textSecondary,
+                        height: 1.4,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('review-non-shot-hint-close'),
+                    tooltip: l10n.shooterGotIt,
+                    onPressed: onDismissNonShotHint,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(
+                      minWidth: 24,
+                      minHeight: 24,
+                    ),
+                    icon: Icon(Icons.close, size: 13, color: c.textTertiary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (filter == 'non_shot') ...[
+            const SizedBox(height: Spacing.sm),
+            Container(
+              key: const Key('review-non-shot-banner'),
+              padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+              decoration: BoxDecoration(
+                color: c.surface2,
+                borderRadius: BorderRadius.circular(CsRadius.sm),
+                border: Border.all(color: c.borderStrong),
+              ),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.trash2, size: 14, color: c.textSecondary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.reviewNonShotBanner(nonShotCount),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: c.textSecondary,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('review-non-shot-back'),
+                    onPressed: () => onFilterChanged('suspect'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.orange,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: Text(l10n.reviewBackToReview),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (exportReview != null)
             Consumer(
               builder: (context, ref, _) => Container(
@@ -6016,8 +6766,7 @@ class _CandidatePanel extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      l10n?.reviewFilterCount(candidates.length, totalCount) ??
-                          '显示 ${candidates.length} / $totalCount',
+                      l10n.reviewFilterCount(candidates.length, totalCount),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -6032,7 +6781,7 @@ class _CandidatePanel extends StatelessWidget {
                       foregroundColor: c.textPrimary,
                       visualDensity: VisualDensity.compact,
                     ),
-                    child: Text(l10n?.reviewClearFilters ?? '清除筛选'),
+                    child: Text(l10n.reviewClearFilters),
                   ),
                 ],
               ),
@@ -6046,11 +6795,13 @@ class _CandidatePanel extends StatelessWidget {
                 key: const Key('review-empty-undo'),
                 onPressed: busy ? null : onUndo,
                 icon: const Icon(Icons.undo_rounded, size: 15),
-                label: Text(l10n?.reviewUndoLast ?? context.bheText('撤销')),
+                label: Text(l10n.reviewUndoLast),
               ),
             ),
           Expanded(
-            child: candidates.isEmpty && likelyMissCandidates.isEmpty
+            child: candidates.isEmpty &&
+                    likelyMissCandidates.isEmpty &&
+                    neverNearRimCandidates.isEmpty
                 ? SingleChildScrollView(
                     child: _EmptyCandidates(
                       hydrating: hydrating,
@@ -6059,7 +6810,7 @@ class _CandidatePanel extends StatelessWidget {
                       hasVideo: hasVideo,
                       analysisMode: analysisMode,
                       analysisCompleted: analysisCompleted,
-                      filterEmpty: totalCount > 0,
+                      filterEmpty: totalCount > 0 || nonShotCount > 0,
                       onClearFilter:
                           filter == 'all' &&
                               playerFilter == 'all' &&
@@ -6078,12 +6829,30 @@ class _CandidatePanel extends StatelessWidget {
                     // away it is then never laid out, and a tooltip it just
                     // opened breaks mouse hit testing for the whole window.
                     addAutomaticKeepAlives: false,
-                    itemCount: candidates.length + (likelyMissCandidates.isEmpty ? 0 : 1),
+                    itemCount:
+                        candidates.length +
+                        (likelyMissCandidates.isNotEmpty ||
+                                neverNearRimCandidates.isNotEmpty
+                            ? 1
+                            : 0),
                     separatorBuilder: (_, _) =>
                         const SizedBox(height: Spacing.xs),
                     itemBuilder: (context, index) {
-                      final groupStart = candidates.length - (likelyMissExpanded ? likelyMissCandidates.length : 0);
-                      if (likelyMissCandidates.isNotEmpty && index == groupStart) {
+                      final hasLikelyGroup = likelyMissCandidates.isNotEmpty;
+                      final hasNeverNearGroup =
+                          !hasLikelyGroup && neverNearRimCandidates.isNotEmpty;
+                      final groupStart = hasLikelyGroup
+                          ? candidates.length -
+                                (likelyMissExpanded
+                                    ? likelyMissCandidates.length
+                                    : 0)
+                          : hasNeverNearGroup
+                          ? candidates.length -
+                                (neverNearRimExpanded
+                                    ? neverNearRimCandidates.length
+                                    : 0)
+                          : -1;
+                      if (hasLikelyGroup && index == groupStart) {
                         return Row(
                           children: [
                             Expanded(
@@ -6098,20 +6867,31 @@ class _CandidatePanel extends StatelessWidget {
                                       alignment: Alignment.centerLeft,
                                       foregroundColor: c.textSecondary,
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 12,
+                                        horizontal: 8,
+                                        vertical: 12,
                                       ),
                                     ),
-                                    child: Row(children: [
-                                      Icon(
-                                        likelyMissExpanded ? Icons.expand_less : Icons.expand_more,
-                                        size: 18,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(child: Text(
-                                        context.bheText('可能没进 ${likelyMissCandidates.length} · 没看到球穿过篮筐'),
-                                        style: const TextStyle(fontSize: 12),
-                                      )),
-                                    ]),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          likelyMissExpanded
+                                              ? Icons.expand_less
+                                              : Icons.expand_more,
+                                          size: 18,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            context.bheText(
+                                              '可能没进 ${likelyMissCandidates.length} · 没看到球穿过篮筐',
+                                            ),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -6130,7 +6910,48 @@ class _CandidatePanel extends StatelessWidget {
                           ],
                         );
                       }
-                      final rowIndex = index - (likelyMissCandidates.isNotEmpty && index > groupStart ? 1 : 0);
+                      if (hasNeverNearGroup && index == groupStart) {
+                        return Semantics(
+                          expanded: neverNearRimExpanded,
+                          child: Tooltip(
+                            message: l10n.reviewNeverNearRimHelp,
+                            child: TextButton(
+                              key: const Key('review-never-near-rim-group'),
+                              onPressed: onToggleNeverNearRim,
+                              style: TextButton.styleFrom(
+                                alignment: Alignment.centerLeft,
+                                foregroundColor: c.textSecondary,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 12,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    neverNearRimExpanded
+                                        ? Icons.expand_less
+                                        : Icons.expand_more,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.reviewNeverNearRimGroup(
+                                        neverNearRimCandidates.length,
+                                      ),
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                      final rowIndex =
+                          index -
+                          (groupStart >= 0 && index > groupStart ? 1 : 0);
                       final candidate = candidates[rowIndex];
                       final id = candidate['id']?.toString() ?? '';
                       final coverFuture = onLoadCover == null
@@ -6166,6 +6987,7 @@ class _CandidatePanel extends StatelessWidget {
                               unawaited(onSetStatus(id, 'included')),
                           onExclude: () =>
                               unawaited(onSetStatus(id, 'excluded')),
+                          onRestore: () => unawaited(onRestoreNonShot(id)),
                           coverFuture: coverFuture,
                         ),
                       );
@@ -6208,7 +7030,7 @@ class _CandidatePanel extends StatelessWidget {
                             size: 18,
                           ),
                           label: Text(
-                            l10n?.reviewAddMissed ?? '补漏片段',
+                            l10n.reviewAddMissed,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -6284,7 +7106,7 @@ class _StatusSegments extends StatelessWidget {
                         ),
                       Flexible(
                         child: Text(
-                          '${context.bheText(tierLabels[tier] ?? '全部')} ${tier == 'all' ? total : candidates.where((c) => candidateTier(c) == tier && (tier != 'suspect' || !candidateLikelyMiss(c))).length}',
+                          '${context.bheText(tierLabels[tier] ?? '全部')} ${tier == 'all' ? total : candidates.where((c) => candidateTier(c) == tier && (tier != 'suspect' || !candidateLikelyMiss(c)) && (tier != 'excluded' || !candidateNeverNearRim(c))).length}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12),
@@ -7026,6 +7848,7 @@ class _CandidateRow extends StatelessWidget {
     required this.playerColor,
     required this.onInclude,
     required this.onExclude,
+    required this.onRestore,
     required this.coverFuture,
   });
 
@@ -7044,19 +7867,29 @@ class _CandidateRow extends StatelessWidget {
   final Color playerColor;
   final VoidCallback onInclude;
   final VoidCallback onExclude;
+  final VoidCallback onRestore;
   final Future<String?>? coverFuture;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
+    final l10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
     final adjusted = _hasAdjustedRange(candidate);
-    final statusLabel = candidate['tier_source'] == 'user'
+    final isNonShot = isCandidateNonShot(candidate);
+    final explicitPoints = candidateExplicitShotPoints(candidate);
+    final statusLabel = isNonShot
+        ? l10n.reviewStatusNonShot
+        : candidate['tier_source'] == 'user'
         ? (excluded
-              ? (moved ? '判没进 → 排除' : '判没进')
+              ? (moved ? '判没进 → 未进' : '判没进')
               : (moved ? '已确认 → 进球' : '已确认'))
         : tierLabels[candidateTier(candidate)];
-    final statusColor = candidateTier(candidate) == 'must'
+    final statusColor = isNonShot
+        ? c.textTertiary
+        : candidateTier(candidate) == 'must'
         ? c.goal
         : candidateTier(candidate) == 'excluded'
         ? c.excluded
@@ -7205,22 +8038,60 @@ class _CandidateRow extends StatelessWidget {
                                     ],
                                   ),
                                   const SizedBox(height: 6),
-                                  Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: _PlayerChip(
-                                      key: ValueKey(
-                                        'player-chip-${candidate['id']}',
+                                  Row(
+                                    children: [
+                                      if (explicitPoints != null) ...[
+                                        Container(
+                                          key: ValueKey(
+                                            'candidate-points-${candidate['id']}',
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 5,
+                                            vertical: 1.5,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: c.surface3,
+                                            borderRadius: BorderRadius.circular(
+                                              4,
+                                            ),
+                                            border: Border.all(
+                                              color: c.borderStrong,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            explicitPoints == 1
+                                                ? l10n.reviewPointsOneBadge
+                                                : l10n.reviewPointsThreeBadge,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color: c.textSecondary,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                      ],
+                                      Expanded(
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: _PlayerChip(
+                                            key: ValueKey(
+                                              'player-chip-${candidate['id']}',
+                                            ),
+                                            compact: true,
+                                            name: candidate['player_name']
+                                                ?.toString(),
+                                            candidate: candidate,
+                                            color: playerColor,
+                                            players: players,
+                                            onSelected: onSetPlayer,
+                                            onCreate: onCreatePlayer,
+                                            onDelete: onDeletePlayer,
+                                          ),
+                                        ),
                                       ),
-                                      compact: true,
-                                      name: candidate['player_name']
-                                          ?.toString(),
-                                      candidate: candidate,
-                                      color: playerColor,
-                                      players: players,
-                                      onSelected: onSetPlayer,
-                                      onCreate: onCreatePlayer,
-                                      onDelete: onDeletePlayer,
-                                    ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -7232,36 +8103,63 @@ class _CandidateRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: Spacing.xs),
-                Container(
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: c.surface2,
-                    borderRadius: BorderRadius.circular(CsRadius.md),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _DecisionButton(
-                        tooltip: context.bheText('保留片段 (C / Enter)'),
-                        icon: Icons.check_rounded,
-                        active: !excluded,
-                        color: c.goal,
-                        enabled: !busy,
-                        onPressed: onInclude,
+                if (isNonShot)
+                  Tooltip(
+                    message: l10n.reviewRestoreClipTooltip,
+                    child: OutlinedButton(
+                      key: ValueKey('candidate-restore-${candidate['id']}'),
+                      onPressed: busy ? null : onRestore,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: c.orange,
+                        side: BorderSide(
+                          color: c.orange.withValues(alpha: 0.5),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        minimumSize: const Size(0, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      const SizedBox(width: 3),
-                      _DecisionButton(
-                        tooltip: context.bheText('排除片段 (X / ` / Backspace)'),
-                        icon: Icons.close_rounded,
-                        active: excluded,
-                        color: c.error,
-                        enabled: !busy,
-                        onPressed: onExclude,
+                      child: Text(
+                        l10n.reviewRestoreClip,
+                        style: const TextStyle(fontSize: 12),
                       ),
-                    ],
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: c.surface2,
+                      borderRadius: BorderRadius.circular(CsRadius.md),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _DecisionButton(
+                          tooltip: context.bheText('保留片段 (C / Enter)'),
+                          icon: Icons.check_rounded,
+                          active: !excluded,
+                          color: c.goal,
+                          enabled: !busy,
+                          onPressed: onInclude,
+                        ),
+                        const SizedBox(width: 3),
+                        _DecisionButton(
+                          tooltip: context.bheText(
+                            '未进片段 (X / ` / Backspace)',
+                          ),
+                          icon: Icons.close_rounded,
+                          active: excluded,
+                          color: c.error,
+                          enabled: !busy,
+                          onPressed: onExclude,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -7323,6 +8221,7 @@ class _DecisionButton extends StatelessWidget {
 class _PlayerChip extends StatefulWidget {
   const _PlayerChip({
     this.compact = false,
+    this.inspectorPills = false,
     required this.name,
     required this.candidate,
     required this.color,
@@ -7334,6 +8233,7 @@ class _PlayerChip extends StatefulWidget {
   });
 
   final bool compact;
+  final bool inspectorPills;
   final String? name;
   final Map<String, dynamic> candidate;
   final Color color;
@@ -7509,9 +8409,166 @@ class _PlayerChipState extends State<_PlayerChip> {
     );
   }
 
+  Widget _inspectorTagPool(BuildContext context, List<String> ids) {
+    final c = AppColors.of(context);
+    final l10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
+    final textStyle = DefaultTextStyle.of(context).style.copyWith(
+      fontSize: 11,
+      color: c.textPrimary,
+      fontWeight: FontWeight.w500,
+    );
+    final selected = [
+      for (final (index, player) in widget.players.indexed)
+        if (ids.contains(player['id'].toString()))
+          (index, player['name'].toString()),
+    ];
+    final addLabel = l10n.reviewAddTag;
+
+    return Tooltip(
+      message: selected.isEmpty
+          ? context.bheText('设置标签')
+          : selected.map((e) => e.$2).join('、'),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          double textWidth(String text) {
+            final painter = TextPainter(
+              text: TextSpan(text: text, style: textStyle),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )..layout();
+            final width = painter.width.ceilToDouble();
+            painter.dispose();
+            return width;
+          }
+
+          final addPillWidth = textWidth(addLabel) + 22;
+          double pillWidth(String name) => textWidth(name) + 32;
+          var visible = selected.length;
+          var hidden = 0;
+          while (visible > 0) {
+            hidden = selected.length - visible;
+            final overflowWidth = hidden > 0
+                ? textWidth('+$hidden') + 24
+                : 0.0;
+            final used =
+                selected
+                    .take(visible)
+                    .fold<double>(0, (w, item) => w + pillWidth(item.$2) + 6) +
+                overflowWidth +
+                addPillWidth;
+            if (used <= constraints.maxWidth) break;
+            visible--;
+          }
+          final maxSinglePill = (constraints.maxWidth - addPillWidth - 12)
+              .clamp(48.0, constraints.maxWidth);
+          if (visible == 0 && selected.isNotEmpty && maxSinglePill >= 64) {
+            visible = 1;
+            hidden = selected.length - 1;
+          }
+          return Row(
+            children: [
+              for (final tag in selected.take(visible))
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: GestureDetector(
+                    onTap: _openTags,
+                    child: Container(
+                      constraints: BoxConstraints(maxWidth: maxSinglePill),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surface3,
+                        borderRadius: BorderRadius.circular(CsRadius.full),
+                        border: Border.all(color: c.borderStrong),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: c.player(tag.$1),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              tag.$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textStyle,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (hidden > 0)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: GestureDetector(
+                    onTap: _openTags,
+                    child: Container(
+                      key: ValueKey(
+                        'inspector-tag-overflow-${widget.candidate['id']}',
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.surface3,
+                        borderRadius: BorderRadius.circular(CsRadius.full),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Text(
+                        '+$hidden',
+                        style: textStyle.copyWith(color: c.textSecondary),
+                      ),
+                    ),
+                  ),
+                ),
+              Material(
+                color: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(CsRadius.full),
+                  side: BorderSide(color: c.borderStrong),
+                ),
+                child: InkWell(
+                  key: ValueKey('inspector-tag-add-${widget.candidate['id']}'),
+                  onTap: _openTags,
+                  borderRadius: BorderRadius.circular(CsRadius.full),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    child: Text(
+                      addLabel,
+                      style: textStyle.copyWith(color: c.textSecondary),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ids = candidateTagIds(widget.candidate);
+    if (widget.inspectorPills) return _inspectorTagPool(context, ids);
     if (widget.compact) return _compactTags(context, ids);
     return Tooltip(
       message: context.bheText('设置标签'),
@@ -7960,17 +9017,25 @@ List<Map<String, dynamic>> _filterCandidates(
   String segmentFilter = 'all',
 }) {
   return candidates.where((candidate) {
+    final nonShot = isCandidateNonShot(candidate);
+    if (filter == 'non_shot') {
+      if (!nonShot) return false;
+    } else if (nonShot) {
+      return false;
+    }
     if (segmentFilter != 'all' &&
         candidate['video_id']?.toString() != segmentFilter) {
       return false;
     }
-    final tiers = filter.startsWith('tiers:')
-        ? filter.substring(6).split(',')
-        : [filter == 'included' ? 'must' : filter];
-    if (filter != 'all' &&
-        !tiers.contains(candidateTier(candidate)) &&
-        !retainedIds.contains(candidate['id'].toString())) {
-      return false;
+    if (filter != 'non_shot') {
+      final tiers = filter.startsWith('tiers:')
+          ? filter.substring(6).split(',')
+          : [filter == 'included' ? 'must' : filter];
+      if (filter != 'all' &&
+          !tiers.contains(candidateTier(candidate)) &&
+          !retainedIds.contains(candidate['id'].toString())) {
+        return false;
+      }
     }
     if (rimFilter != 'all' && _rimCheckStatus(candidate) != rimFilter) {
       return false;
@@ -8020,7 +9085,7 @@ Set<String> _overlappingCandidateIds(List<Map<String, dynamic>> candidates) {
   final previousByVideo = <Object?, Map<String, dynamic>>{};
   final overlapping = <String>{};
   for (final candidate in candidates) {
-    if (_isExcluded(candidate)) continue;
+    if (isCandidateNonShot(candidate) || _isExcluded(candidate)) continue;
     final source = candidate['video_id'] ?? candidate['source_path'];
     final previous = previousByVideo[source];
     if (previous != null &&

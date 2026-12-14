@@ -106,7 +106,7 @@ void main() {
     expect(await Future.wait([first, duplicate]), [true, true]);
     expect(h.transport.reviewCalls, hasLength(1));
     expect(
-      h.container.read(noticeProvider).where((n) => n.title == '已排除候选'),
+      h.container.read(noticeProvider).where((n) => n.title == '已判未进'),
       hasLength(1),
     );
   });

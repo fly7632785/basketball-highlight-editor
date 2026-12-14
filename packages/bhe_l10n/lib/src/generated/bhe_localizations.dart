@@ -3089,19 +3089,19 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceHintSelected.
   ///
   /// In zh, this message translates to:
-  /// **'已选 {count} 段，按 1–9 / Q–P 归入第 1–19 组'**
+  /// **'已选 {count} 段 · 1–9 / Q–P 归组 · Del / ⇧X 非投篮'**
   String shooterWorkspaceHintSelected(int count);
 
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'焦点卡 · 1–9 / Q–P 归属 · 方向键移动 · 空格播放/暂停'**
+  /// **'方向键移动 · 空格播放 · V 看原片 · 1–9/Q–P 归组 · Del/⇧X 非投篮'**
   String get shooterWorkspaceHintShort;
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'焦点卡 · 方向键移动 · 空格播放/暂停 · Enter 确认首选 · 1–9 / Q–P 归属'**
+  /// **'方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · ⌘Z 撤销 · Del / ⇧X 非投篮'**
   String get shooterWorkspaceHint;
 
   /// No description provided for @shooterSelectAll.
@@ -3439,6 +3439,678 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'取消准备'**
   String get exportPreviewPrepareCancel;
+
+  /// No description provided for @reviewStatusMissed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未进'**
+  String get reviewStatusMissed;
+
+  /// No description provided for @reviewStatusNonShot.
+  ///
+  /// In zh, this message translates to:
+  /// **'非投篮'**
+  String get reviewStatusNonShot;
+
+  /// No description provided for @reviewMarkNonShot.
+  ///
+  /// In zh, this message translates to:
+  /// **'非投篮'**
+  String get reviewMarkNonShot;
+
+  /// No description provided for @reviewMarkNonShotShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'非投篮 (Del / ⇧X)'**
+  String get reviewMarkNonShotShort;
+
+  /// No description provided for @reviewMarkNonShotTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'标为非投篮（移出统计，不删原片，可随时恢复）'**
+  String get reviewMarkNonShotTooltip;
+
+  /// No description provided for @reviewRestoreClip.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复'**
+  String get reviewRestoreClip;
+
+  /// No description provided for @reviewRestoreClipTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复为原审核状态与分值'**
+  String get reviewRestoreClipTooltip;
+
+  /// No description provided for @reviewRestoreHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复后还原原审核状态与分值'**
+  String get reviewRestoreHint;
+
+  /// No description provided for @reviewNonShotBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'非投篮 · {count} 段（已移出统计，不删原片）'**
+  String reviewNonShotBanner(int count);
+
+  /// No description provided for @reviewBackToReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回审核'**
+  String get reviewBackToReview;
+
+  /// No description provided for @reviewMoreFilterNonShotSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'非投篮（可恢复）'**
+  String get reviewMoreFilterNonShotSection;
+
+  /// No description provided for @reviewMoreFilterNonShotChip.
+  ///
+  /// In zh, this message translates to:
+  /// **'非投篮 ({count})'**
+  String reviewMoreFilterNonShotChip(int count);
+
+  /// No description provided for @reviewPointsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'分值'**
+  String get reviewPointsLabel;
+
+  /// No description provided for @reviewPointsOne.
+  ///
+  /// In zh, this message translates to:
+  /// **'1分 (罚球)'**
+  String get reviewPointsOne;
+
+  /// No description provided for @reviewPointsThree.
+  ///
+  /// In zh, this message translates to:
+  /// **'3分'**
+  String get reviewPointsThree;
+
+  /// No description provided for @reviewPointsOneBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'1分'**
+  String get reviewPointsOneBadge;
+
+  /// No description provided for @reviewPointsThreeBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'3分'**
+  String get reviewPointsThreeBadge;
+
+  /// No description provided for @reviewPointsTooltipOne.
+  ///
+  /// In zh, this message translates to:
+  /// **'标 1 分（罚球），再按或按 {mod}0 回默认 2 分'**
+  String reviewPointsTooltipOne(String mod);
+
+  /// No description provided for @reviewPointsTooltipThree.
+  ///
+  /// In zh, this message translates to:
+  /// **'标 3 分，再按或按 {mod}0 回默认 2 分'**
+  String reviewPointsTooltipThree(String mod);
+
+  /// No description provided for @reviewTagsLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签'**
+  String get reviewTagsLabel;
+
+  /// No description provided for @reviewAddTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'+ 标签'**
+  String get reviewAddTag;
+
+  /// No description provided for @reviewNeverNearRimGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'系统过滤：未到筐口 {count} · 不计入命中率'**
+  String reviewNeverNearRimGroup(int count);
+
+  /// No description provided for @reviewNeverNearRimHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'球路全程未靠近篮筐，已自动归入非投篮且不计入命中率；展开可人工救回。'**
+  String get reviewNeverNearRimHelp;
+
+  /// No description provided for @reviewNonShotFirstHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'「未进」算投丢，计入命中率；「非投篮」(Del / ⇧X) 移出统计且不删原片，可在「更多筛选 → 非投篮」随时恢复。'**
+  String get reviewNonShotFirstHint;
+
+  /// No description provided for @reviewInspectorNavHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'空格 播放 · ↑↓ 切段'**
+  String get reviewInspectorNavHint;
+
+  /// No description provided for @reviewDecisionKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留 · 进'**
+  String get reviewDecisionKeep;
+
+  /// No description provided for @reviewDecisionMissed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未进'**
+  String get reviewDecisionMissed;
+
+  /// No description provided for @reviewNoticeMarkedNonShot.
+  ///
+  /// In zh, this message translates to:
+  /// **'已标为非投篮'**
+  String get reviewNoticeMarkedNonShot;
+
+  /// No description provided for @reviewNoticeRestored.
+  ///
+  /// In zh, this message translates to:
+  /// **'已恢复片段'**
+  String get reviewNoticeRestored;
+
+  /// No description provided for @reviewNoticeMarkedMissed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已判未进'**
+  String get reviewNoticeMarkedMissed;
+
+  /// No description provided for @shooterWorkspaceMarkedNonShot.
+  ///
+  /// In zh, this message translates to:
+  /// **'已将 {count} 段标为非投篮'**
+  String shooterWorkspaceMarkedNonShot(int count);
+
+  /// No description provided for @shortcutsModalSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按当前所在页面分组查看常用操作'**
+  String get shortcutsModalSubtitle;
+
+  /// No description provided for @shortcutsTabReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'审核工作台'**
+  String get shortcutsTabReview;
+
+  /// No description provided for @shortcutsTabShooters.
+  ///
+  /// In zh, this message translates to:
+  /// **'投篮人整理'**
+  String get shortcutsTabShooters;
+
+  /// No description provided for @shortcutsTabPortrait.
+  ///
+  /// In zh, this message translates to:
+  /// **'9:16 竖屏挑选'**
+  String get shortcutsTabPortrait;
+
+  /// No description provided for @shortcutsGroupDecision.
+  ///
+  /// In zh, this message translates to:
+  /// **'判定与状态'**
+  String get shortcutsGroupDecision;
+
+  /// No description provided for @shortcutsGroupPointsTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'分值与标记'**
+  String get shortcutsGroupPointsTags;
+
+  /// No description provided for @shortcutsGroupPlayback.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放与导航'**
+  String get shortcutsGroupPlayback;
+
+  /// No description provided for @shortcutsGroupRange.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整范围窗口'**
+  String get shortcutsGroupRange;
+
+  /// No description provided for @shortcutsGroupFilterTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'筛选提示'**
+  String get shortcutsGroupFilterTip;
+
+  /// No description provided for @shortcutsFilterTipBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认未标分出手按 2 分计。被标为「非投篮」的片段保存在右侧「更多筛选 → 非投篮 (N)」中，可随时无损恢复。'**
+  String get shortcutsFilterTipBody;
+
+  /// No description provided for @shortcutsPlatformNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'Windows 端 ⌘ 对应 Ctrl，⌥ 对应 Alt'**
+  String get shortcutsPlatformNote;
+
+  /// No description provided for @shortcutsCloseEsc.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭 (Esc)'**
+  String get shortcutsCloseEsc;
+
+  /// No description provided for @shortcutsReviewKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留 · 判定为进球'**
+  String get shortcutsReviewKeep;
+
+  /// No description provided for @shortcutsReviewMissed.
+  ///
+  /// In zh, this message translates to:
+  /// **'判定为未进（计入命中率）'**
+  String get shortcutsReviewMissed;
+
+  /// No description provided for @shortcutsReviewNonShot.
+  ///
+  /// In zh, this message translates to:
+  /// **'标为非投篮（移出统计，不删原片）'**
+  String get shortcutsReviewNonShot;
+
+  /// No description provided for @shortcutsReviewSkip.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过当前候选'**
+  String get shortcutsReviewSkip;
+
+  /// No description provided for @shortcutsReviewUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销上一步操作'**
+  String get shortcutsReviewUndo;
+
+  /// No description provided for @shortcutsReviewPointOne.
+  ///
+  /// In zh, this message translates to:
+  /// **'标 1 分（罚球），再按回默认 2 分'**
+  String get shortcutsReviewPointOne;
+
+  /// No description provided for @shortcutsReviewPointThree.
+  ///
+  /// In zh, this message translates to:
+  /// **'标 3 分，再按回默认 2 分'**
+  String get shortcutsReviewPointThree;
+
+  /// No description provided for @shortcutsReviewPointClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除分值（回默认 2 分）'**
+  String get shortcutsReviewPointClear;
+
+  /// No description provided for @shortcutsReviewTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速切换战术/动作标签（0 清除）'**
+  String get shortcutsReviewTags;
+
+  /// No description provided for @shortcutsReviewShooters.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速归属投篮人（支持未进片段）'**
+  String get shortcutsReviewShooters;
+
+  /// No description provided for @shortcutsReviewPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放 / 暂停当前片段'**
+  String get shortcutsReviewPlay;
+
+  /// No description provided for @shortcutsReviewPrevNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换上一段 / 下一段候选'**
+  String get shortcutsReviewPrevNext;
+
+  /// No description provided for @shortcutsReviewSeek.
+  ///
+  /// In zh, this message translates to:
+  /// **'后退 / 前进 2 秒（加 Shift 微调 0.1 秒）'**
+  String get shortcutsReviewSeek;
+
+  /// No description provided for @shortcutsReviewAnnotations.
+  ///
+  /// In zh, this message translates to:
+  /// **'开关画面标注显示'**
+  String get shortcutsReviewAnnotations;
+
+  /// No description provided for @shortcutsReviewLoop.
+  ///
+  /// In zh, this message translates to:
+  /// **'开关片段循环播放'**
+  String get shortcutsReviewLoop;
+
+  /// No description provided for @shortcutsReviewAudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'静音 / 音量 -10% / +10%'**
+  String get shortcutsReviewAudio;
+
+  /// No description provided for @shortcutsShooterMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动焦点卡片'**
+  String get shortcutsShooterMove;
+
+  /// No description provided for @shortcutsShooterPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放 / 暂停当前焦点片段'**
+  String get shortcutsShooterPlay;
+
+  /// No description provided for @shortcutsShooterOriginal.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看原片'**
+  String get shortcutsShooterOriginal;
+
+  /// No description provided for @shortcutsShooterConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认焦点卡首选建议'**
+  String get shortcutsShooterConfirm;
+
+  /// No description provided for @shortcutsShooterAssign.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速归入第 1–19 个投篮人分组'**
+  String get shortcutsShooterAssign;
+
+  /// No description provided for @shortcutsShooterNonShot.
+  ///
+  /// In zh, this message translates to:
+  /// **'标为非投篮（移出统计，不删原片）'**
+  String get shortcutsShooterNonShot;
+
+  /// No description provided for @shortcutsShooterSelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选当前分组卡片'**
+  String get shortcutsShooterSelectAll;
+
+  /// No description provided for @shortcutsShooterUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销上一步操作'**
+  String get shortcutsShooterUndo;
+
+  /// No description provided for @shortcutsShooterClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'清除选择'**
+  String get shortcutsShooterClear;
+
+  /// No description provided for @shortcutsPortraitPrevNext.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换上一段 / 下一段候选'**
+  String get shortcutsPortraitPrevNext;
+
+  /// No description provided for @shortcutsPortraitPlay.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放 / 暂停竖屏预览'**
+  String get shortcutsPortraitPlay;
+
+  /// No description provided for @shortcutsPortraitKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留当前片段用于本次导出'**
+  String get shortcutsPortraitKeep;
+
+  /// No description provided for @shortcutsPortraitExclude.
+  ///
+  /// In zh, this message translates to:
+  /// **'从本次导出移除当前片段'**
+  String get shortcutsPortraitExclude;
+
+  /// No description provided for @statsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'比赛数据'**
+  String get statsTitle;
+
+  /// No description provided for @statsByShooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'按投篮人'**
+  String get statsByShooter;
+
+  /// No description provided for @statsByTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'按标签'**
+  String get statsByTag;
+
+  /// No description provided for @statsExportCsv.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出表格 (CSV)'**
+  String get statsExportCsv;
+
+  /// No description provided for @statsCsvTypeLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'CSV 表格'**
+  String get statsCsvTypeLabel;
+
+  /// No description provided for @statsCsvExported.
+  ///
+  /// In zh, this message translates to:
+  /// **'比赛数据已导出'**
+  String get statsCsvExported;
+
+  /// No description provided for @statsCsvExportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出表格失败：{error}'**
+  String statsCsvExportFailed(String error);
+
+  /// No description provided for @statsTotalPoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'总得分'**
+  String get statsTotalPoints;
+
+  /// No description provided for @statsPointsUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'分'**
+  String get statsPointsUnit;
+
+  /// No description provided for @statsDefaultTwoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未标 1/3 分默认按 2 分计'**
+  String get statsDefaultTwoHint;
+
+  /// No description provided for @statsOverallHitRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'总命中率'**
+  String get statsOverallHitRate;
+
+  /// No description provided for @statsEffectiveAttempts.
+  ///
+  /// In zh, this message translates to:
+  /// **'{made} / {attempts} 有效出手'**
+  String statsEffectiveAttempts(int made, int attempts);
+
+  /// No description provided for @statsFieldGoalRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'运动战 FG% {rate}'**
+  String statsFieldGoalRate(String rate);
+
+  /// No description provided for @statsShotBreakdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'有效出手分布'**
+  String get statsShotBreakdown;
+
+  /// No description provided for @statsMadeCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 进球'**
+  String statsMadeCount(int count);
+
+  /// No description provided for @statsMissedCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 未进'**
+  String statsMissedCount(int count);
+
+  /// No description provided for @statsMissedSplit.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动判未进 {manual} · 复核判未进 {auto}'**
+  String statsMissedSplit(int manual, int auto);
+
+  /// No description provided for @statsFreeThrowLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'罚球 (1分)'**
+  String get statsFreeThrowLabel;
+
+  /// No description provided for @statsTwoPointLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'两分 (默认)'**
+  String get statsTwoPointLabel;
+
+  /// No description provided for @statsThreePointLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'三分 (3分)'**
+  String get statsThreePointLabel;
+
+  /// No description provided for @statsTableShooterTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按投篮人统计'**
+  String get statsTableShooterTitle;
+
+  /// No description provided for @statsTableTagTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'按标签统计'**
+  String get statsTableTagTitle;
+
+  /// No description provided for @statsTableTagNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'多标签片段分别计入各标签，各行不相加汇总'**
+  String get statsTableTagNote;
+
+  /// No description provided for @statsColShooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'球员'**
+  String get statsColShooter;
+
+  /// No description provided for @statsColTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'标签'**
+  String get statsColTag;
+
+  /// No description provided for @statsColPoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'得分'**
+  String get statsColPoints;
+
+  /// No description provided for @statsColMadeAttempts.
+  ///
+  /// In zh, this message translates to:
+  /// **'命中/出手'**
+  String get statsColMadeAttempts;
+
+  /// No description provided for @statsColHitRate.
+  ///
+  /// In zh, this message translates to:
+  /// **'命中率'**
+  String get statsColHitRate;
+
+  /// No description provided for @statsColTwoPt.
+  ///
+  /// In zh, this message translates to:
+  /// **'两分'**
+  String get statsColTwoPt;
+
+  /// No description provided for @statsColThreePt.
+  ///
+  /// In zh, this message translates to:
+  /// **'三分'**
+  String get statsColThreePt;
+
+  /// No description provided for @statsColFreeThrow.
+  ///
+  /// In zh, this message translates to:
+  /// **'罚球'**
+  String get statsColFreeThrow;
+
+  /// No description provided for @statsUnassignedShooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'未归属'**
+  String get statsUnassignedShooter;
+
+  /// No description provided for @statsUntagged.
+  ///
+  /// In zh, this message translates to:
+  /// **'未标记'**
+  String get statsUntagged;
+
+  /// No description provided for @statsTimeBucketsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'每 10 分钟进球分布'**
+  String get statsTimeBucketsTitle;
+
+  /// No description provided for @statsBucketLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'{start}–{end} 分'**
+  String statsBucketLabel(int start, int end);
+
+  /// No description provided for @statsBucketSegmentLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {segment} 段 {start}–{end} 分'**
+  String statsBucketSegmentLabel(int segment, int start, int end);
+
+  /// No description provided for @statsBucketCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 球'**
+  String statsBucketCount(int count);
+
+  /// No description provided for @statsFootnoteWithUnreviewed.
+  ///
+  /// In zh, this message translates to:
+  /// **'另有 {count} 段疑似未审核，未计入命中率 · 未单独标 1/3 分的出手默认按 2 分计'**
+  String statsFootnoteWithUnreviewed(int count);
+
+  /// No description provided for @statsFootnoteDefaultTwo.
+  ///
+  /// In zh, this message translates to:
+  /// **'未单独标 1/3 分的出手默认按 2 分计'**
+  String get statsFootnoteDefaultTwo;
+
+  /// No description provided for @statsFootnoteNonShots.
+  ///
+  /// In zh, this message translates to:
+  /// **'已剔除非投篮 {total} 段（手动标非投篮 {manual} · 未近筐 {auto}）'**
+  String statsFootnoteNonShots(int total, int manual, int auto);
 }
 
 class _BheLocalizationsDelegate

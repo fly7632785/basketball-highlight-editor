@@ -1683,16 +1683,16 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintSelected(int count) {
-    return '已选 $count 段，按 1–9 / Q–P 归入第 1–19 组';
+    return '已选 $count 段 · 1–9 / Q–P 归组 · Del / ⇧X 非投篮';
   }
 
   @override
   String get shooterWorkspaceHintShort =>
-      '焦点卡 · 1–9 / Q–P 归属 · 方向键移动 · 空格播放/暂停';
+      '方向键移动 · 空格播放 · V 看原片 · 1–9/Q–P 归组 · Del/⇧X 非投篮';
 
   @override
   String get shooterWorkspaceHint =>
-      '焦点卡 · 方向键移动 · 空格播放/暂停 · Enter 确认首选 · 1–9 / Q–P 归属';
+      '方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · ⌘Z 撤销 · Del / ⇧X 非投篮';
 
   @override
   String get shooterSelectAll => '全选';
@@ -1894,4 +1894,376 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get exportPreviewPrepareCancel => '取消准备';
+
+  @override
+  String get reviewStatusMissed => '未进';
+
+  @override
+  String get reviewStatusNonShot => '非投篮';
+
+  @override
+  String get reviewMarkNonShot => '非投篮';
+
+  @override
+  String get reviewMarkNonShotShort => '非投篮 (Del / ⇧X)';
+
+  @override
+  String get reviewMarkNonShotTooltip => '标为非投篮（移出统计，不删原片，可随时恢复）';
+
+  @override
+  String get reviewRestoreClip => '恢复';
+
+  @override
+  String get reviewRestoreClipTooltip => '恢复为原审核状态与分值';
+
+  @override
+  String get reviewRestoreHint => '恢复后还原原审核状态与分值';
+
+  @override
+  String reviewNonShotBanner(int count) {
+    return '非投篮 · $count 段（已移出统计，不删原片）';
+  }
+
+  @override
+  String get reviewBackToReview => '返回审核';
+
+  @override
+  String get reviewMoreFilterNonShotSection => '非投篮（可恢复）';
+
+  @override
+  String reviewMoreFilterNonShotChip(int count) {
+    return '非投篮 ($count)';
+  }
+
+  @override
+  String get reviewPointsLabel => '分值';
+
+  @override
+  String get reviewPointsOne => '1分 (罚球)';
+
+  @override
+  String get reviewPointsThree => '3分';
+
+  @override
+  String get reviewPointsOneBadge => '1分';
+
+  @override
+  String get reviewPointsThreeBadge => '3分';
+
+  @override
+  String reviewPointsTooltipOne(String mod) {
+    return '标 1 分（罚球），再按或按 ${mod}0 回默认 2 分';
+  }
+
+  @override
+  String reviewPointsTooltipThree(String mod) {
+    return '标 3 分，再按或按 ${mod}0 回默认 2 分';
+  }
+
+  @override
+  String get reviewTagsLabel => '标签';
+
+  @override
+  String get reviewAddTag => '+ 标签';
+
+  @override
+  String reviewNeverNearRimGroup(int count) {
+    return '系统过滤：未到筐口 $count · 不计入命中率';
+  }
+
+  @override
+  String get reviewNeverNearRimHelp => '球路全程未靠近篮筐，已自动归入非投篮且不计入命中率；展开可人工救回。';
+
+  @override
+  String get reviewNonShotFirstHint =>
+      '「未进」算投丢，计入命中率；「非投篮」(Del / ⇧X) 移出统计且不删原片，可在「更多筛选 → 非投篮」随时恢复。';
+
+  @override
+  String get reviewInspectorNavHint => '空格 播放 · ↑↓ 切段';
+
+  @override
+  String get reviewDecisionKeep => '保留 · 进';
+
+  @override
+  String get reviewDecisionMissed => '未进';
+
+  @override
+  String get reviewNoticeMarkedNonShot => '已标为非投篮';
+
+  @override
+  String get reviewNoticeRestored => '已恢复片段';
+
+  @override
+  String get reviewNoticeMarkedMissed => '已判未进';
+
+  @override
+  String shooterWorkspaceMarkedNonShot(int count) {
+    return '已将 $count 段标为非投篮';
+  }
+
+  @override
+  String get shortcutsModalSubtitle => '按当前所在页面分组查看常用操作';
+
+  @override
+  String get shortcutsTabReview => '审核工作台';
+
+  @override
+  String get shortcutsTabShooters => '投篮人整理';
+
+  @override
+  String get shortcutsTabPortrait => '9:16 竖屏挑选';
+
+  @override
+  String get shortcutsGroupDecision => '判定与状态';
+
+  @override
+  String get shortcutsGroupPointsTags => '分值与标记';
+
+  @override
+  String get shortcutsGroupPlayback => '播放与导航';
+
+  @override
+  String get shortcutsGroupRange => '调整范围窗口';
+
+  @override
+  String get shortcutsGroupFilterTip => '筛选提示';
+
+  @override
+  String get shortcutsFilterTipBody =>
+      '默认未标分出手按 2 分计。被标为「非投篮」的片段保存在右侧「更多筛选 → 非投篮 (N)」中，可随时无损恢复。';
+
+  @override
+  String get shortcutsPlatformNote => 'Windows 端 ⌘ 对应 Ctrl，⌥ 对应 Alt';
+
+  @override
+  String get shortcutsCloseEsc => '关闭 (Esc)';
+
+  @override
+  String get shortcutsReviewKeep => '保留 · 判定为进球';
+
+  @override
+  String get shortcutsReviewMissed => '判定为未进（计入命中率）';
+
+  @override
+  String get shortcutsReviewNonShot => '标为非投篮（移出统计，不删原片）';
+
+  @override
+  String get shortcutsReviewSkip => '跳过当前候选';
+
+  @override
+  String get shortcutsReviewUndo => '撤销上一步操作';
+
+  @override
+  String get shortcutsReviewPointOne => '标 1 分（罚球），再按回默认 2 分';
+
+  @override
+  String get shortcutsReviewPointThree => '标 3 分，再按回默认 2 分';
+
+  @override
+  String get shortcutsReviewPointClear => '清除分值（回默认 2 分）';
+
+  @override
+  String get shortcutsReviewTags => '快速切换战术/动作标签（0 清除）';
+
+  @override
+  String get shortcutsReviewShooters => '快速归属投篮人（支持未进片段）';
+
+  @override
+  String get shortcutsReviewPlay => '播放 / 暂停当前片段';
+
+  @override
+  String get shortcutsReviewPrevNext => '切换上一段 / 下一段候选';
+
+  @override
+  String get shortcutsReviewSeek => '后退 / 前进 2 秒（加 Shift 微调 0.1 秒）';
+
+  @override
+  String get shortcutsReviewAnnotations => '开关画面标注显示';
+
+  @override
+  String get shortcutsReviewLoop => '开关片段循环播放';
+
+  @override
+  String get shortcutsReviewAudio => '静音 / 音量 -10% / +10%';
+
+  @override
+  String get shortcutsShooterMove => '移动焦点卡片';
+
+  @override
+  String get shortcutsShooterPlay => '播放 / 暂停当前焦点片段';
+
+  @override
+  String get shortcutsShooterOriginal => '查看原片';
+
+  @override
+  String get shortcutsShooterConfirm => '确认焦点卡首选建议';
+
+  @override
+  String get shortcutsShooterAssign => '快速归入第 1–19 个投篮人分组';
+
+  @override
+  String get shortcutsShooterNonShot => '标为非投篮（移出统计，不删原片）';
+
+  @override
+  String get shortcutsShooterSelectAll => '全选当前分组卡片';
+
+  @override
+  String get shortcutsShooterUndo => '撤销上一步操作';
+
+  @override
+  String get shortcutsShooterClear => '清除选择';
+
+  @override
+  String get shortcutsPortraitPrevNext => '切换上一段 / 下一段候选';
+
+  @override
+  String get shortcutsPortraitPlay => '播放 / 暂停竖屏预览';
+
+  @override
+  String get shortcutsPortraitKeep => '保留当前片段用于本次导出';
+
+  @override
+  String get shortcutsPortraitExclude => '从本次导出移除当前片段';
+
+  @override
+  String get statsTitle => '比赛数据';
+
+  @override
+  String get statsByShooter => '按投篮人';
+
+  @override
+  String get statsByTag => '按标签';
+
+  @override
+  String get statsExportCsv => '导出表格 (CSV)';
+
+  @override
+  String get statsCsvTypeLabel => 'CSV 表格';
+
+  @override
+  String get statsCsvExported => '比赛数据已导出';
+
+  @override
+  String statsCsvExportFailed(String error) {
+    return '导出表格失败：$error';
+  }
+
+  @override
+  String get statsTotalPoints => '总得分';
+
+  @override
+  String get statsPointsUnit => '分';
+
+  @override
+  String get statsDefaultTwoHint => '未标 1/3 分默认按 2 分计';
+
+  @override
+  String get statsOverallHitRate => '总命中率';
+
+  @override
+  String statsEffectiveAttempts(int made, int attempts) {
+    return '$made / $attempts 有效出手';
+  }
+
+  @override
+  String statsFieldGoalRate(String rate) {
+    return '运动战 FG% $rate';
+  }
+
+  @override
+  String get statsShotBreakdown => '有效出手分布';
+
+  @override
+  String statsMadeCount(int count) {
+    return '$count 进球';
+  }
+
+  @override
+  String statsMissedCount(int count) {
+    return '$count 未进';
+  }
+
+  @override
+  String statsMissedSplit(int manual, int auto) {
+    return '手动判未进 $manual · 复核判未进 $auto';
+  }
+
+  @override
+  String get statsFreeThrowLabel => '罚球 (1分)';
+
+  @override
+  String get statsTwoPointLabel => '两分 (默认)';
+
+  @override
+  String get statsThreePointLabel => '三分 (3分)';
+
+  @override
+  String get statsTableShooterTitle => '按投篮人统计';
+
+  @override
+  String get statsTableTagTitle => '按标签统计';
+
+  @override
+  String get statsTableTagNote => '多标签片段分别计入各标签，各行不相加汇总';
+
+  @override
+  String get statsColShooter => '球员';
+
+  @override
+  String get statsColTag => '标签';
+
+  @override
+  String get statsColPoints => '得分';
+
+  @override
+  String get statsColMadeAttempts => '命中/出手';
+
+  @override
+  String get statsColHitRate => '命中率';
+
+  @override
+  String get statsColTwoPt => '两分';
+
+  @override
+  String get statsColThreePt => '三分';
+
+  @override
+  String get statsColFreeThrow => '罚球';
+
+  @override
+  String get statsUnassignedShooter => '未归属';
+
+  @override
+  String get statsUntagged => '未标记';
+
+  @override
+  String get statsTimeBucketsTitle => '每 10 分钟进球分布';
+
+  @override
+  String statsBucketLabel(int start, int end) {
+    return '$start–$end 分';
+  }
+
+  @override
+  String statsBucketSegmentLabel(int segment, int start, int end) {
+    return '第 $segment 段 $start–$end 分';
+  }
+
+  @override
+  String statsBucketCount(int count) {
+    return '$count 球';
+  }
+
+  @override
+  String statsFootnoteWithUnreviewed(int count) {
+    return '另有 $count 段疑似未审核，未计入命中率 · 未单独标 1/3 分的出手默认按 2 分计';
+  }
+
+  @override
+  String get statsFootnoteDefaultTwo => '未单独标 1/3 分的出手默认按 2 分计';
+
+  @override
+  String statsFootnoteNonShots(int total, int manual, int auto) {
+    return '已剔除非投篮 $total 段（手动标非投篮 $manual · 未近筐 $auto）';
+  }
 }

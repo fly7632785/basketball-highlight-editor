@@ -1,0 +1,982 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bhe_l10n/bhe_l10n.dart';
+import 'package:desktop/core/engine_session.dart';
+import 'package:desktop/core/project_session.dart';
+import 'package:desktop/features/export/export_screen.dart';
+import 'package:desktop/features/review/review_screen.dart';
+import 'package:desktop/features/shooters/shooter_controls.dart'
+    show shooterWorkspaceRoute;
+import 'package:desktop/providers/export_output_picker.dart';
+import 'package:desktop/providers/notice_provider.dart';
+import 'package:desktop/providers/onboarding_provider.dart';
+import 'package:desktop/providers/project_state.dart';
+import 'package:desktop/theme/app_colors.dart';
+import 'package:desktop/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _Phase2Transport implements EngineTransport {
+  final List<(String, JsonMap)> calls = [];
+  final List<JsonMap> candidates = [];
+  final List<JsonMap> players = [];
+  final List<JsonMap> shooterGroups = [];
+  final List<JsonMap> shooterAssignments = [];
+
+  Future<void> start() async {}
+
+  Future<void> close() async {}
+
+  @override
+  Future<JsonMap> request(
+    String command,
+    JsonMap payload, {
+    Duration? timeout,
+  }) async {
+    calls.add((command, Map<String, dynamic>.from(payload)));
+    switch (command) {
+      case 'list_candidates':
+        return {'candidates': candidates.map((c) => Map<String, dynamic>.from(c)).toList()};
+      case 'list_players':
+        return {'players': players};
+      case 'get_statistics':
+        return {
+          'project': {'id': 'proj-phase2', 'name': '周六城南球场 5v5'},
+        };
+      case 'start_review':
+        return {'ok': true};
+      case 'review_candidate':
+        final id = payload['candidate_id']?.toString();
+        final status = payload['status']?.toString() ?? 'pending';
+        for (var i = 0; i < candidates.length; i++) {
+          if (candidates[i]['id'] == id) {
+            candidates[i] = {
+              ...candidates[i],
+              'review_status': status,
+              'selection_status': status == 'excluded' ? 'excluded' : 'included',
+              'tier': status == 'goal'
+                  ? 'must'
+                  : status == 'excluded'
+                  ? 'excluded'
+                  : 'suspect',
+              'tier_source': status == 'pending' ? 'algorithm' : 'user',
+              'review_reason': payload['reason'],
+            };
+          }
+        }
+        return {'ok': true};
+      case 'set_candidates_non_shot':
+        final ids = (payload['candidate_ids'] as List).cast<String>().toSet();
+        final nonShot = payload['non_shot'] == true;
+        final stamp = nonShot ? '2026-12-14T12:00:00Z' : null;
+        for (var i = 0; i < candidates.length; i++) {
+          if (ids.contains(candidates[i]['id'])) {
+            candidates[i] = {
+              ...candidates[i],
+              'is_non_shot': nonShot,
+              'non_shot_at': stamp,
+            };
+          }
+        }
+        return {'updated': ids.length, 'non_shot': nonShot, 'non_shot_at': stamp};
+      case 'set_candidates_shot_points':
+        final ids = (payload['candidate_ids'] as List).cast<String>().toSet();
+        final points = payload['shot_points'] as int?;
+        for (var i = 0; i < candidates.length; i++) {
+          if (ids.contains(candidates[i]['id'])) {
+            candidates[i] = {...candidates[i], 'shot_points': points};
+          }
+        }
+        return {'updated': ids.length, 'shot_points': points};
+      case 'get_latest_job':
+        return {'job': {'id': 'job-1', 'state': 'completed'}};
+      case 'list_shooters':
+        return {
+          'groups': shooterGroups,
+          'assignments': shooterAssignments,
+          'orphans': <JsonMap>[],
+          'rosters': <JsonMap>[],
+          'roster_id': null,
+          'can_undo': false,
+        };
+      case 'edit_shooters':
+        if (payload['op'] == 'assign') {
+          final ids = (payload['candidate_ids'] as List).cast<String>();
+          final sid = payload['shooter_id'] as String?;
+          for (final cid in ids) {
+            shooterAssignments.removeWhere((a) => a['candidate_id'] == cid);
+            shooterAssignments.add({
+              'candidate_id': cid,
+              'shooter_id': sid,
+              'source': 'manual',
+              'eligible': true,
+            });
+          }
+        }
+        return {
+          'groups': shooterGroups,
+          'assignments': shooterAssignments,
+          'orphans': <JsonMap>[],
+          'rosters': <JsonMap>[],
+          'roster_id': null,
+          'can_undo': true,
+        };
+      default:
+        return {};
+    }
+  }
+}
+
+class _SeededProjectNotifier extends ProjectNotifier {
+  _SeededProjectNotifier(this._initial);
+  final ProjectState _initial;
+  int exportCallCount = 0;
+
+  @override
+  ProjectState build() => _initial;
+
+  @override
+  Future<void> refreshStatistics({
+    int? generation,
+    ProjectSessionScope? scope,
+  }) async {}
+
+  @override
+  Future<void> startReview(String id) async {}
+
+  @override
+  Future<void> export(
+    String mode, {
+    String? outputDir,
+    String? outputPath,
+    String? playerScope,
+    List<String>? playerIds,
+    List<String>? tiers,
+    List<String>? tags,
+    List<String>? excludeCandidateIds,
+    bool? includeUnassigned,
+    String effect = 'none',
+    String framing = 'original',
+  }) async {
+    exportCallCount++;
+  }
+}
+
+class _FakeCsvOutputPicker extends ExportOutputPicker {
+  _FakeCsvOutputPicker(this.csvTargetPath);
+  final String? csvTargetPath;
+  String? lastSuggestedProject;
+  bool? lastEnglish;
+
+  @override
+  Future<String?> statsCsvPath({
+    required String typeLabel,
+    String projectName = 'Project',
+    bool english = false,
+  }) async {
+    lastSuggestedProject = projectName;
+    lastEnglish = english;
+    return csvTargetPath;
+  }
+}
+
+ProjectSession _createSession(_Phase2Transport transport) {
+  final session = ProjectSession(EngineSession(transport));
+  session.restore(
+    const ProjectSessionCheckpoint(
+      projectRoot: '/tmp/phase2-project',
+      projectId: 'proj-phase2',
+      videoId: 'vid-1',
+    ),
+  );
+  return session;
+}
+
+List<JsonMap> _sampleCandidates() => [
+  {
+    'id': 'cand-internal-secret-1',
+    'video_id': 'vid-1',
+    'event_time_ms': 23000,
+    'default_start_ms': 16000,
+    'default_end_ms': 24000,
+    'tier': 'suspect',
+    'tier_source': 'algorithm',
+    'tier_reason': 'weak_net_motion',
+    'review_status': 'pending',
+    'selection_status': 'pending',
+    'shot_points': 3,
+    'tags': [
+      {'id': 't1', 'name': '3分空心'},
+      {'id': 't2', 'name': '底角接球'},
+    ],
+    'players': [
+      {'id': 't1', 'name': '3分空心'},
+      {'id': 't2', 'name': '底角接球'},
+    ],
+    'player_id': 't1',
+    'player_name': '3分空心',
+    'evidence_json': jsonEncode({
+      'rim_check': {'status': 'unsure', 'reason': 'no_crossing'},
+    }),
+  },
+  {
+    'id': 'cand-internal-secret-2',
+    'video_id': 'vid-1',
+    'event_time_ms': 45000,
+    'default_start_ms': 38000,
+    'default_end_ms': 46000,
+    'tier': 'suspect',
+    'tier_source': 'algorithm',
+    'review_status': 'pending',
+    'selection_status': 'pending',
+    'shot_points': null, // default 2PT -> no badge
+    'tags': <JsonMap>[],
+    'players': <JsonMap>[],
+  },
+  {
+    'id': 'cand-internal-secret-3',
+    'video_id': 'vid-1',
+    'event_time_ms': 70000,
+    'default_start_ms': 64000,
+    'default_end_ms': 72000,
+    'tier': 'excluded',
+    'tier_source': 'user',
+    'tier_reason': 'user_excluded',
+    'review_status': 'excluded',
+    'selection_status': 'excluded',
+    'shot_points': 1,
+    'tags': <JsonMap>[],
+    'players': <JsonMap>[],
+  },
+  {
+    'id': 'cand-internal-secret-4',
+    'video_id': 'vid-1',
+    'event_time_ms': 95000,
+    'default_start_ms': 90000,
+    'default_end_ms': 97000,
+    'tier': 'excluded',
+    'tier_source': 'algorithm',
+    'tier_reason': 'never_near_rim',
+    'review_status': 'pending',
+    'selection_status': 'excluded',
+    'tags': <JsonMap>[],
+    'players': <JsonMap>[],
+  },
+  {
+    'id': 'cand-internal-secret-5',
+    'video_id': 'vid-1',
+    'event_time_ms': 120000,
+    'default_start_ms': 115000,
+    'default_end_ms': 123000,
+    'tier': 'must',
+    'tier_source': 'user',
+    'review_status': 'goal',
+    'selection_status': 'included',
+    'shot_points': null,
+    'tags': [
+      {'id': 't1', 'name': '3分空心'},
+    ],
+    'players': [
+      {'id': 't1', 'name': '3分空心'},
+    ],
+    'player_id': 't1',
+    'player_name': '3分空心',
+  },
+];
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({
+      onboardingStepsPrefsKey: allOnboardingStepIds,
+      'courtside.sidebar_extended': false,
+    });
+  });
+
+  testWidgets(
+    'Delete / Shift+X non-shot, Cmd/Ctrl+Backspace ignored, Cmd/Ctrl+1/3/0 points, Undo & restore view',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final transport = _Phase2Transport()
+        ..candidates.addAll(_sampleCandidates())
+        ..players.addAll([
+          {'id': 't1', 'name': '3分空心'},
+          {'id': 't2', 'name': '底角接球'},
+        ])
+        ..shooterGroups.addAll([
+          {'id': 's1', 'name': '7号陈宇', 'candidate_ids': ['cand-internal-secret-1']},
+        ])
+        ..shooterAssignments.addAll([
+          {
+            'candidate_id': 'cand-internal-secret-1',
+            'shooter_id': 's1',
+            'source': 'manual',
+            'eligible': true,
+          },
+        ]);
+      final session = _createSession(transport);
+      final initialState = ProjectState(
+        video: const {'id': 'vid-1', 'duration_ms': 300000},
+        job: const {'state': 'completed'},
+        statistics: const {
+          'project': {'id': 'proj-phase2', 'name': '周六城南球场 5v5'},
+        },
+        players: transport.players,
+        candidates: transport.candidates.map((c) => Map<String, dynamic>.from(c)).toList(),
+      );
+      final notifier = _SeededProjectNotifier(initialState);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp(
+            theme: appTheme(Brightness.dark),
+            locale: const Locale('zh'),
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+            home: const Scaffold(body: ReviewScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. 首次说明显示且可关闭，严禁露出 candidate ID
+      expect(find.byKey(const Key('review-non-shot-hint')), findsOneWidget);
+      expect(find.textContaining('cand-internal-secret'), findsNothing);
+      await tester.tap(find.byKey(const Key('review-non-shot-hint-close')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('review-non-shot-hint')), findsNothing);
+
+      // 2. 只有 1分 / 3分 胶囊按钮（无 2分按钮）；列表仅 3分/1分贴标，默认 2分不贴标
+      expect(find.byKey(const Key('inspector-points-1')), findsOneWidget);
+      expect(find.byKey(const Key('inspector-points-3')), findsOneWidget);
+      expect(find.byKey(const Key('inspector-points-2')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('candidate-points-cand-internal-secret-1')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('candidate-points-cand-internal-secret-2')),
+        findsNothing,
+      );
+
+      // 3. Cmd+3 切换 3分 -> null（回默认 2 分），再按 Cmd+1 -> 1 分，按 Cmd+0 -> null
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.digit3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.digit3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(
+        transport.calls.last.$1,
+        'set_candidates_shot_points',
+      );
+      expect(transport.calls.last.$2['shot_points'], isNull);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.digit1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.digit1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(transport.calls.last.$2['shot_points'], 1);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.digit0);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.digit0);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(transport.calls.last.$2['shot_points'], isNull);
+
+      // 4. Cmd+Backspace 和 Ctrl+Backspace 绝不触发非投篮或未进
+      final callsBeforeForbidden = transport.calls.length;
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(transport.calls.length, callsBeforeForbidden);
+
+      // 5. Delete 标为非投篮 -> 立刻从主队列移除
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await tester.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (call) =>
+              call.$1 == 'set_candidates_non_shot' &&
+              call.$2['non_shot'] == true &&
+              (call.$2['candidate_ids'] as List).contains('cand-internal-secret-1'),
+        ),
+        isTrue,
+      );
+      expect(
+        find.byKey(const ValueKey('candidate-row-cand-internal-secret-1')),
+        findsNothing,
+      );
+
+      // 6. Shift+X 把下一段也标为非投篮
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyX);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyX);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (call) =>
+              call.$1 == 'set_candidates_non_shot' &&
+              call.$2['non_shot'] == true &&
+              (call.$2['candidate_ids'] as List).contains('cand-internal-secret-2'),
+        ),
+        isTrue,
+      );
+
+      // 7. Cmd+Z 一步无损撤销最近一次非投篮
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('candidate-row-cand-internal-secret-2')),
+        findsOneWidget,
+      );
+
+      // 8. 「更多筛选 → 非投篮 (1)」进入恢复视图并恢复
+      await tester.tap(find.byKey(const Key('review-tag-more')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('review-filter-non-shot')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('review-filter-non-shot')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('review-non-shot-banner')), findsOneWidget);
+      expect(find.byKey(const Key('inspector-restore')), findsOneWidget);
+      expect(find.byKey(const Key('inspector-keep')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('inspector-restore')));
+      await tester.pumpAndSettle();
+      expect(
+        transport.calls.last.$1 == 'set_candidates_non_shot' ||
+            transport.calls.any(
+              (c) =>
+                  c.$1 == 'set_candidates_non_shot' &&
+                  c.$2['non_shot'] == false &&
+                  (c.$2['candidate_ids'] as List).contains('cand-internal-secret-1'),
+            ),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Missed tab folds never_near_rim and allows A-L manual shooter assignment on Missed clips',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final transport = _Phase2Transport()
+        ..candidates.addAll(_sampleCandidates())
+        ..shooterGroups.addAll([
+          {'id': 's1', 'name': '7号陈宇', 'candidate_ids': ['cand-internal-secret-5']},
+        ])
+        ..shooterAssignments.addAll([
+          {
+            'candidate_id': 'cand-internal-secret-5',
+            'shooter_id': 's1',
+            'source': 'manual',
+            'eligible': true,
+          },
+        ]);
+      final session = _createSession(transport);
+      final notifier = _SeededProjectNotifier(
+        ProjectState(
+          video: const {'id': 'vid-1', 'duration_ms': 300000},
+          job: const {'state': 'completed'},
+          statistics: const {
+            'project': {'id': 'proj-phase2', 'name': '周六城南球场 5v5'},
+          },
+          candidates: transport.candidates.map((c) => Map<String, dynamic>.from(c)).toList(),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp(
+            theme: appTheme(Brightness.dark),
+            locale: const Locale('zh'),
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+            home: const Scaffold(body: ReviewScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 切到「未进」页签：never_near_rim 默认折叠，只显示真实打铁 cand-3
+      await tester.tap(find.byKey(const ValueKey('review-status-excluded')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('candidate-row-cand-internal-secret-3')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('candidate-row-cand-internal-secret-4')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('review-never-near-rim-group')),
+        findsOneWidget,
+      );
+
+      // 对未进片段按 A 手动归属投篮人 s1
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (call) =>
+              call.$1 == 'edit_shooters' &&
+              call.$2['op'] == 'assign' &&
+              (call.$2['candidate_ids'] as List).contains('cand-internal-secret-3') &&
+              call.$2['shooter_id'] == 's1',
+        ),
+        isTrue,
+      );
+
+      // 展开未近筐分组可见 cand-4
+      await tester.tap(find.byKey(const Key('review-never-near-rim-group')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('candidate-row-cand-internal-secret-4')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Export GameStats renders 3-column splits, shooter/tag switch, 0-attempt dash, and atomic UTF-8 BOM CSV without deducting export quota',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final tmpDir = Directory.systemTemp.createTempSync('bhe-phase2-csv-');
+      addTearDown(() => tmpDir.deleteSync(recursive: true));
+      final csvPath = '${tmpDir.path}/game_stats.csv';
+      final picker = _FakeCsvOutputPicker(csvPath);
+
+      final transport = _Phase2Transport()
+        ..candidates.addAll([
+          {
+            'id': 'c1',
+            'tier': 'must',
+            'tier_source': 'user',
+            'event_time_ms': 60000,
+            'default_start_ms': 55000,
+            'default_end_ms': 63000,
+            'shot_points': 3,
+            'tags': [{'id': 't1', 'name': '3分空心'}],
+            'players': [{'id': 't1', 'name': '3分空心'}],
+          },
+          {
+            'id': 'c2',
+            'tier': 'must',
+            'tier_source': 'user',
+            'event_time_ms': 120000,
+            'default_start_ms': 115000,
+            'default_end_ms': 123000,
+            'shot_points': 1,
+            'tags': [{'id': 't1', 'name': '3分空心'}],
+            'players': [{'id': 't1', 'name': '3分空心'}],
+          },
+          {
+            'id': 'c3',
+            'tier': 'excluded',
+            'tier_source': 'user',
+            'event_time_ms': 180000,
+            'default_start_ms': 175000,
+            'default_end_ms': 183000,
+            'shot_points': null, // default 2PT
+            'tags': <JsonMap>[],
+            'players': <JsonMap>[],
+          },
+          {
+            'id': 'c4',
+            'tier': 'suspect',
+            'tier_source': 'algorithm',
+            'event_time_ms': 240000,
+          },
+          {
+            'id': 'c5',
+            'tier': 'excluded',
+            'tier_source': 'algorithm',
+            'tier_reason': 'never_near_rim',
+            'event_time_ms': 300000,
+          },
+          {
+            'id': 'c6',
+            'tier': 'must',
+            'tier_source': 'user',
+            'is_non_shot': true,
+            'non_shot_at': '2026-12-14T12:00:00Z',
+            'event_time_ms': 360000,
+          },
+        ])
+        ..players.addAll([
+          {'id': 't1', 'name': '3分空心'},
+        ])
+        ..shooterGroups.addAll([
+          {'id': 's1', 'name': '7号陈宇', 'candidate_ids': ['c1', 'c2']},
+        ])
+        ..shooterAssignments.addAll([
+          {'candidate_id': 'c1', 'shooter_id': 's1', 'source': 'manual'},
+          {'candidate_id': 'c2', 'shooter_id': 's1', 'source': 'manual'},
+          {'candidate_id': 'c3', 'shooter_id': 's1', 'source': 'manual'},
+        ]);
+
+      final session = _createSession(transport);
+      final notifier = _SeededProjectNotifier(
+        ProjectState(
+          video: const {'id': 'vid-1', 'duration_ms': 900000},
+          job: const {'state': 'completed'},
+          statistics: const {
+            'project': {'id': 'proj-phase2', 'name': '周六城南球场 5v5'},
+          },
+          players: transport.players,
+          candidates: transport.candidates,
+        ),
+      );
+
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: ExportScreen()),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      late ProviderContainer container;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+            exportOutputPickerProvider.overrideWithValue(picker),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              container = ProviderScope.containerOf(context);
+              return MaterialApp.router(
+                routerConfig: router,
+                theme: appTheme(Brightness.dark),
+                locale: const Locale('zh'),
+                supportedLocales: BheLocalizations.supportedLocales,
+                localizationsDelegates: BheLocalizations.localizationsDelegates,
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 总得分 = 3 + 1 = 4 分；总命中率 = 2 / 3 = 66.7%；运动战 FG% = 1 / 2 = 50.0%
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-total-points-value'))).data,
+        '4',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('stats-overall-hit-rate'))).data,
+        '66.7%',
+      );
+      expect(find.textContaining('运动战 FG% 50.0%'), findsOneWidget);
+      // 固定三栏
+      expect(find.text('罚球 (1分)'), findsOneWidget);
+      expect(find.text('两分 (默认)'), findsOneWidget);
+      expect(find.text('三分 (3分)'), findsOneWidget);
+      // 分段切换：默认按投篮人，可切换到按标签
+      expect(find.byKey(const Key('stats-group-switch')), findsOneWidget);
+      expect(find.byKey(const Key('stats-table-shooter')), findsOneWidget);
+      // >=60% 命中率标绿
+      final rateText = tester.widget<Text>(
+        find
+            .descendant(
+              of: find.byKey(const Key('stats-table-shooter')),
+              matching: find.text('66.7%'),
+            )
+            .first,
+      );
+      expect(rateText.style?.color, darkAppColors.goal);
+
+      await tester.ensureVisible(find.byKey(const Key('stats-group-by-tag')));
+      await tester.tap(find.byKey(const Key('stats-group-by-tag')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('stats-table-tag')), findsOneWidget);
+      expect(find.textContaining('各行不相加汇总'), findsOneWidget);
+
+      // 底部口径说明
+      expect(find.textContaining('另有 1 段疑似未审核'), findsOneWidget);
+      expect(find.textContaining('已剔除非投篮 2 段（手动标非投篮 1 · 未近筐 1）'), findsOneWidget);
+
+      // 导出 CSV：原子写入 UTF-8 BOM 四区块且不调用视频导出
+      await tester.ensureVisible(find.byKey(const Key('export-stats-csv')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('export-stats-csv')));
+      for (var i = 0; i < 10 && !File(csvPath).existsSync(); i++) {
+        await tester.pump();
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+      }
+      await tester.pumpAndSettle();
+
+      expect(picker.lastSuggestedProject, '周六城南球场 5v5');
+      expect(picker.lastEnglish, isFalse);
+      final file = File(csvPath);
+      expect(
+        file.existsSync(),
+        isTrue,
+        reason:
+            'notices=${container.read(noticeProvider).map((n) => '${n.id}:${n.title}').toList()} dir=${tmpDir.listSync()}',
+      );
+      final bytes = file.readAsBytesSync();
+      expect(bytes.sublist(0, 3), [0xEF, 0xBB, 0xBF]);
+      final csv = utf8.decode(bytes.sublist(3));
+      expect(csv, contains('[整场汇总]'));
+      expect(csv, contains('[按投篮人统计]'));
+      expect(csv, contains('[按标签统计]'));
+      expect(csv, contains('[逐段投篮明细]'));
+      expect(csv, contains('7号陈宇'));
+      expect(notifier.exportCallCount, 0);
+      expect(
+        container.read(noticeProvider).any((n) => n.id == 'export-stats-csv-done'),
+        isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Export GameStats renders dash for 0 attempts and hides empty table', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final transport = _Phase2Transport()
+      ..candidates.addAll([
+        {'id': 's1', 'tier': 'suspect', 'event_time_ms': 10000},
+      ]);
+    final session = _createSession(transport);
+    final notifier = _SeededProjectNotifier(
+      ProjectState(
+        video: const {'id': 'vid-1', 'duration_ms': 60000},
+        job: const {'state': 'completed'},
+        statistics: const {
+          'project': {'id': 'proj-empty', 'name': 'Empty Game'},
+        },
+        candidates: transport.candidates,
+      ),
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: ExportScreen()),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          projectSessionProvider.overrideWithValue(session),
+          projectProvider.overrideWith(() => notifier),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: appTheme(Brightness.light),
+          locale: const Locale('en'),
+          supportedLocales: BheLocalizations.supportedLocales,
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Text>(find.byKey(const Key('stats-overall-hit-rate'))).data,
+      '—',
+    );
+    expect(find.byKey(const Key('stats-group-switch')), findsNothing);
+    expect(find.byKey(const Key('stats-table-shooter')), findsNothing);
+    expect(find.byKey(const Key('stats-table-tag')), findsNothing);
+    // 英文模式零中文硬编码
+    final cjk = RegExp(r'[\u4e00-\u9fff]');
+    final leaked = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(const Key('export-game-stats')),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((t) => t.data ?? '')
+        .where(cjk.hasMatch)
+        .toList();
+    expect(leaked, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'ShooterWorkspace shows 1pt/3pt badges only, single-line Del/Shift+X hint, and non-shot action + undo',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        onboardingStepsPrefsKey: allOnboardingStepIds,
+        'courtside.sidebar_extended': false,
+        'shooter_workspace_guide_seen_v1': true,
+      });
+
+      final transport = _Phase2Transport()
+        ..candidates.addAll([
+          {
+            'id': 'clip-3pt',
+            'video_id': 'vid-1',
+            'event_time_ms': 9000,
+            'default_start_ms': 5000,
+            'default_end_ms': 11000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 3,
+          },
+          {
+            'id': 'clip-2pt',
+            'video_id': 'vid-1',
+            'event_time_ms': 14000,
+            'default_start_ms': 10000,
+            'default_end_ms': 16000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': null,
+          },
+          {
+            'id': 'clip-1pt',
+            'video_id': 'vid-1',
+            'event_time_ms': 21000,
+            'default_start_ms': 17000,
+            'default_end_ms': 23000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 1,
+          },
+        ])
+        ..shooterGroups.addAll([
+          {'id': 's1', 'name': '7号陈宇', 'candidate_ids': <String>[]},
+        ])
+        ..shooterAssignments.addAll([
+          {'candidate_id': 'clip-3pt', 'shooter_id': null, 'source': 'unknown', 'eligible': true},
+          {'candidate_id': 'clip-2pt', 'shooter_id': null, 'source': 'unknown', 'eligible': true},
+          {'candidate_id': 'clip-1pt', 'shooter_id': null, 'source': 'unknown', 'eligible': true},
+        ]);
+      final session = _createSession(transport);
+      final notifier = _SeededProjectNotifier(
+        ProjectState(
+          video: const {'id': 'vid-1', 'duration_ms': 60000, 'source_exists': false},
+          videos: const [
+            {'id': 'vid-1', 'duration_ms': 60000, 'source_exists': false},
+          ],
+          job: const {'state': 'completed'},
+          statistics: const {
+            'project': {'id': 'proj-phase2', 'name': '周六城南球场 5v5'},
+          },
+          candidates: transport.candidates.map((c) => Map<String, dynamic>.from(c)).toList(),
+        ),
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: ReviewScreen()),
+          ),
+          shooterWorkspaceRoute(),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: appTheme(Brightness.dark),
+            locale: const Locale('zh'),
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('shooter-show-groups')));
+      await tester.pumpAndSettle();
+
+      // 单行快捷键提示包含 Del / ⇧X 非投篮
+      expect(
+        tester.widget<Text>(find.byKey(const Key('shooter-workspace-hint'))).data,
+        contains('Del / ⇧X'),
+      );
+      // 仅 1分 / 3分卡片贴标，默认 2分不贴标
+      expect(find.byKey(const Key('shooter-card-points-clip-3pt')), findsOneWidget);
+      expect(find.byKey(const Key('shooter-card-points-clip-1pt')), findsOneWidget);
+      expect(find.byKey(const Key('shooter-card-points-clip-2pt')), findsNothing);
+
+      // 选中卡片后底部出现「非投篮 (Del / ⇧X)」按钮并可一键标为非投篮
+      await tester.tap(find.byKey(const Key('shooter-pick-clip-3pt')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-mark-non-shot')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('shooter-mark-non-shot')));
+      await tester.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (call) =>
+              call.$1 == 'set_candidates_non_shot' &&
+              call.$2['non_shot'] == true &&
+              (call.$2['candidate_ids'] as List).contains('clip-3pt'),
+        ),
+        isTrue,
+      );
+      expect(find.byKey(const Key('shooter-workspace-clip-clip-3pt')), findsNothing);
+
+      // 撤销非投篮恢复该卡片
+      expect(find.byKey(const Key('shooter-workspace-undo')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('shooter-workspace-undo')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-workspace-clip-clip-3pt')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

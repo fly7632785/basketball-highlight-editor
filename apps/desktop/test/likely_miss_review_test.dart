@@ -498,7 +498,7 @@ void main() {
         await harness.pump(tester, notifier, size: Size(width, 880));
         expect(find.text('进球 8'), findsOneWidget);
         expect(find.text('疑似 34'), findsOneWidget);
-        expect(find.text('排除 21'), findsOneWidget);
+        expect(find.text('未进 21'), findsOneWidget);
         final group = find.byKey(const Key('review-likely-miss-group'));
         // The group is genuinely at the end, not a duplicated sticky header.
         await tester.scrollUntilVisible(

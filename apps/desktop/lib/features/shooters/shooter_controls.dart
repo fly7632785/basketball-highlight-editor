@@ -16,6 +16,7 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../../components/cs_progress_track.dart';
@@ -23,6 +24,7 @@ import '../../core/app_diagnostics.dart';
 import '../../core/app_log.dart';
 import '../../core/video_orientation.dart';
 import '../review/media_readiness.dart';
+import '../review/tier_selection.dart' show candidateExplicitShotPoints;
 import '../export/export_screen.dart' show ExportScreen;
 import '../../core/engine_session.dart';
 import '../../theme/app_colors.dart';
@@ -647,8 +649,15 @@ Future<void> _rosterPicker(
 }
 
 class ShooterInline extends ConsumerWidget {
-  const ShooterInline({super.key, required this.candidateId});
+  const ShooterInline({
+    super.key,
+    required this.candidateId,
+    this.enabled = true,
+    this.compact = false,
+  });
   final String candidateId;
+  final bool enabled;
+  final bool compact;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(shooterGroupingProvider);
@@ -657,33 +666,130 @@ class ShooterInline extends ConsumerWidget {
     }
     ref.watch(shooterBindingsProvider);
     final s = shooterStrings(context);
+    final c = AppColors.of(context);
+    final theme = Theme.of(context);
     final a = m.assignments
         .where((e) => e['candidate_id'] == candidateId)
         .firstOrNull;
-    final group = m.groups
-        .where((g) => g['id'] == a?['shooter_id'])
-        .firstOrNull;
+    final person =
+        m.groups.where((g) => g['id'] == a?['shooter_id']).firstOrNull ??
+        m.members.where((p) => p['id'] == a?['shooter_id']).firstOrNull;
     final recheck = a?['needs_recheck'] == true;
     final previousId = a?['previous_shooter_id'];
     final previousName = a?['previous_shooter_name'] as String?;
     Future<void> assign(String? id) => m.assignClip(candidateId, id);
+    final canEdit = enabled && m.editable;
+    final displayName = person == null
+        ? s.shooterPending
+        : shooterName(context, person);
+
+    if (compact) {
+      return Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            s.shooterTitle,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: c.textTertiary,
+              fontSize: 12,
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: c.surface3,
+              borderRadius: BorderRadius.circular(CsRadius.sm),
+              border: Border.all(color: c.borderStrong),
+            ),
+            child: Text(
+              recheck && previousName != null
+                  ? s.shooterRecheck(previousName)
+                  : displayName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: c.textPrimary,
+                fontWeight: FontWeight.w500,
+                fontSize: 12,
+              ),
+            ),
+          ),
+          if (recheck && previousId is String)
+            TextButton(
+              key: const Key('shooter-keep-previous'),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(0, 26),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: canEdit ? () => assign(previousId) : null,
+              child: Text(
+                s.shooterKeepPrevious,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          TextButton(
+            key: const Key('shooter-change'),
+            style: TextButton.styleFrom(
+              foregroundColor: c.textSecondary,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              minimumSize: const Size(0, 26),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: !canEdit
+                ? null
+                : () => _assign(context, m, {
+                    'candidate_ids': [candidateId],
+                  }),
+            child: Text(s.shooterChange, style: const TextStyle(fontSize: 12)),
+          ),
+          if (recheck)
+            TextButton(
+              key: const Key('shooter-keep-pending'),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(0, 26),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: canEdit ? () => assign(null) : null,
+              child: Text(
+                s.shooterKeepPending,
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          if (m.data['can_undo'] == true)
+            IconButton(
+              key: const Key('shooter-undo'),
+              tooltip: s.shooterUndo,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+              visualDensity: VisualDensity.compact,
+              onPressed: !canEdit ? null : () => m.edit({'op': 'undo'}),
+              icon: Icon(Icons.undo, size: 15, color: c.textSecondary),
+            ),
+        ],
+      );
+    }
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           recheck && previousName != null
               ? s.shooterRecheck(previousName)
-              : '${s.shooterTitle} · ${group == null ? s.shooterPending : shooterName(context, group)}',
+              : '${s.shooterTitle} · $displayName',
         ),
         if (recheck && previousId is String)
           TextButton(
             key: const Key('shooter-keep-previous'),
-            onPressed: m.editable ? () => assign(previousId) : null,
+            onPressed: canEdit ? () => assign(previousId) : null,
             child: Text(s.shooterKeepPrevious),
           ),
         TextButton(
           key: const Key('shooter-change'),
-          onPressed: !m.editable
+          onPressed: !canEdit
               ? null
               : () => _assign(context, m, {
                   'candidate_ids': [candidateId],
@@ -693,14 +799,14 @@ class ShooterInline extends ConsumerWidget {
         if (recheck)
           TextButton(
             key: const Key('shooter-keep-pending'),
-            onPressed: m.editable ? () => assign(null) : null,
+            onPressed: canEdit ? () => assign(null) : null,
             child: Text(s.shooterKeepPending),
           ),
         if (m.data['can_undo'] == true)
           IconButton(
             key: const Key('shooter-undo'),
             tooltip: s.shooterUndo,
-            onPressed: !m.editable ? null : () => m.edit({'op': 'undo'}),
+            onPressed: !canEdit ? null : () => m.edit({'op': 'undo'}),
             icon: const Icon(Icons.undo, size: 17),
           ),
       ],

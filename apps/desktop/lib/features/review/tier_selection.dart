@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/project_state.dart';
 
-const tierLabels = {'must': '进球', 'suspect': '疑似', 'excluded': '排除'};
+const tierLabels = {'must': '进球', 'suspect': '疑似', 'excluded': '未进'};
 
 // Only read the engine's classification; never duplicate its evidence rules here.
 String candidateTier(Map<String, dynamic> candidate) {
@@ -18,6 +18,20 @@ String candidateTier(Map<String, dynamic> candidate) {
 /// 标成「非投篮」的片段，不参与档位、导出和统计。
 bool isCandidateNonShot(Map<String, dynamic> candidate) =>
     candidate['is_non_shot'] == true || candidate['non_shot_at'] != null;
+
+/// 系统自动判定球未近筐的片段：留在未进视图底部折叠区，不计入命中率分母。
+bool candidateNeverNearRim(Map<String, dynamic> candidate) =>
+    !isCandidateNonShot(candidate) &&
+    candidateTier(candidate) == 'excluded' &&
+    candidate['tier_source'] != 'user' &&
+    candidate['tier_reason']?.toString() == 'never_near_rim';
+
+/// 仅返回显式标为 1 分或 3 分的分值；默认 2 分（null 或 2）返回 null（不贴标）。
+int? candidateExplicitShotPoints(Map<String, dynamic> candidate) {
+  final value = candidate['shot_points'];
+  if (value is int && (value == 1 || value == 3)) return value;
+  return null;
+}
 
 // Manual review can optimistically change the tier before the next engine read.
 bool candidateLikelyMiss(Map<String, dynamic> candidate) =>

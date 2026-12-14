@@ -786,7 +786,7 @@ void main() {
       final state = container.read(projectProvider);
       expect(state.candidates.first['review_status'], 'rejected');
       final notices = container.read(noticeProvider);
-      expect(notices.last.title, '已排除候选');
+      expect(notices.last.title, '已判未进');
     });
 
     test('reviewCandidate(id,"deferred") pushes a deferred notice', () async {

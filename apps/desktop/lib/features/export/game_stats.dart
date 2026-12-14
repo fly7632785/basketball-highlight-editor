@@ -1,4 +1,10 @@
-import 'package:bhe_core/bhe_core.dart' show ShotTally;
+import 'package:bhe_core/bhe_core.dart'
+    show
+        GameStatsCsvData,
+        GameStatsCsvGroup,
+        GameStatsCsvShot,
+        GameStatsDecisionSource,
+        ShotTally;
 
 import '../review/tier_selection.dart';
 
@@ -346,5 +352,122 @@ GameStats computeGameStats(
           count: buckets[key] ?? 0,
         ),
     ],
+  );
+}
+
+/// 把当前比赛统计和有效出手片段组装成四区块 CSV 数据对象（可直接交给
+/// `encodeGameStatsCsv` / `buildGameStatsCsv`）。
+GameStatsCsvData buildGameStatsCsvData({
+  required String projectName,
+  required GameStats stats,
+  required List<Map<String, dynamic>> candidates,
+  required List<Map<String, dynamic>> players,
+  Map<String, String?> shooterAssignments = const {},
+  Map<String, String> shooterNames = const {},
+  DateTime? exportedAt,
+  bool english = false,
+}) {
+  final unassignedShooter = english ? 'Unassigned' : '未归属';
+  final untaggedLabel = english ? 'Untagged' : '未标记';
+  final playerNames = <String, String>{
+    for (final player in players)
+      if (player['id'] != null)
+        player['id'].toString(): player['name']?.toString() ?? '',
+  };
+
+  final effectiveCandidates = <Map<String, dynamic>>[
+    for (final candidate in candidates)
+      if (!isCandidateNonShot(candidate) &&
+          candidateTier(candidate) != 'suspect' &&
+          !(candidateTier(candidate) == 'excluded' &&
+              candidate['tier_reason']?.toString() == 'never_near_rim'))
+        candidate,
+  ]..sort((a, b) {
+      final segA = (a['segment'] as num?)?.toInt() ?? 0;
+      final segB = (b['segment'] as num?)?.toInt() ?? 0;
+      if (segA != segB) return segA.compareTo(segB);
+      final timeA = (a['event_time_ms'] as num?)?.toInt() ?? 0;
+      final timeB = (b['event_time_ms'] as num?)?.toInt() ?? 0;
+      return timeA.compareTo(timeB);
+    });
+
+  final shots = <GameStatsCsvShot>[];
+  for (var i = 0; i < effectiveCandidates.length; i++) {
+    final c = effectiveCandidates[i];
+    final tier = candidateTier(c);
+    final isMade = tier == 'must';
+    final source = c['tier_source']?.toString();
+    final byAlgorithm =
+        source == 'algorithm' ||
+        (source == null && c['review_reason']?.toString() == 'auto_rim_check');
+    final eventMs = (c['event_time_ms'] as num?)?.toInt() ?? 0;
+    final startMs =
+        ((c['review_start_ms'] ?? c['default_start_ms']) as num?)?.toInt() ??
+        eventMs;
+    final endMs =
+        ((c['review_end_ms'] ?? c['default_end_ms']) as num?)?.toInt() ??
+        eventMs;
+    final shooterId = shooterAssignments[c['id']?.toString()];
+    final shooter =
+        shooterId != null && shooterNames.containsKey(shooterId)
+            ? shooterNames[shooterId]
+            : null;
+    final tagNames = <String>[
+      for (final id in candidateTagIds(c))
+        if ((playerNames[id] ?? '').isNotEmpty) playerNames[id]!,
+    ];
+    shots.add(
+      GameStatsCsvShot(
+        index: i + 1,
+        segment: (c['segment'] as num?)?.toInt(),
+        eventMs: eventMs,
+        startMs: startMs,
+        endMs: endMs,
+        made: isMade,
+        source: byAlgorithm
+            ? GameStatsDecisionSource.algorithm
+            : GameStatsDecisionSource.user,
+        points: candidateShotPoints(c),
+        shooter: shooter,
+        tags: tagNames,
+        note: c['note']?.toString(),
+      ),
+    );
+  }
+
+  GameStatsCsvGroup toCsvGroup(ShotGroupStat row, String fallbackName) =>
+      GameStatsCsvGroup(
+        name: row.unassigned ? fallbackName : row.name,
+        points: row.points,
+        overall: row.overall,
+        fieldGoal: row.fieldGoal,
+        freeThrow: row.freeThrow,
+        twoPoint: row.twoPoint,
+        threePoint: row.threePoint,
+        pointShare: row.pointShare,
+      );
+
+  return GameStatsCsvData(
+    projectName: projectName,
+    exportedAt: exportedAt ?? DateTime.now(),
+    totalPoints: stats.totalPoints,
+    overall: ShotTally(stats.madeCount, stats.attemptCount),
+    fieldGoal: stats.fieldGoalStats,
+    freeThrow: stats.freeThrowStats,
+    twoPoint: stats.twoPointStats,
+    threePoint: stats.threePointStats,
+    manualMissed: stats.manuallyExcludedCount,
+    algorithmMissed: stats.rimRejectedCount,
+    unreviewedCount: stats.unreviewedCount,
+    manualNonShotCount: stats.manualNonShotCount,
+    autoFilteredNonShotCount: stats.autoFilteredNonShotCount,
+    shooters: [
+      for (final row in stats.shooterStats)
+        toCsvGroup(row, unassignedShooter),
+    ],
+    tags: [
+      for (final row in stats.tagStats) toCsvGroup(row, untaggedLabel),
+    ],
+    shots: shots,
   );
 }

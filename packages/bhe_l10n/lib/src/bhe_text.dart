@@ -1879,6 +1879,28 @@ const _englishText = <String, String>{
       'Kept goals ÷ all suspected clips. Some suspected clips are not shots, and shots that never reach the rim are missing, so this is only a rough estimate.',
   '疑似未审核': 'Unreviewed (not counted)',
   '未进': 'Missed',
+  '非投篮': 'Non-Shot',
+  '已判未进': 'Marked as missed',
+  '已标为非投篮': 'Marked as Non-Shot',
+  '已恢复片段': 'Clip restored',
+  '判没进 → 未进': 'Missed → Missed',
+  '标为未进': 'Mark as missed',
+  '标为非投篮': 'Mark as Non-Shot',
+  '标 1 分（罚球）': 'Mark 1PT (FT)',
+  '标 3 分': 'Mark 3PT',
+  '清除分值（回默认 2 分）': 'Clear points (default 2PT)',
+  '未进片段 (X / ` / Backspace)': 'Missed shot (X / ` / Backspace)',
+  '系统拿不准的，需要你看一眼：可能被人挡住、离得远看不清，或者证据互相矛盾。点 ✓ 进「进球」，点 ✕ 进「未进」。':
+      'Uncertain clips that need a quick look. Click ✓ for Goals, or ✕ for Missed.',
+  '系统亲眼看到没进的（弹出来、偏到筐外、从侧边飞出），加上你点过 ✕ 的。默认不导出，可随时改判；未近筐自动过滤收在底部。':
+      'Shots seen missing the hoop plus clips you marked ✕. Excluded from export by default; auto-filtered not-near-rim clips are folded at the bottom.',
+  'C 保留 · X 未进 · Del 非投篮 · Z 跳过 · {undo} 撤销':
+      'C keep · X missed · Del non-shot · Z skip · {undo} undo',
+  '进球 / 疑似 / 未进 / 全部': 'Goals / Uncertain / Missed / All',
+  '打开默认审疑似；判进的片段进入进球，判没进进入未进，非投篮移出统计不删原片。打标签不改变档位。导出页默认只勾进球，其他档位可以自己勾选。':
+      'Review opens on Uncertain. Mark a clip as scored to move it to Goals, missed to Missed, or Non-Shot to exclude from stats without deleting footage. Tags do not change tiers.',
+  '每一行是系统认为可能进球的一段。逐个看一遍，是进球就保留，没进就判未进，不是投篮可标为非投篮。':
+      'Each row is a detected clip. Keep goals, mark missed shots as Missed, or mark non-shots to exclude them from stats.',
   '你判没进的': 'Missed by your review',
   '命中率': 'Hit rate',
   '进球 ÷ 有效出手（进球加没进）。还没审核的疑似片段、标为非投篮的片段和球没到筐口的片段都不计入。':

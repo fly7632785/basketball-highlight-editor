@@ -8,16 +8,25 @@ void main() {
     final actions = reviewShortcuts.map((item) => item.action).toList();
     expect(actions.toSet().length, actions.length);
     expect(actions.toSet(), ReviewShortcutAction.values.toSet());
-    final keys = [
+    final bindings = [
       for (final item in reviewShortcuts)
-        if (!item.needsCommand) ...item.keys,
+        for (final key in item.keys) (key, item.needsCommand, item.needsShift),
     ];
-    expect(keys.toSet().length, keys.length);
+    expect(bindings.toSet().length, bindings.length);
   });
 
   test('按键查表得到的动作就是键盘处理会执行的动作', () {
-    ReviewShortcutAction? of(LogicalKeyboardKey key, {bool command = false, bool shift = false}) =>
-        reviewShortcutActionFor(key, commandPressed: command, shiftPressed: shift);
+    ReviewShortcutAction? of(
+      LogicalKeyboardKey key, {
+      bool command = false,
+      bool shift = false,
+      PhysicalKeyboardKey? physical,
+    }) => reviewShortcutActionFor(
+      key,
+      commandPressed: command,
+      shiftPressed: shift,
+      physicalKey: physical,
+    );
     expect(of(LogicalKeyboardKey.space), ReviewShortcutAction.playPause);
     expect(of(LogicalKeyboardKey.arrowUp), ReviewShortcutAction.previousCandidate);
     expect(of(LogicalKeyboardKey.arrowDown), ReviewShortcutAction.nextCandidate);
@@ -27,6 +36,32 @@ void main() {
     expect(of(LogicalKeyboardKey.enter), ReviewShortcutAction.include);
     expect(of(LogicalKeyboardKey.keyX), ReviewShortcutAction.exclude);
     expect(of(LogicalKeyboardKey.backspace), ReviewShortcutAction.exclude);
+    // 非投篮：仅 Delete 与 Shift+X；严禁绑定 Cmd/Ctrl+Backspace。
+    expect(of(LogicalKeyboardKey.delete), ReviewShortcutAction.markNonShot);
+    expect(
+      of(LogicalKeyboardKey.keyX, shift: true),
+      ReviewShortcutAction.markNonShot,
+    );
+    expect(of(LogicalKeyboardKey.backspace, command: true), isNull);
+    expect(of(LogicalKeyboardKey.delete, command: true), isNull);
+    // 分值：Cmd/Ctrl + 1 / 3 / 0；不绑定 Cmd/Ctrl + 2。
+    expect(
+      of(LogicalKeyboardKey.digit1, command: true),
+      ReviewShortcutAction.toggleOnePoint,
+    );
+    expect(
+      of(LogicalKeyboardKey.numpad1, command: true),
+      ReviewShortcutAction.toggleOnePoint,
+    );
+    expect(
+      of(LogicalKeyboardKey.digit3, command: true),
+      ReviewShortcutAction.toggleThreePoint,
+    );
+    expect(
+      of(LogicalKeyboardKey.digit0, command: true),
+      ReviewShortcutAction.clearShotPoints,
+    );
+    expect(of(LogicalKeyboardKey.digit2, command: true), isNull);
     expect(of(LogicalKeyboardKey.keyL, shift: true), ReviewShortcutAction.loop);
     expect(of(LogicalKeyboardKey.keyA, shift: true), ReviewShortcutAction.annotations);
     // 音量：M 静音，- / =（含数字键盘 +/-）调音量；方向键仍归候选翻页。
@@ -50,6 +85,21 @@ void main() {
     );
     expect(shortcutKeysText(undo, isMac: true), '⌘+Z');
     expect(shortcutKeysText(undo, isMac: false), 'Ctrl+Z');
+    final nonShot = reviewShortcuts.firstWhere(
+      (item) => item.action == ReviewShortcutAction.markNonShot,
+    );
+    expect(shortcutKeysText(nonShot, isMac: true), 'Del / Shift+X');
+    expect(shortcutKeysText(nonShot, isMac: false), 'Del / Shift+X');
+    final onePt = reviewShortcuts.firstWhere(
+      (item) => item.action == ReviewShortcutAction.toggleOnePoint,
+    );
+    expect(shortcutKeysText(onePt, isMac: true), '⌘+1');
+    expect(shortcutKeysText(onePt, isMac: false), 'Ctrl+1');
+    final threePt = reviewShortcuts.firstWhere(
+      (item) => item.action == ReviewShortcutAction.toggleThreePoint,
+    );
+    expect(shortcutKeysText(threePt, isMac: true), '⌘+3');
+    expect(shortcutKeysText(threePt, isMac: false), 'Ctrl+3');
     final include = reviewShortcuts.firstWhere(
       (item) => item.action == ReviewShortcutAction.include,
     );
@@ -77,12 +127,13 @@ void main() {
     expect(keyCapLabel(rangeSetEndKey), 'O');
   });
 
-  testWidgets('快捷键一览列出表里的每个动作和调整范围窗口的键', (tester) async {
-    tester.view.physicalSize = const Size(1200, 1400);
+  testWidgets('快捷键一览列出分组快捷键、非投篮与 1/3 分，且无虚构 ? 提示', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(platform: TargetPlatform.macOS),
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -96,10 +147,23 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('shortcuts-dialog')), findsOneWidget);
-    for (final shortcut in reviewShortcuts) {
-      expect(find.textContaining(shortcut.label), findsWidgets, reason: shortcut.label);
-    }
-    expect(find.text('1–9、Q–P'), findsOneWidget);
+    expect(find.text('Del'), findsOneWidget);
+    expect(find.text('Shift + X'), findsOneWidget);
+    expect(find.text('⌘ + 1'), findsOneWidget);
+    expect(find.text('⌘ + 3'), findsOneWidget);
+    expect(find.text('1–9'), findsOneWidget);
+    expect(find.text('Q–P'), findsOneWidget);
+    expect(find.text('A–L'), findsOneWidget);
     expect(find.text('把当前位置设为开始'), findsOneWidget);
+    expect(find.textContaining('随时按 ?'), findsNothing);
+    // 切换「投篮人整理」和「9:16 竖屏挑选」页签
+    await tester.tap(find.byKey(const ValueKey('shortcuts-tab-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Del'), findsOneWidget);
+    expect(find.text('Shift + X'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('shortcuts-tab-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('保留当前片段用于本次导出'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

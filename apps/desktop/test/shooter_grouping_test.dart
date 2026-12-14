@@ -893,7 +893,14 @@ void main() {
         harness.FakeProject(),
         session: _session(transport),
       );
-      expect(find.text('投篮人 · A'), findsOneWidget);
+      expect(find.text('投篮人'), findsWidgets);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('candidate-inspector')),
+          matching: find.text('A'),
+        ),
+        findsOneWidget,
+      );
       expect(transport.starts, 1);
       reopened.router.go('/export');
       await t.pumpAndSettle();
@@ -3009,7 +3016,14 @@ void main() {
         );
         expect(player.state.playing, playing);
         expect(player.state.position, position);
-        expect(find.text('投篮人 · A'), findsOneWidget);
+        expect(find.text('投篮人'), findsWidgets);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('candidate-inspector')),
+          matching: find.text('A'),
+        ),
+        findsOneWidget,
+      );
       },
     );
   }
@@ -3098,7 +3112,13 @@ void main() {
     transport.nextState = 'completed';
     await _tap(t, find.text('Retry'));
     await _finish(t);
-    expect(find.text('Shooter · A'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('candidate-inspector')),
+        matching: find.text('A'),
+      ),
+      findsOneWidget,
+    );
     expect(transport.starts, 3);
     for (final text in t.widgetList<Text>(
       find.descendant(

@@ -160,6 +160,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   JsonMap? _target;
   String? _notice;
   bool _canUndoMove = false;
+  bool _lastActionWasNonShot = false;
 
   @override
   void dispose() {
@@ -417,6 +418,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         context,
       ).shooterWorkspaceMoved(moved.length, name);
       _canUndoMove = true;
+      _lastActionWasNonShot = false;
     });
     if (pendingOrder == null || _currentId != sourceGroup) return;
     final index = cursor == null ? -1 : pendingOrder.indexOf(cursor);
@@ -438,7 +440,41 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     );
   }
 
+  Future<void> _markNonShot(
+    ShooterGrouping model,
+    Iterable<String> targetIds,
+    Set<String> currentIds,
+  ) async {
+    final ids = targetIds.where(currentIds.contains).toSet().toList();
+    if (ids.isEmpty || !model.editable) return;
+    final ok = await ref
+        .read(projectProvider.notifier)
+        .setCandidatesNonShot(ids, nonShot: true, showNotice: false);
+    if (!mounted || !ok) return;
+    setState(() {
+      _picks.removeAll(ids);
+      if (ids.contains(_anchor)) _anchor = null;
+      if (ids.contains(_cursor)) _cursor = null;
+      if (_picks.isEmpty) _selecting = false;
+      _choosing = false;
+      _target = null;
+      _notice = shooterStrings(context).shooterWorkspaceMarkedNonShot(ids.length);
+      _canUndoMove = true;
+      _lastActionWasNonShot = true;
+    });
+  }
+
   Future<void> _undo(ShooterGrouping model) async {
+    if (_lastActionWasNonShot) {
+      await ref.read(projectProvider.notifier).undoReview();
+      if (!mounted) return;
+      setState(() {
+        _notice = shooterStrings(context).shooterWorkspaceUndone;
+        _canUndoMove = false;
+        _lastActionWasNonShot = false;
+      });
+      return;
+    }
     if (!model.editable || model.data['can_undo'] != true) return;
     await model.edit({'op': 'undo'});
     if (!mounted || model.error != null) return;
@@ -449,6 +485,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     setState(() {
       _notice = shooterStrings(context).shooterWorkspaceUndone;
       _canUndoMove = false;
+      _lastActionWasNonShot = false;
     });
   }
 
@@ -468,6 +505,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         context,
       ).shooterWorkspaceMoved(1, shooterName(context, person));
       _canUndoMove = true;
+      _lastActionWasNonShot = false;
     });
     if (next != null) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -837,6 +875,29 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                     ],
                   );
                 },
+          if (enabled && !_renaming && !_choosing) ...{
+            const SingleActivator(
+              LogicalKeyboardKey.delete,
+              includeRepeats: false,
+            ): () => _markNonShot(
+              model,
+              count > 0
+                  ? _picks.where(currentIds.contains)
+                  : [if (currentIds.contains(_cursor)) _cursor!],
+              currentIds,
+            ),
+            const SingleActivator(
+              LogicalKeyboardKey.keyX,
+              shift: true,
+              includeRepeats: false,
+            ): () => _markNonShot(
+              model,
+              count > 0
+                  ? _picks.where(currentIds.contains)
+                  : [if (currentIds.contains(_cursor)) _cursor!],
+              currentIds,
+            ),
+          },
           if (enabled && !_renaming && !_choosing)
             for (final meta in [false, true]) ...{
               SingleActivator(
@@ -846,7 +907,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                 includeRepeats: false,
               ): () =>
                   _selectAll(currentIds),
-              if (_canUndoMove && model.data['can_undo'] == true)
+              if (_canUndoMove &&
+                  (_lastActionWasNonShot || model.data['can_undo'] == true))
                 SingleActivator(
                   LogicalKeyboardKey.keyZ,
                   control: !meta,
@@ -1518,6 +1580,26 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
               : null,
           child: Text(s.shooterInvertSelection),
         ),
+        Tooltip(
+          message: s.reviewMarkNonShotTooltip,
+          child: TextButton.icon(
+            key: const Key('shooter-mark-non-shot'),
+            style: style.copyWith(
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.disabled)
+                    ? c.textTertiary
+                    : c.textSecondary,
+              ),
+            ),
+            onPressed: count == 0 || !model.editable
+                ? null
+                : () => unawaited(
+                    _markNonShot(model, _picks.where(ids.contains), ids),
+                  ),
+            icon: const Icon(LucideIcons.trash2, size: 14),
+            label: Text(s.reviewMarkNonShotShort),
+          ),
+        ),
       ],
       if (_choosing)
         TextButton(
@@ -1556,7 +1638,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
             _choosing ? s.shooterWorkspaceConfirm : s.shooterWorkspaceChange,
           ),
         )
-      else if (_canUndoMove && model.data['can_undo'] == true)
+      else if (_canUndoMove &&
+          (_lastActionWasNonShot || model.data['can_undo'] == true))
         TextButton(
           key: const Key('shooter-workspace-undo'),
           style: style,
@@ -1572,18 +1655,22 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: LayoutBuilder(
         builder: (context, bounds) {
-          if (bounds.maxWidth < 440 && _selecting) {
+          if (bounds.maxWidth < 760 && _selecting) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 label,
                 const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  spacing: 6,
-                  children: [
-                    for (final action in actions) Flexible(child: action),
-                  ],
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: actions,
+                    ),
+                  ),
                 ),
               ],
             );
@@ -1829,6 +1916,7 @@ class _WorkspaceClip {
   final int sourceNumber;
 
   String get id => candidate['id'] as String;
+  int? get shotPoints => candidateExplicitShotPoints(candidate);
   int get startMs =>
       ((candidate['review_start_ms'] ?? candidate['default_start_ms']) as num?)
           ?.toInt() ??
@@ -2129,14 +2217,43 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
                 height: 32,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '${clip.sourceLabelShort(s)} · ${clip.time}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          '${clip.sourceLabelShort(s)} · ${clip.time}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                      ),
+                      if (clip.shotPoints case final int pts) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          key: Key('shooter-card-points-${clip.id}'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.surface3,
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: c.borderStrong),
+                          ),
+                          child: Text(
+                            pts == 1
+                                ? s.reviewPointsOneBadge
+                                : s.reviewPointsThreeBadge,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: c.textSecondary,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),

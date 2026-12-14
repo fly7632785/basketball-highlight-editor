@@ -12,9 +12,14 @@ List<JsonMap> shooterRows(Object? rows) => rows is List
     : [];
 
 bool shooterEligible(JsonMap clip) =>
+    !isCandidateNonShot(clip) &&
     candidateTier(clip) != 'excluded' &&
     clip['review_status'] != 'excluded' &&
     clip['tier_reason'] != 'never_near_rim';
+
+/// 审核页手动归属投篮人放开给「未进」片段，仅排除非投篮与自动未近筐。
+bool shooterManualAssignable(JsonMap clip) =>
+    !isCandidateNonShot(clip) && !candidateNeverNearRim(clip);
 
 bool _sameEligibility(List<JsonMap> before, List<JsonMap> after) {
   if (before.length != after.length) return false;

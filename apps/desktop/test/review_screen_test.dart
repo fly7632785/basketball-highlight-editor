@@ -1245,7 +1245,7 @@ void main() {
     expect(find.text('进球'), findsWidgets);
     expect(find.text('9 秒'), findsOneWidget);
     expect(find.byTooltip('保留片段 (C / Enter)'), findsOneWidget);
-    expect(find.byTooltip('排除片段 (X / ` / Backspace)'), findsOneWidget);
+    expect(find.byTooltip('未进片段 (X / ` / Backspace)'), findsOneWidget);
   });
 
   testWidgets('opens the player picker next to the candidate row', (
@@ -1682,7 +1682,7 @@ void main() {
       );
       expect(find.byTooltip('检测篮球撞框后向上或向外回弹；出现反弹通常降低进球可能性。'), findsOneWidget);
       expect(find.text('候选 00:12'), findsOneWidget);
-      expect(find.text('片段 00:06 - 00:15 · 时长 9 秒'), findsOneWidget);
+      expect(find.text('00:06–00:15 · 9 秒'), findsOneWidget);
       expect(find.text('补篮后进球'), findsOneWidget);
       expect(find.byTooltip('调整片段范围'), findsOneWidget);
       expect(find.byTooltip('编辑备注'), findsOneWidget);
@@ -1756,8 +1756,7 @@ void main() {
       ),
     );
 
-    expect(find.text('排除'), findsWidgets);
-    expect(find.text('排除'), findsWidgets);
+    expect(find.text('未进'), findsWidgets);
     await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
     await tester.pumpAndSettle();
 
@@ -2224,7 +2223,7 @@ void main() {
     );
 
     expect(find.text('候选 00:03'), findsOneWidget);
-    await tester.tap(find.byTooltip('排除片段 (X / ` / Backspace)').first);
+    await tester.tap(find.byTooltip('未进片段 (X / ` / Backspace)').first);
     await tester.pump();
 
     expect(find.text('候选 00:12'), findsOneWidget);

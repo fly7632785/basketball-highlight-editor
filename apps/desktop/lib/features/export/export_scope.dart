@@ -205,7 +205,7 @@ class _ExportScope extends StatelessWidget {
                       onSelected: (_) =>
                           setSelection(selection.toggleTier(tier)),
                       label: Text(
-                        '${context.bheText(tierLabels[tier]!)} ${candidates.where((clip) => candidateTier(clip) == tier).length}',
+                        '${context.bheText(tierLabels[tier]!)} ${candidates.where((clip) => !isCandidateNonShot(clip) && candidateTier(clip) == tier).length}',
                       ),
                     ),
                   ),
