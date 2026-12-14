@@ -274,6 +274,187 @@ void main() {
   });
 
   testWidgets(
+    'all tab interleaves likely_miss chronologically across segments while suspect keeps fold at bottom',
+    (tester) async {
+      final notifier = harness.FakeProject();
+      notifier.initial = harness.fixture().copyWith(
+        videos: const [
+          {'id': 'v1', 'source_exists': false},
+          {'id': 'v2', 'source_exists': false},
+        ],
+        video: const {'id': 'v1', 'source_exists': false},
+        players: const [],
+        candidates: [
+          {
+            'id': 's1_miss',
+            'video_id': 'v1',
+            'segment': 1,
+            'event_time_ms': 10000,
+            'default_start_ms': 7000,
+            'default_end_ms': 11000,
+            'tier': 'suspect',
+            'tier_source': 'algorithm',
+            'review_status': 'pending',
+            'selection_status': 'pending',
+            'likely_miss': true,
+            'tags': const <JsonMap>[],
+          },
+          {
+            'id': 's1_goal',
+            'video_id': 'v1',
+            'segment': 1,
+            'event_time_ms': 20000,
+            'default_start_ms': 17000,
+            'default_end_ms': 21000,
+            'tier': 'must',
+            'tier_source': 'algorithm',
+            'review_status': 'pending',
+            'selection_status': 'included',
+            'likely_miss': false,
+            'tags': const <JsonMap>[],
+          },
+          {
+            'id': 's1_susp',
+            'video_id': 'v1',
+            'segment': 1,
+            'event_time_ms': 30000,
+            'default_start_ms': 27000,
+            'default_end_ms': 31000,
+            'tier': 'suspect',
+            'tier_source': 'algorithm',
+            'review_status': 'pending',
+            'selection_status': 'pending',
+            'likely_miss': false,
+            'tags': const <JsonMap>[],
+          },
+          {
+            'id': 's2_miss',
+            'video_id': 'v2',
+            'segment': 2,
+            'event_time_ms': 5000,
+            'default_start_ms': 2000,
+            'default_end_ms': 6000,
+            'tier': 'suspect',
+            'tier_source': 'algorithm',
+            'review_status': 'pending',
+            'selection_status': 'pending',
+            'likely_miss': true,
+            'tags': const <JsonMap>[],
+          },
+          {
+            'id': 's2_susp',
+            'video_id': 'v2',
+            'segment': 2,
+            'event_time_ms': 15000,
+            'default_start_ms': 12000,
+            'default_end_ms': 16000,
+            'tier': 'suspect',
+            'tier_source': 'algorithm',
+            'review_status': 'pending',
+            'selection_status': 'pending',
+            'likely_miss': false,
+            'tags': const <JsonMap>[],
+          },
+        ],
+      );
+      await harness.pump(tester, notifier, size: const Size(1428, 960));
+
+      // Suspect tab keeps likely_miss collapsed at bottom and sunk when expanded.
+      expect(find.text('疑似 2'), findsOneWidget);
+      expect(find.text('可能没进 2 · 没看到球穿过篮筐'), findsOneWidget);
+      expect(find.byKey(const ValueKey('candidate-row-s1_miss')), findsNothing);
+      expect(find.byKey(const ValueKey('candidate-row-s2_miss')), findsNothing);
+      await tester.tap(find.byKey(const Key('review-likely-miss-group')));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s1_miss'))).dy,
+        greaterThan(
+          tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s2_susp'))).dy,
+        ),
+      );
+      await tester.tap(find.byKey(const Key('review-likely-miss-group')));
+      await tester.pumpAndSettle();
+
+      // All tab interleaves all candidates strictly by (segment, event_time_ms).
+      await tester.tap(find.byKey(const ValueKey('review-status-all')));
+      await tester.pumpAndSettle();
+      expect(find.text('全部 5'), findsOneWidget);
+      expect(find.byKey(const Key('review-likely-miss-group')), findsNothing);
+
+      final orderedIds = ['s1_miss', 's1_goal', 's1_susp', 's2_miss', 's2_susp'];
+      final ys = [
+        for (final id in orderedIds)
+          tester.getTopLeft(find.byKey(ValueKey('candidate-row-$id'))).dy,
+      ];
+      for (var i = 1; i < ys.length; i++) {
+        expect(
+          ys[i],
+          greaterThan(ys[i - 1]),
+          reason: '${orderedIds[i]} must appear after ${orderedIds[i - 1]} in All tab',
+        );
+      }
+
+      // Keyboard navigation follows chronological order across segments.
+      await tester.tap(find.byKey(const ValueKey('candidate-row-s1_miss')));
+      await tester.pumpAndSettle();
+      expect(find.text('第 1 段 · 00:10'), findsOneWidget);
+      for (final expected in [
+        '第 1 段 · 00:20',
+        '第 1 段 · 00:30',
+        '第 2 段 · 00:05',
+        '第 2 段 · 00:15',
+      ]) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+      }
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      expect(find.text('第 2 段 · 00:05'), findsOneWidget);
+
+      // Reviewing from first to last advances monotonically without looping back to seg 1.
+      await tester.tap(find.byKey(const ValueKey('candidate-row-s1_miss')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      await tester.pumpAndSettle();
+      expect(find.text('第 1 段 · 00:20'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      expect(find.text('第 1 段 · 00:30'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      expect(find.text('第 2 段 · 00:05'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      await tester.pumpAndSettle();
+      expect(find.text('第 2 段 · 00:15'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      expect(find.text('第 2 段 · 00:15'), findsOneWidget);
+      expect(find.text('本页已审完'), findsOneWidget);
+
+      // Undoing s2_susp then s2_miss restores s2_miss in place between s1_susp and s2_susp.
+      await tester.tap(find.byKey(const Key('inspector-undo')));
+      await tester.pumpAndSettle();
+      expect(find.text('第 2 段 · 00:15'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('inspector-undo')));
+      await tester.pumpAndSettle();
+      expect(find.text('第 2 段 · 00:05'), findsOneWidget);
+      final s1SuspY = tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s1_susp'))).dy;
+      final s2MissY = tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s2_miss'))).dy;
+      final s2SuspY = tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s2_susp'))).dy;
+      expect(s2MissY, greaterThan(s1SuspY));
+      expect(s2SuspY, greaterThan(s2MissY));
+
+      // Returning to Suspect tab still keeps likely_miss collapsed.
+      await tester.tap(find.byKey(const ValueKey('review-status-suspect')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('review-likely-miss-group')), findsOneWidget);
+      expect(find.byKey(const ValueKey('candidate-row-s2_miss')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'only likely misses still show an expandable group and can be manually excluded',
     (tester) async {
       final notifier = groupedProject();

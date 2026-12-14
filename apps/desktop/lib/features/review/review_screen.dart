@@ -151,11 +151,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   List<Map<String, dynamic>> _arrangeReviewCandidates(
     List<Map<String, dynamic>> candidates, {
     bool includeLikelyMiss = false,
-  }) => [
-    ...candidates.where((c) => !candidateLikelyMiss(c)),
-    if (includeLikelyMiss || _likelyMissExpanded)
-      ...candidates.where(candidateLikelyMiss),
-  ];
+  }) => includeLikelyMiss
+      ? candidates
+      : [
+          ...candidates.where((c) => !candidateLikelyMiss(c)),
+          if (_likelyMissExpanded) ...candidates.where(candidateLikelyMiss),
+        ];
 
   Map<String, dynamic>? _selectedCandidate(
     List<Map<String, dynamic>> candidates,
@@ -926,7 +927,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     setState(() {
       _retainedIds.add(id);
       final restored = ref.read(projectProvider).candidates.where((c) => c['id'] == id).firstOrNull;
-      if (restored != null && candidateLikelyMiss(restored)) {
+      if (_candidateFilter != 'all' &&
+          restored != null &&
+          candidateLikelyMiss(restored)) {
         _likelyMissExpanded = true;
       }
       _selectedCandidateId = id;
