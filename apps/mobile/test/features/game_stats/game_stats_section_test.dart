@@ -126,11 +126,11 @@ void main() {
         expect(find.text('Bob'), findsOneWidget);
         expect(find.text(locale == 'zh' ? '未标记' : 'Untagged'), findsOneWidget);
         expect(
-          find.text(locale == 'zh' ? '手动 6 · 复核 6' : 'Manual 6 · Rim 6'),
+          find.text(locale == 'zh' ? '手动未进 6 · 复核未进 6' : 'Manual 6 · Auto 6'),
           findsOneWidget,
         );
         expect(
-          find.text(locale == 'zh' ? '0–10 分钟' : '0–10 min'),
+          find.text(locale == 'zh' ? '0–10 分' : '0–10m'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);

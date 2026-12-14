@@ -35,7 +35,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.byKey(const Key('review-filter-included')));
         await tester.pump();
-        await tester.tap(find.text(l10n.text('不选')).last);
+        await tester.tap(find.text(l10n.reviewStatusMissed).last);
         await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
         await tester.pump();
         final rail = find.byWidgetPredicate(

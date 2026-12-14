@@ -45,6 +45,8 @@ class _CandidateRail extends StatelessWidget {
     required this.onToggleFold,
     required this.onMarkFolded,
     required this.batchNoticeCount,
+    this.nonShotCount = 0,
+    this.onOpenNonShotRestore,
   });
 
   final ScrollController? controller;
@@ -54,7 +56,7 @@ class _CandidateRail extends StatelessWidget {
   final String statusFilter, rimFilter, playerFilter;
   final ValueChanged<String> onTier;
   final void Function(String rim, String player) onFilters;
-  final int selectedIndex, foldedCount, batchNoticeCount;
+  final int selectedIndex, foldedCount, batchNoticeCount, nonShotCount;
   final bool landscape, foldedExpanded;
   final ValueChanged<int> onSelect;
   final VoidCallback onAdd,
@@ -62,6 +64,7 @@ class _CandidateRail extends StatelessWidget {
       onToggleFold,
       onMarkFolded,
       onExportGoals;
+  final VoidCallback? onOpenNonShotRestore;
 
   bool get filtering => rimFilter != 'all' || playerFilter != 'all';
 
@@ -159,6 +162,8 @@ class _CandidateRail extends StatelessWidget {
                           players: players,
                           rim: rimFilter,
                           player: playerFilter,
+                          nonShotCount: nonShotCount,
+                          onOpenNonShotRestore: onOpenNonShotRestore,
                         );
                         if (context.mounted && choice != null) {
                           onFilters(choice.rim, choice.player);
@@ -225,7 +230,7 @@ class _CandidateRail extends StatelessWidget {
           _ => '已按篮筐复核筛选',
         },
       ),
-      'included' => ('还没有进球', '这台手机的分析还不能自动确认进球。你在「疑似」里点「选中」的会出现在这里。'),
+      'included' => ('还没有进球', '这台手机的分析还不能自动确认进球。你在「疑似」里点「进球」的会出现在这里。'),
       'uncertain' => ('疑似审完了', null),
       _ => ('没有片段', null),
     };
@@ -329,7 +334,7 @@ class _ReviewTierTabs extends StatelessWidget {
     final options = [
       ('included', '进球', goals, MobileTier.goal),
       ('uncertain', '疑似', uncertain, MobileTier.uncertain),
-      ('excluded', '排除', excluded, MobileTier.excluded),
+      ('excluded', '未进', excluded, MobileTier.excluded),
       ('all', '全部', total, null),
     ];
     return Material(
@@ -398,22 +403,28 @@ class _ReviewTierCandidateTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = BheLocalizations.of(context);
     final tier = mobileTier(candidate);
     final players = candidate.effectivePlayers;
+    final explicitPoints =
+        candidate.shotPoints == 1 || candidate.shotPoints == 3
+        ? candidate.shotPoints
+        : null;
     final (status, statusColor) = switch (tier) {
-      MobileTier.goal => ('已确认', BhePalette.green),
+      MobileTier.goal => (context.bheText('已确认'), BhePalette.green),
       MobileTier.excluded => (
         candidate.reviewed
-            ? '你排除的'
-            : candidate.rimCheckStatus == 'rejected' ||
-                  isNeverNearRimExcluded(candidate)
-            ? '自动排除'
-            : '已排除',
+            ? l10n.mobileReviewTileManualMissed
+            : isNeverNearRimExcluded(candidate)
+            ? l10n.mobileReviewTileNotNearRim
+            : candidate.rimCheckStatus == 'rejected'
+            ? l10n.mobileReviewTileAutoMissed
+            : l10n.reviewStatusMissed,
         null,
       ),
       MobileTier.uncertain => switch (candidate.rimCheckStatus) {
-        'made' => ('通过', BhePalette.green),
-        'unsure' => ('未确认', BhePalette.warning),
+        'made' => (context.bheText('通过'), BhePalette.green),
+        'unsure' => (context.bheText('未确认'), BhePalette.warning),
         _ => (null, null),
       },
     };
@@ -438,7 +449,7 @@ class _ReviewTierCandidateTile extends StatelessWidget {
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    spacing: 8,
+                    spacing: 6,
                     children: [
                       Expanded(
                         child: Text(
@@ -448,10 +459,15 @@ class _ReviewTierCandidateTile extends StatelessWidget {
                           style: Theme.of(context).textTheme.labelLarge,
                         ),
                       ),
+                      if (explicitPoints != null)
+                        _ShotPointBadge(
+                          key: ValueKey('candidate-points-badge-${candidate.id}'),
+                          points: explicitPoints,
+                        ),
                       if (status != null)
                         Flexible(
                           child: Text(
-                            context.bheText(status),
+                            status,
                             maxLines: compact ? 2 : 1,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.labelSmall
@@ -606,7 +622,7 @@ Future<bool?> _confirmFoldedMisses(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(context.bheText('只处理你还没判过的片段，标完进「排除」，点左下角撤销可以一次全部恢复。')),
+      Text(context.bheText('只处理你还没判过的片段，标完进「未进」，点左下角撤销可以一次全部恢复。')),
       const SizedBox(height: 8),
       Text(
         context.bheText('折叠区约 5–15% 仍可能是真进球，建议先扫一眼。'),
@@ -668,6 +684,8 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
   required List<String> players,
   required String rim,
   required String player,
+  int nonShotCount = 0,
+  VoidCallback? onOpenNonShotRestore,
 }) {
   var selectedRim = rim;
   var selectedPlayer = player;
@@ -763,10 +781,85 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
                   ),
                 ],
               ),
+              if (nonShotCount > 0 && onOpenNonShotRestore != null) ...[
+                const SizedBox(height: 12),
+                const Divider(height: 1),
+                InkWell(
+                  key: const Key('review-filter-non-shot-restore'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    onOpenNonShotRestore();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.archiveRestore,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            BheLocalizations.of(
+                              context,
+                            ).mobileReviewViewNonShots(nonShotCount),
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                        Text(
+                          BheLocalizations.of(context).mobileReviewGoRestore,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          LucideIcons.chevronRight,
+                          size: 15,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         );
       },
     ),
   );
+}
+
+class _ShotPointBadge extends StatelessWidget {
+  const _ShotPointBadge({super.key, required this.points});
+
+  final int points;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = BheLocalizations.of(context);
+    final isThree = points == 3;
+    final bg = isThree ? BhePalette.orange : const Color(0xFFB45309);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        isThree ? l10n.reviewPointsThreeBadge : l10n.reviewPointsOneBadge,
+        maxLines: 1,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          height: 1.2,
+        ),
+      ),
+    );
+  }
 }

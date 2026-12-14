@@ -96,7 +96,7 @@ void main() {
                     },
                   );
               await tester.tap(
-                find.text(l10n.text(included ? '选中' : '不选')).last,
+                find.text(included ? l10n.mobileReviewGoalButton : l10n.reviewStatusMissed).last,
               );
               await tester.pump();
               await waitProjectWrites(tester, f.state.pendingProjectWrites);
@@ -109,7 +109,7 @@ void main() {
                 expect(find.byType(AlertDialog), findsOneWidget);
               } else {
                 await tester.tap(
-                  find.text(l10n.text(included ? '不选' : '选中')).last,
+                  find.text(included ? l10n.reviewStatusMissed : l10n.mobileReviewGoalButton).last,
                 );
                 await tester.pump();
                 await waitProjectWrites(tester, f.state.pendingProjectWrites);

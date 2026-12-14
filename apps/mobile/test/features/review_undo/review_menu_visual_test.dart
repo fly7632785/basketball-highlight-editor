@@ -100,7 +100,7 @@ void main() {
           }
           expect(find.byTooltip('退出横屏审核'), findsOneWidget);
         }
-        final keep = find.text('选中').last;
+        final keep = find.text('进球').last;
         final initialRect = tester.getRect(keep);
         expect(find.byType(SnackBar), findsNothing);
         expect(

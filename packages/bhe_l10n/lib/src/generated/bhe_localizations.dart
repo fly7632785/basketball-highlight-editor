@@ -4111,6 +4111,191 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'已剔除非投篮 {total} 段（手动标非投篮 {manual} · 未近筐 {auto}）'**
   String statsFootnoteNonShots(int total, int manual, int auto);
+
+  /// No description provided for @mobileReviewHintNonShot.
+  ///
+  /// In zh, this message translates to:
+  /// **'「未进」算投丢，计入命中率；「非投篮」在「···」更多里标记，移出统计不删原片，可随时恢复。'**
+  String get mobileReviewHintNonShot;
+
+  /// No description provided for @mobileReviewPointsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认 2 分'**
+  String get mobileReviewPointsHint;
+
+  /// No description provided for @mobileReviewMoreTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'片段 #{index} · 更多操作'**
+  String mobileReviewMoreTitle(int index);
+
+  /// No description provided for @mobileReviewEditNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加或编辑备注'**
+  String get mobileReviewEditNote;
+
+  /// No description provided for @mobileReviewMarkNonShotTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'标为非投篮'**
+  String get mobileReviewMarkNonShotTitle;
+
+  /// No description provided for @mobileReviewMarkNonShotDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出列表与命中率统计，不删原片，可随时无损恢复'**
+  String get mobileReviewMarkNonShotDesc;
+
+  /// No description provided for @mobileReviewViewNonShots.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看已剔除的非投篮片段 ({count})'**
+  String mobileReviewViewNonShots(int count);
+
+  /// No description provided for @mobileReviewGoRestore.
+  ///
+  /// In zh, this message translates to:
+  /// **'去恢复'**
+  String get mobileReviewGoRestore;
+
+  /// No description provided for @mobileReviewRestoreSheetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'已剔除的非投篮片段 ({count})'**
+  String mobileReviewRestoreSheetTitle(int count);
+
+  /// No description provided for @mobileReviewRestoreSheetDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'不删原片，点恢复可还原原审核状态与分值'**
+  String get mobileReviewRestoreSheetDesc;
+
+  /// No description provided for @mobileReviewRestoreWasStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'原：{status}'**
+  String mobileReviewRestoreWasStatus(String status);
+
+  /// No description provided for @mobileReviewAllNonShotEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前没有可审核片段'**
+  String get mobileReviewAllNonShotEmpty;
+
+  /// No description provided for @mobileReviewAllNonShotDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'已有 {count} 段标为非投篮，可随时无损恢复。'**
+  String mobileReviewAllNonShotDetail(int count);
+
+  /// No description provided for @mobileReviewRestoredAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'已全部恢复'**
+  String get mobileReviewRestoredAll;
+
+  /// No description provided for @mobileReviewGoalButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'进球'**
+  String get mobileReviewGoalButton;
+
+  /// No description provided for @mobileReviewMarkGoalButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'改判进球'**
+  String get mobileReviewMarkGoalButton;
+
+  /// No description provided for @mobileReviewMissedDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已判未进'**
+  String get mobileReviewMissedDone;
+
+  /// No description provided for @mobileReviewTileManualMissed.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动未进'**
+  String get mobileReviewTileManualMissed;
+
+  /// No description provided for @mobileReviewTileAutoMissed.
+  ///
+  /// In zh, this message translates to:
+  /// **'复核未进'**
+  String get mobileReviewTileAutoMissed;
+
+  /// No description provided for @mobileReviewTileNotNearRim.
+  ///
+  /// In zh, this message translates to:
+  /// **'未近筐'**
+  String get mobileReviewTileNotNearRim;
+
+  /// No description provided for @mobileStatsShareCsv.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享 CSV'**
+  String get mobileStatsShareCsv;
+
+  /// No description provided for @mobileStatsEntryAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看 / 分享 CSV'**
+  String get mobileStatsEntryAction;
+
+  /// No description provided for @mobileStatsEntrySummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'{points} 分 · 命中率 {rate} ({made}/{attempts})'**
+  String mobileStatsEntrySummary(
+    int points,
+    String rate,
+    int made,
+    int attempts,
+  );
+
+  /// No description provided for @mobileStatsEntryEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'0 分 · 命中率 —'**
+  String get mobileStatsEntryEmpty;
+
+  /// No description provided for @mobileStatsSortedByPoints.
+  ///
+  /// In zh, this message translates to:
+  /// **'按得分排序'**
+  String get mobileStatsSortedByPoints;
+
+  /// No description provided for @mobileStatsMissedSplit.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动未进 {manual} · 复核未进 {auto}'**
+  String mobileStatsMissedSplit(int manual, int auto);
+
+  /// No description provided for @mobileStatsUnreviewedLine.
+  ///
+  /// In zh, this message translates to:
+  /// **'另有 {count} 段疑似未审核，未计入命中率'**
+  String mobileStatsUnreviewedLine(int count);
+
+  /// No description provided for @mobileStatsCsvShareFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'分享 CSV 失败：{error}'**
+  String mobileStatsCsvShareFailed(String error);
+
+  /// No description provided for @mobileStatsTimeBucketsCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'每 {minutes} 分钟进球分布'**
+  String mobileStatsTimeBucketsCustom(int minutes);
+
+  /// No description provided for @mobileExportNonShotExcluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已自动排除非投篮片段'**
+  String get mobileExportNonShotExcluded;
 }
 
 class _BheLocalizationsDelegate

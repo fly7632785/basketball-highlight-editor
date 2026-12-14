@@ -22,6 +22,7 @@ class GameStats {
     required this.threePointStats,
     required this.fieldGoalStats,
     required this.tagStats,
+    this.untaggedTagStats,
     required this.playerCounts,
     required this.unassignedCount,
     required this.bucketMinutes,
@@ -57,6 +58,9 @@ class GameStats {
 
   /// 多标签片段分别计入每个标签，各行相加会大于整场。
   final List<GameStatsCsvGroup> tagStats;
+
+  /// 无任何标签的有效出手汇总（仅在项目存在至少一个标签时用于「未标记」兜底行）。
+  final GameStatsCsvGroup? untaggedTagStats;
   final List<({String name, int count})> playerCounts;
   final int unassignedCount;
   final int bucketMinutes;
@@ -122,6 +126,7 @@ GameStats computeGameStats(
   var unassigned = 0;
   var counted = 0;
   final overall = _Acc();
+  final noTag = _Acc();
   final perPlayer = <String, int>{};
   final perTag = <String, _Acc>{};
   final eventTimes = <int>[];
@@ -157,8 +162,12 @@ GameStats computeGameStats(
       for (final label in candidate.effectivePlayers)
         if (label.trim().isNotEmpty) label.trim(),
     };
-    for (final name in names) {
-      perTag.putIfAbsent(name, _Acc.new).add(points, isMade);
+    if (names.isEmpty) {
+      noTag.add(points, isMade);
+    } else {
+      for (final name in names) {
+        perTag.putIfAbsent(name, _Acc.new).add(points, isMade);
+      }
     }
     if (!isMade) continue;
     if (names.isEmpty) unassigned++;
@@ -235,6 +244,7 @@ GameStats computeGameStats(
     threePointStats: overall.tally(3),
     fieldGoalStats: overall.fieldGoal,
     tagStats: tagStats,
+    untaggedTagStats: noTag.totalAttempts == 0 ? null : noTag.group(''),
     playerCounts: playerCounts,
     unassignedCount: unassigned,
     bucketMinutes: bucketMinutes,
@@ -246,5 +256,95 @@ GameStats computeGameStats(
           count: counts[index] ?? 0,
         ),
     ],
+  );
+}
+
+/// 生成手机端分享用的比赛数据 CSV 默认文件名。
+String mobileStatsCsvFileName(String projectName, {required bool english}) {
+  final sanitized = projectName
+      .trim()
+      .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1F]+'), '_')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .replaceAll(RegExp(r'^[.\s]+|[.\s]+$'), '');
+  final base = sanitized.isEmpty ? (english ? 'game' : 'BHE') : sanitized;
+  return english ? '${base}_game_stats.csv' : '${base}_比赛数据.csv';
+}
+
+/// 把手机端比赛统计和有效出手片段组装成供 `encodeGameStatsCsv` / `buildGameStatsCsv` 使用的数据对象。
+GameStatsCsvData buildMobileGameStatsCsvData({
+  required String projectName,
+  required GameStats stats,
+  required List<Candidate> candidates,
+  DateTime? exportedAt,
+  bool english = false,
+}) {
+  final untaggedLabel = english ? 'Untagged' : '未标记';
+  final effective = <Candidate>[
+    for (final c in candidates)
+      if (!c.isNonShot &&
+          mobileTier(c) != MobileTier.uncertain &&
+          !(!c.reviewed && isNeverNearRimExcluded(c)))
+        c,
+  ]..sort((a, b) => a.eventMs.compareTo(b.eventMs));
+
+  final shots = <GameStatsCsvShot>[
+    for (var i = 0; i < effective.length; i++)
+      () {
+        final c = effective[i];
+        final isMade = mobileTier(c) == MobileTier.goal;
+        final byAlgorithm =
+            !isMade && !c.reviewed && c.rimCheckStatus == 'rejected';
+        return GameStatsCsvShot(
+          index: i + 1,
+          eventMs: c.eventMs,
+          startMs: c.startMs,
+          endMs: c.endMs,
+          made: isMade,
+          source: byAlgorithm
+              ? GameStatsDecisionSource.algorithm
+              : GameStatsDecisionSource.user,
+          points: candidateShotPoints(c),
+          tags: [
+            for (final label in c.effectivePlayers)
+              if (label.trim().isNotEmpty) label.trim(),
+          ],
+          note: c.note,
+        );
+      }(),
+  ];
+
+  final untagged = stats.untaggedTagStats;
+  final tags = stats.tagStats.isEmpty
+      ? const <GameStatsCsvGroup>[]
+      : <GameStatsCsvGroup>[
+          ...stats.tagStats,
+          if (untagged != null && untagged.overall.attempts > 0)
+            GameStatsCsvGroup(
+              name: untaggedLabel,
+              points: untagged.points,
+              overall: untagged.overall,
+              fieldGoal: untagged.fieldGoal,
+              freeThrow: untagged.freeThrow,
+              twoPoint: untagged.twoPoint,
+              threePoint: untagged.threePoint,
+            ),
+        ];
+
+  return GameStatsCsvData(
+    projectName: projectName,
+    exportedAt: exportedAt ?? DateTime.now(),
+    totalPoints: stats.totalPoints,
+    overall: ShotTally(stats.madeCount, stats.attemptCount),
+    fieldGoal: stats.fieldGoalStats,
+    freeThrow: stats.freeThrowStats,
+    twoPoint: stats.twoPointStats,
+    threePoint: stats.threePointStats,
+    manualMissed: stats.manuallyExcludedCount,
+    algorithmMissed: stats.rimRejectedCount,
+    unreviewedCount: stats.unreviewedCount,
+    manualNonShotCount: stats.manualNonShotCount,
+    autoFilteredNonShotCount: stats.autoFilteredNonShotCount,
+    tags: tags,
+    shots: shots,
   );
 }

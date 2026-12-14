@@ -22,10 +22,10 @@ class _ReviewActionBar extends StatelessWidget {
     required this.onSpeed,
     required this.onInclude,
     required this.onExclude,
-    required this.onDetails,
-    required this.onEditRange,
+    required this.onShotPoints,
+    required this.onMore,
+    required this.nonShotCount,
     required this.onPlayer,
-    required this.onExport,
     required this.onShortcuts,
   });
   final Candidate candidate;
@@ -48,15 +48,17 @@ class _ReviewActionBar extends StatelessWidget {
   final ValueChanged<double> onSpeed;
   final VoidCallback onInclude;
   final VoidCallback? onExclude;
-  final VoidCallback onDetails;
-  final VoidCallback onEditRange;
+  final ValueChanged<int?> onShotPoints;
+  final VoidCallback onMore;
+  final int nonShotCount;
   final VoidCallback onPlayer;
-  final VoidCallback onExport;
   final VoidCallback onShortcuts;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final l10n = BheLocalizations.of(context);
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
     final value = controller?.value;
     final fullDuration = value?.duration.inMilliseconds.toDouble() ?? 1;
     final minPosition = clipOnly ? candidate.startMs.toDouble() : 0.0;
@@ -64,22 +66,37 @@ class _ReviewActionBar extends StatelessWidget {
     final position = (value?.position.inMilliseconds.toDouble() ?? minPosition)
         .clamp(minPosition, duration)
         .toDouble();
+    final goalBg = dark ? const Color(0xFF2EA043) : const Color(0xFF15803D);
     return Material(
-      color: Theme.of(context).cardTheme.color,
+      color: theme.cardTheme.color,
       child: SafeArea(
         top: false,
         child: Column(
           children: [
-            Slider(
-              min: minPosition,
-              value: position,
-              max: duration,
-              onChanged: controller == null
-                  ? null
-                  : (value) => onSeekTo(value.round()),
+            SizedBox(
+              height: 26,
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 3,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 7,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 13,
+                  ),
+                ),
+                child: Slider(
+                  min: minPosition,
+                  value: position,
+                  max: duration,
+                  onChanged: controller == null
+                      ? null
+                      : (value) => onSeekTo(value.round()),
+                ),
+              ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -87,9 +104,8 @@ class _ReviewActionBar extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   Text(
-                    l10n?.currentTime(_formatMs(position.round())) ??
-                        '当前 ${_formatMs(position.round())}',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    l10n.currentTime(_formatMs(position.round())),
+                    style: theme.textTheme.bodySmall,
                   ),
                   Builder(
                     builder: (context) {
@@ -102,16 +118,14 @@ class _ReviewActionBar extends StatelessWidget {
                           : candidate.startMs;
                       return Text(
                         clipOnly
-                            ? (l10n?.clipTime(
-                                    _formatMs(startMs),
-                                    _formatMs(endMs),
-                                  ) ??
-                                  '片段 ${_formatMs(startMs)} — ${_formatMs(endMs)}')
-                            : (l10n?.fullVideoTime(
-                                    _formatMs(fullDuration.round()),
-                                  ) ??
-                                  '全片 ${_formatMs(fullDuration.round())}'),
-                        style: Theme.of(context).textTheme.bodySmall,
+                            ? l10n.clipTime(
+                                _formatMs(endMs),
+                                _formatMs(startMs),
+                              )
+                            : l10n.fullVideoTime(
+                                _formatMs(fullDuration.round()),
+                              ),
+                        style: theme.textTheme.bodySmall,
                       );
                     },
                   ),
@@ -120,20 +134,21 @@ class _ReviewActionBar extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  IntrinsicWidth(
-                    child: SegmentedButton<bool>(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IntrinsicWidth(
+                      child: SegmentedButton<bool>(
                       segments: [
                         ButtonSegment(
                           value: true,
-                          label: Text(l10n?.reviewMode ?? '审核'),
+                          label: Text(l10n.reviewMode),
                         ),
                         ButtonSegment(
                           value: false,
-                          label: Text(l10n?.originalVideo ?? '原视频'),
+                          label: Text(l10n.originalVideo),
                         ),
                       ],
                       selected: {clipOnly},
@@ -150,20 +165,18 @@ class _ReviewActionBar extends StatelessWidget {
                         ),
                         backgroundColor: WidgetStateProperty.resolveWith(
                           (states) => states.contains(WidgetState.selected)
-                              ? Theme.of(
-                                  context,
-                                ).colorScheme.primary.withValues(alpha: .12)
-                              : Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: .04),
+                              ? theme.colorScheme.primary.withValues(alpha: .12)
+                              : theme.colorScheme.onSurface.withValues(
+                                  alpha: .04,
+                                ),
                         ),
                         foregroundColor: WidgetStateProperty.resolveWith(
                           (states) => states.contains(WidgetState.selected)
-                              ? Theme.of(context).colorScheme.primary
-                              : Theme.of(context).colorScheme.onSurfaceVariant,
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurfaceVariant,
                         ),
                         textStyle: WidgetStatePropertyAll(
-                          Theme.of(context).textTheme.labelMedium?.copyWith(
+                          theme.textTheme.labelMedium?.copyWith(
                             fontSize: 12,
                             fontWeight: FontWeight.w400,
                           ),
@@ -180,21 +193,20 @@ class _ReviewActionBar extends StatelessWidget {
                     isSelected: annotations,
                     icon: const Icon(LucideIcons.scanLine, size: 19),
                     tooltip: annotations
-                        ? (l10n?.hideTrajectory ?? '隐藏轨迹')
-                        : (l10n?.showTrajectory ?? '显示轨迹'),
+                        ? l10n.hideTrajectory
+                        : l10n.showTrajectory,
                     style: IconButton.styleFrom(
                       foregroundColor: annotations
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
                       backgroundColor: annotations
-                          ? Theme.of(
-                              context,
-                            ).colorScheme.primary.withValues(alpha: .10)
+                          ? theme.colorScheme.primary.withValues(alpha: .10)
                           : Colors.transparent,
-                      minimumSize: const Size(48, 48),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(40, 36),
                       padding: EdgeInsets.zero,
                       side: BorderSide(
-                        color: Theme.of(context).colorScheme.primary.withValues(
+                        color: theme.colorScheme.primary.withValues(
                           alpha: annotations ? .35 : .18,
                         ),
                       ),
@@ -207,15 +219,14 @@ class _ReviewActionBar extends StatelessWidget {
                   IconButton(
                     onPressed: onShortcuts,
                     icon: const Icon(LucideIcons.info, size: 19),
-                    tooltip: l10n?.shortcuts ?? '操作提示',
+                    tooltip: l10n.shortcuts,
                     style: IconButton.styleFrom(
-                      foregroundColor: Theme.of(
-                        context,
-                      ).colorScheme.onSurfaceVariant,
-                      backgroundColor: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: .04),
-                      minimumSize: const Size(48, 48),
+                      foregroundColor: theme.colorScheme.onSurfaceVariant,
+                      backgroundColor: theme.colorScheme.onSurface.withValues(
+                        alpha: .04,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      minimumSize: const Size(40, 36),
                       padding: EdgeInsets.zero,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(7),
@@ -223,100 +234,61 @@ class _ReviewActionBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  SizedBox(
-                    width: 48,
-                    child: PopupMenuButton<String>(
-                      tooltip: l10n?.moreReviewActions ?? '更多审核操作',
-                      onSelected: _handleMore,
-                      color: Theme.of(context).cardTheme.color,
-                      elevation: 8,
-                      menuPadding: const EdgeInsets.symmetric(vertical: 6),
-                      constraints: const BoxConstraints(minWidth: 220),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        side: const BorderSide(color: BhePalette.borderStrong),
-                      ),
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'range',
-                          child: Text(l10n?.editClipRange ?? '调整片段范围'),
+                  Badge(
+                    isLabelVisible: nonShotCount > 0,
+                    smallSize: 7,
+                    backgroundColor: theme.colorScheme.primary,
+                    child: IconButton(
+                      key: const ValueKey('review-more-actions'),
+                      onPressed: onMore,
+                      tooltip: l10n.moreReviewActions,
+                      icon: const Icon(LucideIcons.ellipsis, size: 19),
+                      style: IconButton.styleFrom(
+                        foregroundColor: theme.colorScheme.onSurfaceVariant,
+                        backgroundColor: theme.colorScheme.onSurface.withValues(
+                          alpha: .04,
                         ),
-                        const PopupMenuDivider(),
-                        PopupMenuItem(
-                          value: 'evidence',
-                          child: Text(l10n?.viewEvidence ?? '查看判断依据'),
-                        ),
-                        PopupMenuItem(
-                          value: 'export',
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: BhePalette.orange.withValues(alpha: .13),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  LucideIcons.download,
-                                  size: 17,
-                                  color: BhePalette.orange,
-                                ),
-                                SizedBox(width: 9),
-                                Text(l10n?.exportIncluded ?? '导出保留片段'),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                      icon: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: .04),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        minimumSize: const Size(40, 36),
+                        padding: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(7),
                         ),
-                        child: const Padding(
-                          padding: EdgeInsets.all(10),
-                          child: Icon(LucideIcons.ellipsis, size: 19),
-                        ),
                       ),
-                      padding: EdgeInsets.zero,
                     ),
                   ),
                 ],
               ),
             ),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   IconButton(
                     onPressed: onReplay,
-                    icon: const Icon(LucideIcons.refreshCw, size: 19),
-                    tooltip: l10n?.replay ?? '重播',
+                    icon: const Icon(LucideIcons.refreshCw, size: 18),
+                    tooltip: l10n.replay,
+                    visualDensity: VisualDensity.compact,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 2),
                   IconButton(
                     onPressed: onToggleAutoReplay,
                     icon: Icon(
                       autoReplay ? LucideIcons.repeat2 : LucideIcons.repeatOff,
-                      size: 19,
-                      color: autoReplay
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
+                      size: 18,
+                      color: autoReplay ? theme.colorScheme.primary : null,
                     ),
                     tooltip: autoReplay
-                        ? (l10n?.closeAutoReplay ?? '关闭自动重播')
-                        : (l10n?.openAutoReplay ?? '打开自动重播'),
+                        ? l10n.closeAutoReplay
+                        : l10n.openAutoReplay,
+                    visualDensity: VisualDensity.compact,
                   ),
                   PopupMenuButton<double>(
-                    tooltip: l10n?.playbackSpeed ?? '播放速度',
+                    tooltip: l10n.playbackSpeed,
                     initialValue: speed,
                     onSelected: onSpeed,
                     itemBuilder: (_) => [
@@ -328,37 +300,74 @@ class _ReviewActionBar extends StatelessWidget {
                         ),
                     ],
                     child: SizedBox(
-                      width: 58,
-                      height: 48,
+                      width: 52,
+                      height: 38,
                       child: Center(child: Text(_formatSpeed(speed))),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 6),
                   IconButton(
                     onPressed: onSeekBack,
-                    icon: const Icon(LucideIcons.rotateCcw, size: 19),
+                    icon: const Icon(LucideIcons.rotateCcw, size: 18),
                     tooltip:
                         '${context.bheText('后退')} 1.5 ${context.bheText('秒')}',
+                    visualDensity: VisualDensity.compact,
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 2),
                   IconButton.filled(
                     onPressed: onToggle,
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       value?.isPlaying == true
                           ? LucideIcons.pause
                           : LucideIcons.play,
-                      size: 20,
+                      size: 18,
                     ),
                     tooltip: context.bheText(
                       value?.isPlaying == true ? '暂停' : '播放',
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 2),
                   IconButton(
                     onPressed: onSeekForward,
-                    icon: const Icon(LucideIcons.rotateCw, size: 19),
+                    icon: const Icon(LucideIcons.rotateCw, size: 18),
                     tooltip:
                         '${context.bheText('前进')} 1.5 ${context.bheText('秒')}',
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      candidate.shotPoints == 1 || candidate.shotPoints == 3
+                          ? l10n.reviewPointsLabel
+                          : '${l10n.reviewPointsLabel} · ${l10n.mobileReviewPointsHint}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _ShotPointCapsule(
+                    key: const ValueKey('review-points-1'),
+                    label: l10n.reviewPointsOne,
+                    selected: candidate.shotPoints == 1,
+                    onTap: () =>
+                        onShotPoints(candidate.shotPoints == 1 ? null : 1),
+                  ),
+                  const SizedBox(width: 8),
+                  _ShotPointCapsule(
+                    key: const ValueKey('review-points-3'),
+                    label: l10n.reviewPointsThree,
+                    selected: candidate.shotPoints == 3,
+                    onTap: () =>
+                        onShotPoints(candidate.shotPoints == 3 ? null : 3),
                   ),
                 ],
               ),
@@ -367,7 +376,10 @@ class _ReviewActionBar extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
               child: Row(
                 children: [
-                  _ReviewUndoButton(onPressed: canUndo ? onUndo : null, highlighted: highlightUndo),
+                  _ReviewUndoButton(
+                    onPressed: canUndo ? onUndo : null,
+                    highlighted: highlightUndo,
+                  ),
                   IconButton(
                     onPressed: onPlayer,
                     tooltip: context.bheText(
@@ -386,20 +398,36 @@ class _ReviewActionBar extends StatelessWidget {
                   const SizedBox(width: 4),
                   Expanded(
                     child: OutlinedButton.icon(
+                      key: const ValueKey('review-decision-missed'),
                       onPressed: onExclude,
                       icon: const Icon(LucideIcons.x, size: 18),
-                      label: Text(context.bheText(onExclude == null ? '已排除' : '不选')),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          onExclude == null
+                              ? l10n.mobileReviewMissedDone
+                              : l10n.reviewStatusMissed,
+                          maxLines: 1,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton.icon(
+                      key: const ValueKey('review-decision-goal'),
                       onPressed: onInclude,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: goalBg,
+                        foregroundColor: Colors.white,
+                      ),
                       icon: const Icon(LucideIcons.check, size: 18),
                       label: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          context.bheText(onExclude == null ? '恢复·算进球' : '选中'),
+                          onExclude == null
+                              ? l10n.mobileReviewMarkGoalButton
+                              : l10n.mobileReviewGoalButton,
                           maxLines: 1,
                         ),
                       ),
@@ -413,16 +441,76 @@ class _ReviewActionBar extends StatelessWidget {
       ),
     );
   }
+}
 
-  void _handleMore(String value) {
-    switch (value) {
-      case 'range':
-        onEditRange();
-      case 'evidence':
-        onDetails();
-      case 'export':
-        onExport();
-    }
+class _ShotPointCapsule extends StatelessWidget {
+  const _ShotPointCapsule({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.compact = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = theme.colorScheme.primary;
+    final borderColor = selected
+        ? accent
+        : (dark ? BhePalette.borderStrong : const Color(0xFFCBD0D8));
+    final fillColor = selected
+        ? accent.withValues(alpha: dark ? .20 : .12)
+        : (dark
+              ? BhePalette.surface2.withValues(alpha: .65)
+              : const Color(0xFFF4F5F7));
+    final fgColor = selected
+        ? accent
+        : (dark ? BhePalette.text : const Color(0xFF15171C));
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: fillColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: borderColor, width: selected ? 1.3 : 1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: compact ? 30 : 34,
+              minWidth: compact ? 38 : 48,
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 11,
+                vertical: compact ? 4 : 6,
+              ),
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: fgColor,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

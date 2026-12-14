@@ -78,7 +78,7 @@ void main() {
             }
             expect(find.byTooltip(l10n.text('退出横屏审核')), findsOneWidget);
             await tester.pump(const Duration(milliseconds: 400));
-            final keep = find.text(l10n.text('选中')).last;
+            final keep = find.text(l10n.mobileReviewGoalButton).last;
             final before = tester.getRect(keep);
             await tester.runAsync(
               () => fixture.state.toggleCandidate(

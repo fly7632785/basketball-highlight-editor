@@ -2267,4 +2267,120 @@ class BheLocalizationsZh extends BheLocalizations {
   String statsFootnoteNonShots(int total, int manual, int auto) {
     return '已剔除非投篮 $total 段（手动标非投篮 $manual · 未近筐 $auto）';
   }
+
+  @override
+  String get mobileReviewHintNonShot =>
+      '「未进」算投丢，计入命中率；「非投篮」在「···」更多里标记，移出统计不删原片，可随时恢复。';
+
+  @override
+  String get mobileReviewPointsHint => '默认 2 分';
+
+  @override
+  String mobileReviewMoreTitle(int index) {
+    return '片段 #$index · 更多操作';
+  }
+
+  @override
+  String get mobileReviewEditNote => '添加或编辑备注';
+
+  @override
+  String get mobileReviewMarkNonShotTitle => '标为非投篮';
+
+  @override
+  String get mobileReviewMarkNonShotDesc => '移出列表与命中率统计，不删原片，可随时无损恢复';
+
+  @override
+  String mobileReviewViewNonShots(int count) {
+    return '查看已剔除的非投篮片段 ($count)';
+  }
+
+  @override
+  String get mobileReviewGoRestore => '去恢复';
+
+  @override
+  String mobileReviewRestoreSheetTitle(int count) {
+    return '已剔除的非投篮片段 ($count)';
+  }
+
+  @override
+  String get mobileReviewRestoreSheetDesc => '不删原片，点恢复可还原原审核状态与分值';
+
+  @override
+  String mobileReviewRestoreWasStatus(String status) {
+    return '原：$status';
+  }
+
+  @override
+  String get mobileReviewAllNonShotEmpty => '当前没有可审核片段';
+
+  @override
+  String mobileReviewAllNonShotDetail(int count) {
+    return '已有 $count 段标为非投篮，可随时无损恢复。';
+  }
+
+  @override
+  String get mobileReviewRestoredAll => '已全部恢复';
+
+  @override
+  String get mobileReviewGoalButton => '进球';
+
+  @override
+  String get mobileReviewMarkGoalButton => '改判进球';
+
+  @override
+  String get mobileReviewMissedDone => '已判未进';
+
+  @override
+  String get mobileReviewTileManualMissed => '手动未进';
+
+  @override
+  String get mobileReviewTileAutoMissed => '复核未进';
+
+  @override
+  String get mobileReviewTileNotNearRim => '未近筐';
+
+  @override
+  String get mobileStatsShareCsv => '分享 CSV';
+
+  @override
+  String get mobileStatsEntryAction => '查看 / 分享 CSV';
+
+  @override
+  String mobileStatsEntrySummary(
+    int points,
+    String rate,
+    int made,
+    int attempts,
+  ) {
+    return '$points 分 · 命中率 $rate ($made/$attempts)';
+  }
+
+  @override
+  String get mobileStatsEntryEmpty => '0 分 · 命中率 —';
+
+  @override
+  String get mobileStatsSortedByPoints => '按得分排序';
+
+  @override
+  String mobileStatsMissedSplit(int manual, int auto) {
+    return '手动未进 $manual · 复核未进 $auto';
+  }
+
+  @override
+  String mobileStatsUnreviewedLine(int count) {
+    return '另有 $count 段疑似未审核，未计入命中率';
+  }
+
+  @override
+  String mobileStatsCsvShareFailed(String error) {
+    return '分享 CSV 失败：$error';
+  }
+
+  @override
+  String mobileStatsTimeBucketsCustom(int minutes) {
+    return '每 $minutes 分钟进球分布';
+  }
+
+  @override
+  String get mobileExportNonShotExcluded => '已自动排除非投篮片段';
 }

@@ -190,6 +190,13 @@ class _ExportViewState extends State<_ExportView> {
 
     final l10n = _exportL10n(context);
     final candidates = state.project.candidates;
+    final stats = candidates.isEmpty
+        ? null
+        : computeGameStats(
+            candidates,
+            state.project.players,
+            videoDurationMs: state.project.video?.durationMs ?? 0,
+          );
     final selected = scope.select(candidates, outputMode);
     final tagSummary = scope.active
         ? [
@@ -234,6 +241,18 @@ class _ExportViewState extends State<_ExportView> {
             _InlineNotice(message: reason),
           if (state.videoSourceFailure != null || state.relinkingVideo)
             VideoSourceNotice(state: state),
+          if (stats != null) ...[
+            _ExportStatsEntryCard(
+              key: const ValueKey('export-stats'),
+              stats: stats,
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) => _ExportStatsPage(state: state),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           Card(
             margin: EdgeInsets.zero,
             clipBehavior: Clip.antiAlias,
@@ -345,17 +364,6 @@ class _ExportViewState extends State<_ExportView> {
               ),
             ),
           ),
-          if (candidates.isNotEmpty)
-            _ExportSettingsRow(
-              key: const ValueKey('export-stats'),
-              title: context.bheText('比赛数据'),
-              inset: 0,
-              onTap: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(
-                  builder: (_) => _ExportStatsPage(state: state),
-                ),
-              ),
-            ),
         ],
       ),
       actions: Column(
@@ -615,7 +623,9 @@ class _ExportScopeSheetState extends State<_ExportScopeSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = _exportL10n(context);
-    final candidates = widget.project.candidates;
+    final allCandidates = widget.project.candidates;
+    final candidates = allCandidates.where((clip) => !clip.isNonShot).toList();
+    final nonShotCount = allCandidates.length - candidates.length;
     final counts = {for (final tier in MobileTier.values) tier: 0};
     final labelCounts = {for (final label in widget.project.players) label: 0};
     var inTiers = 0;
@@ -648,6 +658,7 @@ class _ExportScopeSheetState extends State<_ExportScopeSheet> {
       if (omitted.values.any((count) => count > 0))
         '${context.bheText('不导出')}  ${[for (final entry in omitted.entries)
           if (entry.value > 0) context.bheText('${entry.key.label} ${entry.value}')].join(' · ')}',
+      if (nonShotCount > 0) l10n.mobileExportNonShotExcluded,
       if (folded > 0) context.bheText('其中很可能没进 $folded'),
       if (perTag && untagged > 0) context.bheText('没标签的 $untagged 段不导出'),
     ];
@@ -735,31 +746,219 @@ class _ExportScopeSheetState extends State<_ExportScopeSheet> {
   }
 }
 
-class _ExportStatsPage extends StatelessWidget {
-  const _ExportStatsPage({required this.state});
-  final MobileAppState state;
+class _ExportStatsEntryCard extends StatelessWidget {
+  const _ExportStatsEntryCard({
+    super.key,
+    required this.stats,
+    required this.onTap,
+  });
+
+  final GameStats stats;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final project = state.project;
-    return Scaffold(
-      appBar: AppBar(title: Text(context.bheText('比赛数据'))),
-      body: SafeArea(
-        child: _ExportLayout(
-          body: ListView(
-            padding: const EdgeInsets.all(16),
+    final l10n = _exportL10n(context);
+    final theme = Theme.of(context);
+    final rate = stats.overallHitRate;
+    final summary = rate == null
+        ? l10n.mobileStatsEntryEmpty
+        : l10n.mobileStatsEntrySummary(
+            stats.totalPoints,
+            '${(rate * 100).toStringAsFixed(1)}%',
+            stats.madeCount,
+            stats.attemptCount,
+          );
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          child: Row(
             children: [
-              _GameStatsBody(
-                stats: computeGameStats(
-                  project.candidates,
-                  project.players,
-                  videoDurationMs: project.video?.durationMs ?? 0,
+              Icon(
+                LucideIcons.chartColumn,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.statsTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  l10n.mobileStatsEntryAction,
+                                  maxLines: 1,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 15,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      summary,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ExportStatsPage extends StatelessWidget {
+  const _ExportStatsPage({required this.state});
+  final MobileAppState state;
+
+  Rect? _shareOrigin(BuildContext buttonContext) {
+    final renderObject = buttonContext.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return null;
+    final size = renderObject.size;
+    if (size.width <= 0 || size.height <= 0) return null;
+    return renderObject.localToGlobal(Offset.zero) & size;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = _exportL10n(context);
+    final english = Localizations.localeOf(context).languageCode == 'en';
+    final theme = Theme.of(context);
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final project = state.project;
+        return Scaffold(
+          appBar: AppBar(
+            titleSpacing: 0,
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  l10n.statsTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (project.name.trim().isNotEmpty)
+                  Text(
+                    project.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
+              ],
+            ),
+            actions: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: Builder(
+                  builder: (buttonContext) => OutlinedButton.icon(
+                    key: const ValueKey('stats-share-csv'),
+                    onPressed: state.sharingStatsCsv
+                        ? null
+                        : () async {
+                            final error = await state.shareGameStatsCsv(
+                              english: english,
+                              origin: _shareOrigin(buttonContext),
+                            );
+                            if (error != null && context.mounted) {
+                              showBheToast(
+                                context,
+                                l10n.mobileStatsCsvShareFailed(error),
+                              );
+                            }
+                          },
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                    icon: state.sharingStatsCsv
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(LucideIcons.arrowUpRight, size: 15),
+                    label: Text(
+                      l10n.mobileStatsShareCsv,
+                      maxLines: 1,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: _ExportLayout(
+              body: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                children: [
+                  _GameStatsBody(
+                    stats: computeGameStats(
+                      project.candidates,
+                      project.players,
+                      videoDurationMs: project.video?.durationMs ?? 0,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

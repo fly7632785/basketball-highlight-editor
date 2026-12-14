@@ -51,7 +51,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.text(l10n.reviewCount(3)));
         await tester.pump();
-        final exclude = find.text(l10n.text('不选')).last;
+        final exclude = find.text(l10n.reviewStatusMissed).last;
         if (situation == 'picker') {
           f.picker.pick = () {
             entered.complete();

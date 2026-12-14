@@ -1,6 +1,6 @@
 import 'package:bhe_core/bhe_core.dart';
 
-enum ReviewChange { selection, player, note, range }
+enum ReviewChange { selection, player, note, range, nonShot, shotPoints }
 
 /// Only fields belonging to this review operation are retained.
 class ReviewFields {
@@ -12,6 +12,9 @@ class ReviewFields {
     this.startMs,
     this.endMs,
     this.rangeEdited,
+    this.nonShotAt,
+    this.priorSelection,
+    this.shotPoints,
   });
   final CandidateSelection? selection;
   final bool? reviewed;
@@ -20,6 +23,9 @@ class ReviewFields {
   final int? startMs;
   final int? endMs;
   final bool? rangeEdited;
+  final DateTime? nonShotAt;
+  final CandidateSelection? priorSelection;
+  final int? shotPoints;
 
   factory ReviewFields.capture(ReviewChange kind, Candidate c) =>
       switch (kind) {
@@ -34,6 +40,12 @@ class ReviewFields {
           endMs: c.endMs,
           rangeEdited: c.rangeEdited,
         ),
+        ReviewChange.nonShot => ReviewFields(
+          selection: c.selection,
+          nonShotAt: c.nonShotAt,
+          priorSelection: c.priorSelection,
+        ),
+        ReviewChange.shotPoints => ReviewFields(shotPoints: c.shotPoints),
       };
 
   Candidate apply(Candidate current, ReviewChange kind) => switch (kind) {
@@ -47,6 +59,17 @@ class ReviewFields {
       startMs: startMs,
       endMs: endMs,
       rangeEdited: rangeEdited,
+    ),
+    ReviewChange.nonShot => current.copyWith(
+      selection: selection,
+      nonShotAt: nonShotAt,
+      clearNonShotAt: nonShotAt == null,
+      priorSelection: priorSelection,
+      clearPriorSelection: priorSelection == null,
+    ),
+    ReviewChange.shotPoints => current.copyWith(
+      shotPoints: shotPoints,
+      clearShotPoints: shotPoints == null,
     ),
   };
 }

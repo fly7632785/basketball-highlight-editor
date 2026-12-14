@@ -304,7 +304,7 @@ void main() {
   ) async {
     final root = await openCandidateRow(tester, fixture, clips[2]);
     expect(find.text('未确认'), findsOneWidget);
-    await tester.tap(find.text('选中'));
+    await tester.tap(find.text('进球'));
     await tester.pumpAndSettle();
     await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
     await tester.tap(find.byKey(const Key('review-filter-included')));
@@ -328,7 +328,7 @@ void main() {
       fixture,
       clips[1].copyWith(players: ['科比', '乔丹']),
     );
-    await tester.tap(find.text('不选'));
+    await tester.tap(find.text('未进'));
     await tester.pumpAndSettle();
     await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
     await tester.tap(find.byKey(const Key('review-filter-excluded')));
@@ -336,7 +336,7 @@ void main() {
     final excluded = fixture.state.project.candidates.single;
     expect(excluded.selection, CandidateSelection.excluded);
     expect(excluded.effectivePlayers, ['科比', '乔丹']);
-    expect(find.text('你排除的'), findsOneWidget);
+    expect(find.text('手动未进'), findsOneWidget);
     expect(find.text('科比'), findsOneWidget);
     expect(find.text('乔丹'), findsOneWidget);
     if (rowOutput != null) {
@@ -388,8 +388,8 @@ void main() {
   });
 
   for (final (locale, label) in [
-    (const Locale('zh'), '恢复·算进球'),
-    (const Locale('en'), 'Restore as goal'),
+    (const Locale('zh'), '改判进球'),
+    (const Locale('en'), 'Mark Goal'),
   ]) {
     testWidgets(
       'restore goal label stays on one line in ${locale.languageCode}',
@@ -574,8 +574,8 @@ void main() {
     final tag = find.byTooltip('Choose player tag');
     expect(tag, findsOneWidget);
     final undo = find.byKey(const ValueKey('review-undo-bottom'));
-    final exclude = find.widgetWithText(OutlinedButton, 'Exclude');
-    final include = find.widgetWithText(FilledButton, 'Include');
+    final exclude = find.widgetWithText(OutlinedButton, 'Missed');
+    final include = find.widgetWithText(FilledButton, 'Goal');
     final excludeRect = tester.getRect(exclude);
     final includeRect = tester.getRect(include);
     expect(
@@ -702,7 +702,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('review-filter-excluded')));
     await tester.pumpAndSettle();
-    expect(find.text('Restore as goal'), findsOneWidget);
+    expect(find.text('Mark Goal'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('review-undo-bottom')));
     await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
     await tester.pumpAndSettle();

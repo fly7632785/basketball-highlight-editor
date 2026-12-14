@@ -124,6 +124,7 @@ final _mobileCountCopy = <(RegExp, String Function(String))>[
   (RegExp(r'^进球 (\d+)$'), (n) => '$n goals'),
   (RegExp(r'^疑似 (\d+)$'), (n) => '$n uncertain'),
   (RegExp(r'^排除 (\d+)$'), (n) => '$n excluded'),
+  (RegExp(r'^未进 (\d+)$'), (n) => '$n missed'),
 ];
 
 String? _translateDynamic(String source) {
@@ -1060,6 +1061,15 @@ const _englishText = <String, String>{
   '已按篮筐复核筛选': 'Filtered by rim check',
   '已按球员标签和篮筐复核筛选': 'Filtered by player tag and rim check',
   '这台手机的分析还不能自动确认进球。你在「疑似」里点「选中」的会出现在这里。': "This phone can't confirm goals automatically yet. Clips you Include in Uncertain appear here.",
+  '这台手机的分析还不能自动确认进球。你在「疑似」里点「进球」的会出现在这里。': "This phone can't confirm goals automatically yet. Clips you mark as Goal in Uncertain appear here.",
+  '已判进球': 'Marked as goal',
+  '已标分值': 'Points updated',
+  '改判进球': 'Mark Goal',
+  '手动未进': 'Marked missed',
+  '复核未进': 'Auto missed',
+  '未近筐': 'Not near rim',
+  '进球 / 未进': 'Goal / Missed',
+  '只处理你还没判过的片段，标完进「未进」，点左下角撤销可以一次全部恢复。': "Only clips you haven't judged. They move to Missed. Undo (bottom left) restores all of them at once.",
   '还没有进球': 'No goals yet',
   '恢复·算进球': 'Restore as goal',
   '疑似审完了': 'All uncertain clips reviewed',

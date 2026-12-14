@@ -65,10 +65,10 @@ void main() {
                 },
               );
         }
-        await tester.tap(find.text(l10n.text('不选')).last);
+        await tester.tap(find.text(l10n.reviewStatusMissed).last);
         await tester.pump();
         if (scenario == 'twice') {
-          await tester.tap(find.text(l10n.text('选中')).last);
+          await tester.tap(find.text(l10n.mobileReviewGoalButton).last);
           await tester.pump();
         }
         if (scenario == 'slow') {

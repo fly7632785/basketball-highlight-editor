@@ -3,7 +3,7 @@ import 'package:bhe_core/bhe_core.dart';
 enum MobileTier {
   goal('进球'),
   uncertain('疑似'),
-  excluded('排除');
+  excluded('未进');
 
   const MobileTier(this.label);
   final String label;

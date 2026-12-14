@@ -235,4 +235,77 @@ void main() {
       startsWith('Python runtime not found.'),
     );
   });
+
+  testWidgets('mobile 0.1.18 shot-stats and non-shot English copy has zero Chinese', (
+    tester,
+  ) async {
+    late BheLocalizations english;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: BheLocalizations.localizationsDelegates,
+        supportedLocales: BheLocalizations.supportedLocales,
+        locale: BheLocale.en,
+        home: Builder(
+          builder: (context) {
+            english = BheLocalizations.of(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    final chinese = RegExp(r'[\u4e00-\u9fff]');
+    final values = <String>[
+      english.reviewStatusMissed,
+      english.reviewStatusNonShot,
+      english.reviewPointsOne,
+      english.reviewPointsThree,
+      english.reviewPointsOneBadge,
+      english.reviewPointsThreeBadge,
+      english.mobileReviewHintNonShot,
+      english.mobileReviewPointsHint,
+      english.mobileReviewMoreTitle(1),
+      english.mobileReviewEditNote,
+      english.mobileReviewMarkNonShotTitle,
+      english.mobileReviewMarkNonShotDesc,
+      english.mobileReviewViewNonShots(4),
+      english.mobileReviewGoRestore,
+      english.mobileReviewRestoreSheetTitle(4),
+      english.mobileReviewRestoreSheetDesc,
+      english.mobileReviewRestoreWasStatus(english.reviewStatusMissed),
+      english.mobileReviewAllNonShotEmpty,
+      english.mobileReviewAllNonShotDetail(1),
+      english.mobileReviewAllNonShotDetail(3),
+      english.mobileReviewRestoredAll,
+      english.mobileReviewGoalButton,
+      english.mobileReviewMarkGoalButton,
+      english.mobileReviewMissedDone,
+      english.mobileReviewTileManualMissed,
+      english.mobileReviewTileAutoMissed,
+      english.mobileReviewTileNotNearRim,
+      english.mobileStatsShareCsv,
+      english.mobileStatsEntryAction,
+      english.mobileStatsEntrySummary(34, '54.8%', 17, 31),
+      english.mobileStatsEntryEmpty,
+      english.mobileStatsSortedByPoints,
+      english.mobileStatsMissedSplit(9, 5),
+      english.mobileStatsUnreviewedLine(1),
+      english.mobileStatsUnreviewedLine(3),
+      english.mobileStatsCsvShareFailed('disk full'),
+      english.mobileStatsTimeBucketsCustom(20),
+      english.mobileExportNonShotExcluded,
+      english.text('未进'),
+      english.text('未进 5'),
+      english.text('手动未进'),
+      english.text('复核未进'),
+      english.text('未近筐'),
+      english.text('改判进球'),
+      english.text('进球 / 未进'),
+      english.text('只处理你还没判过的片段，标完进「未进」，点左下角撤销可以一次全部恢复。'),
+      english.text('这台手机的分析还不能自动确认进球。你在「疑似」里点「进球」的会出现在这里。'),
+    ];
+    for (final value in values) {
+      expect(value, isNotEmpty);
+      expect(value, isNot(matches(chinese)));
+    }
+  });
 }

@@ -2450,4 +2450,135 @@ class BheLocalizationsEn extends BheLocalizations {
   String statsFootnoteNonShots(int total, int manual, int auto) {
     return 'Excluded $total non-shots ($manual manual · $auto not near rim)';
   }
+
+  @override
+  String get mobileReviewHintNonShot =>
+      '\"Missed\" counts in FG%. Mark \"Non-Shot\" under More (⋯) to exclude clips from stats without deleting footage—restorable anytime.';
+
+  @override
+  String get mobileReviewPointsHint => 'Default 2PT';
+
+  @override
+  String mobileReviewMoreTitle(int index) {
+    return 'Clip #$index · More Actions';
+  }
+
+  @override
+  String get mobileReviewEditNote => 'Add or edit note';
+
+  @override
+  String get mobileReviewMarkNonShotTitle => 'Mark as Non-Shot';
+
+  @override
+  String get mobileReviewMarkNonShotDesc =>
+      'Removes from list and FG% stats, keeps original footage, restorable anytime';
+
+  @override
+  String mobileReviewViewNonShots(int count) {
+    return 'View removed Non-Shot clips ($count)';
+  }
+
+  @override
+  String get mobileReviewGoRestore => 'Restore';
+
+  @override
+  String mobileReviewRestoreSheetTitle(int count) {
+    return 'Removed Non-Shot Clips ($count)';
+  }
+
+  @override
+  String get mobileReviewRestoreSheetDesc =>
+      'Original footage is kept. Restore brings back original status and points.';
+
+  @override
+  String mobileReviewRestoreWasStatus(String status) {
+    return 'Was: $status';
+  }
+
+  @override
+  String get mobileReviewAllNonShotEmpty => 'No active clips to review';
+
+  @override
+  String mobileReviewAllNonShotDetail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips are marked as Non-Shot and can be restored anytime.',
+      one: '1 clip is marked as Non-Shot and can be restored anytime.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mobileReviewRestoredAll => 'All clips restored';
+
+  @override
+  String get mobileReviewGoalButton => 'Goal';
+
+  @override
+  String get mobileReviewMarkGoalButton => 'Mark Goal';
+
+  @override
+  String get mobileReviewMissedDone => 'Missed';
+
+  @override
+  String get mobileReviewTileManualMissed => 'Marked missed';
+
+  @override
+  String get mobileReviewTileAutoMissed => 'Auto missed';
+
+  @override
+  String get mobileReviewTileNotNearRim => 'Not near rim';
+
+  @override
+  String get mobileStatsShareCsv => 'Share CSV';
+
+  @override
+  String get mobileStatsEntryAction => 'View / Share CSV';
+
+  @override
+  String mobileStatsEntrySummary(
+    int points,
+    String rate,
+    int made,
+    int attempts,
+  ) {
+    return '$points pts · Hit $rate ($made/$attempts)';
+  }
+
+  @override
+  String get mobileStatsEntryEmpty => '0 pts · Hit —';
+
+  @override
+  String get mobileStatsSortedByPoints => 'Sorted by pts';
+
+  @override
+  String mobileStatsMissedSplit(int manual, int auto) {
+    return 'Manual $manual · Auto $auto';
+  }
+
+  @override
+  String mobileStatsUnreviewedLine(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unreviewed uncertain clips excluded from FG%',
+      one: '1 unreviewed uncertain clip excluded from FG%',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String mobileStatsCsvShareFailed(String error) {
+    return 'Could not share CSV: $error';
+  }
+
+  @override
+  String mobileStatsTimeBucketsCustom(int minutes) {
+    return 'Goals per $minutes Minutes';
+  }
+
+  @override
+  String get mobileExportNonShotExcluded =>
+      'Non-shot clips excluded automatically';
 }

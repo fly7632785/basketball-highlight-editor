@@ -22,6 +22,7 @@ import 'features/player_groups/player_group_store.dart';
 import 'features/project_list/project_catalog.dart';
 import 'features/project_list/project_video_metadata.dart';
 import 'features/export/export_modes.dart';
+import 'features/game_stats/game_stats.dart';
 import 'features/review_tiers/mobile_tiers.dart';
 
 export 'features/review_undo/review_action_result.dart';
@@ -45,6 +46,8 @@ part 'features/export/label_export_batch.dart';
 part 'features/export/export_session.dart';
 part 'features/export_history/export_history_state.dart';
 
+typedef MobileShareCallback = Future<void> Function(ShareParams params);
+
 class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
   MobileAppState({
     MobileAnalysisEngine? analysisEngine,
@@ -57,9 +60,11 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     this.analysisCancelTimeout = const Duration(seconds: 6),
     this.pickerRetryDelay = const Duration(milliseconds: 1500),
     MobileFilePicker? filePicker,
+    MobileShareCallback? share,
   }) : analysisEngine = analysisEngine ?? NativeAnalysisEngine(),
        exportEngine = exportEngine ?? NativeMediaExportEngine(),
        _filePicker = filePicker ?? _systemFilePicker,
+       _share = share ?? ((params) => SharePlus.instance.share(params)),
        _providedVideoStore = videoSourceStore {
     ready = Future.wait([loadSavedProject(), _loadPlayerGroups()]).then((_) {});
   }
@@ -67,6 +72,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
   late final Future<void> ready;
   final VideoSourceStore? _providedVideoStore;
   final MobileFilePicker _filePicker;
+  final MobileShareCallback _share;
 
   /// 已经拿到 already_active 后要等多久再试一次（测试里调小）。
   final Duration pickerRetryDelay;
@@ -294,6 +300,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
   MobileExportFailure? gallerySaveFailure;
   MobileExportFailure? shareFailure;
   bool sharingExports = false;
+  bool sharingStatsCsv = false;
   final gallerySavedPaths = <String>{};
   MobileExportRequest? exportRequest;
   MobileExportResult? exportResult;
@@ -510,6 +517,11 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
             old.startMs != updated.startMs ||
                 old.endMs != updated.endMs ||
                 old.rangeEdited != updated.rangeEdited,
+          ReviewChange.nonShot =>
+            old.nonShotAt != updated.nonShotAt ||
+                old.priorSelection != updated.priorSelection ||
+                old.selection != updated.selection,
+          ReviewChange.shotPoints => old.shotPoints != updated.shotPoints,
         };
         if (different) previous[old.id] = ReviewFields.capture(kind, old);
       }
@@ -2198,7 +2210,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
   ) => _changeReviewResult(
     kind: ReviewChange.selection,
     focusId: id,
-    notice: selection == CandidateSelection.included ? '已保留' : '已排除',
+    notice: selection == CandidateSelection.included ? '已判进球' : '已判未进',
     change: (items) => [
       for (final item in items)
         item.id == id
@@ -2207,6 +2219,51 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     ],
   );
 
+  Future<ReviewActionResult> setCandidateNonShot(String id, bool nonShot) =>
+      _changeReviewResult(
+        kind: ReviewChange.nonShot,
+        focusId: id,
+        notice: nonShot ? '已标为非投篮' : '已恢复片段',
+        change: (items) => [
+          for (final item in items)
+            if (item.id != id)
+              item
+            else if (nonShot)
+              item.isNonShot
+                  ? item
+                  : item.copyWith(
+                      nonShotAt: DateTime.now().toUtc(),
+                      priorSelection: item.selection,
+                    )
+            else
+              !item.isNonShot
+                  ? item
+                  : item.copyWith(
+                      selection: item.priorSelection ?? item.selection,
+                      clearNonShotAt: true,
+                      clearPriorSelection: true,
+                    ),
+        ],
+      );
+
+  Future<ReviewActionResult> setCandidateShotPoints(String id, int? points) {
+    final normalized = points == 1 || points == 2 || points == 3 ? points : null;
+    return _changeReviewResult(
+      kind: ReviewChange.shotPoints,
+      focusId: id,
+      notice: '已标分值',
+      change: (items) => [
+        for (final item in items)
+          item.id == id
+              ? item.copyWith(
+                  shotPoints: normalized,
+                  clearShotPoints: normalized == null,
+                )
+              : item,
+      ],
+    );
+  }
+
   Future<ReviewActionResult> markLikelyMissed(
     Set<String> confirmedIds, {
     required bool expanded,
@@ -2214,11 +2271,12 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
   }) => _changeReviewResult(
     kind: ReviewChange.selection,
     focusId: focusId ?? confirmedIds.firstOrNull ?? '',
-    notice: '已排除',
+    notice: '已判未进',
     foldedView: expanded,
     change: (items) => [
       for (final item in items)
-        if (confirmedIds.contains(item.id) &&
+        if (!item.isNonShot &&
+            confirmedIds.contains(item.id) &&
             isFoldedCandidate(item, likelyMissCandidateIds))
           item.copyWith(selection: CandidateSelection.excluded, reviewed: true)
         else
@@ -2243,9 +2301,12 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
   Future<bool> setAllCandidates(CandidateSelection selection) => _changeReview(
     kind: ReviewChange.selection,
     focusId: project.candidates.isEmpty ? '' : project.candidates.first.id,
-    notice: selection == CandidateSelection.included ? '已保留' : '已排除',
+    notice: selection == CandidateSelection.included ? '已判进球' : '已判未进',
     change: (items) => [
-      for (final candidate in items) candidate.copyWith(selection: selection),
+      for (final candidate in items)
+        candidate.isNonShot
+            ? candidate
+            : candidate.copyWith(selection: selection),
     ],
   );
 
@@ -3015,7 +3076,7 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     shareFailure = null;
     notifyListeners();
     try {
-      await SharePlus.instance.share(
+      await _share(
         ShareParams(
           files: selectedPaths.map((path) => XFile(path, mimeType: 'video/mp4')).toList(),
           sharePositionOrigin: origin,
@@ -3040,6 +3101,56 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     } finally {
       if (current()) {
         sharingExports = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  /// 生成 UTF-8 BOM 比赛数据 CSV 临时文件并调起系统分享；不涉及视频导出，不扣减商店导出次数。
+  Future<String?> shareGameStatsCsv({
+    required bool english,
+    Rect? origin,
+    DateTime? exportedAt,
+  }) async {
+    if (sharingStatsCsv) return null;
+    final session = _projectSession;
+    bool current() => !_disposed && _projectSession == session;
+    sharingStatsCsv = true;
+    notifyListeners();
+    try {
+      final snapshot = project;
+      final stats = computeGameStats(
+        snapshot.candidates,
+        snapshot.players,
+        videoDurationMs: snapshot.video?.durationMs ?? 0,
+      );
+      final csvData = buildMobileGameStatsCsvData(
+        projectName: snapshot.name,
+        stats: stats,
+        candidates: snapshot.candidates,
+        exportedAt: exportedAt,
+        english: english,
+      );
+      final bytes = encodeGameStatsCsv(csvData, english: english);
+      final tempRoot = await getTemporaryDirectory();
+      final shareDir = Directory(path.join(tempRoot.path, 'stats_share'));
+      await shareDir.create(recursive: true);
+      final fileName = mobileStatsCsvFileName(snapshot.name, english: english);
+      final file = File(path.join(shareDir.path, fileName));
+      await file.writeAsBytes(bytes, flush: true);
+      await _share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'text/csv')],
+          sharePositionOrigin: origin,
+        ),
+      );
+      return null;
+    } on Object catch (error, stack) {
+      MobileDiagnostics.instance.error(error, stack, operation: 'share_csv');
+      return error.toString();
+    } finally {
+      if (current()) {
+        sharingStatsCsv = false;
         notifyListeners();
       }
     }
@@ -3632,7 +3743,8 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
         final afterMs = afterSeconds.clamp(0, 3600) * 1000;
         return [
           for (final item in items)
-            if ((ids == null || ids.contains(item.id)) &&
+            if (!item.isNonShot &&
+                (ids == null || ids.contains(item.id)) &&
                 (!item.rangeEdited || overwriteManual))
               () {
                 final start = (item.eventMs - beforeMs)

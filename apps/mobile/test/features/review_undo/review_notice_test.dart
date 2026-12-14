@@ -67,7 +67,7 @@ void main() {
               context,
               BheLocalizations,
             )!;
-            final keep = find.text(localizations.text('选中'));
+            final keep = find.text(localizations.mobileReviewGoalButton);
             final before = tester.getRect(keep);
             await tester.runAsync(
               () => fixture.state.toggleCandidate(
