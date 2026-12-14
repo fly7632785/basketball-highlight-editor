@@ -534,7 +534,7 @@
   "shooterHelpBatch": "Use the arrow keys to move focus. Enter confirms the focused clip’s first suggestion (↩). You can also confirm a suggested batch. Esc clears checks and keeps focus. Cmd/Ctrl+A checks this group. Cmd/Ctrl+Z undoes the last assignment.",
   "shooterWorkspaceHintSelected": "{count} selected · 1–9 / Q–P assign · Del / ⇧X Non-Shot",
   "shooterWorkspaceHintShort": "Arrows move · Space play · V original · 1–9/Q–P assign · Del/⇧X Non-Shot",
-  "shooterWorkspaceHint": "Arrows move · Space play/pause · V original · Enter confirm · 1–9 / Q–P assign · ⌘Z undo · Del / ⇧X Non-Shot",
+  "shooterWorkspaceHint": "Arrows move · Space play/pause · V original · Enter confirm · 1–9 / Q–P assign · {undoKey} undo · Del / ⇧X Non-Shot",
   "shooterSelectAll": "Select all",
   "shooterInvertSelection": "Invert selection",
   "shooterClearSelection": "Select none",

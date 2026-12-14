@@ -979,4 +979,227 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'export scope tag chip counts exclude non-shot clips in tier mode',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final transport = _Phase2Transport()
+        ..players.addAll([
+          {'id': 't1', 'name': '快攻'},
+        ])
+        ..candidates.addAll([
+          {
+            'id': 'c1',
+            'video_id': 'vid-1',
+            'event_time_ms': 10000,
+            'default_start_ms': 7000,
+            'default_end_ms': 13000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'tags': [
+              {'id': 't1', 'name': '快攻'},
+            ],
+          },
+          {
+            'id': 'c2',
+            'video_id': 'vid-1',
+            'event_time_ms': 20000,
+            'default_start_ms': 17000,
+            'default_end_ms': 23000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'tags': <Map<String, dynamic>>[],
+          },
+          {
+            'id': 'c3-non-shot',
+            'video_id': 'vid-1',
+            'event_time_ms': 30000,
+            'default_start_ms': 27000,
+            'default_end_ms': 33000,
+            'tier': 'must',
+            'review_status': 'non_shot',
+            'is_non_shot': true,
+            'tags': [
+              {'id': 't1', 'name': '快攻'},
+            ],
+          },
+        ]);
+      final session = _createSession(transport);
+      final notifier = _SeededProjectNotifier(
+        ProjectState(
+          video: const {'id': 'vid-1', 'duration_ms': 60000, 'source_exists': false},
+          videos: const [
+            {'id': 'vid-1', 'duration_ms': 60000, 'source_exists': false},
+          ],
+          job: const {'state': 'completed'},
+          players: transport.players,
+          statistics: const {
+            'project': {'id': 'proj-scope', 'name': '非投篮口径核对'},
+          },
+          candidates: transport.candidates
+              .map((c) => Map<String, dynamic>.from(c))
+              .toList(),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp(
+            theme: appTheme(Brightness.dark),
+            locale: const Locale('zh'),
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+            home: const Scaffold(body: ExportScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 档位 chip 仅计入 2 段真实进球，不包含非投篮 c3-non-shot
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('export-tier-must')),
+          matching: find.text('进球 2'),
+        ),
+        findsOneWidget,
+      );
+      // 标签区「不限」应为 2（而非 3），「快攻」应为 1（而非 2）
+      final anyTagChip = find.ancestor(
+        of: find.text('不限'),
+        matching: find.byType(FilterChip),
+      );
+      expect(
+        find.descendant(of: anyTagChip, matching: find.text('2')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: anyTagChip, matching: find.text('3')),
+        findsNothing,
+      );
+      final fastBreakChip = find.ancestor(
+        of: find.text('快攻'),
+        matching: find.byType(FilterChip),
+      );
+      expect(
+        find.descendant(of: fastBreakChip, matching: find.text('1')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: fastBreakChip, matching: find.text('2')),
+        findsNothing,
+      );
+      expect(find.textContaining('将导出 2 段'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'shooter workspace hint shows Ctrl+Z on Windows and ⌘Z on macOS',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        onboardingStepsPrefsKey: allOnboardingStepIds,
+        'courtside.sidebar_extended': false,
+        'shooter_workspace_guide_seen_v1': true,
+      });
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      Future<String> pumpAndReadHint(TargetPlatform platform) async {
+        final transport = _Phase2Transport()
+          ..candidates.addAll([
+            {
+              'id': 'clip-1',
+              'video_id': 'vid-1',
+              'event_time_ms': 8000,
+              'default_start_ms': 4000,
+              'default_end_ms': 10000,
+              'tier': 'must',
+              'review_status': 'goal',
+            },
+          ])
+          ..shooterGroups.addAll([
+            {'id': 's1', 'name': '7号陈宇', 'candidate_ids': <String>[]},
+          ])
+          ..shooterAssignments.addAll([
+            {
+              'candidate_id': 'clip-1',
+              'shooter_id': null,
+              'source': 'unknown',
+              'eligible': true,
+            },
+          ]);
+        final session = _createSession(transport);
+        final notifier = _SeededProjectNotifier(
+          ProjectState(
+            video: const {
+              'id': 'vid-1',
+              'duration_ms': 60000,
+              'source_exists': false,
+            },
+            videos: const [
+              {'id': 'vid-1', 'duration_ms': 60000, 'source_exists': false},
+            ],
+            job: const {'state': 'completed'},
+            statistics: const {
+              'project': {'id': 'proj-plat', 'name': '平台快捷键校验'},
+            },
+            candidates: transport.candidates
+                .map((c) => Map<String, dynamic>.from(c))
+                .toList(),
+          ),
+        );
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => const Scaffold(body: ReviewScreen()),
+            ),
+            shooterWorkspaceRoute(),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              projectSessionProvider.overrideWithValue(session),
+              projectProvider.overrideWith(() => notifier),
+            ],
+            child: MaterialApp.router(
+              routerConfig: router,
+              theme: appTheme(Brightness.dark).copyWith(platform: platform),
+              locale: const Locale('zh'),
+              supportedLocales: BheLocalizations.supportedLocales,
+              localizationsDelegates: BheLocalizations.localizationsDelegates,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('shooter-show-groups')));
+        await tester.pumpAndSettle();
+        return tester
+            .widget<Text>(find.byKey(const Key('shooter-workspace-hint')))
+            .data!;
+      }
+
+      final winHint = await pumpAndReadHint(TargetPlatform.windows);
+      expect(winHint, contains('Ctrl+Z'));
+      expect(winHint, isNot(contains('⌘Z')));
+
+      final macHint = await pumpAndReadHint(TargetPlatform.macOS);
+      expect(macHint, contains('⌘Z'));
+      expect(macHint, isNot(contains('Ctrl+Z')));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

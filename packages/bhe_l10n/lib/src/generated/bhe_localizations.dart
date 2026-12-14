@@ -3101,8 +3101,8 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · ⌘Z 撤销 · Del / ⇧X 非投篮'**
-  String get shooterWorkspaceHint;
+  /// **'方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · {undoKey} 撤销 · Del / ⇧X 非投篮'**
+  String shooterWorkspaceHint(String undoKey);
 
   /// No description provided for @shooterSelectAll.
   ///

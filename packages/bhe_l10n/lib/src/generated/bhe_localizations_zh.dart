@@ -1691,8 +1691,9 @@ class BheLocalizationsZh extends BheLocalizations {
       '方向键移动 · 空格播放 · V 看原片 · 1–9/Q–P 归组 · Del/⇧X 非投篮';
 
   @override
-  String get shooterWorkspaceHint =>
-      '方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · ⌘Z 撤销 · Del / ⇧X 非投篮';
+  String shooterWorkspaceHint(String undoKey) {
+    return '方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · $undoKey 撤销 · Del / ⇧X 非投篮';
+  }
 
   @override
   String get shooterSelectAll => '全选';

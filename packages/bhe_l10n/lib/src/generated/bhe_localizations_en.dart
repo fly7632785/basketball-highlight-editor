@@ -1832,8 +1832,9 @@ class BheLocalizationsEn extends BheLocalizations {
       'Arrows move · Space play · V original · 1–9/Q–P assign · Del/⇧X Non-Shot';
 
   @override
-  String get shooterWorkspaceHint =>
-      'Arrows move · Space play/pause · V original · Enter confirm · 1–9 / Q–P assign · ⌘Z undo · Del / ⇧X Non-Shot';
+  String shooterWorkspaceHint(String undoKey) {
+    return 'Arrows move · Space play/pause · V original · Enter confirm · 1–9 / Q–P assign · $undoKey undo · Del / ⇧X Non-Shot';
+  }
 
   @override
   String get shooterSelectAll => 'Select all';

@@ -364,7 +364,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
     );
 
     Widget shortcutRow(List<String> keys, String desc) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3.5),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -384,7 +384,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
     );
 
     Widget groupTitle(String title) => Padding(
-      padding: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.only(bottom: 5),
       child: Text(
         title,
         style: theme.textTheme.labelSmall?.copyWith(
@@ -408,7 +408,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
             shortcutRow(['Z'], s.shortcutsReviewSkip),
             shortcutRow(['$cmd + Z'], s.shortcutsReviewUndo),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9),
+              padding: const EdgeInsets.symmetric(vertical: 7),
               child: Divider(height: 1, color: c.border),
             ),
             groupTitle(s.shortcutsGroupPointsTags),
@@ -431,16 +431,16 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
             shortcutRow(['Shift + L'], s.shortcutsReviewLoop),
             shortcutRow(['M', '-', '='], s.shortcutsReviewAudio),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9),
+              padding: const EdgeInsets.symmetric(vertical: 7),
               child: Divider(height: 1, color: c.border),
             ),
             groupTitle(s.shortcutsGroupRange),
             for (final (keys, label) in rangeEditorShortcutRows())
               shortcutRow(keys.split(' / '), context.bheText(label)),
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             groupTitle(s.shortcutsGroupFilterTip),
             Container(
-              padding: const EdgeInsets.fromLTRB(12, 7, 12, 7),
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
               decoration: BoxDecoration(
                 color: c.surface2,
                 borderRadius: BorderRadius.circular(CsRadius.sm),
@@ -452,7 +452,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
                 s.shortcutsFilterTipBody,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: c.textSecondary,
-                  height: 1.5,
+                  height: 1.4,
                   fontSize: 12,
                 ),
               ),
@@ -513,7 +513,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
 
     final mediaSize = MediaQuery.sizeOf(context);
     final dialogWidth = (mediaSize.width - 56).clamp(320.0, 860.0);
-    final dialogMaxHeight = (mediaSize.height - 56).clamp(320.0, 740.0);
+    final dialogMaxHeight = (mediaSize.height - 32).clamp(320.0, 740.0);
 
     return Dialog(
       key: const Key('shortcuts-dialog'),
@@ -523,7 +523,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
         borderRadius: BorderRadius.circular(CsRadius.lg),
         side: BorderSide(color: c.borderStrong),
       ),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
       child: SizedBox(
         width: dialogWidth,
         child: ConstrainedBox(
@@ -533,7 +533,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 16, 12),
+              padding: const EdgeInsets.fromLTRB(24, 14, 16, 8),
               child: Row(
                 children: [
                   Expanded(
@@ -582,7 +582,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
                           onTap: () => setState(() => _tab = i),
                           borderRadius: BorderRadius.circular(4),
                           child: Container(
-                            padding: const EdgeInsets.only(bottom: 10, top: 4),
+                            padding: const EdgeInsets.only(bottom: 8, top: 2),
                             decoration: BoxDecoration(
                               border: Border(
                                 bottom: BorderSide(
@@ -613,7 +613,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
             ),
             Flexible(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
                 child: switch (_tab) {
                   0 => reviewTabContent(),
                   1 => shootersTabContent(),
@@ -622,7 +622,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
               ),
             ),
             Container(
-              padding: const EdgeInsets.fromLTRB(24, 12, 20, 14),
+              padding: const EdgeInsets.fromLTRB(24, 10, 20, 10),
               decoration: BoxDecoration(
                 border: Border(top: BorderSide(color: c.border)),
               ),

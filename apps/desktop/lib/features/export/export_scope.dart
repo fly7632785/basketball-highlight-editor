@@ -53,7 +53,9 @@ class _ExportScope extends StatelessWidget {
           )
         : state.candidates;
     final inTiers = candidates.where(
-      (clip) => selection.tiers.contains(candidateTier(clip)),
+      (clip) =>
+          !isCandidateNonShot(clip) &&
+          selection.tiers.contains(candidateTier(clip)),
     );
     final names = {
       for (final group in groups) group['id']: shooterName(context, group),

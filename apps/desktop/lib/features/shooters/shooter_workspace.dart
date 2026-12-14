@@ -682,7 +682,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                         ? s.shooterWorkspaceHintSelected(count)
                         : bounds.maxWidth < 680
                         ? s.shooterWorkspaceHintShort
-                        : s.shooterWorkspaceHint,
+                        : s.shooterWorkspaceHint(
+                            Theme.of(context).platform == TargetPlatform.macOS
+                                ? '⌘Z'
+                                : 'Ctrl+Z',
+                          ),
                     key: const Key('shooter-workspace-hint'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
