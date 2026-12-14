@@ -13,6 +13,7 @@ import 'package:desktop/features/shooters/shooter_controls.dart'
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/project_state.dart';
 import 'package:desktop/theme/app_theme.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -563,44 +564,64 @@ void main() {
     addTearDown(router.dispose);
 
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          projectSessionProvider.overrideWithValue(session),
-          projectProvider.overrideWith(() => notifier),
-        ],
-        child: MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          routerConfig: router,
-          theme: appTheme(Brightness.dark),
-          locale: const Locale('zh'),
-          supportedLocales: BheLocalizations.supportedLocales,
-          localizationsDelegates: BheLocalizations.localizationsDelegates,
+      RepaintBoundary(
+        key: const Key('screenshot-root'),
+        child: ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            routerConfig: router,
+            theme: appTheme(Brightness.dark),
+            locale: const Locale('zh'),
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('export-game-stats')));
+    // 13: 导出集锦 Tab + 展开「画面」下拉
+    await tester.tap(find.byKey(const Key('export-setting-framing')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('export-menu-framing')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _saveScreenshot(tester, '13-export-tabs-clips-dropdown-open-dark-zh');
+    await tester.tap(find.byKey(const Key('export-setting-framing')));
+    await tester.pumpAndSettle();
+
+    // 切到「比赛数据」Tab 截图 06 & 14
+    await tester.tap(find.byKey(const Key('export-tab-stats')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('export-game-stats')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _saveScreenshot(tester, '06-export-stats-shooter-1440x900-dark-zh');
+    await _saveScreenshot(tester, '14-export-tabs-stats-dark-zh');
 
     // Light English + By Tag view
     await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          projectSessionProvider.overrideWithValue(session),
-          projectProvider.overrideWith(() => notifier),
-        ],
-        child: MaterialApp.router(
-          debugShowCheckedModeBanner: false,
-          routerConfig: router,
-          theme: appTheme(Brightness.light),
-          locale: const Locale('en'),
-          supportedLocales: BheLocalizations.supportedLocales,
-          localizationsDelegates: BheLocalizations.localizationsDelegates,
+      RepaintBoundary(
+        key: const Key('screenshot-root'),
+        child: ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp.router(
+            debugShowCheckedModeBanner: false,
+            routerConfig: router,
+            theme: appTheme(Brightness.light),
+            locale: const Locale('en'),
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+          ),
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('export-tab-stats')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('stats-group-by-tag')));
     await tester.tap(find.byKey(const Key('stats-group-by-tag')));
@@ -894,4 +915,143 @@ void main() {
       filename: '12-review-5tabs-more-filters-open-1180-light-en',
     );
   });
+
+  testWidgets(
+    'screenshot: review empty tab locked height + row full-card hover',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final data = _richFixture();
+      // 16: Hover candidate row #2 in dark zh
+      final transport = _ShotTransport(
+        candidates: data.candidates,
+        players: data.players,
+        shooterGroups: data.groups,
+        shooterAssignments: data.assignments,
+      );
+      final session = _makeSession(transport);
+      final notifier = _StaticProjectNotifier(
+        ProjectState(
+          video: const {
+            'id': 'v1',
+            'duration_ms': 2400000,
+            'source_exists': false,
+          },
+          videos: const [
+            {'id': 'v1', 'duration_ms': 2400000, 'source_exists': false},
+          ],
+          job: const {'state': 'completed'},
+          statistics: const {
+            'project': {'id': 'proj-shot', 'name': '周六城南球场 5v5'},
+          },
+          players: data.players,
+          candidates: data.candidates,
+        ),
+      );
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const Key('screenshot-root'),
+          child: ProviderScope(
+            overrides: [
+              projectSessionProvider.overrideWithValue(session),
+              projectProvider.overrideWith(() => notifier),
+            ],
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: appTheme(Brightness.dark).copyWith(
+                platform: TargetPlatform.macOS,
+              ),
+              locale: const Locale('zh'),
+              supportedLocales: BheLocalizations.supportedLocales,
+              localizationsDelegates: BheLocalizations.localizationsDelegates,
+              home: const Scaffold(body: ReviewScreen()),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final row2 = find.byKey(const ValueKey('candidate-row-c2'));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await tester.pump();
+      await mouse.moveTo(tester.getCenter(row2));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await _saveScreenshot(tester, '16-review-row-hover-fullcard-dark-zh');
+      await mouse.removePointer();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'screenshot: review empty tab locked height 1440x900 dark zh',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final data = _richFixture();
+      // 15: Empty suspect tab (suspect=0) keeps locked inspector height
+      final noSuspectCandidates = data.candidates
+          .where((c) => c['tier'] == 'must' || c['tier'] == 'excluded')
+          .toList();
+      final emptyTransport = _ShotTransport(
+        candidates: noSuspectCandidates,
+        players: data.players,
+        shooterGroups: data.groups,
+        shooterAssignments: data.assignments,
+      );
+      final emptySession = _makeSession(emptyTransport);
+      final emptyNotifier = _StaticProjectNotifier(
+        ProjectState(
+          video: const {
+            'id': 'v1',
+            'duration_ms': 2400000,
+            'source_exists': false,
+          },
+          videos: const [
+            {'id': 'v1', 'duration_ms': 2400000, 'source_exists': false},
+          ],
+          job: const {'state': 'completed'},
+          statistics: const {
+            'project': {'id': 'proj-shot-empty', 'name': '周六城南球场 5v5'},
+          },
+          players: data.players,
+          candidates: noSuspectCandidates,
+        ),
+      );
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const Key('screenshot-root'),
+          child: ProviderScope(
+            overrides: [
+              projectSessionProvider.overrideWithValue(emptySession),
+              projectProvider.overrideWith(() => emptyNotifier),
+            ],
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: appTheme(Brightness.dark).copyWith(
+                platform: TargetPlatform.macOS,
+              ),
+              locale: const Locale('zh'),
+              supportedLocales: BheLocalizations.supportedLocales,
+              localizationsDelegates: BheLocalizations.localizationsDelegates,
+              home: const Scaffold(
+                body: ReviewScreen(key: ValueKey('review-empty-shot')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('review-status-suspect')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('candidate-inspector-empty')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _saveScreenshot(tester, '15-review-empty-tab-locked-height-dark-zh');
+    },
+  );
 }

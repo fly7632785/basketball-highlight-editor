@@ -25,7 +25,6 @@ import '../../core/engine_session.dart' show JsonMap;
 import '../../core/player_audio_settings.dart';
 
 import '../feedback/feedback_dialog.dart';
-import '../../components/cs_action_ink.dart';
 import '../../components/cs_button.dart';
 import '../../components/cs_empty_state.dart';
 import '../../components/cs_progress_track.dart';
@@ -3108,7 +3107,9 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
               onEditNote: widget.onEditNote,
               onUndo: widget.onUndo,
               onSkip: widget.onSkip,
-            ),
+            )
+          else
+            const _EmptyCandidateInspector(),
         ],
       ),
     );
@@ -4950,11 +4951,13 @@ class _CandidateInspector extends StatelessWidget {
       child: Container(
         key: const Key('candidate-inspector'),
         width: double.infinity,
+        constraints: const BoxConstraints(minHeight: _kInspectorMinHeight),
         padding: const EdgeInsets.fromLTRB(Spacing.md, 10, Spacing.md, 12),
         decoration: BoxDecoration(
           color: c.surface2,
           border: Border(top: BorderSide(color: c.border)),
         ),
+        alignment: Alignment.center,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final bodyWidth = constraints.maxWidth < 740
@@ -4983,6 +4986,39 @@ class _CandidateInspector extends StatelessWidget {
                 : body;
           },
         ),
+      ),
+    );
+  }
+}
+
+const double _kInspectorMinHeight = 132.0;
+
+class _EmptyCandidateInspector extends StatelessWidget {
+  const _EmptyCandidateInspector();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final theme = Theme.of(context);
+    final l10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
+    return Container(
+      key: const Key('candidate-inspector-empty'),
+      width: double.infinity,
+      height: _kInspectorMinHeight,
+      padding: const EdgeInsets.symmetric(horizontal: Spacing.md),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        border: Border(top: BorderSide(color: c.border)),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        l10n.reviewInspectorEmptyHint,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodySmall?.copyWith(color: c.textTertiary),
       ),
     );
   }
@@ -8029,7 +8065,7 @@ class _EmptyCandidates extends StatelessWidget {
   }
 }
 
-class _CandidateRow extends StatelessWidget {
+class _CandidateRow extends StatefulWidget {
   const _CandidateRow({
     required this.candidate,
     required this.overlapsPrevious,
@@ -8069,9 +8105,35 @@ class _CandidateRow extends StatelessWidget {
   final Future<String?>? coverFuture;
 
   @override
+  State<_CandidateRow> createState() => _CandidateRowState();
+}
+
+class _CandidateRowState extends State<_CandidateRow> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
+    final candidate = widget.candidate;
+    final index = widget.index;
+    final selected = widget.selected;
+    final moved = widget.moved;
+    final overlapsPrevious = widget.overlapsPrevious;
+    final excluded = widget.excluded;
+    final busy = widget.busy;
+    final onTap = widget.onTap;
+    final onSetPlayer = widget.onSetPlayer;
+    final onCreatePlayer = widget.onCreatePlayer;
+    final onDeletePlayer = widget.onDeletePlayer;
+    final players = widget.players;
+    final playerColor = widget.playerColor;
+    final onInclude = widget.onInclude;
+    final onExclude = widget.onExclude;
+    final onRestore = widget.onRestore;
+    final coverFuture = widget.coverFuture;
+
     final c = AppColors.of(context);
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final l10n =
         Localizations.of<BheLocalizations>(context, BheLocalizations) ??
         lookupBheLocalizations(const Locale('zh'));
@@ -8092,6 +8154,9 @@ class _CandidateRow extends StatelessWidget {
         : candidateTier(candidate) == 'excluded'
         ? c.excluded
         : c.warning;
+    final hoverFill = isDark
+        ? Colors.white.withValues(alpha: 0.045)
+        : Colors.black.withValues(alpha: 0.035);
     return Opacity(
       opacity: moved ? .55 : 1,
       child: Semantics(
@@ -8102,6 +8167,8 @@ class _CandidateRow extends StatelessWidget {
         ),
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
           child: AnimatedContainer(
             height: 80,
             duration: DurationD.fast,
@@ -8109,12 +8176,16 @@ class _CandidateRow extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: selected
-                  ? c.orange.withValues(alpha: 0.09)
+                  ? c.orange.withValues(alpha: isDark ? 0.10 : 0.08)
+                  : _hovered
+                  ? hoverFill
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(CsRadius.md),
               border: Border.all(
                 color: selected
-                    ? c.orange.withValues(alpha: 0.45)
+                    ? c.orange.withValues(alpha: 0.50)
+                    : _hovered
+                    ? c.border
                     : Colors.transparent,
               ),
             ),
@@ -8124,8 +8195,13 @@ class _CandidateRow extends StatelessWidget {
                 Expanded(
                   child: Material(
                     color: Colors.transparent,
-                    child: CsActionInk(
+                    child: InkWell(
                       onTap: onTap,
+                      borderRadius: BorderRadius.circular(CsRadius.md),
+                      hoverColor: Colors.transparent,
+                      focusColor: Colors.transparent,
+                      highlightColor: Colors.transparent,
+                      splashFactory: NoSplash.splashFactory,
                       child: Container(
                         alignment: Alignment.centerLeft,
                         padding: const EdgeInsets.fromLTRB(Spacing.xs + 6, 6, 6, 6),

@@ -157,11 +157,11 @@ class CsTopBar extends ConsumerWidget {
 }
 
 MenuStyle _menuStyle(AppColors c) => MenuStyle(
-  backgroundColor: WidgetStatePropertyAll(c.surface),
+  backgroundColor: WidgetStatePropertyAll(c.surface2),
   surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-  elevation: const WidgetStatePropertyAll(8),
+  elevation: const WidgetStatePropertyAll(6),
   shadowColor: WidgetStatePropertyAll(Colors.black.withValues(alpha: 0.24)),
-  padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 6)),
+  padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
   shape: WidgetStatePropertyAll(
     RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(CsRadius.md),

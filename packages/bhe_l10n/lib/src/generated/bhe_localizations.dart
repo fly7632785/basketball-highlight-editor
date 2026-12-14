@@ -4296,6 +4296,42 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'已自动排除非投篮片段'**
   String get mobileExportNonShotExcluded;
+
+  /// No description provided for @reviewInspectorEmptyHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前筛选下暂无候选片段，可切换上方页签查看'**
+  String get reviewInspectorEmptyHint;
+
+  /// No description provided for @exportTabClips.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出集锦'**
+  String get exportTabClips;
+
+  /// No description provided for @exportTabStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'比赛数据'**
+  String get exportTabStats;
+
+  /// No description provided for @exportViewFullStats.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看完整统计'**
+  String get exportViewFullStats;
+
+  /// No description provided for @exportStatsEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无比赛数据'**
+  String get exportStatsEmptyTitle;
+
+  /// No description provided for @exportStatsEmptyBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成分析并产出候选片段后，这里会汇总得分、命中率与分项统计。'**
+  String get exportStatsEmptyBody;
 }
 
 class _BheLocalizationsDelegate

@@ -158,6 +158,12 @@ void main() {
     }
     await tester.tap(find.byKey(const Key('export-effect-replay')));
     await tester.pumpAndSettle();
+    // 单选选中后弹框自动关闭
+    expect(find.byKey(const Key('export-menu-effect')), findsNothing);
+    expect(tester.getTopLeft(start).dy, actionTop);
+
+    // 重新打开「进球效果」确认提示文案与对齐
+    await _openExportSetting(tester, 'effect');
     expect(find.text(warningZh), findsOneWidget);
     expect(tester.getTopLeft(start).dy, actionTop);
 
@@ -172,7 +178,8 @@ void main() {
     );
     expect(find.textContaining(RegExp(r'[\u3400-\u9fff]')), findsNothing);
     expect(tester.getTopLeft(start).dy, actionTop);
-    await _openExportSetting(tester, 'effect');
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
     expect(find.byType(MenuItemButton), findsNothing);
     expect(tester.getTopLeft(start).dy, actionTop);
     await _openExportSetting(tester, 'codec');
@@ -571,7 +578,6 @@ void main() {
       await _openExportSetting(tester, 'framing');
       await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
       await tester.pumpAndSettle();
-      await _openExportSetting(tester, 'framing');
       await tap('export-preview-select');
       if (scenario == 'retry') {
         await tap('export-preview-prepare-all-button');
@@ -923,6 +929,82 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'portrait preview auto-plays on entry and advances + auto-plays on C/X/check, respects Space pause',
+    (tester) async {
+      final players = <Player>[];
+      final notifier = _FilterExportNotifier(_filterState());
+      await _pumpExport(
+        tester,
+        PlaybackCoordinator(),
+        _TestOutputPicker(),
+        notifier,
+        localized: true,
+        previewStatus: (_) async => {
+          'clips': <String, dynamic>{
+            'c1': <String, dynamic>{'content_key': 'c1', 'group_names': const ['']},
+            'c2': <String, dynamic>{'content_key': 'c2', 'group_names': const ['']},
+            'c3': <String, dynamic>{'content_key': 'c3', 'group_names': const ['']},
+          },
+        },
+        previewRequest: (payload, _) async => {
+          'path': '/tmp/${payload['candidate_id']}.mp4',
+          'start_ms': 0,
+          'end_ms': 4000,
+          'group_names': const [''],
+        },
+        playerFactory: () {
+          final p = Player(platformPlayer: MemoryPlayback());
+          players.add(p);
+          return p;
+        },
+      );
+
+      await _openExportSetting(tester, 'framing');
+      await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+      await tester.pumpAndSettle();
+      // 单选后下拉已自动关闭
+      expect(find.byKey(const Key('export-menu-framing')), findsNothing);
+
+      final preview = find.byKey(const Key('export-preview-select'));
+      await tester.ensureVisible(preview);
+      await tester.tap(preview);
+      await _drainPreviews(tester);
+
+      // 1. 进入竖屏挑选页且首段就绪 -> 自动起播
+      expect(players, isNotEmpty);
+      expect(players.last.state.playing, isTrue);
+
+      // 2. 按 Space 暂停，不会强行重播
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await _drainPreviews(tester);
+      expect(players.last.state.playing, isFalse);
+
+      // 3. 按 C 保留当前片段 -> 推进到下一段 c2 并自动起播
+      final countBeforeC = players.length;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await _drainPreviews(tester);
+      expect(players.length, greaterThan(countBeforeC));
+      expect(players.last.state.playing, isTrue);
+
+      // 4. 取消勾选当前片段 c2 -> 推进到 c3 并自动起播
+      final countBeforeCheck = players.length;
+      await tester.tap(find.byKey(const ValueKey('export-preview-check-c2')));
+      await _drainPreviews(tester);
+      expect(players.length, greaterThan(countBeforeCheck));
+      expect(players.last.state.playing, isTrue);
+
+      // 5. 已在最后一段 c3 按 X -> 停留在最后一段不跳回 c1
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      await _drainPreviews(tester);
+      expect(
+        tester.widget<Checkbox>(find.byKey(const ValueKey('export-preview-check-c3'))).value,
+        isFalse,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   // 默认当作已看过引导，免得遮罩挡住别的用例；引导本身在专门的用例里测。
   setUp(() {
     resetVideoSurfaceHoldsForTest();
@@ -1039,14 +1121,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('00:09'), findsOneWidget);
 
-    // 慢放特写回放：多出 1.6 秒。
+    // 慢放特写回放：多出 1.6 秒（单选后下拉自动关闭，需再次打开）。
+    await _openExportSetting(tester, 'effect');
     final replay = find.byKey(const Key('export-effect-replay'));
     await tester.ensureVisible(replay);
     await tester.tap(replay);
     await tester.pumpAndSettle();
     expect(find.textContaining('00:09'), findsOneWidget);
 
-    await _openExportSetting(tester, 'effect');
     final start = find.byKey(const Key('export-start'));
     await tester.ensureVisible(start);
     await tester.tap(start);
@@ -1071,7 +1153,6 @@ void main() {
     final byTag = find.byKey(const Key('export-mode-by-player'));
     await tester.tap(byTag);
     await tester.pumpAndSettle();
-    await _openExportSetting(tester, 'mode');
     final start = find.byKey(const Key('export-start'));
     await tester.ensureVisible(start);
     await tester.tap(start);
@@ -1123,6 +1204,10 @@ void main() {
     );
     await _pumpFilterExport(tester, notifier);
 
+    // 默认在「导出集锦」Tab，切到「比赛数据」Tab 查看完整统计
+    expect(find.byKey(const Key('export-game-stats')), findsNothing);
+    await tester.tap(find.byKey(const Key('export-tab-stats')));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('export-game-stats')), findsOneWidget);
     // 只算有效出手：1 个进球 + 1 个复核判没进；未审核的 b 不进分母，也不进时间分布。
     expect(

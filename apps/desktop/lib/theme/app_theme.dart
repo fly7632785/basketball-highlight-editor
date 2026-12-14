@@ -4,7 +4,18 @@ import 'app_colors.dart';
 import 'tokens.dart';
 
 ThemeData appTheme(Brightness brightness) {
-  final colors = brightness == Brightness.dark ? darkAppColors : lightAppColors;
+  final isDark = brightness == Brightness.dark;
+  final colors = isDark ? darkAppColors : lightAppColors;
+  final neutralBase = isDark ? Colors.white : Colors.black;
+  final neutralHover = neutralBase.withValues(alpha: isDark ? 0.06 : 0.045);
+  final neutralFocus = neutralBase.withValues(alpha: isDark ? 0.09 : 0.07);
+  final neutralPress = neutralBase.withValues(alpha: isDark ? 0.10 : 0.08);
+  final neutralOverlay = WidgetStateProperty.resolveWith<Color?>((states) {
+    if (states.contains(WidgetState.pressed)) return neutralPress;
+    if (states.contains(WidgetState.focused)) return neutralFocus;
+    if (states.contains(WidgetState.hovered)) return neutralHover;
+    return Colors.transparent;
+  });
   final scheme = ColorScheme.fromSeed(
     seedColor: colors.orange,
     brightness: brightness,
@@ -20,8 +31,18 @@ ThemeData appTheme(Brightness brightness) {
       onSecondary: Colors.white,
       surface: colors.surface,
       onSurface: colors.textPrimary,
+      surfaceTint: Colors.transparent,
+      surfaceContainerLowest: colors.background,
+      surfaceContainerLow: colors.surface,
+      surfaceContainer: colors.surface2,
+      surfaceContainerHigh: colors.surface3,
+      surfaceContainerHighest: colors.surface3,
     ),
     scaffoldBackgroundColor: colors.background,
+    hoverColor: neutralHover,
+    highlightColor: neutralPress,
+    focusColor: neutralFocus,
+    splashFactory: NoSplash.splashFactory,
     fontFamily: 'Inter',
     extensions: [colors],
   );
@@ -59,8 +80,19 @@ ThemeData appTheme(Brightness brightness) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: colors.textSecondary,
-        overlayColor: colors.orange.withValues(alpha: 0.10),
-      ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CsRadius.sm),
+        ),
+        splashFactory: NoSplash.splashFactory,
+      ).copyWith(overlayColor: neutralOverlay),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CsRadius.sm),
+        ),
+        splashFactory: NoSplash.splashFactory,
+      ).copyWith(overlayColor: neutralOverlay),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -70,6 +102,7 @@ ThemeData appTheme(Brightness brightness) {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(CsRadius.sm),
         ),
+        splashFactory: NoSplash.splashFactory,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -79,6 +112,46 @@ ThemeData appTheme(Brightness brightness) {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(CsRadius.sm),
         ),
+        splashFactory: NoSplash.splashFactory,
+      ).copyWith(overlayColor: neutralOverlay),
+    ),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(colors.surface2),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(6),
+        shadowColor: WidgetStatePropertyAll(
+          Colors.black.withValues(alpha: isDark ? 0.36 : 0.14),
+        ),
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(CsRadius.md),
+            side: BorderSide(color: colors.borderStrong),
+          ),
+        ),
+      ),
+    ),
+    menuButtonTheme: MenuButtonThemeData(
+      style: ButtonStyle(
+        overlayColor: neutralOverlay,
+        splashFactory: NoSplash.splashFactory,
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(CsRadius.sm),
+          ),
+        ),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: colors.surface2,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: isDark ? 0.36 : 0.14),
+      menuPadding: const EdgeInsets.all(6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(CsRadius.md),
+        side: BorderSide(color: colors.borderStrong),
       ),
     ),
     cardTheme: CardThemeData(
@@ -120,6 +193,7 @@ ThemeData appTheme(Brightness brightness) {
     dividerTheme: DividerThemeData(color: colors.border, thickness: 1),
     chipTheme: ChipThemeData(
       backgroundColor: colors.surface3,
+      surfaceTintColor: Colors.transparent,
       labelStyle: TextStyle(
         color: colors.textPrimary,
         fontSize: 12,

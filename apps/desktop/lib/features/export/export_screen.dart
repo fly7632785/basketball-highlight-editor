@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bhe_core/bhe_core.dart' show ShotTally, encodeGameStatsCsv;
 import 'package:bhe_l10n/bhe_l10n.dart';
 
+import '../../components/cs_action_ink.dart';
 import '../../components/cs_banner.dart';
 import '../../components/cs_button.dart';
 import '../../components/cs_card.dart';
@@ -54,14 +55,20 @@ final _exportDraftProvider = StateProvider<({Set<String> excluded, bool confirme
 /// 数据来自 [projectProvider];导出走 `ProjectNotifier.export(mode:)`,
 /// 返回审核用 `context.go('/review')`。
 class ExportScreen extends ConsumerStatefulWidget {
-  const ExportScreen({super.key, this.fromShooterGroups = false});
+  const ExportScreen({
+    super.key,
+    this.fromShooterGroups = false,
+    this.initialTab = 0,
+  });
   final bool fromShooterGroups;
+  final int initialTab;
 
   @override
   ConsumerState<ExportScreen> createState() => _ExportScreenState();
 }
 
 class _ExportScreenState extends ConsumerState<ExportScreen> {
+  late int _activeTab = widget.initialTab.clamp(0, 1);
   bool _showFastRisk = true;
   bool _choosingOutput = false;
   bool _exportingCsv = false;
@@ -318,55 +325,18 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final settings = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    height: 32,
-                    child: Text(
-                      l10n?.exportHighlights ?? '导出集锦',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: Spacing.xs),
-                  SizedBox(
-                    height: 22,
-                    child: Text(
-                      context.bheText('勾选档位和标签决定导哪些；想细调，就去审核页看着视频改。'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: c.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        SizedBox(
+          height: 22,
+          child: Text(
+            context.bheText('勾选档位和标签决定导哪些；想细调，就去审核页看着视频改。'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: c.textSecondary,
             ),
-            CsButton(
-              label: Text(
-                widget.fromShooterGroups
-                    ? strings.shooterBackToGroups
-                    : l10n?.text('返回审核') ?? '返回审核',
-              ),
-              icon: LucideIcons.arrowLeft,
-              variant: CsButtonVariant.ghost,
-              size: CsButtonSize.sm,
-              onPressed: widget.fromShooterGroups
-                  ? () => Navigator.pop(context)
-                  : () => context.go('/review'),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: Spacing.lg),
+        const SizedBox(height: Spacing.md),
         _ExportScope(
           state: state,
           grouping: grouping,
@@ -583,7 +553,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         ),
         const SizedBox(height: Spacing.sm),
         MenuAnchor(
-          style: _exportMenuStyle(c),
+          style: _exportMenuStyle(c, brightness: theme.brightness),
           alignmentOffset: const Offset(0, Spacing.xs),
           menuChildren: [
             Padding(
@@ -720,9 +690,165 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       ],
     );
 
+    final l10nSafe =
+        l10n ?? lookupBheLocalizations(const Locale('zh'));
+
+    Widget tabButton({
+      required Key key,
+      required String label,
+      required bool selected,
+      required VoidCallback onTap,
+    }) {
+      return CsActionInk(
+        onTap: onTap,
+        borderRadius: CsRadius.sm,
+        child: Container(
+          key: key,
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? c.orange : Colors.transparent,
+                width: 2,
+              ),
+            ),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? c.textPrimary : c.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final topTabBar = Container(
+      padding: const EdgeInsets.only(bottom: 0),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.border)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          tabButton(
+            key: const Key('export-tab-clips'),
+            label: l10nSafe.exportTabClips,
+            selected: _activeTab == 0,
+            onTap: () => setState(() => _activeTab = 0),
+          ),
+          const SizedBox(width: Spacing.lg),
+          tabButton(
+            key: const Key('export-tab-stats'),
+            label: l10nSafe.exportTabStats,
+            selected: _activeTab == 1,
+            onTap: () => setState(() => _activeTab = 1),
+          ),
+          const Spacer(),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: CsButton(
+              label: Text(
+                widget.fromShooterGroups
+                    ? strings.shooterBackToGroups
+                    : l10n?.text('返回审核') ?? '返回审核',
+              ),
+              icon: LucideIcons.arrowLeft,
+              variant: CsButtonVariant.ghost,
+              size: CsButtonSize.sm,
+              onPressed: widget.fromShooterGroups
+                  ? () => Navigator.pop(context)
+                  : () => context.go('/review'),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final Widget? statsSummaryStrip = gameStats == null
+        ? null
+        : Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: Spacing.md,
+              vertical: Spacing.sm,
+            ),
+            decoration: BoxDecoration(
+              color: c.surface,
+              borderRadius: BorderRadius.circular(CsRadius.md),
+              border: Border.all(color: c.border),
+            ),
+            child: Wrap(
+              spacing: Spacing.md,
+              runSpacing: Spacing.xs,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Wrap(
+                  spacing: Spacing.sm,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      l10nSafe.exportTabStats,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: c.textTertiary,
+                      ),
+                    ),
+                    Text(
+                      '${gameStats.totalPoints} ${l10nSafe.statsPointsUnit}',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    Text(
+                      '·',
+                      style: TextStyle(color: c.textTertiary),
+                    ),
+                    Text(
+                      '${l10nSafe.statsColHitRate} ${gameStats.overallHitRate == null ? '—' : '${(gameStats.overallHitRate! * 100).toStringAsFixed(1)}%'} (${gameStats.madeCount}/${gameStats.attemptCount})',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: c.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                TextButton(
+                  key: const Key('export-open-stats-tab'),
+                  onPressed: () => setState(() => _activeTab = 1),
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.orange,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    minimumSize: const Size(0, 28),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10nSafe.exportViewFullStats,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(LucideIcons.arrowRight, size: 13),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+
     return OnboardingGuide(
       page: onboardingExportPage,
-      ready: includedCount > 0 && !state.hydrating,
+      ready: _activeTab == 0 && includedCount > 0 && !state.hydrating,
       steps: [
         OnboardingStep(
           id: 'export.mode',
@@ -748,40 +874,54 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           final wide = constraints.maxWidth >= 1000;
           return SingleChildScrollView(
             key: const PageStorageKey('export-settings-scroll'),
-            padding: const EdgeInsets.all(Spacing.xl),
+            padding: const EdgeInsets.fromLTRB(
+              Spacing.xl,
+              Spacing.lg,
+              Spacing.xl,
+              Spacing.xl,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 1240),
-                child: wide
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(flex: 6, child: settings),
-                              const SizedBox(width: Spacing.xl),
-                              Expanded(flex: 5, child: history),
-                            ],
-                          ),
-                          if (gameStatsWidget != null) ...[
-                            const SizedBox(height: Spacing.xl),
-                            gameStatsWidget,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    topTabBar,
+                    const SizedBox(height: Spacing.lg),
+                    if (_activeTab == 0) ...[
+                      if (wide)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(flex: 6, child: settings),
+                            const SizedBox(width: Spacing.xl),
+                            Expanded(flex: 5, child: history),
                           ],
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          settings,
-                          if (gameStatsWidget != null) ...[
-                            const SizedBox(height: Spacing.xl),
-                            gameStatsWidget,
-                          ],
-                          const SizedBox(height: Spacing.xxl),
-                          history,
-                        ],
+                        )
+                      else ...[
+                        settings,
+                        const SizedBox(height: Spacing.xxl),
+                        history,
+                      ],
+                      if (statsSummaryStrip != null) ...[
+                        const SizedBox(height: Spacing.xl),
+                        statsSummaryStrip,
+                      ],
+                    ] else if (gameStatsWidget != null)
+                      gameStatsWidget
+                    else
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: Spacing.xxl,
+                        ),
+                        child: CsEmptyState(
+                          icon: LucideIcons.barChart3,
+                          title: l10nSafe.exportStatsEmptyTitle,
+                          description: l10nSafe.exportStatsEmptyBody,
+                        ),
                       ),
+                  ],
+                ),
               ),
             ),
           );
@@ -1730,6 +1870,7 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
 
 MenuStyle _exportMenuStyle(
   AppColors colors, {
+  Brightness brightness = Brightness.dark,
   double? width,
   bool alignEnd = false,
 }) => MenuStyle(
@@ -1739,14 +1880,17 @@ MenuStyle _exportMenuStyle(
       : WidgetStatePropertyAll(Size(width, double.infinity)),
   backgroundColor: WidgetStatePropertyAll(colors.surface2),
   surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-  padding: const WidgetStatePropertyAll(EdgeInsets.all(Spacing.sm)),
+  shadowColor: WidgetStatePropertyAll(
+    Colors.black.withValues(alpha: brightness == Brightness.dark ? 0.36 : 0.14),
+  ),
+  padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
   shape: WidgetStatePropertyAll(
     RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(CsRadius.md),
       side: BorderSide(color: colors.borderStrong),
     ),
   ),
-  elevation: const WidgetStatePropertyAll(8),
+  elevation: const WidgetStatePropertyAll(6),
 );
 
 class _ExportSetting extends StatelessWidget {
@@ -1777,23 +1921,33 @@ class _ExportSetting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final text = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final text = theme.textTheme;
     final selected = choices.firstWhere((choice) => choice.value == value);
     final caption = text.labelSmall?.copyWith(color: c.textSecondary);
+    final neutralHover = (isDark ? Colors.white : Colors.black).withValues(
+      alpha: isDark ? 0.055 : 0.04,
+    );
+    final neutralPress = (isDark ? Colors.white : Colors.black).withValues(
+      alpha: isDark ? 0.09 : 0.07,
+    );
 
     return MenuAnchor(
       crossAxisUnconstrained: false,
-      style: _exportMenuStyle(c, width: _menuWidth, alignEnd: alignEnd),
+      style: _exportMenuStyle(
+        c,
+        brightness: theme.brightness,
+        width: _menuWidth,
+        alignEnd: alignEnd,
+      ),
       alignmentOffset: Offset(alignEnd ? -_menuWidth : 0, Spacing.xs),
       menuChildren: [
         SizedBox(
-          width: _menuWidth - 2 * Spacing.sm,
+          width: _menuWidth - 12,
           child: Padding(
             key: Key('export-menu-$id'),
-            padding: const EdgeInsets.symmetric(
-              horizontal: Spacing.sm,
-              vertical: Spacing.xs,
-            ),
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
             child: Row(
               children: [
                 Text(title, style: caption),
@@ -1812,99 +1966,140 @@ class _ExportSetting extends StatelessWidget {
           ),
         ),
         for (final choice in choices)
-          Semantics(
-            selected: choice.value == value,
-            child: MenuItemButton(
-              key: Key(
-                choice.value == 'merge_by_player'
-                    ? 'export-mode-by-player'
-                    : 'export-$id-${choice.value}',
-              ),
-              closeOnActivate: false,
-              style: MenuItemButton.styleFrom(
-                padding: const EdgeInsets.all(Spacing.sm),
-                backgroundColor: choice.value == value ? c.surface3 : null,
-              ),
-              onPressed: onSelected == null
-                  ? null
-                  : () => onSelected!(choice.value),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    choice.value == value
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    size: 18,
-                    color: choice.value == value ? c.orange : c.textTertiary,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Semantics(
+              selected: choice.value == value,
+              child: MenuItemButton(
+                key: Key(
+                  choice.value == 'merge_by_player'
+                      ? 'export-mode-by-player'
+                      : 'export-$id-${choice.value}',
+                ),
+                closeOnActivate: true,
+                style: ButtonStyle(
+                  padding: const WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                   ),
-                  const SizedBox(width: Spacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          choice.title,
-                          style: text.labelLarge?.copyWith(
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(choice.summary, style: caption),
-                        if (choice.value == value &&
-                            selectedNotice != null) ...[
-                          const SizedBox(height: Spacing.xs),
-                          CsBanner(
-                            tone: NoticeSeverity.warning,
-                            text: selectedNotice!,
-                          ),
-                        ],
-                      ],
+                  minimumSize: const WidgetStatePropertyAll(Size(0, 0)),
+                  splashFactory: NoSplash.splashFactory,
+                  overlayColor: const WidgetStatePropertyAll(
+                    Colors.transparent,
+                  ),
+                  shape: WidgetStatePropertyAll(
+                    RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(CsRadius.sm),
+                      side: BorderSide(
+                        color: choice.value == value
+                            ? c.orange.withValues(alpha: 0.42)
+                            : Colors.transparent,
+                      ),
                     ),
                   ),
-                  if (choice.details != null) ...[
+                  backgroundColor: WidgetStateProperty.resolveWith<Color?>((
+                    states,
+                  ) {
+                    if (choice.value == value) {
+                      return isDark
+                          ? c.surface3
+                          : Color.alphaBlend(
+                              c.orange.withValues(alpha: 0.06),
+                              c.surface,
+                            );
+                    }
+                    if (states.contains(WidgetState.pressed)) {
+                      return neutralPress;
+                    }
+                    if (states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.focused)) {
+                      return neutralHover;
+                    }
+                    return Colors.transparent;
+                  }),
+                ),
+                onPressed: onSelected == null
+                    ? null
+                    : () => onSelected!(choice.value),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      choice.value == value
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      size: 18,
+                      color: choice.value == value ? c.orange : c.textTertiary,
+                    ),
                     const SizedBox(width: Spacing.sm),
-                    Tooltip(
-                      message: choice.details!,
-                      constraints: const BoxConstraints(maxWidth: 282),
-                      padding: const EdgeInsets.all(Spacing.sm),
-                      textStyle: text.bodySmall?.copyWith(
-                        color: c.textPrimary,
-                        height: 1.4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.surface3,
-                        borderRadius: BorderRadius.circular(CsRadius.sm),
-                        border: Border.all(color: c.borderStrong),
-                      ),
-                      positionDelegate: (bounds) {
-                        const margin = 8.0;
-                        final right =
-                            bounds.target.dx + bounds.targetSize.width / 2 + 16;
-                        return Offset(
-                          right.clamp(
-                            margin,
-                            bounds.overlaySize.width -
-                                bounds.tooltipSize.width -
-                                margin,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            choice.title,
+                            style: text.labelLarge?.copyWith(
+                              color: c.textPrimary,
+                            ),
                           ),
-                          (bounds.target.dy - bounds.tooltipSize.height / 2)
-                              .clamp(
-                                margin,
-                                bounds.overlaySize.height -
-                                    bounds.tooltipSize.height -
-                                    margin,
-                              ),
-                        );
-                      },
-                      child: Icon(
-                        LucideIcons.info,
-                        size: 15,
-                        color: c.textSecondary,
+                          const SizedBox(height: 2),
+                          Text(choice.summary, style: caption),
+                          if (choice.value == value &&
+                              selectedNotice != null) ...[
+                            const SizedBox(height: Spacing.xs),
+                            CsBanner(
+                              tone: NoticeSeverity.warning,
+                              text: selectedNotice!,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
+                    if (choice.details != null) ...[
+                      const SizedBox(width: Spacing.sm),
+                      Tooltip(
+                        message: choice.details!,
+                        constraints: const BoxConstraints(maxWidth: 282),
+                        padding: const EdgeInsets.all(Spacing.sm),
+                        textStyle: text.bodySmall?.copyWith(
+                          color: c.textPrimary,
+                          height: 1.4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.surface3,
+                          borderRadius: BorderRadius.circular(CsRadius.sm),
+                          border: Border.all(color: c.borderStrong),
+                        ),
+                        positionDelegate: (bounds) {
+                          const margin = 8.0;
+                          final right =
+                              bounds.target.dx +
+                              bounds.targetSize.width / 2 +
+                              16;
+                          return Offset(
+                            right.clamp(
+                              margin,
+                              bounds.overlaySize.width -
+                                  bounds.tooltipSize.width -
+                                  margin,
+                            ),
+                            (bounds.target.dy - bounds.tooltipSize.height / 2)
+                                .clamp(
+                                  margin,
+                                  bounds.overlaySize.height -
+                                      bounds.tooltipSize.height -
+                                      margin,
+                                ),
+                          );
+                        },
+                        child: Icon(
+                          LucideIcons.info,
+                          size: 15,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -1914,20 +2109,22 @@ class _ExportSetting extends StatelessWidget {
         final shape = RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(CsRadius.md),
           side: BorderSide(
-            color: open ? c.orange.withValues(alpha: .55) : c.borderStrong,
+            color: open ? c.orange.withValues(alpha: .65) : c.borderStrong,
           ),
         );
         return Semantics(
           button: true,
           expanded: open,
           child: Material(
-            color: open
-                ? Color.alphaBlend(c.orange.withValues(alpha: .07), c.surface)
-                : c.surface,
+            color: open ? c.surface3 : c.surface,
             shape: shape,
             child: InkWell(
               key: Key('export-setting-$id'),
               customBorder: shape,
+              hoverColor: neutralHover,
+              highlightColor: neutralPress,
+              focusColor: neutralHover,
+              splashFactory: NoSplash.splashFactory,
               onTap: () => open ? controller.close() : controller.open(),
               child: SizedBox(
                 height: 70,

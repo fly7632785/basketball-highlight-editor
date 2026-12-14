@@ -787,5 +787,11 @@
   "mobileStatsUnreviewedLine": "{count, plural, one{1 unreviewed uncertain clip excluded from FG%} other{{count} unreviewed uncertain clips excluded from FG%}}",
   "mobileStatsCsvShareFailed": "Could not share CSV: {error}",
   "mobileStatsTimeBucketsCustom": "Goals per {minutes} Minutes",
-  "mobileExportNonShotExcluded": "Non-shot clips excluded automatically"
+  "mobileExportNonShotExcluded": "Non-shot clips excluded automatically",
+  "reviewInspectorEmptyHint": "No clips in this filter. Switch tabs above to view other clips.",
+  "exportTabClips": "Export Clips",
+  "exportTabStats": "Game Stats",
+  "exportViewFullStats": "Full stats",
+  "exportStatsEmptyTitle": "No game stats yet",
+  "exportStatsEmptyBody": "Points, hit rate, and shot splits appear here once analysis finds clips."
 }

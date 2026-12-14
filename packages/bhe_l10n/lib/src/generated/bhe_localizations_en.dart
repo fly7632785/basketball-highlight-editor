@@ -2585,4 +2585,24 @@ class BheLocalizationsEn extends BheLocalizations {
   @override
   String get mobileExportNonShotExcluded =>
       'Non-shot clips excluded automatically';
+
+  @override
+  String get reviewInspectorEmptyHint =>
+      'No clips in this filter. Switch tabs above to view other clips.';
+
+  @override
+  String get exportTabClips => 'Export Clips';
+
+  @override
+  String get exportTabStats => 'Game Stats';
+
+  @override
+  String get exportViewFullStats => 'Full stats';
+
+  @override
+  String get exportStatsEmptyTitle => 'No game stats yet';
+
+  @override
+  String get exportStatsEmptyBody =>
+      'Points, hit rate, and shot splits appear here once analysis finds clips.';
 }

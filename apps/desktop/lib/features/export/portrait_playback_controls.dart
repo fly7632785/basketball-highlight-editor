@@ -8,9 +8,14 @@ import 'package:media_kit/media_kit.dart';
 import '../../components/cs_button.dart';
 
 class PortraitPlaybackControls extends StatelessWidget {
-  const PortraitPlaybackControls({super.key, required this.player});
+  const PortraitPlaybackControls({
+    super.key,
+    required this.player,
+    this.onTogglePlayPause,
+  });
 
   final Player player;
+  final VoidCallback? onTogglePlayPause;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +33,8 @@ class PortraitPlaybackControls extends StatelessWidget {
               icon: playing ? LucideIcons.pause : LucideIcons.play,
               variant: CsButtonVariant.ghost,
               size: CsButtonSize.sm,
-              onPressed: () => unawaited(player.playOrPause()),
+              onPressed:
+                  onTogglePlayPause ?? () => unawaited(player.playOrPause()),
             );
           },
         ),

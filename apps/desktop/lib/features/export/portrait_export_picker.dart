@@ -216,17 +216,30 @@ class _PortraitExportPickerState extends ConsumerState<PortraitExportPicker> {
       if (included) {
         next.remove(id);
         _undo.remove(id);
-        _selected ??= id;
+        if (_selected == null) {
+          _selected = id;
+        } else if (id == previous && !keepCurrent) {
+          final ids = _ids;
+          final index = ids.indexOf(id);
+          if (index >= 0 && index + 1 < ids.length) {
+            _selected = ids[index + 1];
+          }
+        }
       } else {
         next.add(id);
         _undo.add(id);
         if (id == _selected && !keepCurrent) {
           final ids = _ids;
           final index = ids.indexOf(id);
-          _selected = [
-            ...ids.skip(index + 1),
-            ...ids.take(index),
-          ].where((item) => !next.contains(item)).firstOrNull;
+          final nextIncluded = ids
+              .skip(index + 1)
+              .where((item) => !next.contains(item))
+              .firstOrNull;
+          if (nextIncluded != null) {
+            _selected = nextIncluded;
+          } else if (next.length >= ids.length) {
+            _selected = null;
+          }
         }
       }
     });
@@ -598,8 +611,10 @@ class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
   static const _label = 'export preview';
   var _cancel = Completer<void>();
   VideoController? _video;
+  Player? _activePlayer;
   JsonMap? _rendered;
   bool _failed = false;
+  bool _userPaused = false;
   PreviewFile? _file;
   int _group = 0;
   List<String> _groups = [];
@@ -628,17 +643,22 @@ class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
   }
 
   void _togglePlayback() {
-    final video = _video;
-    if (!_failed && video != null) unawaited(video.player.playOrPause());
+    final player = _video?.player ?? _activePlayer;
+    if (_failed || player == null) return;
+    final willPause = player.state.playing;
+    _userPaused = willPause;
+    unawaited(willPause ? player.pause() : player.play());
   }
 
   void _prepare({bool retry = false}) {
     final previous = _cancel;
     if (!previous.isCompleted) previous.complete();
     final cancel = _cancel = Completer<void>();
+    _userPaused = false;
     setState(() {
       _failed = false;
       _video = null;
+      _activePlayer = null;
       _rendered = null;
       _file = null;
     });
@@ -682,10 +702,14 @@ class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
         if (!mounted || cancel.isCompleted) return;
         setState(() {
           _video = controller;
+          _activePlayer = opened;
           _rendered = result;
           _groups = widget.cache.groupNames(widget.clip['id'] as String) ??
               (result['group_names'] as List).cast<String>();
         });
+        if (!_userPaused && mounted && !cancel.isCompleted) {
+          await opened.play();
+        }
         await cancel.future;
       } catch (error) {
         if (mounted && !cancel.isCompleted) {
@@ -818,7 +842,10 @@ class _ExportClipPlaybackState extends ConsumerState<_ExportClipPlayback> {
           ),
         ),
         if (!_failed && video != null) ...[
-          PortraitPlaybackControls(player: video.player),
+          PortraitPlaybackControls(
+            player: video.player,
+            onTogglePlayPause: _togglePlayback,
+          ),
           if (rendered?['no_tracking'] == true)
             Text(
               l10n.portraitNoTracking,

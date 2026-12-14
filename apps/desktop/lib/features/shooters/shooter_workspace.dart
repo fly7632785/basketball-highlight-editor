@@ -2157,7 +2157,9 @@ class _WorkspaceCardState extends State<_WorkspaceCard> {
               foregroundColor: WidgetStatePropertyAll(c.textPrimary),
               overlayColor: WidgetStateProperty.resolveWith(
                 (states) => states.contains(WidgetState.pressed)
-                    ? c.orange.withValues(alpha: .10)
+                    ? (Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.06))
                     : Colors.transparent,
               ),
               alignment: Alignment.centerLeft,

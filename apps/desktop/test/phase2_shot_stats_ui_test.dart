@@ -696,6 +696,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      // 默认停在「导出集锦」Tab，可点击顶栏「比赛数据」切换到统计页
+      expect(find.byKey(const Key('export-tab-clips')), findsOneWidget);
+      expect(find.byKey(const Key('export-tab-stats')), findsOneWidget);
+      expect(find.byKey(const Key('export-game-stats')), findsNothing);
+      await tester.tap(find.byKey(const Key('export-tab-stats')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('export-game-stats')), findsOneWidget);
+
       // 总得分 = 3 + 1 = 4 分；总命中率 = 2 / 3 = 66.7%；运动战 FG% = 1 / 2 = 50.0%
       expect(
         tester.widget<Text>(find.byKey(const Key('stats-total-points-value'))).data,
@@ -819,6 +827,8 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('export-tab-stats')));
     await tester.pumpAndSettle();
 
     expect(
@@ -1372,6 +1382,92 @@ void main() {
               (call.$2['candidate_ids'] as List).contains('c1'),
         ),
         isTrue,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'review empty tab keeps inspector height locked with zero video viewport jump',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        onboardingStepsPrefsKey: allOnboardingStepIds,
+        'courtside.sidebar_extended': false,
+      });
+
+      final transport = _Phase2Transport()
+        ..candidates.addAll([
+          {
+            'id': 'g1',
+            'video_id': 'vid-1',
+            'event_time_ms': 10000,
+            'default_start_ms': 6000,
+            'default_end_ms': 14000,
+            'tier': 'must',
+            'tier_source': 'user',
+            'review_status': 'goal',
+          },
+        ]);
+      final session = _createSession(transport);
+      final notifier = _SeededProjectNotifier(
+        ProjectState(
+          video: const {
+            'id': 'vid-1',
+            'duration_ms': 60000,
+            'source_exists': false,
+          },
+          videos: const [
+            {'id': 'vid-1', 'duration_ms': 60000, 'source_exists': false},
+          ],
+          job: const {'state': 'completed'},
+          statistics: const {
+            'project': {'id': 'proj-empty-lock', 'name': '空页签稳态测试'},
+          },
+          candidates: transport.candidates
+              .map((c) => Map<String, dynamic>.from(c))
+              .toList(),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp(
+            theme: appTheme(Brightness.dark),
+            locale: const Locale('zh'),
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+            home: const Scaffold(body: ReviewScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 切到「进球 1」有内容页签，量取检视区顶部 y 与高度
+      await tester.tap(find.byKey(const ValueKey('review-status-must')));
+      await tester.pumpAndSettle();
+      final populatedRect = tester.getRect(
+        find.byKey(const Key('candidate-inspector')),
+      );
+
+      // 切到「疑似 0」空页签，应渲染占位底栏且顶部 y 与高度一致，不导致上方视频框跳动
+      await tester.tap(find.byKey(const ValueKey('review-status-suspect')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('candidate-inspector-empty')), findsOneWidget);
+      final emptyRect = tester.getRect(
+        find.byKey(const Key('candidate-inspector-empty')),
+      );
+      expect(emptyRect.top, closeTo(populatedRect.top, 1.0));
+      expect(emptyRect.height, closeTo(populatedRect.height, 1.0));
+      expect(
+        find.text('当前筛选下暂无候选片段，可切换上方页签查看'),
+        findsOneWidget,
       );
       expect(tester.takeException(), isNull);
     },
