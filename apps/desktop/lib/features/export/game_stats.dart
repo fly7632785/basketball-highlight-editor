@@ -235,7 +235,9 @@ GameStats computeGameStats(
       }
     }
     final shooterId = shooterAssignments[candidate['id']?.toString()];
-    if (shooterId == null || shooterId.isEmpty) {
+    if (shooterId == null ||
+        shooterId.isEmpty ||
+        !shooterNames.containsKey(shooterId)) {
       noShooter.add(points, isMade);
     } else {
       perShooter.putIfAbsent(shooterId, _Acc.new).add(points, isMade);
@@ -251,7 +253,7 @@ GameStats computeGameStats(
   }
 
   final totalPoints = overall.points;
-  final tagStats = _sorted([
+  final namedTags = [
     for (var index = 0; index < players.length; index++)
       if (perTag[players[index]['id']?.toString()] case final _Acc acc)
         acc.group(
@@ -259,10 +261,21 @@ GameStats computeGameStats(
           players[index]['name']?.toString() ?? '',
           index,
         ),
-    if (noTag.totalAttempts > 0) noTag.group('', '', -1, unassigned: true),
-  ]);
+  ];
+  // 没有任何具名标签时不出标签统计，只剩「未标记」一行没有意义。
+  final tagStats = namedTags.isEmpty
+      ? const <ShotGroupStat>[]
+      : _sorted([
+          ...namedTags,
+          if (noTag.totalAttempts > 0)
+            noTag.group('', '', -1, unassigned: true),
+        ]);
   final shooterIds = shooterNames.keys.toList();
-  final shooterStats = shooterAssignments.isEmpty
+  // 归属表里一个有效投篮人都没有（比如全是 null）时，不出按投篮人的统计。
+  final hasShooter = shooterAssignments.values.any(
+    (id) => id != null && id.isNotEmpty && shooterNames.containsKey(id),
+  );
+  final shooterStats = !hasShooter
       ? const <ShotGroupStat>[]
       : _sorted([
           for (var index = 0; index < shooterIds.length; index++)

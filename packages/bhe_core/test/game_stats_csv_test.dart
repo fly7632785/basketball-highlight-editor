@@ -132,6 +132,18 @@ void main() {
     expect(rows[tagStart + 3].split(',').length, tagHeader.length);
   });
 
+  test('shooter block is skipped when there are no shooter rows', () {
+    final zh = buildGameStatsCsv(data(shooters: const []));
+    expect(zh.contains('[按投篮人统计]'), isFalse);
+    expect(zh.contains('投篮人,得分'), isFalse);
+    expect(zh, contains('[整场汇总]'));
+    expect(zh, contains('[逐段投篮明细]'));
+    final en = buildGameStatsCsv(data(shooters: const []), english: true);
+    expect(en.contains('[Shooter Breakdown]'), isFalse);
+    // 区块之间仍然只隔一个空行。
+    expect(zh.contains('\r\n\r\n\r\n'), isFalse);
+  });
+
   test('shot log lists only the rows it is given, with clock times and sources', () {
     final csv = buildGameStatsCsv(
       data(

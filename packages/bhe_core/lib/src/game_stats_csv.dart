@@ -149,11 +149,12 @@ String buildGameStatsCsv(GameStatsCsvData data, {bool english = false}) {
       ],
       [escapeCsvCell(text.defaultTwoNote)],
     ],
-    [
-      [text.shooterTitle],
-      text.groupHeader(text.shooterColumn, shooter: true),
-      for (final group in data.shooters) _groupRow(group, shooter: true),
-    ],
+    if (data.shooters.isNotEmpty)
+      [
+        [text.shooterTitle],
+        text.groupHeader(text.shooterColumn, shooter: true),
+        for (final group in data.shooters) _groupRow(group, shooter: true),
+      ],
     if (data.tags.isNotEmpty)
       [
         [text.tagTitle],

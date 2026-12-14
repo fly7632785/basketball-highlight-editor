@@ -228,4 +228,55 @@ void main() {
     expect(stats.shooterStats.last.unassigned, isTrue);
     expect(stats.shooterStats.fold<double>(0, (sum, row) => sum + (row.pointShare ?? 0)), closeTo(1, 1e-9));
   });
+
+  test('an attempt assigned to an unknown or empty shooter id stays in the unassigned row', () {
+    final stats = computeGameStats(
+      [_made('a', points: 3), _missed('b'), _missed('c'), _made('d')],
+      players,
+      shooterAssignments: {'a': 's1', 'b': 'ghost', 'c': '', 'd': null},
+      shooterNames: {'s1': '甲'},
+    );
+    expect(stats.attemptCount, 4);
+    expect(stats.shooterStats.fold<int>(0, (sum, row) => sum + row.overall.attempts), 4);
+    expect(stats.shooterStats.map((row) => (row.name, row.overall.attempts)), [('甲', 1), ('', 3)]);
+    expect(stats.shooterStats.last.unassigned, isTrue);
+  });
+
+  test('a shooter who only missed still shows up and the table closes', () {
+    final stats = computeGameStats(
+      [_made('a'), _missed('b'), _missed('c')],
+      players,
+      shooterAssignments: {'a': 's1', 'b': 's2', 'c': 's2'},
+      shooterNames: {'s1': '甲', 's2': '乙'},
+    );
+    final miss = stats.shooterStats.firstWhere((row) => row.name == '乙');
+    expect((miss.overall.made, miss.overall.attempts, miss.points), (0, 2, 0));
+    expect(stats.shooterStats.fold<int>(0, (sum, row) => sum + row.overall.attempts), stats.attemptCount);
+  });
+
+  test('no shooter stats when the assignment map has no valid shooter', () {
+    final candidates = [_made('a'), _missed('b')];
+    for (final assignments in <Map<String, String?>>[
+      {'a': null, 'b': null},
+      {'a': '', 'b': 'ghost'},
+    ]) {
+      final stats = computeGameStats(
+        candidates,
+        players,
+        shooterAssignments: assignments,
+        shooterNames: {'s1': '甲'},
+      );
+      expect(stats.shooterStats, isEmpty);
+    }
+  });
+
+  test('no tag stats when no clip carries a named tag', () {
+    final stats = computeGameStats([_made('a'), _missed('b')], players);
+    expect(stats.tagStats, isEmpty);
+    expect(stats.unassignedCount, 1);
+    expect(stats.attemptCount, 2);
+    // 标签不在名单里（已删除的球员）也不算具名标签。
+    final stale = computeGameStats([_made('c', tags: ['gone'])], players);
+    expect(stale.tagStats, isEmpty);
+  });
 }

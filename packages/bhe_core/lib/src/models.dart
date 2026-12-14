@@ -861,11 +861,19 @@ class ProjectSnapshot {
   final List<ExportHistoryEntry> exportHistory;
 
   int get includedCount => candidates
-      .where((candidate) => candidate.selection == CandidateSelection.included)
+      .where(
+        (candidate) =>
+            !candidate.isNonShot &&
+            candidate.selection == CandidateSelection.included,
+      )
       .length;
 
   int get excludedCount => candidates
-      .where((candidate) => candidate.selection == CandidateSelection.excluded)
+      .where(
+        (candidate) =>
+            !candidate.isNonShot &&
+            candidate.selection == CandidateSelection.excluded,
+      )
       .length;
 
   ProjectSnapshot copyWith({

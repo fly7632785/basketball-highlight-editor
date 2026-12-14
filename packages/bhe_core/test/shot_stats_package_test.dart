@@ -104,4 +104,33 @@ void main() {
     expect(cleared.priorSelection, isNull);
     expect(cleared.shotPoints, isNull);
   });
+
+  test('project included and excluded counts leave non-shot clips out', () {
+    final snapshot = ProjectSnapshot(
+      id: 'p',
+      name: '统计',
+      video: null,
+      candidates: [
+        const Candidate(id: 'a', startMs: 0, endMs: 1, eventMs: 0),
+        const Candidate(
+          id: 'b',
+          startMs: 0,
+          endMs: 1,
+          eventMs: 0,
+          selection: CandidateSelection.excluded,
+        ),
+        Candidate(id: 'c', startMs: 0, endMs: 1, eventMs: 0, nonShotAt: stamp),
+        Candidate(
+          id: 'd',
+          startMs: 0,
+          endMs: 1,
+          eventMs: 0,
+          selection: CandidateSelection.excluded,
+          nonShotAt: stamp,
+        ),
+      ],
+    );
+    expect(snapshot.includedCount, 1);
+    expect(snapshot.excludedCount, 1);
+  });
 }
