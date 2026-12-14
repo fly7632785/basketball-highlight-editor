@@ -1890,6 +1890,8 @@ const _englishText = <String, String>{
   '疑似未审核': 'Unreviewed (not counted)',
   '未进': 'Missed',
   '非投篮': 'Non-Shot',
+  '手动标为非投篮的片段（移出统计、不删原片），可在此随时恢复。':
+      'Clips manually marked as non-shot (excluded from stats, footage kept). Restore them here anytime.',
   '已判未进': 'Marked as missed',
   '已标为非投篮': 'Marked as Non-Shot',
   '已恢复片段': 'Clip restored',
@@ -1900,6 +1902,7 @@ const _englishText = <String, String>{
   '标 3 分': 'Mark 3PT',
   '清除分值（回默认 2 分）': 'Clear points (default 2PT)',
   '未进片段 (X / ` / Backspace)': 'Missed shot (X / ` / Backspace)',
+  '未进片段 (X / `)': 'Missed shot (X / `)',
   '系统拿不准的，需要你看一眼：可能被人挡住、离得远看不清，或者证据互相矛盾。点 ✓ 进「进球」，点 ✕ 进「未进」。':
       'Uncertain clips that need a quick look. Click ✓ for Goals, or ✕ for Missed.',
   '系统亲眼看到没进的（弹出来、偏到筐外、从侧边飞出），加上你点过 ✕ 的。默认不导出，可随时改判；未近筐自动过滤收在底部。':

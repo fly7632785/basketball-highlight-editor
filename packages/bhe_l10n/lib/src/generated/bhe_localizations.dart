@@ -3089,20 +3089,20 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceHintSelected.
   ///
   /// In zh, this message translates to:
-  /// **'已选 {count} 段 · 1–9 / Q–P 归组 · Del / ⇧X 非投篮'**
-  String shooterWorkspaceHintSelected(int count);
+  /// **'已选 {count} 段 · 1–9 / Q–P 归组 · {nonShotKey} 非投篮'**
+  String shooterWorkspaceHintSelected(int count, String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'方向键移动 · 空格播放 · V 看原片 · 1–9/Q–P 归组 · Del/⇧X 非投篮'**
-  String get shooterWorkspaceHintShort;
+  /// **'方向键移动 · 空格播放 · V 看原片 · 1–9/Q–P 归组 · {nonShotKey} 非投篮'**
+  String shooterWorkspaceHintShort(String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · {undoKey} 撤销 · Del / ⇧X 非投篮'**
-  String shooterWorkspaceHint(String undoKey);
+  /// **'方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · {undoKey} 撤销 · {nonShotKey} 非投篮'**
+  String shooterWorkspaceHint(String undoKey, String nonShotKey);
 
   /// No description provided for @shooterSelectAll.
   ///
@@ -3461,8 +3461,8 @@ abstract class BheLocalizations {
   /// No description provided for @reviewMarkNonShotShort.
   ///
   /// In zh, this message translates to:
-  /// **'非投篮 (Del / ⇧X)'**
-  String get reviewMarkNonShotShort;
+  /// **'非投篮 ({keys})'**
+  String reviewMarkNonShotShort(String keys);
 
   /// No description provided for @reviewMarkNonShotTooltip.
   ///
@@ -3581,8 +3581,8 @@ abstract class BheLocalizations {
   /// No description provided for @reviewNonShotFirstHint.
   ///
   /// In zh, this message translates to:
-  /// **'「未进」算投丢，计入命中率；「非投篮」(Del / ⇧X) 移出统计且不删原片，可在「更多筛选 → 非投篮」随时恢复。'**
-  String get reviewNonShotFirstHint;
+  /// **'「未进」算投丢，计入命中率；「非投篮」({keys}) 移出统计且不删原片，可在顶栏「非投篮」随时恢复。'**
+  String reviewNonShotFirstHint(String keys);
 
   /// No description provided for @reviewInspectorNavHint.
   ///
@@ -3683,7 +3683,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsFilterTipBody.
   ///
   /// In zh, this message translates to:
-  /// **'默认未标分出手按 2 分计。被标为「非投篮」的片段保存在右侧「更多筛选 → 非投篮 (N)」中，可随时无损恢复。'**
+  /// **'默认未标分出手按 2 分计。被标为「非投篮」的片段保存在右侧顶栏「非投篮」页签中，可随时无损恢复。'**
   String get shortcutsFilterTipBody;
 
   /// No description provided for @shortcutsPlatformNote.

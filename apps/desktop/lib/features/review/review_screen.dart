@@ -976,10 +976,17 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       }
       final current = {for (final c in ref.read(projectProvider).candidates) c['id']: c};
       final index = before.indexWhere((c) => c['id'] == id);
-      final next = before.skip(index + 1).where((c) {
+      final nextUnreviewed = before.skip(index + 1).where((c) {
         final latest = current[c['id']];
         return latest != null && (!_isReviewed(latest) || _isAutoExcluded(latest));
       }).firstOrNull;
+      final next = _candidateFilter == 'suspect'
+          ? nextUnreviewed
+          : nextUnreviewed ??
+                before.skip(index + 1).where((c) {
+                  final latest = current[c['id']];
+                  return latest != null && !isCandidateNonShot(latest);
+                }).firstOrNull;
       if (next != null) {
         _selectCandidate(next);
       } else {
@@ -4467,9 +4474,7 @@ class _CandidateInspector extends StatelessWidget {
         ? c.excluded
         : c.warning;
     final titleText = _candidateSegment(candidate) > 0
-        ? context.bheText(
-            '第 ${_candidateSegment(candidate)} 段 · ${_formatMs(_candidateTime(candidate))}',
-          )
+        ? '${context.bheText('第 ${_candidateSegment(candidate)} 段')} · ${_formatMs(_candidateTime(candidate))}'
         : context.bheText('候选 ${_formatMs(_candidateTime(candidate))}');
 
     Widget pointPill(int points, String label, String tooltip) {
@@ -4803,7 +4808,7 @@ class _CandidateInspector extends StatelessWidget {
       key: const Key('inspector-exclude'),
       icon: Icons.close_rounded,
       label: l10n.reviewDecisionMissed,
-      shortcut: 'X / ` / Backspace',
+      shortcut: 'X / `',
       keyCap: 'X',
       active: excluded && !isNonShot,
       color: c.error,
@@ -4918,7 +4923,9 @@ class _CandidateInspector extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                l10n.reviewMarkNonShotShort,
+                                l10n.reviewMarkNonShotShort(
+                                  isMac ? '⌫ / ⇧X' : 'Del / ⇧X',
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelSmall?.copyWith(
@@ -6466,6 +6473,7 @@ class _CandidatePanel extends StatelessWidget {
               value: filter,
               total: totalCount,
               included: includedCount,
+              nonShotCount: nonShotCount,
               candidates: allCandidates,
               onChanged: onFilterChanged,
             ),
@@ -6504,129 +6512,171 @@ class _CandidatePanel extends StatelessWidget {
                   onChanged: onPlayerFilterChanged,
                 ),
               ),
-              const SizedBox(width: 4),
-              MenuAnchor(
-                menuChildren: [
-                  SizedBox(
-                    width: 320,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Builder(
-                        builder: (menuContext) => SingleChildScrollView(
-                          primary: false,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+              Builder(
+                builder: (context) {
+                  final hasTags = players.isNotEmpty;
+                  final hasRimCheck = statusCandidates.any(
+                    (c) => _rimCheckStatus(c) != null,
+                  );
+                  final hasSegments = segments.isNotEmpty;
+                  if (!hasTags && !hasRimCheck && !hasSegments) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: MenuAnchor(
+                      style: MenuStyle(
+                        backgroundColor: WidgetStatePropertyAll(c.surface2),
+                        surfaceTintColor: const WidgetStatePropertyAll(
+                          Colors.transparent,
+                        ),
+                        elevation: const WidgetStatePropertyAll(4),
+                        shadowColor: WidgetStatePropertyAll(
+                          Colors.black.withValues(
+                            alpha: theme.brightness == Brightness.dark
+                                ? 0.36
+                                : 0.14,
+                          ),
+                        ),
+                        side: WidgetStatePropertyAll(
+                          BorderSide(color: c.borderStrong),
+                        ),
+                        shape: WidgetStatePropertyAll(
+                          RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(CsRadius.md),
+                          ),
+                        ),
+                        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                      ),
+                      menuChildren: [
+                        SizedBox(
+                          width: 320,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Builder(
+                              builder: (menuContext) {
+                                final sections = <Widget>[
+                                  if (hasTags)
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          context.bheText(
+                                            '标签 +${players.length}',
+                                          ),
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: c.textSecondary,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _PlayerTagChips(
+                                          value: playerFilter,
+                                          candidates: statusCandidates,
+                                          players: players,
+                                          advanced: true,
+                                          onChanged: (value) {
+                                            MenuController.maybeOf(
+                                              menuContext,
+                                            )?.close();
+                                            onPlayerFilterChanged(value);
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  if (hasRimCheck)
+                                    _RimCheckChips(
+                                      value: rimFilter,
+                                      candidates: statusCandidates,
+                                      onChanged: (value) {
+                                        MenuController.maybeOf(
+                                          menuContext,
+                                        )?.close();
+                                        onRimFilterChanged(value);
+                                      },
+                                    ),
+                                  if (hasSegments)
+                                    _SegmentChips(
+                                      value: segmentFilter,
+                                      segments: segments,
+                                      candidates: statusCandidates,
+                                      onChanged: (value) {
+                                        MenuController.maybeOf(
+                                          menuContext,
+                                        )?.close();
+                                        onSegmentFilterChanged(value);
+                                      },
+                                    ),
+                                ];
+                                return SingleChildScrollView(
+                                  primary: false,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      for (
+                                        var i = 0;
+                                        i < sections.length;
+                                        i++
+                                      ) ...[
+                                        if (i > 0)
+                                          Divider(height: 20, color: c.border),
+                                        sections[i],
+                                      ],
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                      builder: (context, controller, child) => Tooltip(
+                        message: context.bheText(moreFilterHelp),
+                        waitDuration: const Duration(milliseconds: 500),
+                        constraints: const BoxConstraints(maxWidth: 240),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.surface3,
+                          borderRadius: BorderRadius.circular(CsRadius.sm),
+                          border: Border.all(color: c.borderStrong),
+                        ),
+                        textStyle: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 11.5,
+                          height: 1.4,
+                        ),
+                        child: TextButton(
+                          key: const Key('review-tag-more'),
+                          onPressed: () => controller.isOpen
+                              ? controller.close()
+                              : controller.open(),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: const Size(0, 30),
+                            foregroundColor: c.textSecondary,
+                          ),
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                context.bheText('标签 +${players.length}'),
-                                style: theme.textTheme.labelMedium,
+                                context.bheText('更多筛选'),
+                                style: const TextStyle(fontSize: 12),
                               ),
-                              const SizedBox(height: 8),
-                              _PlayerTagChips(
-                                value: playerFilter,
-                                candidates: statusCandidates,
-                                players: players,
-                                advanced: true,
-                                onChanged: (value) {
-                                  MenuController.maybeOf(menuContext)?.close();
-                                  onPlayerFilterChanged(value);
-                                },
-                              ),
-                              if (statusCandidates.any(
-                                (c) => _rimCheckStatus(c) != null,
-                              )) ...[
-                                const Divider(),
-                                _RimCheckChips(
-                                  value: rimFilter,
-                                  candidates: statusCandidates,
-                                  onChanged: (value) {
-                                    MenuController.maybeOf(
-                                      menuContext,
-                                    )?.close();
-                                    onRimFilterChanged(value);
-                                  },
-                                ),
-                              ],
-                              if (segments.isNotEmpty) ...[
-                                const Divider(),
-                                _SegmentChips(
-                                  value: segmentFilter,
-                                  segments: segments,
-                                  candidates: statusCandidates,
-                                  onChanged: (value) {
-                                    MenuController.maybeOf(
-                                      menuContext,
-                                    )?.close();
-                                    onSegmentFilterChanged(value);
-                                  },
-                                ),
-                              ],
-                              const Divider(),
-                              Text(
-                                l10n.reviewMoreFilterNonShotSection,
-                                style: theme.textTheme.labelMedium,
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: [
-                                  ChoiceChip(
-                                    key: const Key('review-filter-non-shot'),
-                                    selected: filter == 'non_shot',
-                                    avatar: Icon(
-                                      LucideIcons.trash2,
-                                      size: 13,
-                                      color: filter == 'non_shot'
-                                          ? c.orange
-                                          : c.textSecondary,
-                                    ),
-                                    label: Text(
-                                      l10n.reviewMoreFilterNonShotChip(
-                                        nonShotCount,
-                                      ),
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    onSelected: (selected) {
-                                      MenuController.maybeOf(
-                                        menuContext,
-                                      )?.close();
-                                      onFilterChanged(
-                                        selected ? 'non_shot' : 'suspect',
-                                      );
-                                    },
-                                  ),
-                                ],
-                              ),
+                              const Icon(Icons.expand_more, size: 15),
                             ],
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-                builder: (context, controller, child) => Tooltip(message: context.bheText(moreFilterHelp), child: TextButton(
-                  key: const Key('review-tag-more'),
-                  onPressed: () => controller.isOpen
-                      ? controller.close()
-                      : controller.open(),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    minimumSize: const Size(0, 30),
-                    foregroundColor: c.textSecondary,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        context.bheText('更多筛选'),
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                      const Icon(Icons.expand_more, size: 15),
-                    ],
-                  ),
-                )),
+                  );
+                },
               ),
             ],
           ),
@@ -6657,7 +6707,11 @@ class _CandidatePanel extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      l10n.reviewNonShotFirstHint,
+                      l10n.reviewNonShotFirstHint(
+                        Theme.of(context).platform == TargetPlatform.macOS
+                            ? '⌫ / ⇧X'
+                            : 'Del / ⇧X',
+                      ),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: c.textSecondary,
                         height: 1.4,
@@ -7061,64 +7115,183 @@ class _StatusSegments extends StatelessWidget {
     required this.value,
     required this.total,
     required this.included,
+    required this.nonShotCount,
     required this.candidates,
     required this.onChanged,
   });
   final String value;
-  final int total, included;
+  final int total, included, nonShotCount;
   final List<Map<String, dynamic>> candidates;
   final ValueChanged<String> onChanged;
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return Row(
-      children: [
-        for (final tier in [...tierLabels.keys, 'all'])
-          Expanded(
-            child: Tooltip(message: context.bheText(tierHelp[tier]!), child: Material(
-              key: ValueKey('review-status-$tier'),
-              color:
-                  value == tier ||
+    final l10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
+    final tabs = <String>['must', 'suspect', 'excluded', 'non_shot', 'all'];
+    int countFor(String tier) {
+      if (tier == 'all') return total;
+      if (tier == 'non_shot') return nonShotCount;
+      return candidates
+          .where(
+            (cand) =>
+                candidateTier(cand) == tier &&
+                (tier != 'suspect' || !candidateLikelyMiss(cand)) &&
+                (tier != 'excluded' || !candidateNeverNearRim(cand)),
+          )
+          .length;
+    }
+
+    String labelFor(String tier) {
+      if (tier == 'non_shot') return l10n.reviewMarkNonShot;
+      return context.bheText(tierLabels[tier] ?? '全部');
+    }
+
+    Color? dotColorFor(String tier) => switch (tier) {
+      'must' => c.goal,
+      'suspect' => c.warning,
+      'excluded' => c.excluded,
+      'non_shot' => c.textTertiary,
+      _ => null,
+    };
+
+    return Container(
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(CsRadius.sm),
+        border: Border.all(color: c.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          for (var i = 0; i < tabs.length; i++) ...[
+            if (i > 0) Container(width: 1, height: 34, color: c.border),
+            Expanded(
+              child: Builder(
+                builder: (context) {
+                  final tier = tabs[i];
+                  final selected =
+                      value == tier ||
                       (value.startsWith('tiers:') &&
-                          value.substring(6).split(',').contains(tier))
-                  ? c.surface3
-                  : c.surface2,
-              child: InkWell(
-                onTap: () => onChanged(tier),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (tier != 'all')
-                        Container(
-                          width: 6,
-                          height: 6,
-                          margin: const EdgeInsets.only(right: 5),
+                          value.substring(6).split(',').contains(tier));
+                  final dotColor = dotColorFor(tier);
+                  final count = countFor(tier);
+                  final label = labelFor(tier);
+                  return Tooltip(
+                    message: context.bheText(tierHelp[tier]!),
+                    waitDuration: const Duration(milliseconds: 500),
+                    constraints: const BoxConstraints(maxWidth: 260),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.surface3,
+                      borderRadius: BorderRadius.circular(CsRadius.sm),
+                      border: Border.all(color: c.borderStrong),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.24),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    textStyle: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 11.5,
+                      height: 1.4,
+                    ),
+                    child: Material(
+                      key: ValueKey('review-status-$tier'),
+                      color: selected ? c.surface3 : Colors.transparent,
+                      child: InkWell(
+                        onTap: () => onChanged(tier),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 5,
+                            horizontal: 2,
+                          ),
                           decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: tier == 'must'
-                                ? c.goal
-                                : tier == 'excluded'
-                                ? c.excluded
-                                : c.warning,
+                            border: Border(
+                              bottom: BorderSide(
+                                color: selected
+                                    ? (dotColor ?? c.orange)
+                                    : Colors.transparent,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (dotColor != null)
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      margin: const EdgeInsets.only(right: 3),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: dotColor,
+                                      ),
+                                    ),
+                                  Flexible(
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        height: 1.2,
+                                        color: selected
+                                            ? c.textPrimary
+                                            : c.textSecondary,
+                                        fontWeight: selected
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '$count',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.15,
+                                  color: selected
+                                      ? c.textPrimary
+                                      : c.textTertiary,
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      Flexible(
-                        child: Text(
-                          '${context.bheText(tierLabels[tier] ?? '全部')} ${tier == 'all' ? total : candidates.where((c) => candidateTier(c) == tier && (tier != 'suspect' || !candidateLikelyMiss(c)) && (tier != 'excluded' || !candidateNeverNearRim(c))).length}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12),
-                        ),
                       ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
               ),
-            )),
-          ),
-      ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -7203,19 +7376,23 @@ class _SegmentChips extends StatelessWidget {
     return Semantics(
       container: true,
       label: context.bheText('按视频段筛选'),
-      child: SizedBox(
+      child: Column(
         key: const Key('review-segment-filter'),
-        height: 30,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            context.bheText('视频段'),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              Text(
-                context.bheText('视频段'),
-                style: TextStyle(color: c.textTertiary, fontSize: 12),
-              ),
-              for (final (key, label) in options) ...[
-                const SizedBox(width: 6),
+              for (final (key, label) in options)
                 Semantics(
                   button: true,
                   selected: value == key,
@@ -7234,7 +7411,7 @@ class _SegmentChips extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
-                          vertical: 6,
+                          vertical: 5,
                         ),
                         child: Text(
                           '$label ${counts[key] ?? 0}',
@@ -7251,10 +7428,9 @@ class _SegmentChips extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -7290,86 +7466,108 @@ class _RimCheckChips extends StatelessWidget {
     return Semantics(
       container: true,
       label: context.bheText('按篮筐复核结果筛选'),
-      child: SizedBox(
+      child: Column(
         key: const Key('review-rim-filter'),
-        height: 30,
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            context.bheText('篮筐复核'),
+            style: Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: c.textSecondary),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
             children: [
-              Text(
-                context.bheText('篮筐复核'),
-                style: TextStyle(color: c.textTertiary, fontSize: 12),
-              ),
-              for (final (key, label, color) in options) ...[
-                const SizedBox(width: 6),
+              for (final (key, label, color) in options)
                 Semantics(
                   button: true,
                   selected: value == key,
-                  child: Tooltip(message: context.bheText(rimFilterHelp[key]!), child: Material(
-                    key: ValueKey('review-rim-option-$key'),
-                    color: value == key ? c.surface3 : Colors.transparent,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(CsRadius.full),
-                      side: BorderSide(
-                        color: value == key ? c.borderStrong : c.border,
-                      ),
+                  child: Tooltip(
+                    message: context.bheText(rimFilterHelp[key]!),
+                    waitDuration: const Duration(milliseconds: 500),
+                    constraints: const BoxConstraints(maxWidth: 240),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
                     ),
-                    child: InkWell(
-                      onTap: () => onChanged(key),
-                      customBorder: const StadiumBorder(),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                    decoration: BoxDecoration(
+                      color: c.surface3,
+                      borderRadius: BorderRadius.circular(CsRadius.sm),
+                      border: Border.all(color: c.borderStrong),
+                    ),
+                    textStyle: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 11.5,
+                      height: 1.4,
+                    ),
+                    child: Material(
+                      key: ValueKey('review-rim-option-$key'),
+                      color: value == key ? c.surface3 : Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(CsRadius.full),
+                        side: BorderSide(
+                          color: value == key ? c.borderStrong : c.border,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (color != null) ...[
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: BoxDecoration(
-                                  color: color,
-                                  shape: BoxShape.circle,
+                      ),
+                      child: InkWell(
+                        onTap: () => onChanged(key),
+                        customBorder: const StadiumBorder(),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (color != null) ...[
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              Text(
+                                context.bheText(label),
+                                style: TextStyle(
+                                  color: value == key
+                                      ? c.textPrimary
+                                      : c.textSecondary,
+                                  fontSize: 12,
+                                  fontWeight: value == key
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
                                 ),
                               ),
                               const SizedBox(width: 6),
+                              Text(
+                                '${counts[key] ?? 0}',
+                                style: TextStyle(
+                                  color: c.textTertiary,
+                                  fontSize: 11,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
                             ],
-                            Text(
-                              context.bheText(label),
-                              style: TextStyle(
-                                color: value == key
-                                    ? c.textPrimary
-                                    : c.textSecondary,
-                                fontSize: 12,
-                                fontWeight: value == key
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${counts[key] ?? 0}',
-                              style: TextStyle(
-                                color: c.textTertiary,
-                                fontSize: 11,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  )),
+                  ),
                 ),
-              ],
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -8149,7 +8347,7 @@ class _CandidateRow extends StatelessWidget {
                         const SizedBox(width: 3),
                         _DecisionButton(
                           tooltip: context.bheText(
-                            '未进片段 (X / ` / Backspace)',
+                            '未进片段 (X / `)',
                           ),
                           icon: Icons.close_rounded,
                           active: excluded,

@@ -84,9 +84,9 @@ const List<ReviewShortcut> reviewShortcuts = [
   ReviewShortcut(ReviewShortcutAction.exclude, '标为未进', [
     LogicalKeyboardKey.keyX,
     LogicalKeyboardKey.backquote,
-    LogicalKeyboardKey.backspace,
   ]),
   ReviewShortcut(ReviewShortcutAction.markNonShot, '标为非投篮', [
+    LogicalKeyboardKey.backspace,
     LogicalKeyboardKey.delete,
   ]),
   ReviewShortcut(ReviewShortcutAction.toggleOnePoint, '标 1 分（罚球）', [
@@ -124,7 +124,7 @@ const List<ReviewShortcut> reviewShortcuts = [
 ];
 
 /// 按键对应的审核动作；不是快捷键返回 null。
-/// 严禁绑定 Cmd/Ctrl+Backspace；非投篮仅绑定 Delete 与 Shift+X。
+/// 严禁绑定 Cmd/Ctrl+Backspace；非投篮绑定 Backspace（Mac 物理 delete）、Delete 与 Shift+X。
 ReviewShortcutAction? reviewShortcutActionFor(
   LogicalKeyboardKey key, {
   required bool commandPressed,
@@ -132,7 +132,9 @@ ReviewShortcutAction? reviewShortcutActionFor(
   PhysicalKeyboardKey? physicalKey,
 }) {
   if (!commandPressed &&
-      ((!shiftPressed && key == LogicalKeyboardKey.delete) ||
+      ((!shiftPressed &&
+              (key == LogicalKeyboardKey.backspace ||
+                  key == LogicalKeyboardKey.delete)) ||
           (shiftPressed && key == LogicalKeyboardKey.keyX))) {
     return ReviewShortcutAction.markNonShot;
   }
@@ -221,10 +223,10 @@ String keyCapLabel(LogicalKeyboardKey key) {
   return key.keyLabel.toUpperCase();
 }
 
-/// 一行快捷键的按键文字，例如「C / Enter」「⌘+Z」「Del / Shift+X」。
+/// 一行快捷键的按键文字，例如「C / Enter」「⌘+Z」「⌫ / Shift+X」。
 String shortcutKeysText(ReviewShortcut shortcut, {required bool isMac}) {
   if (shortcut.action == ReviewShortcutAction.markNonShot) {
-    return 'Del / Shift+X';
+    return isMac ? '⌫ / Shift+X' : 'Delete / Shift+X';
   }
   final mod = isMac ? '⌘' : 'Ctrl';
   if (shortcut.action == ReviewShortcutAction.toggleOnePoint) return '$mod+1';
@@ -403,8 +405,11 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
           children: [
             groupTitle(s.shortcutsGroupDecision),
             shortcutRow(['C', 'Enter'], s.shortcutsReviewKeep),
-            shortcutRow(['X', '`', 'Backspace'], s.shortcutsReviewMissed),
-            shortcutRow(['Del', 'Shift + X'], s.shortcutsReviewNonShot),
+            shortcutRow(['X', '`'], s.shortcutsReviewMissed),
+            shortcutRow(
+              isMac ? ['⌫', 'Shift + X'] : ['Delete', 'Shift + X'],
+              s.shortcutsReviewNonShot,
+            ),
             shortcutRow(['Z'], s.shortcutsReviewSkip),
             shortcutRow(['$cmd + Z'], s.shortcutsReviewUndo),
             Padding(
@@ -494,7 +499,10 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
         shortcutRow(['V'], s.shortcutsShooterOriginal),
         shortcutRow(['Enter'], s.shortcutsShooterConfirm),
         shortcutRow(['1–9', 'Q–P'], s.shortcutsShooterAssign),
-        shortcutRow(['Del', 'Shift + X'], s.shortcutsShooterNonShot),
+        shortcutRow(
+          isMac ? ['⌫', 'Shift + X'] : ['Delete', 'Shift + X'],
+          s.shortcutsShooterNonShot,
+        ),
         shortcutRow(['$cmd + A'], s.shortcutsShooterSelectAll),
         shortcutRow(['$cmd + Z'], s.shortcutsShooterUndo),
         shortcutRow(['Esc'], s.shortcutsShooterClear),

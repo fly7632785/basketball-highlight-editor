@@ -677,20 +677,24 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                     horizontal: 20,
                     vertical: 12,
                   ),
-                  child: Text(
-                    count > 0
-                        ? s.shooterWorkspaceHintSelected(count)
-                        : bounds.maxWidth < 680
-                        ? s.shooterWorkspaceHintShort
-                        : s.shooterWorkspaceHint(
-                            Theme.of(context).platform == TargetPlatform.macOS
-                                ? '⌘Z'
-                                : 'Ctrl+Z',
-                          ),
-                    key: const Key('shooter-workspace-hint'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
+                  child: Builder(
+                    builder: (context) {
+                      final isMac =
+                          Theme.of(context).platform == TargetPlatform.macOS;
+                      final nonShotKey = isMac ? '⌫ / ⇧X' : 'Del / ⇧X';
+                      final undoKey = isMac ? '⌘Z' : 'Ctrl+Z';
+                      return Text(
+                        count > 0
+                            ? s.shooterWorkspaceHintSelected(count, nonShotKey)
+                            : bounds.maxWidth < 680
+                            ? s.shooterWorkspaceHintShort(nonShotKey)
+                            : s.shooterWorkspaceHint(undoKey, nonShotKey),
+                        key: const Key('shooter-workspace-hint'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      );
+                    },
                   ),
                 ),
                 if (model.running) const LinearProgressIndicator(),
@@ -880,6 +884,16 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                   );
                 },
           if (enabled && !_renaming && !_choosing) ...{
+            const SingleActivator(
+              LogicalKeyboardKey.backspace,
+              includeRepeats: false,
+            ): () => _markNonShot(
+              model,
+              count > 0
+                  ? _picks.where(currentIds.contains)
+                  : [if (currentIds.contains(_cursor)) _cursor!],
+              currentIds,
+            ),
             const SingleActivator(
               LogicalKeyboardKey.delete,
               includeRepeats: false,
@@ -1601,7 +1615,13 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                     _markNonShot(model, _picks.where(ids.contains), ids),
                   ),
             icon: const Icon(LucideIcons.trash2, size: 14),
-            label: Text(s.reviewMarkNonShotShort),
+            label: Text(
+              s.reviewMarkNonShotShort(
+                Theme.of(context).platform == TargetPlatform.macOS
+                    ? '⌫ / ⇧X'
+                    : 'Del / ⇧X',
+              ),
+            ),
           ),
         ),
       ],

@@ -454,11 +454,9 @@ void main() {
         findsOneWidget,
       );
 
-      // 8. 「更多筛选 → 非投篮 (1)」进入恢复视图并恢复
-      await tester.tap(find.byKey(const Key('review-tag-more')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('review-filter-non-shot')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('review-filter-non-shot')));
+      // 8. 顶栏 5 页签「非投篮」直接进入恢复视图并恢复（更多筛选里不再重复放非投篮）
+      expect(find.byKey(const ValueKey('review-status-non_shot')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('review-status-non_shot')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('review-non-shot-banner')), findsOneWidget);
       expect(find.byKey(const Key('inspector-restore')), findsOneWidget);
@@ -944,11 +942,10 @@ void main() {
       await tester.tap(find.byKey(const Key('shooter-show-groups')));
       await tester.pumpAndSettle();
 
-      // 单行快捷键提示包含 Del / ⇧X 非投篮
-      expect(
-        tester.widget<Text>(find.byKey(const Key('shooter-workspace-hint'))).data,
-        contains('Del / ⇧X'),
-      );
+      // 单行快捷键提示包含非投篮快捷键（macOS ⌫ / ⇧X，Windows Del / ⇧X）
+      final hintData =
+          tester.widget<Text>(find.byKey(const Key('shooter-workspace-hint'))).data!;
+      expect(hintData.contains('⌫ / ⇧X') || hintData.contains('Del / ⇧X'), isTrue);
       // 仅 1分 / 3分卡片贴标，默认 2分不贴标
       expect(find.byKey(const Key('shooter-card-points-clip-3pt')), findsOneWidget);
       expect(find.byKey(const Key('shooter-card-points-clip-1pt')), findsOneWidget);
@@ -1194,11 +1191,188 @@ void main() {
 
       final winHint = await pumpAndReadHint(TargetPlatform.windows);
       expect(winHint, contains('Ctrl+Z'));
+      expect(winHint, contains('Del / ⇧X'));
       expect(winHint, isNot(contains('⌘Z')));
 
       final macHint = await pumpAndReadHint(TargetPlatform.macOS);
       expect(macHint, contains('⌘Z'));
+      expect(macHint, contains('⌫ / ⇧X'));
       expect(macHint, isNot(contains('Ctrl+Z')));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'All tab with suspect=0: Backspace marks non-shot & advances, X marks missed & advances without false page-done, Cmd/Ctrl+Backspace no-op, 5 tabs & 0-tag more-filters',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({
+        onboardingStepsPrefsKey: allOnboardingStepIds,
+        'courtside.sidebar_extended': false,
+      });
+
+      final transport = _Phase2Transport()
+        ..candidates.addAll([
+          {
+            'id': 'c1',
+            'video_id': 'vid-1',
+            'event_time_ms': 10000,
+            'default_start_ms': 6000,
+            'default_end_ms': 14000,
+            'tier': 'must',
+            'tier_source': 'user',
+            'review_status': 'goal',
+            'evidence_json': jsonEncode({
+              'rim_check': {'status': 'made'},
+            }),
+          },
+          {
+            'id': 'c2',
+            'video_id': 'vid-1',
+            'event_time_ms': 20000,
+            'default_start_ms': 16000,
+            'default_end_ms': 24000,
+            'tier': 'must',
+            'tier_source': 'user',
+            'review_status': 'goal',
+            'evidence_json': jsonEncode({
+              'rim_check': {'status': 'made'},
+            }),
+          },
+          {
+            'id': 'c3',
+            'video_id': 'vid-1',
+            'event_time_ms': 30000,
+            'default_start_ms': 26000,
+            'default_end_ms': 34000,
+            'tier': 'excluded',
+            'tier_source': 'user',
+            'review_status': 'excluded',
+            'evidence_json': jsonEncode({
+              'rim_check': {'status': 'unsure'},
+            }),
+          },
+        ]);
+      final session = _createSession(transport);
+      final notifier = _SeededProjectNotifier(
+        ProjectState(
+          video: const {'id': 'vid-1', 'duration_ms': 60000, 'source_exists': false},
+          videos: const [
+            {'id': 'vid-1', 'duration_ms': 60000, 'source_exists': false},
+          ],
+          job: const {'state': 'completed'},
+          players: const [],
+          statistics: const {
+            'project': {'id': 'proj-all-0-suspect', 'name': '全量0疑似验证'},
+          },
+          candidates: transport.candidates
+              .map((c) => Map<String, dynamic>.from(c))
+              .toList(),
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp(
+            theme: appTheme(Brightness.dark).copyWith(
+              platform: TargetPlatform.macOS,
+            ),
+            locale: const Locale('zh'),
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+            home: const Scaffold(body: ReviewScreen()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 顶栏 5 页签都在，切到「全部」页签（suspect = 0）
+      for (final tier in ['must', 'suspect', 'excluded', 'non_shot', 'all']) {
+        expect(find.byKey(ValueKey('review-status-$tier')), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const ValueKey('review-status-all')));
+      await tester.pumpAndSettle();
+      expect(find.text('候选 00:10'), findsOneWidget);
+
+      // 无标签时打开「更多筛选」：不显示「标签 +0」，也不再重复显示非投篮
+      await tester.tap(find.byKey(const Key('review-tag-more')));
+      await tester.pumpAndSettle();
+      expect(find.text('标签 +0'), findsNothing);
+      expect(find.byKey(const Key('review-filter-non-shot')), findsNothing);
+      expect(find.byKey(const Key('review-rim-filter')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('review-tag-more')));
+      await tester.pumpAndSettle();
+
+      // c) Cmd+Backspace 与 Ctrl+Backspace 不触发任何动作
+      final callsBefore = transport.calls.length;
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(transport.calls.length, callsBefore);
+
+      // a) 在全部页签（疑似=0）按 Backspace（Mac delete）标为非投篮，丝滑切到 c2，绝不弹「本页已审完」
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (call) =>
+              call.$1 == 'set_candidates_non_shot' &&
+              call.$2['non_shot'] == true &&
+              (call.$2['candidate_ids'] as List).contains('c1'),
+        ),
+        isTrue,
+      );
+      expect(find.text('候选 00:20'), findsOneWidget);
+      expect(find.text('本页已审完'), findsNothing);
+
+      // b) 在全部页签（疑似=0，且后续 c3 已审）按 X 标未进，正常推进到 c3，不提前弹「本页已审完」
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      await tester.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (call) =>
+              call.$1 == 'review_candidate' &&
+              call.$2['candidate_id'] == 'c2' &&
+              call.$2['status'] == 'excluded',
+        ),
+        isTrue,
+      );
+      expect(find.text('候选 00:30'), findsOneWidget);
+      expect(find.text('本页已审完'), findsNothing);
+
+      // d) 顶栏切到「非投篮」页签（计数 1），恢复 c1
+      final nonShotTab = find.byKey(const ValueKey('review-status-non_shot'));
+      expect(
+        find.descendant(of: nonShotTab, matching: find.text('1')),
+        findsOneWidget,
+      );
+      await tester.tap(nonShotTab);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('review-non-shot-banner')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('inspector-restore')));
+      await tester.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (call) =>
+              call.$1 == 'set_candidates_non_shot' &&
+              call.$2['non_shot'] == false &&
+              (call.$2['candidate_ids'] as List).contains('c1'),
+        ),
+        isTrue,
+      );
       expect(tester.takeException(), isNull);
     },
   );

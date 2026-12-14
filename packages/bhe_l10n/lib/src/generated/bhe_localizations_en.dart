@@ -1823,17 +1823,18 @@ class BheLocalizationsEn extends BheLocalizations {
       'Use the arrow keys to move focus. Enter confirms the focused clip’s first suggestion (↩). You can also confirm a suggested batch. Esc clears checks and keeps focus. Cmd/Ctrl+A checks this group. Cmd/Ctrl+Z undoes the last assignment.';
 
   @override
-  String shooterWorkspaceHintSelected(int count) {
-    return '$count selected · 1–9 / Q–P assign · Del / ⇧X Non-Shot';
+  String shooterWorkspaceHintSelected(int count, String nonShotKey) {
+    return '$count selected · 1–9 / Q–P assign · $nonShotKey Non-Shot';
   }
 
   @override
-  String get shooterWorkspaceHintShort =>
-      'Arrows move · Space play · V original · 1–9/Q–P assign · Del/⇧X Non-Shot';
+  String shooterWorkspaceHintShort(String nonShotKey) {
+    return 'Arrows move · Space play · V original · 1–9/Q–P assign · $nonShotKey Non-Shot';
+  }
 
   @override
-  String shooterWorkspaceHint(String undoKey) {
-    return 'Arrows move · Space play/pause · V original · Enter confirm · 1–9 / Q–P assign · $undoKey undo · Del / ⇧X Non-Shot';
+  String shooterWorkspaceHint(String undoKey, String nonShotKey) {
+    return 'Arrows move · Space play/pause · V original · Enter confirm · 1–9 / Q–P assign · $undoKey undo · $nonShotKey Non-Shot';
   }
 
   @override
@@ -2061,7 +2062,9 @@ class BheLocalizationsEn extends BheLocalizations {
   String get reviewMarkNonShot => 'Non-Shot';
 
   @override
-  String get reviewMarkNonShotShort => 'Non-Shot (Del / ⇧X)';
+  String reviewMarkNonShotShort(String keys) {
+    return 'Non-Shot ($keys)';
+  }
 
   @override
   String get reviewMarkNonShotTooltip =>
@@ -2140,8 +2143,9 @@ class BheLocalizationsEn extends BheLocalizations {
       'Ball never came near the rim; excluded from FG% automatically. Expand to rescue if needed.';
 
   @override
-  String get reviewNonShotFirstHint =>
-      '\"Missed\" counts in FG%. \"Non-Shot\" (Del / ⇧X) excludes clips from stats without deleting footage and can be restored under More filters → Non-Shot.';
+  String reviewNonShotFirstHint(String keys) {
+    return '\"Missed\" counts in FG%. \"Non-Shot\" ($keys) excludes clips from stats without deleting footage and can be restored anytime from the top Non-Shot tab.';
+  }
 
   @override
   String get reviewInspectorNavHint => 'Space play · ↑↓ nav';
@@ -2201,7 +2205,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shortcutsFilterTipBody =>
-      'Unmarked shots count as 2 points by default. Clips marked as Non-Shot stay under \"More filters → Non-Shot (N)\" and can be restored anytime.';
+      'Unmarked shots count as 2 points by default. Clips marked as Non-Shot stay in the top Non-Shot tab on the right and can be restored anytime.';
 
   @override
   String get shortcutsPlatformNote =>

@@ -88,7 +88,13 @@ void main() {
         notifier,
         size: const Size(1428, 880),
       );
-      expect(find.text('进球 3'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('review-status-must')),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
       for (final message in tierHelp.values) {
         expect(find.byTooltip(message), findsOneWidget);
       }

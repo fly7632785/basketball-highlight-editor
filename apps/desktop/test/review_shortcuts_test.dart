@@ -35,8 +35,9 @@ void main() {
     expect(of(LogicalKeyboardKey.keyC), ReviewShortcutAction.include);
     expect(of(LogicalKeyboardKey.enter), ReviewShortcutAction.include);
     expect(of(LogicalKeyboardKey.keyX), ReviewShortcutAction.exclude);
-    expect(of(LogicalKeyboardKey.backspace), ReviewShortcutAction.exclude);
-    // 非投篮：仅 Delete 与 Shift+X；严禁绑定 Cmd/Ctrl+Backspace。
+    expect(of(LogicalKeyboardKey.backquote), ReviewShortcutAction.exclude);
+    // 非投篮：Backspace（Mac 物理 delete）、Delete 与 Shift+X；严禁绑定 Cmd/Ctrl+Backspace。
+    expect(of(LogicalKeyboardKey.backspace), ReviewShortcutAction.markNonShot);
     expect(of(LogicalKeyboardKey.delete), ReviewShortcutAction.markNonShot);
     expect(
       of(LogicalKeyboardKey.keyX, shift: true),
@@ -88,8 +89,8 @@ void main() {
     final nonShot = reviewShortcuts.firstWhere(
       (item) => item.action == ReviewShortcutAction.markNonShot,
     );
-    expect(shortcutKeysText(nonShot, isMac: true), 'Del / Shift+X');
-    expect(shortcutKeysText(nonShot, isMac: false), 'Del / Shift+X');
+    expect(shortcutKeysText(nonShot, isMac: true), '⌫ / Shift+X');
+    expect(shortcutKeysText(nonShot, isMac: false), 'Delete / Shift+X');
     final onePt = reviewShortcuts.firstWhere(
       (item) => item.action == ReviewShortcutAction.toggleOnePoint,
     );
@@ -147,8 +148,9 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('shortcuts-dialog')), findsOneWidget);
-    expect(find.text('Del'), findsOneWidget);
+    expect(find.text('⌫'), findsOneWidget);
     expect(find.text('Shift + X'), findsOneWidget);
+    expect(find.text('Backspace'), findsNothing);
     expect(find.text('⌘ + 1'), findsOneWidget);
     expect(find.text('⌘ + 3'), findsOneWidget);
     expect(find.text('1–9'), findsOneWidget);
@@ -159,7 +161,7 @@ void main() {
     // 切换「投篮人整理」和「9:16 竖屏挑选」页签
     await tester.tap(find.byKey(const ValueKey('shortcuts-tab-1')));
     await tester.pumpAndSettle();
-    expect(find.text('Del'), findsOneWidget);
+    expect(find.text('⌫'), findsOneWidget);
     expect(find.text('Shift + X'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('shortcuts-tab-2')));
     await tester.pumpAndSettle();

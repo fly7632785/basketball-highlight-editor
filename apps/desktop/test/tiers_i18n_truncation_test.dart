@@ -80,15 +80,30 @@ void main() {
       );
       for (final label in [
         'Clips',
-        'Goals 3',
-        'Uncertain 3',
-        'Missed 3',
-        'All 9',
-        'Keep · Made',
+        'Goals',
+        'Uncertain',
         'Missed',
+        'Non-Shot',
+        'All',
+        'Keep · Made',
         'Add missed',
       ]) {
         expectFits(tester, label);
+      }
+      for (final (tier, count) in [
+        ('must', '3'),
+        ('suspect', '3'),
+        ('excluded', '3'),
+        ('non_shot', '0'),
+        ('all', '9'),
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('review-status-$tier')),
+            matching: find.text(count),
+          ),
+          findsOneWidget,
+        );
       }
       await tester.tap(
         find.byKey(const Key('candidate-evidence-details-toggle')),

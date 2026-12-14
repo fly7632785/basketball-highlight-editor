@@ -62,11 +62,19 @@ void main() {
   ) async {
     await harness.pump(tester, enProject(), locale: const Locale('en'));
 
-    // 四档 chip
-    expect(find.text('Goals 3'), findsOneWidget);
-    expect(find.text('Uncertain 2'), findsOneWidget);
-    expect(find.text('Missed 3'), findsOneWidget);
-    expect(find.textContaining('All 9'), findsOneWidget);
+    // 五档顶栏页签
+    void expectTab(String key, String label, String count) {
+      final tab = find.byKey(ValueKey('review-status-$key'));
+      expect(tab, findsOneWidget);
+      expect(find.descendant(of: tab, matching: find.text(label)), findsOneWidget);
+      expect(find.descendant(of: tab, matching: find.text(count)), findsOneWidget);
+    }
+
+    expectTab('must', 'Goals', '3');
+    expectTab('suspect', 'Uncertain', '2');
+    expectTab('excluded', 'Missed', '3');
+    expectTab('non_shot', 'Non-Shot', '0');
+    expectTab('all', 'All', '9');
     // 可能没进折叠组
     expect(
       find.text('Maybe missed 1 · ball not seen going through the rim'),
@@ -196,9 +204,18 @@ void main() {
   testWidgets('zh review page keeps existing copy', (tester) async {
     await harness.pump(tester, enProject(), locale: const Locale('zh'));
 
-    expect(find.text('进球 3'), findsOneWidget);
-    expect(find.text('疑似 2'), findsOneWidget);
-    expect(find.text('未进 3'), findsOneWidget);
+    void expectZhTab(String key, String label, String count) {
+      final tab = find.byKey(ValueKey('review-status-$key'));
+      expect(tab, findsOneWidget);
+      expect(find.descendant(of: tab, matching: find.text(label)), findsOneWidget);
+      expect(find.descendant(of: tab, matching: find.text(count)), findsOneWidget);
+    }
+
+    expectZhTab('must', '进球', '3');
+    expectZhTab('suspect', '疑似', '2');
+    expectZhTab('excluded', '未进', '3');
+    expectZhTab('non_shot', '非投篮', '0');
+    expectZhTab('all', '全部', '9');
     expect(find.text('可能没进 1 · 没看到球穿过篮筐'), findsOneWidget);
     expect(find.text('更多筛选'), findsOneWidget);
     await tester.tap(

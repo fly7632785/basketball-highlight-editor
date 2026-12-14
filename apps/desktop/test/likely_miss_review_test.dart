@@ -196,7 +196,13 @@ void main() {
     (tester) async {
       final notifier = groupedProject();
       await harness.pump(tester, notifier);
-      expect(find.text('疑似 2'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('review-status-suspect')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('可能没进 1 · 没看到球穿过篮筐'), findsOneWidget);
       expect(find.byKey(const ValueKey('candidate-row-c3')), findsNothing);
       expect(find.text('候选 00:45'), findsOneWidget);
@@ -248,7 +254,13 @@ void main() {
     await harness.pump(tester, notifier);
     await tester.tap(find.byKey(const ValueKey('review-status-all')));
     await tester.pumpAndSettle();
-    expect(find.text('全部 3'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('review-status-all')),
+        matching: find.text('3'),
+      ),
+      findsOneWidget,
+    );
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('candidate-row-c3')),
       300,
@@ -360,7 +372,13 @@ void main() {
       await harness.pump(tester, notifier, size: const Size(1428, 960));
 
       // Suspect tab keeps likely_miss collapsed at bottom and sunk when expanded.
-      expect(find.text('疑似 2'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('review-status-suspect')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('可能没进 2 · 没看到球穿过篮筐'), findsOneWidget);
       expect(find.byKey(const ValueKey('candidate-row-s1_miss')), findsNothing);
       expect(find.byKey(const ValueKey('candidate-row-s2_miss')), findsNothing);
@@ -378,7 +396,13 @@ void main() {
       // All tab interleaves all candidates strictly by (segment, event_time_ms).
       await tester.tap(find.byKey(const ValueKey('review-status-all')));
       await tester.pumpAndSettle();
-      expect(find.text('全部 5'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('review-status-all')),
+          matching: find.text('5'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('review-likely-miss-group')), findsNothing);
 
       final orderedIds = ['s1_miss', 's1_goal', 's1_susp', 's2_miss', 's2_susp'];
@@ -462,7 +486,13 @@ void main() {
         candidates: [notifier.initial.candidates.first],
       );
       await harness.pump(tester, notifier);
-      expect(find.text('疑似 0'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('review-status-suspect')),
+          matching: find.text('0'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('review-likely-miss-group')), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
       await tester.pumpAndSettle();
@@ -496,9 +526,27 @@ void main() {
           players: [],
         );
         await harness.pump(tester, notifier, size: Size(width, 880));
-        expect(find.text('进球 8'), findsOneWidget);
-        expect(find.text('疑似 34'), findsOneWidget);
-        expect(find.text('未进 21'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('review-status-must')),
+            matching: find.text('8'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('review-status-suspect')),
+            matching: find.text('34'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const ValueKey('review-status-excluded')),
+            matching: find.text('21'),
+          ),
+          findsOneWidget,
+        );
         final group = find.byKey(const Key('review-likely-miss-group'));
         // The group is genuinely at the end, not a duplicated sticky header.
         await tester.scrollUntilVisible(

@@ -372,7 +372,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('review-filter-banner')), findsNothing);
     expect(find.text('不限'), findsOneWidget);
-    expect(find.textContaining('全部 4'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('review-status-all')),
+        matching: find.text('4'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('extra players collapse into +N and stay visible once picked', (
@@ -575,7 +581,13 @@ void main() {
       notifier.replaceState(_tagReviewState(projectId: 'v2'));
       await tester.pumpAndSettle();
       expect(find.text('不限'), findsOneWidget);
-      expect(find.textContaining('全部 4'), findsOneWidget);
+      expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('review-status-all')),
+        matching: find.text('4'),
+      ),
+      findsOneWidget,
+    );
       expect(find.byKey(const Key('review-filter-banner')), findsNothing);
       expect(find.byKey(const ValueKey('candidate-row-c1')), findsNothing);
     },
@@ -1245,7 +1257,7 @@ void main() {
     expect(find.text('进球'), findsWidgets);
     expect(find.text('9 秒'), findsOneWidget);
     expect(find.byTooltip('保留片段 (C / Enter)'), findsOneWidget);
-    expect(find.byTooltip('未进片段 (X / ` / Backspace)'), findsOneWidget);
+    expect(find.byTooltip('未进片段 (X / `)'), findsOneWidget);
   });
 
   testWidgets('opens the player picker next to the candidate row', (
@@ -2223,7 +2235,7 @@ void main() {
     );
 
     expect(find.text('候选 00:03'), findsOneWidget);
-    await tester.tap(find.byTooltip('未进片段 (X / ` / Backspace)').first);
+    await tester.tap(find.byTooltip('未进片段 (X / `)').first);
     await tester.pump();
 
     expect(find.text('候选 00:12'), findsOneWidget);

@@ -465,9 +465,7 @@ void main() {
     await tester.pumpAndSettle();
 
     if (openNonShotView) {
-      await tester.tap(find.byKey(const Key('review-tag-more')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('review-filter-non-shot')));
+      await tester.tap(find.byKey(const ValueKey('review-status-non_shot')));
       await tester.pumpAndSettle();
     }
 
@@ -750,5 +748,150 @@ void main() {
     expect(find.byKey(const Key('shortcuts-dialog')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _saveScreenshot(tester, '10-shortcuts-modal-1180x720-light-en');
+  });
+
+  Future<void> pumpLargeSampleMoreFiltersShot(
+    WidgetTester tester, {
+    required Size size,
+    required Brightness brightness,
+    required Locale locale,
+    required String filename,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    // 708 valid candidates (190 must, 0 suspect, 518 excluded) + 12 non-shot,
+    // 0 tags, rim_check made=237 & unsure=173, across 2 segments (354 / 354).
+    final candidates = <JsonMap>[];
+    for (var i = 0; i < 708; i++) {
+      final isMust = i < 190;
+      final vid = i < 354 ? 'vid-1' : 'vid-2';
+      final seg = i < 354 ? 1 : 2;
+      String? rimStatus;
+      if (i < 237) {
+        rimStatus = 'made';
+      } else if (i < 237 + 173) {
+        rimStatus = 'unsure';
+      }
+      candidates.add({
+        'id': 'big-$i',
+        'video_id': vid,
+        'segment': seg,
+        'event_time_ms': 15000 + i * 3000,
+        'default_start_ms': 11000 + i * 3000,
+        'default_end_ms': 18000 + i * 3000,
+        'tier': isMust ? 'must' : 'excluded',
+        'tier_source': 'algorithm',
+        'review_status': isMust ? 'goal' : 'excluded',
+        'shot_points': i == 0 ? 3 : null,
+        'tags': const <JsonMap>[],
+        if (rimStatus != null)
+          'evidence_json': jsonEncode({
+            'rim_check': {
+              'status': rimStatus,
+              'reason': rimStatus == 'made' ? 'trajectory_cross' : 'net_still',
+            },
+          }),
+      });
+    }
+    for (var i = 0; i < 12; i++) {
+      candidates.add({
+        'id': 'big-ns-$i',
+        'video_id': 'vid-1',
+        'segment': 1,
+        'event_time_ms': 2500000 + i * 5000,
+        'default_start_ms': 2496000 + i * 5000,
+        'default_end_ms': 2503000 + i * 5000,
+        'tier': 'excluded',
+        'tier_source': 'user',
+        'review_status': 'non_shot',
+        'is_non_shot': true,
+        'tags': const <JsonMap>[],
+      });
+    }
+
+    final transport = _ShotTransport(
+      candidates: candidates,
+      players: const [],
+      shooterGroups: const [],
+      shooterAssignments: const [],
+    );
+    final session = _makeSession(transport);
+    final notifier = _StaticProjectNotifier(
+      ProjectState(
+        video: const {
+          'id': 'vid-1',
+          'duration_ms': 3600000,
+          'source_exists': false,
+        },
+        videos: const [
+          {'id': 'vid-1', 'duration_ms': 1800000, 'source_exists': false},
+          {'id': 'vid-2', 'duration_ms': 1800000, 'source_exists': false},
+        ],
+        job: const {'state': 'completed'},
+        statistics: const {
+          'project': {'id': 'proj-708', 'name': '全场 708 样本核对'},
+        },
+        players: const [],
+        candidates: candidates,
+      ),
+    );
+
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const Key('screenshot-root'),
+        child: ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: appTheme(brightness).copyWith(platform: TargetPlatform.macOS),
+            locale: locale,
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+            home: const Scaffold(body: ReviewScreen()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('review-status-all')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('review-tag-more')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('review-rim-filter')), findsOneWidget);
+    expect(find.byKey(const Key('review-segment-filter')), findsOneWidget);
+    expect(find.text('标签 +0'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await _saveScreenshot(tester, filename);
+  }
+
+  testWidgets('screenshot: 5 tabs + more filters open 708 dark zh 1440x900', (
+    tester,
+  ) async {
+    await pumpLargeSampleMoreFiltersShot(
+      tester,
+      size: const Size(1440, 900),
+      brightness: Brightness.dark,
+      locale: const Locale('zh'),
+      filename: '11-review-5tabs-more-filters-open-708-dark-zh',
+    );
+  });
+
+  testWidgets('screenshot: 5 tabs + more filters open 708 light en 1180x720', (
+    tester,
+  ) async {
+    await pumpLargeSampleMoreFiltersShot(
+      tester,
+      size: const Size(1180, 720),
+      brightness: Brightness.light,
+      locale: const Locale('en'),
+      filename: '12-review-5tabs-more-filters-open-1180-light-en',
+    );
   });
 }

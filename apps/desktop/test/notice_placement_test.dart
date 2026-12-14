@@ -112,7 +112,10 @@ Future<ProviderContainer> _pump(
 }
 
 Rect _buttonRect(WidgetTester tester, String label) {
-  final text = find.text(label);
+  final text = find.descendant(
+    of: find.byKey(const Key('candidate-inspector')),
+    matching: find.text(label),
+  );
   expect(text, findsOneWidget, reason: label);
   final button = find.ancestor(
     of: text,

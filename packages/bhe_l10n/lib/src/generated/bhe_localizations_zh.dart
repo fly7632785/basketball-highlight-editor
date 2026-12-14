@@ -1682,17 +1682,18 @@ class BheLocalizationsZh extends BheLocalizations {
       '方向键移动焦点，Enter 确认焦点卡带 ↩ 的首选，也可按建议分批确认。Esc 清空勾选并保留焦点，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次归属。';
 
   @override
-  String shooterWorkspaceHintSelected(int count) {
-    return '已选 $count 段 · 1–9 / Q–P 归组 · Del / ⇧X 非投篮';
+  String shooterWorkspaceHintSelected(int count, String nonShotKey) {
+    return '已选 $count 段 · 1–9 / Q–P 归组 · $nonShotKey 非投篮';
   }
 
   @override
-  String get shooterWorkspaceHintShort =>
-      '方向键移动 · 空格播放 · V 看原片 · 1–9/Q–P 归组 · Del/⇧X 非投篮';
+  String shooterWorkspaceHintShort(String nonShotKey) {
+    return '方向键移动 · 空格播放 · V 看原片 · 1–9/Q–P 归组 · $nonShotKey 非投篮';
+  }
 
   @override
-  String shooterWorkspaceHint(String undoKey) {
-    return '方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · $undoKey 撤销 · Del / ⇧X 非投篮';
+  String shooterWorkspaceHint(String undoKey, String nonShotKey) {
+    return '方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · $undoKey 撤销 · $nonShotKey 非投篮';
   }
 
   @override
@@ -1906,7 +1907,9 @@ class BheLocalizationsZh extends BheLocalizations {
   String get reviewMarkNonShot => '非投篮';
 
   @override
-  String get reviewMarkNonShotShort => '非投篮 (Del / ⇧X)';
+  String reviewMarkNonShotShort(String keys) {
+    return '非投篮 ($keys)';
+  }
 
   @override
   String get reviewMarkNonShotTooltip => '标为非投篮（移出统计，不删原片，可随时恢复）';
@@ -1976,8 +1979,9 @@ class BheLocalizationsZh extends BheLocalizations {
   String get reviewNeverNearRimHelp => '球路全程未靠近篮筐，已自动归入非投篮且不计入命中率；展开可人工救回。';
 
   @override
-  String get reviewNonShotFirstHint =>
-      '「未进」算投丢，计入命中率；「非投篮」(Del / ⇧X) 移出统计且不删原片，可在「更多筛选 → 非投篮」随时恢复。';
+  String reviewNonShotFirstHint(String keys) {
+    return '「未进」算投丢，计入命中率；「非投篮」($keys) 移出统计且不删原片，可在顶栏「非投篮」随时恢复。';
+  }
 
   @override
   String get reviewInspectorNavHint => '空格 播放 · ↑↓ 切段';
@@ -2031,7 +2035,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shortcutsFilterTipBody =>
-      '默认未标分出手按 2 分计。被标为「非投篮」的片段保存在右侧「更多筛选 → 非投篮 (N)」中，可随时无损恢复。';
+      '默认未标分出手按 2 分计。被标为「非投篮」的片段保存在右侧顶栏「非投篮」页签中，可随时无损恢复。';
 
   @override
   String get shortcutsPlatformNote => 'Windows 端 ⌘ 对应 Ctrl，⌥ 对应 Alt';
