@@ -98,6 +98,8 @@ CREATE TABLE IF NOT EXISTS candidate_reviews (
     reviewed_at TEXT,
     review_started_at TEXT,
     review_duration_ms INTEGER,
+    non_shot_at TEXT,
+    shot_points INTEGER CHECK (shot_points IS NULL OR shot_points IN (1, 2, 3)),
     updated_at TEXT NOT NULL
 );
 

@@ -15,6 +15,10 @@ String candidateTier(Map<String, dynamic> candidate) {
   return 'suspect';
 }
 
+/// 标成「非投篮」的片段，不参与档位、导出和统计。
+bool isCandidateNonShot(Map<String, dynamic> candidate) =>
+    candidate['is_non_shot'] == true || candidate['non_shot_at'] != null;
+
 // Manual review can optimistically change the tier before the next engine read.
 bool candidateLikelyMiss(Map<String, dynamic> candidate) =>
     candidateTier(candidate) == 'suspect' && candidate['likely_miss'] == true;
@@ -49,6 +53,7 @@ class TierSelection {
   final Set<String> tiers;
   final Set<String>? tags;
   bool matches(Map<String, dynamic> item) =>
+      !isCandidateNonShot(item) &&
       tiers.contains(candidateTier(item)) &&
       (tags == null || candidateTagIds(item).any(tags!.contains));
   List<Map<String, dynamic>> apply(List<Map<String, dynamic>> items) =>

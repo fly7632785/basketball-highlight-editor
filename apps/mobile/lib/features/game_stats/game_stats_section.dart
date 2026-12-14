@@ -7,7 +7,7 @@ class _GameStatsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final rate = stats.estimatedHitRate;
+    final rate = stats.overallHitRate;
     final players = [
       for (final player in stats.playerCounts)
         (name: player.name, count: player.count),
@@ -28,8 +28,8 @@ class _GameStatsBody extends StatelessWidget {
             ),
             Expanded(
               child: _GameStatsMetric(
-                label: context.bheText('保留'),
-                value: '${stats.keptCount}',
+                label: context.bheText('进球'),
+                value: '${stats.madeCount}',
               ),
             ),
           ],
@@ -46,9 +46,9 @@ class _GameStatsBody extends StatelessWidget {
             ),
             Expanded(
               child: _GameStatsMetric(
-                label: context.bheText('已排除'),
-                value: '${stats.excludedCount}',
-                note: stats.excludedCount == 0
+                label: context.bheText('未进'),
+                value: '${stats.missedCount}',
+                note: stats.missedCount == 0
                     ? null
                     : context.bheText(
                         '手动 ${stats.manuallyExcludedCount} · 复核 ${stats.rimRejectedCount}',
@@ -63,11 +63,11 @@ class _GameStatsBody extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              context.bheText('命中率（估算）'),
+              context.bheText('命中率'),
               style: theme.textTheme.bodySmall,
             ),
             Text(
-              rate == null ? '—' : '${(rate * 100).round()}%',
+              rate == null ? '—' : '${(rate * 100).toStringAsFixed(1)}%',
               key: const ValueKey('game-stats-rate'),
               style: theme.textTheme.titleLarge?.copyWith(
                 color: BhePalette.orange,
@@ -77,7 +77,7 @@ class _GameStatsBody extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          context.bheText('保留 ÷ 候选，粗略估算，非真实命中率'),
+          context.bheText('进球 ÷ 有效出手，未审核、非投篮和球没到筐口的片段不计入'),
           style: theme.textTheme.bodySmall?.copyWith(
             color: BhePalette.textSecondary,
           ),

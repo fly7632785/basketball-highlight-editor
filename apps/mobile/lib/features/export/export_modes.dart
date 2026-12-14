@@ -45,6 +45,7 @@ class ExportScope {
   ) => candidates
       .where(
         (candidate) =>
+            !candidate.isNonShot &&
             tiers.contains(mobileTier(candidate)) &&
             matches(candidate) &&
             (mode != MobileOutputMode.labels ||

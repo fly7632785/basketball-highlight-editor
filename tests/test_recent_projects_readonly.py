@@ -28,6 +28,8 @@ def legacy(tmp_path):
         con.execute('ALTER TABLE videos DROP COLUMN rotation')
         con.execute('ALTER TABLE projects DROP COLUMN workflow_draft_json')
         con.execute('ALTER TABLE candidate_reviews DROP COLUMN review_duration_ms')
+        con.execute('ALTER TABLE candidate_reviews DROP COLUMN non_shot_at')
+        con.execute('ALTER TABLE candidate_reviews DROP COLUMN shot_points')
     return root
 
 

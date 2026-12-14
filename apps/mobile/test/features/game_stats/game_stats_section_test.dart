@@ -120,7 +120,7 @@ void main() {
           tester
               .widget<Text>(find.byKey(const ValueKey('game-stats-rate')))
               .data,
-          '50%',
+          '45.5%',
         );
         expect(find.text('Alice'), findsOneWidget);
         expect(find.text('Bob'), findsOneWidget);

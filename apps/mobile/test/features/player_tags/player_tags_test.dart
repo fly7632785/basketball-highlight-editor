@@ -33,7 +33,7 @@ void main() {
         clips,
       );
       final stats = computeGameStats(clips, f.state.project.players);
-      expect(stats.keptCount, 1);
+      expect(stats.madeCount, 1);
       expect(stats.playerCounts, [
         (name: 'Alice', count: 1),
         (name: 'Carol', count: 1),

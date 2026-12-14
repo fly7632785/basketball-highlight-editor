@@ -98,4 +98,31 @@ void main() {
     expect(result.first.note, 'important');
     expect(result.first.players, ['Alice', 'Bob']);
   });
+  test('engine updates and reruns keep the non-shot mark and shot points', () {
+    final stamp = DateTime.utc(2026, 12, 14, 8);
+    final old = Candidate(
+      id: 'a',
+      startMs: 100,
+      endMs: 900,
+      eventMs: 500,
+      selection: CandidateSelection.excluded,
+      nonShotAt: stamp,
+      priorSelection: CandidateSelection.included,
+      shotPoints: 3,
+    );
+    const refreshed = Candidate(id: 'a', startMs: 0, endMs: 1000, eventMs: 500);
+    final merged = mergeAnalysisCandidates([old], [refreshed]).single;
+    expect(merged.nonShotAt, stamp);
+    expect(merged.priorSelection, CandidateSelection.included);
+    expect(merged.shotPoints, 3);
+    final rerun = inheritAnalysisTags([old], [refreshed]).single;
+    expect(rerun.nonShotAt, stamp);
+    expect(rerun.priorSelection, CandidateSelection.included);
+    expect(rerun.shotPoints, 3);
+    // 引擎这次没再产出的候选，只要用户标过也留着。
+    final kept = mergeAnalysisCandidates([old], const []);
+    expect(kept.single.id, 'a');
+    const marked = Candidate(id: 'p', startMs: 0, endMs: 1, eventMs: 0, shotPoints: 1);
+    expect(mergeAnalysisCandidates([marked], const []).single.shotPoints, 1);
+  });
 }

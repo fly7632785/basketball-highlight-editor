@@ -171,6 +171,9 @@ class Candidate {
     this.confidence = 0,
     this.selection = CandidateSelection.included,
     this.reviewed = false,
+    this.nonShotAt,
+    this.priorSelection,
+    this.shotPoints,
     String? player,
     this.players = const [],
     this.note,
@@ -231,6 +234,17 @@ class Candidate {
   /// Whether the user kept or excluded this candidate. Analysis defaults and
   /// automatic exclusions leave it false.
   final bool reviewed;
+
+  /// 标为「非投篮」的时间（UTC）；null 表示有效候选。标记不改动其他审核字段。
+  final DateTime? nonShotAt;
+
+  /// 标为非投篮之前的选择。`.bhe` 里 `selection` 对非投篮项固定写 excluded，
+  /// 旧版导入时不会把它当进球；新版靠这个字段取回原选择。
+  final CandidateSelection? priorSelection;
+
+  /// 投篮分值：null 默认按 2 分，只会是 1、2、3。
+  final int? shotPoints;
+  bool get isNonShot => nonShotAt != null;
   final String? _player;
   String? get player => players.isNotEmpty ? players.first : _player;
   final List<String> players;
@@ -292,6 +306,12 @@ class Candidate {
     bool? rangeEdited,
     CandidateSelection? selection,
     bool? reviewed,
+    DateTime? nonShotAt,
+    bool clearNonShotAt = false,
+    CandidateSelection? priorSelection,
+    bool clearPriorSelection = false,
+    int? shotPoints,
+    bool clearShotPoints = false,
     String? player,
     List<String>? players,
     bool clearPlayer = false,
@@ -310,6 +330,11 @@ class Candidate {
     confidence: confidence,
     selection: selection ?? this.selection,
     reviewed: reviewed ?? this.reviewed,
+    nonShotAt: clearNonShotAt ? null : (nonShotAt ?? this.nonShotAt),
+    priorSelection: clearPriorSelection
+        ? null
+        : (priorSelection ?? this.priorSelection),
+    shotPoints: clearShotPoints ? null : (shotPoints ?? this.shotPoints),
     player: clearPlayer ? null : (players != null ? (players.isEmpty ? null : players.first) : (player ?? this.player)),
     players: clearPlayer ? const [] : (players ?? (player != null ? [player] : effectivePlayers)),
     note: clearNote ? null : (note ?? this.note),
@@ -373,7 +398,13 @@ class Candidate {
     if (defaultEndMs != null) 'default_end_ms': defaultEndMs,
     if (rangeEdited) 'range_edited': true,
     'confidence': confidence,
-    'selection': selection.name,
+    // 非投篮项的 selection 固定写 excluded：旧版读到未知值会回落成 included。
+    'selection': (isNonShot ? CandidateSelection.excluded : selection).name,
+    if (isNonShot) ...{
+      'non_shot_at': nonShotAt!.toUtc().toIso8601String(),
+      'prior_selection': (priorSelection ?? selection).name,
+    },
+    if (shotPoints != null) 'shot_points': shotPoints,
     if (reviewed) 'reviewed': true,
     if (effectivePlayers.isNotEmpty) 'player': effectivePlayers.first,
     'players': effectivePlayers,
@@ -501,6 +532,16 @@ class Candidate {
         orElse: () => CandidateSelection.included,
       ),
       reviewed: json['reviewed'] == true,
+      nonShotAt: json['non_shot_at'] is String
+          ? DateTime.tryParse(json['non_shot_at'] as String)
+          : null,
+      priorSelection: CandidateSelection.values
+          .where((value) => value.name == json['prior_selection'])
+          .firstOrNull,
+      shotPoints: switch (json['shot_points']) {
+        final int value when value >= 1 && value <= 3 => value,
+        _ => null,
+      },
       player: players.isEmpty ? null : players.first,
       players: players,
       note: json['note'] as String?,

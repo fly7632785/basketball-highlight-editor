@@ -1124,9 +1124,10 @@ void main() {
     await _pumpFilterExport(tester, notifier);
 
     expect(find.byKey(const Key('export-game-stats')), findsOneWidget);
-    expect(find.text('67%  ·  2 / 3'), findsOneWidget);
+    // 只算有效出手：1 个进球 + 1 个复核判没进；未审核的 b 不进分母，也不进时间分布。
+    expect(find.text('50.0%  ·  1 / 2'), findsOneWidget);
     expect(find.text('0–10 分钟'), findsOneWidget);
-    expect(find.text('10–20 分钟'), findsOneWidget);
+    expect(find.text('10–20 分钟'), findsNothing);
   });
 
   testWidgets(

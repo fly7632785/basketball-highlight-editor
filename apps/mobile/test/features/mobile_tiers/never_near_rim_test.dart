@@ -36,8 +36,10 @@ void main() {
     const excluded = ExportScope.anyTag(tiers: {MobileTier.excluded});
     expect(excluded.select([reopened], MobileOutputMode.clips), [reopened]);
     final stats = computeGameStats([reopened], const []);
-    expect(stats.keptCount, 0);
-    expect(stats.rimRejectedCount, 1);
+    expect(stats.madeCount, 0);
+    expect(stats.rimRejectedCount, 0);
+    expect(stats.autoFilteredNonShotCount, 1);
+    expect(stats.attemptCount, 0);
     expect(reopened.toJson(), saved);
     expect(reopened.selection, CandidateSelection.included);
     expect(reopened.reviewed, isFalse);

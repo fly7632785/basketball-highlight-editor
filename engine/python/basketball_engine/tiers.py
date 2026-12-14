@@ -161,5 +161,5 @@ def filter_candidates(candidates, tiers=None, tags=None):
         raise ValueError('INVALID_TIERS')
     if tags is not None and (not isinstance(tags, list) or any(not isinstance(t, str) or not t for t in tags)):
         raise ValueError('INVALID_TAGS')
-    return [c for c in candidates if (tiers is None or c['tier'] in tiers)
+    return [c for c in candidates if (tiers is None or (c['tier'] in tiers and not c.get('is_non_shot')))
             and (tags is None or {tag['id'] for tag in c.get('tags', [])}.intersection(tags))]

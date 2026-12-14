@@ -51,6 +51,43 @@ void main() {
     }
   });
 
+  test('non-shot and shot points RPCs send the exact engine payloads', () async {
+    final transport = _FakeEngineTransport();
+    final session = EngineSession(transport);
+    await session.setCandidatesNonShot(
+      projectRoot: '/tmp/project',
+      candidateIds: ['a', 'b'],
+      nonShot: true,
+    );
+    expect(transport.commands.last, 'set_candidates_non_shot');
+    expect(transport.payloads.last, {
+      'project_root': '/tmp/project',
+      'candidate_ids': ['a', 'b'],
+      'non_shot': true,
+    });
+    await session.setCandidatesShotPoints(
+      projectRoot: '/tmp/project',
+      candidateIds: ['a'],
+      shotPoints: null,
+    );
+    expect(transport.commands.last, 'set_candidates_shot_points');
+    expect(transport.payloads.last.containsKey('shot_points'), isTrue);
+    expect(transport.payloads.last['shot_points'], isNull);
+    await session.setCandidatesShotPoints(
+      projectRoot: '/tmp/project',
+      candidateIds: ['a'],
+      shotPoints: 3,
+    );
+    expect(transport.payloads.last['shot_points'], 3);
+    await session.listCandidates(projectRoot: '/tmp/project');
+    expect(transport.payloads.last.containsKey('include_non_shot'), isFalse);
+    await session.listCandidates(
+      projectRoot: '/tmp/project',
+      includeNonShot: false,
+    );
+    expect(transport.payloads.last['include_non_shot'], isFalse);
+  });
+
   test('portrait picture option reaches the engine without changing defaults', () async {
     final transport = _FakeEngineTransport();
     final session = EngineSession(transport);

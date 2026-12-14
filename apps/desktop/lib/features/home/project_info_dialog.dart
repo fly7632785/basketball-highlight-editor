@@ -7,6 +7,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import 'project_name_dialog.dart';
 import '../../core/app_log.dart';
+import '../review/tier_selection.dart';
 
 /// 项目信息面板：一眼看清这个项目是什么、有多大、存在哪。
 ///
@@ -59,7 +60,7 @@ class ProjectInfoDialog extends StatelessWidget {
     )?.toLocal();
     final candidateCount = candidates.isEmpty
         ? _int(statistics['candidate_count'])
-        : candidates.length;
+        : candidates.where((it) => !isCandidateNonShot(it)).length;
     final goalCount = _int(statistics['goal_count']);
     final includedCount = _int(statistics['included_count']);
     final totalDurationMs = videos.fold<int>(

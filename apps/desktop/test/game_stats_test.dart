@@ -4,20 +4,39 @@ import 'package:flutter_test/flutter_test.dart';
 Map<String, dynamic> _candidate(
   String id, {
   int minute = 0,
+  String tier = 'suspect',
+  String? tierReason,
+  String? tierSource,
   String reviewStatus = 'pending',
-  String? selection,
   String? reason,
   String? playerId,
+  List<String> tags = const [],
+  int? points,
+  bool nonShot = false,
   int? segment,
 }) => {
   'id': id,
   'event_time_ms': minute * 60000 + 30000,
+  'tier': tier,
+  'tier_reason': ?tierReason,
+  'tier_source': ?tierSource,
   'review_status': reviewStatus,
-  'selection_status': ?selection,
   'review_reason': reason,
   'player_id': playerId,
+  if (tags.isNotEmpty) 'tags': [for (final tag in tags) {'id': tag, 'name': tag}],
+  'shot_points': points,
+  'is_non_shot': nonShot,
+  'non_shot_at': nonShot ? '2026-12-14T08:00:00.000+00:00' : null,
   'segment': segment,
 };
+
+Map<String, dynamic> _made(String id, {int minute = 0, String? playerId, int? points, int? segment, bool nonShot = false, List<String> tags = const []}) =>
+    _candidate(id, minute: minute, tier: 'must', tierReason: 'user_goal', tierSource: 'user', reviewStatus: 'goal', playerId: playerId, points: points, segment: segment, nonShot: nonShot, tags: tags);
+
+Map<String, dynamic> _missed(String id, {int? points, bool byAlgorithm = false, bool nonShot = false, List<String> tags = const []}) =>
+    byAlgorithm
+        ? _candidate(id, tier: 'excluded', tierReason: 'seen_miss', tierSource: 'algorithm', reviewStatus: 'excluded', reason: 'auto_rim_check', points: points, nonShot: nonShot, tags: tags)
+        : _candidate(id, tier: 'excluded', tierReason: 'user_excluded', tierSource: 'user', reviewStatus: 'excluded', points: points, nonShot: nonShot, tags: tags);
 
 void main() {
   const players = [
@@ -26,35 +45,43 @@ void main() {
     {'id': 'p3', 'name': '没进球'},
   ];
 
-  test('counts made shots per player and splits exclusions by who made them', () {
+  test('counts valid attempts only and splits misses by who decided them', () {
     final stats = computeGameStats([
-      _candidate('a', playerId: 'p2', reviewStatus: 'included'),
-      _candidate('b', playerId: 'p2'),
-      _candidate('c', playerId: 'p1', reviewStatus: 'included'),
-      _candidate('d'),
-      _candidate('e', reviewStatus: 'excluded', selection: 'excluded', reason: 'auto_rim_check'),
-      _candidate('f', reviewStatus: 'excluded', selection: 'excluded', reason: 'auto_rim_check'),
-      _candidate('g', reviewStatus: 'excluded', selection: 'excluded'),
+      _made('a', playerId: 'p2'),
+      _made('b', playerId: 'p2'),
+      _made('c', playerId: 'p1'),
+      _made('d'),
+      _candidate('e'),
+      _candidate('f'),
+      _missed('g', byAlgorithm: true),
+      _missed('h', byAlgorithm: true),
+      _missed('i'),
+      _candidate('j', tier: 'excluded', tierReason: 'never_near_rim', tierSource: 'algorithm'),
+      _made('k', nonShot: true),
     ], players);
 
-    expect(stats.candidateCount, 7);
+    expect(stats.candidateCount, 10);
     expect(stats.madeCount, 4);
+    expect(stats.missedCount, 3);
+    expect(stats.attemptCount, 7);
     expect(stats.unreviewedCount, 2);
     expect(stats.manuallyExcludedCount, 1);
     expect(stats.rimRejectedCount, 2);
+    expect(stats.autoFilteredNonShotCount, 1);
+    expect(stats.manualNonShotCount, 1);
     expect(stats.playerCounts.map((item) => (item.name, item.count)), [('李四', 2), ('张三', 1)]);
     expect(stats.unassignedCount, 1);
-    // 4 个保留的进球 / 7 个疑似片段
-    expect(stats.estimatedHitRate, closeTo(4 / 7, 1e-9));
+    // 4 个进球 / 7 次有效出手
+    expect(stats.overallHitRate, closeTo(4 / 7, 1e-9));
   });
 
   test('groups made shots into ten-minute buckets per part', () {
     final stats = computeGameStats([
-      _candidate('a', minute: 3, segment: 2),
-      _candidate('b', minute: 12, segment: 1),
-      _candidate('c', minute: 4, segment: 1),
-      _candidate('d', minute: 8, segment: 1),
-      _candidate('e', minute: 5, segment: 1, reviewStatus: 'excluded', selection: 'excluded'),
+      _made('a', minute: 3, segment: 2),
+      _made('b', minute: 12, segment: 1),
+      _made('c', minute: 4, segment: 1),
+      _made('d', minute: 8, segment: 1),
+      _missed('e'),
     ], players);
 
     expect(
@@ -64,18 +91,141 @@ void main() {
   });
 
   test('quiet ten-minute stretches still show up as zero', () {
-    final stats = computeGameStats([
-      _candidate('a', minute: 3),
-      _candidate('b', minute: 25),
-    ], players);
+    final stats = computeGameStats([_made('a', minute: 3), _made('b', minute: 25)], players);
 
-    expect(
-      stats.timeBuckets.map((b) => (b.startMinute, b.count)),
-      [(0, 1), (10, 0), (20, 1)],
-    );
+    expect(stats.timeBuckets.map((b) => (b.startMinute, b.count)), [(0, 1), (10, 0), (20, 1)]);
   });
 
   test('there is no hit rate before any shot is recognised', () {
-    expect(computeGameStats(const [], players).estimatedHitRate, isNull);
+    final stats = computeGameStats(const [], players);
+    expect(stats.overallHitRate, isNull);
+    expect(stats.fieldGoalRate, isNull);
+    expect(stats.shooterStats, isEmpty);
+  });
+
+  test('regression 268: all unreviewed suspect clips yield 0 made and null hit rate (never 100%)', () {
+    final stats = computeGameStats([
+      _candidate('s1', minute: 0),
+      _candidate('s2', minute: 1),
+    ], players);
+
+    expect(stats.madeCount, 0);
+    expect(stats.unreviewedCount, 2);
+    expect(stats.attemptCount, 0);
+    expect(stats.overallHitRate, isNull);
+  });
+
+  test('regression 268: never_near_rim is excluded from denominator and manuallyExcludedCount', () {
+    final stats = computeGameStats([
+      _made('g1'),
+      _candidate('nnr1', tier: 'excluded', tierReason: 'never_near_rim', tierSource: 'algorithm', reviewStatus: 'pending'),
+    ], players);
+
+    expect(stats.madeCount, 1);
+    expect(stats.manuallyExcludedCount, 0);
+    expect(stats.rimRejectedCount, 0);
+    expect(stats.autoFilteredNonShotCount, 1);
+    expect(stats.attemptCount, 1);
+    expect(stats.overallHitRate, closeTo(1.0, 1e-9));
+  });
+
+  test('a user decision on a never_near_rim clip counts it as an attempt again', () {
+    final stats = computeGameStats([
+      _candidate('nnr', tier: 'excluded', tierReason: 'user_excluded', tierSource: 'user', reviewStatus: 'excluded'),
+      _candidate('nnr2', tier: 'must', tierReason: 'user_goal', tierSource: 'user', reviewStatus: 'goal'),
+    ], players);
+    expect(stats.autoFilteredNonShotCount, 0);
+    expect((stats.madeCount, stats.missedCount), (1, 1));
+  });
+
+  test('clips marked as non-shot never enter any count, whatever their review result', () {
+    final stats = computeGameStats([
+      _made('a', nonShot: true, points: 3),
+      _missed('b', nonShot: true),
+      _candidate('c', nonShot: true),
+      _made('d'),
+    ], players);
+    expect(stats.candidateCount, 1);
+    expect(stats.manualNonShotCount, 3);
+    expect((stats.madeCount, stats.missedCount, stats.unreviewedCount), (1, 0, 0));
+    expect(stats.totalPoints, 2);
+  });
+
+  test('missing points count as 2, and 1/2/3 split into rates, points and field goal rate', () {
+    final stats = computeGameStats([
+      _made('m1', points: 1),
+      _missed('x1', points: 1),
+      _made('m2'),
+      _made('m3', points: 2),
+      _missed('x2'),
+      _missed('x3', points: 2),
+      _made('m4', points: 3),
+      _made('m5', points: 3),
+      _missed('x4', points: 3),
+    ], players);
+
+    expect(stats.totalPoints, 1 + 2 + 2 + 3 + 3);
+    expect((stats.freeThrowStats.made, stats.freeThrowStats.attempts), (1, 2));
+    expect((stats.twoPointStats.made, stats.twoPointStats.attempts), (2, 4));
+    expect((stats.threePointStats.made, stats.threePointStats.attempts), (2, 3));
+    expect(stats.overallHitRate, closeTo(5 / 9, 1e-9));
+    // 不含罚球：(5 - 1) / (9 - 2)
+    expect(stats.fieldGoalRate, closeTo(4 / 7, 1e-9));
+    expect(stats.freeThrowStats.rate, closeTo(.5, 1e-9));
+    expect(stats.twoPointStats.rate, closeTo(.5, 1e-9));
+    expect(stats.threePointStats.rate, closeTo(2 / 3, 1e-9));
+  });
+
+  test('invalid points fall back to 2', () {
+    final stats = computeGameStats([_made('a', points: 7), _made('b', points: 0)], players);
+    expect(stats.totalPoints, 4);
+    expect(stats.twoPointStats.attempts, 2);
+  });
+
+  test('tag stats count a multi-tag clip under each tag while the game total counts it once', () {
+    final stats = computeGameStats([
+      _made('a', tags: ['p1', 'p2'], points: 3),
+      _missed('b', tags: ['p1']),
+      _made('c'),
+    ], players);
+
+    expect(stats.madeCount, 2);
+    expect(stats.attemptCount, 3);
+    final byName = {for (final row in stats.tagStats) row.name: row};
+    expect((byName['张三']!.overall.made, byName['张三']!.overall.attempts, byName['张三']!.points), (1, 2, 3));
+    expect((byName['李四']!.overall.made, byName['李四']!.overall.attempts), (1, 1));
+    expect(stats.tagStats.last.unassigned, isTrue);
+    expect(stats.tagStats.last.overall.attempts, 1);
+    expect(stats.tagStats.fold<int>(0, (sum, row) => sum + row.overall.attempts), 4);
+    expect(stats.playerCounts.map((item) => (item.name, item.count)), [('张三', 1), ('李四', 1)]);
+    expect(stats.unassignedCount, 1);
+  });
+
+  test('shooter stats close over the game: every attempt belongs to one shooter or to nobody', () {
+    final candidates = [
+      _made('a', points: 3),
+      _made('b'),
+      _missed('c'),
+      _made('d'),
+      _missed('e', byAlgorithm: true, points: 3),
+      _candidate('f'),
+    ];
+    final stats = computeGameStats(
+      candidates,
+      players,
+      shooterAssignments: {'a': 's1', 'b': 's1', 'c': 's2', 'd': null, 'e': 's2', 'f': 's1'},
+      shooterNames: {'s1': '甲', 's2': '乙'},
+    );
+
+    expect(stats.attemptCount, 5);
+    expect(stats.shooterStats.fold<int>(0, (sum, row) => sum + row.overall.attempts), stats.attemptCount);
+    expect(stats.shooterStats.fold<int>(0, (sum, row) => sum + row.overall.made), stats.madeCount);
+    expect(stats.shooterStats.fold<int>(0, (sum, row) => sum + row.points), stats.totalPoints);
+    expect(stats.shooterStats.map((row) => row.name), ['甲', '乙', '']);
+    final first = stats.shooterStats.first;
+    expect((first.points, first.overall.made, first.overall.attempts), (5, 2, 2));
+    expect(first.pointShare, closeTo(5 / 7, 1e-9));
+    expect(stats.shooterStats.last.unassigned, isTrue);
+    expect(stats.shooterStats.fold<double>(0, (sum, row) => sum + (row.pointShare ?? 0)), closeTo(1, 1e-9));
   });
 }

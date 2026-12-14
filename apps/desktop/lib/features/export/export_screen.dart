@@ -903,7 +903,7 @@ class _GameStatsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
-    final hitRate = stats.estimatedHitRate;
+    final hitRate = stats.overallHitRate;
     final playerRows = [
       for (final item in stats.playerCounts)
         (label: item.name, count: item.count, color: c.player(item.index)),
@@ -943,19 +943,19 @@ class _GameStatsSection extends StatelessWidget {
               ),
               Expanded(
                 child: _ExportStat(
-                  label: context.bheText('进球（保留）'),
+                  label: context.bheText('进球'),
                   value: '${stats.madeCount}',
                 ),
               ),
               Expanded(
                 child: _ExportStat(
-                  label: context.bheText('其中未审核'),
+                  label: context.bheText('疑似未审核'),
                   value: '${stats.unreviewedCount}',
                 ),
               ),
               Expanded(
                 child: _ExportStat(
-                  label: context.bheText('你排除的'),
+                  label: context.bheText('你判没进的'),
                   value: '${stats.manuallyExcludedCount}',
                 ),
               ),
@@ -969,15 +969,15 @@ class _GameStatsSection extends StatelessWidget {
           ),
           const SizedBox(height: Spacing.md),
           _ExportStat(
-            label: context.bheText('命中率（估算）'),
+            label: context.bheText('命中率'),
             value: hitRate == null
                 ? '—'
-                : '${(hitRate * 100).round()}%  ·  ${stats.madeCount} / ${stats.candidateCount}',
+                : '${(hitRate * 100).toStringAsFixed(1)}%  ·  ${stats.madeCount} / ${stats.attemptCount}',
           ),
           const SizedBox(height: 4),
           Text(
             context.bheText(
-              '保留的进球 ÷ 全部疑似片段。疑似片段里也有不是投篮的，没碰到篮筐的投篮也不在里面，只是粗略估算。',
+              '进球 ÷ 有效出手（进球加没进）。还没审核的疑似片段、标为非投篮的片段和球没到筐口的片段都不计入。',
             ),
             style: theme.textTheme.labelSmall?.copyWith(color: c.textTertiary),
           ),

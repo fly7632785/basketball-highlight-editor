@@ -416,13 +416,43 @@ class EngineSession {
     return latest ?? <String, dynamic>{};
   }
 
+  /// 不按档位筛选时引擎默认连「非投篮」片段一起返回（带 `is_non_shot`），
+  /// 传 [includeNonShot] 可以改。
   Future<JsonMap> listCandidates({
     required String projectRoot,
     String? videoId,
+    bool? includeNonShot,
   }) {
     return client.request('list_candidates', <String, dynamic>{
       'project_root': projectRoot,
       ...?_optionalEntry('video_id', videoId),
+      ...?_optionalEntry('include_non_shot', includeNonShot),
+    });
+  }
+
+  /// 标记或恢复「非投篮」，只改标记，不动原来的审核结果、分值和标签。
+  Future<JsonMap> setCandidatesNonShot({
+    required String projectRoot,
+    required List<String> candidateIds,
+    required bool nonShot,
+  }) {
+    return client.request('set_candidates_non_shot', <String, dynamic>{
+      'project_root': projectRoot,
+      'candidate_ids': candidateIds,
+      'non_shot': nonShot,
+    });
+  }
+
+  /// [shotPoints] 只能是 1、2、3；传 null 清除，回到默认 2 分。
+  Future<JsonMap> setCandidatesShotPoints({
+    required String projectRoot,
+    required List<String> candidateIds,
+    required int? shotPoints,
+  }) {
+    return client.request('set_candidates_shot_points', <String, dynamic>{
+      'project_root': projectRoot,
+      'candidate_ids': candidateIds,
+      'shot_points': shotPoints,
     });
   }
 

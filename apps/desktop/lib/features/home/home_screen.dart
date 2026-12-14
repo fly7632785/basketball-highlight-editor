@@ -16,6 +16,7 @@ import '../../core/app_log.dart';
 import '../../providers/pending_import_provider.dart';
 import '../../providers/notice_provider.dart';
 import '../../providers/project_state.dart';
+import '../review/tier_selection.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import 'project_name_dialog.dart';
@@ -38,14 +39,15 @@ class HomeScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
 
-    final included = state.candidates
+    final shots = state.candidates.where((it) => !isCandidateNonShot(it));
+    final included = shots
         .where(
           (it) =>
               it['selection_status']?.toString() != 'excluded' &&
               it['review_status']?.toString() != 'excluded',
         )
         .length;
-    final excluded = state.candidates
+    final excluded = shots
         .where(
           (it) =>
               it['selection_status']?.toString() == 'excluded' ||

@@ -159,6 +159,22 @@ class ProjectStore:
         ):
             if name not in columns:
                 connection.execute(f"ALTER TABLE candidate_reviews ADD COLUMN {name} {definition}")
+        stats_columns = (
+            ("non_shot_at", "TEXT"),
+            ("shot_points", "INTEGER CHECK (shot_points IS NULL OR shot_points IN (1, 2, 3))"),
+        )
+        if any(name not in columns for name, _ in stats_columns):
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                # 其他连接可能在我们等锁期间已完成迁移，加锁后重新核对。
+                current = {row[1] for row in connection.execute("PRAGMA table_info(candidate_reviews)")}
+                for name, definition in stats_columns:
+                    if name not in current:
+                        connection.execute(f"ALTER TABLE candidate_reviews ADD COLUMN {name} {definition}")
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
 
         if "tier_rule_version" not in project_columns:
             connection.execute("BEGIN IMMEDIATE")
@@ -510,9 +526,20 @@ class ProjectStore:
             candidates = [dict(row) for row in connection.execute(
                 "SELECT id, video_id, event_time_ms FROM candidates")
             ] if "candidates" in tables else []
-            statuses = {row["candidate_id"]: row["status"] for row in connection.execute(
-                "SELECT candidate_id, status FROM candidate_reviews")
-            } if "candidate_reviews" in tables else {}
+            # 旧库可能还没迁移 non_shot_at 列；只读启动不能写库，所以先确认列存在再过滤。
+            has_non_shot = "candidate_reviews" in tables and any(
+                row[1] == "non_shot_at"
+                for row in connection.execute("PRAGMA table_info(candidate_reviews)"))
+            statuses: Dict[str, str] = {}
+            if "candidate_reviews" in tables:
+                hidden = set()
+                review_query = "SELECT candidate_id, status" + (
+                    ", non_shot_at IS NOT NULL AS non_shot" if has_non_shot else ", 0 AS non_shot")
+                for row in connection.execute(review_query + " FROM candidate_reviews"):
+                    statuses[row["candidate_id"]] = row["status"]
+                    if row["non_shot"]:
+                        hidden.add(row["candidate_id"])
+                candidates = [row for row in candidates if row["id"] not in hidden]
             for row in candidates:
                 row["selection_status"] = statuses.get(row["id"], "pending")
             count = len(candidates)
@@ -805,22 +832,34 @@ class ProjectStore:
         value["calibration"] = json.loads(value.pop("calibration_json"))
         return value
 
-    def list_candidates(self, video_id: str | None = None, *, connection=None) -> list[Dict[str, Any]]:
+    def list_candidates(
+        self,
+        video_id: str | None = None,
+        *,
+        include_non_shot: bool = False,
+        connection=None,
+    ) -> list[Dict[str, Any]]:
         query = """
             SELECT c.*, COALESCE(r.status, 'pending') AS review_status,
                    COALESCE(r.status, 'pending') AS selection_status,
                    r.reason AS review_reason, r.note, r.reviewed_at,
                    r.review_started_at, r.review_duration_ms,
+                   r.non_shot_at, r.shot_points,
                    r.player_id, p.name AS player_name
             FROM candidates c
             LEFT JOIN candidate_reviews r ON r.candidate_id = c.id
             LEFT JOIN players p ON p.id = r.player_id
             JOIN videos v ON v.id = c.video_id
         """
-        params: Iterable[Any] = ()
+        conditions: list[str] = []
+        params: list[Any] = []
         if video_id:
-            query += " WHERE c.video_id = ?"
-            params = (video_id,)
+            conditions.append("c.video_id = ?")
+            params.append(video_id)
+        if not include_non_shot:
+            conditions.append("r.non_shot_at IS NULL")
+        if conditions:
+            query += " WHERE " + " AND ".join(conditions)
         query += " ORDER BY v.sort_index, v.created_at, c.event_time_ms"
         with (nullcontext(connection) if connection is not None else self.connect()) as connection:
             rows = [dict(row) for row in connection.execute(query, tuple(params)).fetchall()]
@@ -836,7 +875,8 @@ class ProjectStore:
         for row in rows:
             tags = all_tags.get(row["id"], [])
             row.update(tags=tags, players=tags, player_id=tags[0]["id"] if tags else None,
-                       player_name=tags[0]["name"] if tags else None)
+                       player_name=tags[0]["name"] if tags else None,
+                       is_non_shot=row["non_shot_at"] is not None)
             evidence = evidence_dict(row.get("evidence_json"))
             evidence.update(review_status=row["review_status"], review_reason=row["review_reason"])
             saved = evidence_dict(evidence_dict(evidence_dict(evidence.get("rim_check")).get("experiment")).get("net_calibration"))
@@ -966,7 +1006,8 @@ class ProjectStore:
             existing_reviews = {
                 row["candidate_id"]: dict(row)
                 for row in connection.execute(
-                    "SELECT candidate_id, status, reason, note, reviewed_at, review_started_at, review_duration_ms, player_id "
+                    "SELECT candidate_id, status, reason, note, reviewed_at, review_started_at, review_duration_ms, player_id, "
+                    "non_shot_at, shot_points "
                     "FROM candidate_reviews "
                     "WHERE candidate_id IN (SELECT id FROM candidates WHERE video_id = ?)",
                     (video_id,),
@@ -1071,8 +1112,8 @@ class ProjectStore:
                     """
                     INSERT INTO candidate_reviews (
                         candidate_id, player_id, status, reason, note, reviewed_at,
-                        review_started_at, review_duration_ms, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        review_started_at, review_duration_ms, non_shot_at, shot_points, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         row["id"],
@@ -1083,6 +1124,8 @@ class ProjectStore:
                         review["reviewed_at"] if review else None,
                         review["review_started_at"] if review else None,
                         review["review_duration_ms"] if review else None,
+                        review["non_shot_at"] if review else None,
+                        review["shot_points"] if review else None,
                         timestamp,
                     ),
                 )
@@ -1329,6 +1372,72 @@ class ProjectStore:
                     timestamp,
                 ),
             )
+
+    def _write_review_marks(self, event_type, candidate_ids, columns, extra_payload):
+        """对一批候选在单个 BEGIN IMMEDIATE 事务里 UPSERT 审核表的标记列。
+
+        只写 `columns` 里的列和 updated_at，没有审核行的候选以 pending 建行，
+        不动 status / reason / player_id 等其他字段。
+        """
+        if not isinstance(candidate_ids, list) or not candidate_ids or not all(
+            isinstance(x, str) and x for x in candidate_ids
+        ):
+            raise ValueError("INVALID_CANDIDATE_IDS")
+        ids = list(dict.fromkeys(candidate_ids))
+        timestamp = now_iso()
+        names = list(columns)
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            project_id = None
+            for candidate_id in ids:
+                row = connection.execute(
+                    "SELECT v.project_id FROM candidates c JOIN videos v ON v.id = c.video_id WHERE c.id = ?",
+                    (candidate_id,),
+                ).fetchone()
+                if not row:
+                    raise LookupError("CANDIDATE_NOT_FOUND")
+                project_id = row["project_id"]
+                connection.execute(
+                    f"""
+                    INSERT INTO candidate_reviews (candidate_id, status, {", ".join(names)}, updated_at)
+                    VALUES (?, 'pending', {", ".join("?" for _ in names)}, ?)
+                    ON CONFLICT(candidate_id) DO UPDATE SET
+                        {", ".join(f"{name} = excluded.{name}" for name in names)},
+                        updated_at = excluded.updated_at
+                    """,
+                    (candidate_id, *[columns[name] for name in names], timestamp),
+                )
+            connection.execute(
+                """
+                INSERT INTO audit_events (id, project_id, event_type, payload_json, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    new_id("audit"),
+                    project_id,
+                    event_type,
+                    json.dumps({"candidate_ids": ids, **extra_payload}, ensure_ascii=False),
+                    timestamp,
+                ),
+            )
+        return len(ids)
+
+    def set_candidates_non_shot(self, candidate_ids, non_shot):
+        if type(non_shot) is not bool:
+            raise ValueError("INVALID_NON_SHOT")
+        stamp = now_iso() if non_shot else None
+        count = self._write_review_marks(
+            "set_candidates_non_shot", candidate_ids, {"non_shot_at": stamp}, {"non_shot": non_shot}
+        )
+        return {"updated": count, "non_shot": non_shot, "non_shot_at": stamp}
+
+    def set_candidates_shot_points(self, candidate_ids, shot_points):
+        if shot_points is not None and (type(shot_points) is not int or shot_points not in (1, 2, 3)):
+            raise ValueError("INVALID_SHOT_POINTS")
+        count = self._write_review_marks(
+            "set_candidates_shot_points", candidate_ids, {"shot_points": shot_points}, {"shot_points": shot_points}
+        )
+        return {"updated": count, "shot_points": shot_points}
 
     def list_review_history(self, candidate_id: str) -> list[Dict[str, Any]]:
         with self.connect() as connection:
@@ -1618,6 +1727,7 @@ class ProjectStore:
                        r.reason, r.review_duration_ms, c.evidence_json
                 FROM candidates c
                 LEFT JOIN candidate_reviews r ON r.candidate_id = c.id
+                WHERE r.non_shot_at IS NULL
                 """
             ).fetchall()
             candidates = len(review_rows)

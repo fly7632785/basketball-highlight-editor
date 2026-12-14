@@ -17,6 +17,9 @@ List<Candidate> mergeAnalysisCandidates(
         candidate.copyWith(
           selection: old.selection,
           reviewed: old.reviewed,
+          nonShotAt: old.nonShotAt,
+          priorSelection: old.priorSelection,
+          shotPoints: old.shotPoints,
           players: old.effectivePlayers,
           note: old.note,
           clearNote: old.note == null,
@@ -29,6 +32,8 @@ List<Candidate> mergeAnalysisCandidates(
   }
   for (final old in previous.values) {
     if (old.reviewed ||
+        old.isNonShot ||
+        old.shotPoints != null ||
         old.rangeEdited ||
         old.effectivePlayers.isNotEmpty ||
         old.note != null ||
@@ -50,7 +55,12 @@ List<Candidate> inheritAnalysisTags(
   return [
     for (final candidate in incoming)
       if (byId[candidate.id] case final exact?)
-        candidate.copyWith(players: exact.effectivePlayers)
+        candidate.copyWith(
+          players: exact.effectivePlayers,
+          nonShotAt: exact.nonShotAt,
+          priorSelection: exact.priorSelection,
+          shotPoints: exact.shotPoints,
+        )
       else
         candidate,
   ]..sort((a, b) => a.eventMs.compareTo(b.eventMs));

@@ -238,6 +238,8 @@ class EngineService:
             "remove_candidates_player": self.remove_candidates_player,
             "set_candidate_player": self.set_candidate_player,
             "set_candidates_player": self.set_candidates_player,
+            "set_candidates_non_shot": self.set_candidates_non_shot,
+            "set_candidates_shot_points": self.set_candidates_shot_points,
             "start_review": self.start_review,
             "review_candidate": self.review_candidate,
             "list_review_history": self.list_review_history,
@@ -2684,7 +2686,14 @@ class EngineService:
         store, context = self._existing_store(payload)
         video_id = payload.get("video_id")
         try:
-            candidates = filter_candidates(store.list_candidates(video_id), payload.get("tiers"), payload.get("tags"))
+            tiers = payload.get("tiers")
+            # 审核页拉全量时带上已标「非投篮」的片段，方便恢复；按档位筛选时一律排除。
+            include_non_shot = bool(payload.get("include_non_shot", tiers is None))
+            candidates = filter_candidates(
+                store.list_candidates(video_id, include_non_shot=include_non_shot),
+                tiers,
+                payload.get("tags"),
+            )
         except ValueError as exc:
             raise ProtocolError("INVALID_REQUEST", str(exc)) from exc
         videos = {item["id"]: item for item in store.list_videos()}
@@ -2823,6 +2832,27 @@ class EngineService:
         except (ValueError, LookupError) as exc:
             raise ProtocolError("INVALID_REQUEST", str(exc)) from exc
         return {"updated": count}
+
+    def set_candidates_non_shot(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            return self._require_store(payload).set_candidates_non_shot(
+                payload.get("candidate_ids"), payload.get("non_shot")
+            )
+        except (ValueError, LookupError) as exc:
+            raise ProtocolError("INVALID_REQUEST", str(exc)) from exc
+
+    def set_candidates_shot_points(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        candidate_ids = payload.get("candidate_ids")
+        if candidate_ids is None and "candidate_id" in payload:
+            candidate_ids = [payload["candidate_id"]]
+        if "shot_points" not in payload:
+            raise ProtocolError("INVALID_REQUEST", "缺少字段: shot_points")
+        try:
+            return self._require_store(payload).set_candidates_shot_points(
+                candidate_ids, payload["shot_points"]
+            )
+        except (ValueError, LookupError) as exc:
+            raise ProtocolError("INVALID_REQUEST", str(exc)) from exc
 
     def start_review(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         try:

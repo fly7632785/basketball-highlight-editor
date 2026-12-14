@@ -1877,6 +1877,14 @@ const _englishText = <String, String>{
   '命中率（估算）': 'Hit rate (estimate)',
   '保留的进球 ÷ 全部疑似片段。疑似片段里也有不是投篮的，没碰到篮筐的投篮也不在里面，只是粗略估算。':
       'Kept goals ÷ all suspected clips. Some suspected clips are not shots, and shots that never reach the rim are missing, so this is only a rough estimate.',
+  '疑似未审核': 'Unreviewed (not counted)',
+  '未进': 'Missed',
+  '你判没进的': 'Missed by your review',
+  '命中率': 'Hit rate',
+  '进球 ÷ 有效出手（进球加没进）。还没审核的疑似片段、标为非投篮的片段和球没到筐口的片段都不计入。':
+      'Goals ÷ valid attempts (goals plus misses). Unreviewed suspected clips, clips marked as non-shots and clips where the ball never reached the rim are not counted.',
+  '进球 ÷ 有效出手，未审核、非投篮和球没到筐口的片段不计入':
+      'Goals ÷ valid attempts. Unreviewed, non-shot and never-near-rim clips are not counted',
   '每人进球': 'Made shots per player',
   '进球时间分布': 'Made shots over time',
   '源视频找不到，请到导入页重新定位视频': 'The source video cannot be found. Relink it on the import page.',
