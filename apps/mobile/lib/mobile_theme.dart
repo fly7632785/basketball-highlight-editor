@@ -9,6 +9,8 @@ abstract final class BhePalette {
   static const surface = Color(0xFF15181E);
   static const surface2 = Color(0xFF1E222B);
   static const surface3 = Color(0xFF1E222B);
+  static const surfaceSelected = Color(0xFF1D212A);
+  static const surfaceElevated = Color(0xFF232833);
   static const text = Color(0xFFE6E8EE);
   static const textSecondary = Color(0xFF9AA0AC);
   static const textTertiary = Color(0xFF6B7280);
@@ -46,8 +48,8 @@ ThemeData bheTheme(Brightness brightness) {
         primary: dark ? BhePalette.orange : const Color(0xFFF2601D),
         onPrimary: Colors.white,
         primaryContainer: dark
-            ? BhePalette.orange.withValues(alpha: 0.14)
-            : const Color(0xFFFFEDE5),
+            ? BhePalette.surfaceSelected
+            : const Color(0xFFFFF6F2),
         onPrimaryContainer: dark ? BhePalette.orange : const Color(0xFFD94E14),
         secondary: dark ? BhePalette.orange : const Color(0xFFF2601D),
         secondaryContainer: dark
@@ -171,8 +173,9 @@ ThemeData bheTheme(Brightness brightness) {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: dark ? BhePalette.surface2 : const Color(0xFFF4F5F7),
-      selectedColor: (dark ? BhePalette.orange : const Color(0xFFF2601D))
-          .withValues(alpha: dark ? 0.14 : 0.12),
+      selectedColor: dark
+          ? BhePalette.surfaceSelected
+          : const Color(0xFFFFF6F2),
       checkmarkColor: dark ? BhePalette.orange : const Color(0xFFF2601D),
       side: BorderSide(
         color: dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2),
@@ -195,10 +198,9 @@ ThemeData bheTheme(Brightness brightness) {
       style: ButtonStyle(
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return (dark ? BhePalette.orange : const Color(0xFFF2601D))
-                .withValues(alpha: dark ? 0.14 : 0.12);
+            return dark ? BhePalette.surfaceElevated : Colors.white;
           }
-          return dark ? BhePalette.surface : Colors.white;
+          return dark ? BhePalette.surface : const Color(0xFFECEDF0);
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
@@ -207,12 +209,6 @@ ThemeData bheTheme(Brightness brightness) {
           return dark ? BhePalette.textSecondary : const Color(0xFF5A606B);
         }),
         side: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return BorderSide(
-              color: (dark ? BhePalette.orange : const Color(0xFFF2601D))
-                  .withValues(alpha: dark ? 0.72 : 0.8),
-            );
-          }
           return BorderSide(
             color: dark ? BhePalette.borderStrong : const Color(0xFFCBD0D8),
           );

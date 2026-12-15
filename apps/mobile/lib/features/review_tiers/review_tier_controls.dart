@@ -21,6 +21,317 @@ Color _tierColor(MobileTier tier) => switch (tier) {
   MobileTier.excluded => BhePalette.textTertiary,
 };
 
+({Map<MobileTier, int> counts, Map<String, int> numbers, int reviewed})
+_computeTierStats(List<Candidate> allCandidates) {
+  final counts = {for (final tier in MobileTier.values) tier: 0};
+  final numbers = <String, int>{};
+  var reviewed = 0;
+  for (var index = 0; index < allCandidates.length; index++) {
+    final candidate = allCandidates[index];
+    final tier = mobileTier(candidate);
+    counts[tier] = counts[tier]! + 1;
+    numbers[candidate.id] = index + 1;
+    if (candidate.reviewed) reviewed++;
+  }
+  return (counts: counts, numbers: numbers, reviewed: reviewed);
+}
+
+class _ReviewTierBar extends StatelessWidget {
+  const _ReviewTierBar({
+    required this.allCandidates,
+    required this.tierCandidates,
+    required this.players,
+    required this.statusFilter,
+    required this.rimFilter,
+    required this.playerFilter,
+    required this.foldedCount,
+    required this.onTier,
+    required this.onFilters,
+    this.nonShotCount = 0,
+    this.onOpenNonShotRestore,
+  });
+
+  final List<Candidate> allCandidates, tierCandidates;
+  final List<String> players;
+  final String statusFilter, rimFilter, playerFilter;
+  final int foldedCount, nonShotCount;
+  final ValueChanged<String> onTier;
+  final void Function(String rim, String player) onFilters;
+  final VoidCallback? onOpenNonShotRestore;
+
+  bool get filtering => rimFilter != 'all' || playerFilter != 'all';
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = _computeTierStats(allCandidates);
+    final uncertain = stats.counts[MobileTier.uncertain]! - foldedCount;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final filterBg = dark ? BhePalette.surface : Colors.white;
+    final filterBorder = dark ? BhePalette.border : const Color(0xFFD9DCE2);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: _ReviewTierTabs(
+              status: statusFilter,
+              goals: stats.counts[MobileTier.goal]!,
+              uncertain: uncertain,
+              excluded: stats.counts[MobileTier.excluded]!,
+              total: allCandidates.length,
+              onTier: onTier,
+              landscape: false,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Badge(
+            key: filtering ? const Key('review-filters-active') : null,
+            isLabelVisible: filtering,
+            label: Text(
+              '${(rimFilter == 'all' ? 0 : 1) + (playerFilter == 'all' ? 0 : 1)}',
+            ),
+            child: Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: filterBg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: filtering ? BhePalette.orange : filterBorder,
+                ),
+              ),
+              child: IconButton(
+                key: const Key('review-player-filter'),
+                tooltip: context.bheText('筛选'),
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  LucideIcons.listFilter,
+                  size: 19,
+                  color: filtering ? BhePalette.orange : null,
+                ),
+                onPressed: () async {
+                  final choice = await _showReviewFilterSheet(
+                    context,
+                    candidates: tierCandidates,
+                    players: players,
+                    rim: rimFilter,
+                    player: playerFilter,
+                    nonShotCount: nonShotCount,
+                    onOpenNonShotRestore: onOpenNonShotRestore,
+                  );
+                  if (context.mounted && choice != null) {
+                    onFilters(choice.rim, choice.player);
+                  }
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewClipStrip extends StatelessWidget {
+  const _ReviewClipStrip({
+    required this.controller,
+    required this.itemKeys,
+    required this.candidates,
+    required this.allCandidates,
+    required this.statusFilter,
+    required this.rimFilter,
+    required this.playerFilter,
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.onAdd,
+    required this.onBatchRange,
+    required this.foldedCount,
+    required this.foldedExpanded,
+    required this.onToggleFold,
+    required this.onMarkFolded,
+    required this.batchNoticeCount,
+  });
+
+  final ScrollController? controller;
+  final List<GlobalKey> itemKeys;
+  final List<Candidate> candidates, allCandidates;
+  final String statusFilter, rimFilter, playerFilter;
+  final int selectedIndex, foldedCount, batchNoticeCount;
+  final bool foldedExpanded;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onAdd, onBatchRange, onToggleFold, onMarkFolded;
+
+  bool get filtering => rimFilter != 'all' || playerFilter != 'all';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final stats = _computeTierStats(allCandidates);
+    final uncertain = stats.counts[MobileTier.uncertain]! - foldedCount;
+    final reviewed = stats.reviewed;
+    final progress = uncertain == 0
+        ? context.bheText('疑似审完了')
+        : context.bheText('疑似剩 $uncertain · 已审 $reviewed');
+    final textScale = math.max(
+      1.0,
+      MediaQuery.textScalerOf(context).scale(14) / 14,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 8, 2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        progress,
+                        key: const Key('review-progress'),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: uncertain == 0
+                            ? 1
+                            : reviewed / (reviewed + uncertain),
+                        minHeight: 2.5,
+                        color: BhePalette.orange,
+                        backgroundColor: dark
+                            ? BhePalette.border
+                            : const Color(0xFFD9DCE2),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _CompactStripAction(
+                        icon: LucideIcons.clock3,
+                        label: context.bheText('时长'),
+                        onPressed: onBatchRange,
+                      ),
+                      _CompactStripAction(
+                        key: const ValueKey('review-add-manual'),
+                        icon: LucideIcons.plus,
+                        label: context.bheText('补漏'),
+                        onPressed: onAdd,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 78 * textScale,
+          child: ListView.separated(
+            controller: controller,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+            itemCount: candidates.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final candidate = candidates[index];
+              return SizedBox(
+                width: 156,
+                child: _ReviewTierCandidateTile(
+                  key: itemKeys[index],
+                  candidate: candidate,
+                  number: stats.numbers[candidate.id]!,
+                  active: index == selectedIndex,
+                  compact: false,
+                  onTap: () => onSelect(index),
+                ),
+              );
+            },
+          ),
+        ),
+        if (statusFilter == 'uncertain' &&
+            foldedCount > 0 &&
+            batchNoticeCount == 0)
+          _ReviewFoldBar(
+            count: foldedCount,
+            expanded: foldedExpanded,
+            offerToReview: candidates.isEmpty && !filtering,
+            landscape: false,
+            onToggle: onToggleFold,
+            onMark: filtering ? null : onMarkFolded,
+          ),
+        if (batchNoticeCount > 0) _ReviewBatchNotice(count: batchNoticeCount),
+      ],
+    );
+  }
+}
+
+class _CompactStripAction extends StatelessWidget {
+  const _CompactStripAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: label,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(6),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 12.5, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 3),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CandidateRail extends StatelessWidget {
   const _CandidateRail({
     required this.controller,
@@ -70,106 +381,42 @@ class _CandidateRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final counts = {for (final tier in MobileTier.values) tier: 0};
-    final numbers = <String, int>{};
-    var reviewed = 0;
-    for (var index = 0; index < allCandidates.length; index++) {
-      final candidate = allCandidates[index];
-      final tier = mobileTier(candidate);
-      counts[tier] = counts[tier]! + 1;
-      numbers[candidate.id] = index + 1;
-      if (candidate.reviewed) reviewed++;
-    }
+    final stats = _computeTierStats(allCandidates);
+    final counts = stats.counts;
+    final numbers = stats.numbers;
     final uncertain = counts[MobileTier.uncertain]! - foldedCount;
     final goals = counts[MobileTier.goal]!;
-    final progress = uncertain == 0
-        ? context.bheText('疑似审完了')
-        : context.bheText('疑似剩 $uncertain · 已审 $reviewed');
     return ColoredBox(
       color: Theme.of(context).cardTheme.color ?? BhePalette.surface,
       child: Column(
         children: [
           if (!landscape)
+            _ReviewTierBar(
+              allCandidates: allCandidates,
+              tierCandidates: tierCandidates,
+              players: players,
+              statusFilter: statusFilter,
+              rimFilter: rimFilter,
+              playerFilter: playerFilter,
+              foldedCount: foldedCount,
+              nonShotCount: nonShotCount,
+              onTier: onTier,
+              onFilters: onFilters,
+              onOpenNonShotRestore: onOpenNonShotRestore,
+            )
+          else
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      progress,
-                      key: const Key('review-progress'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 68,
-                    child: LinearProgressIndicator(
-                      value: uncertain == 0
-                          ? 1
-                          : reviewed / (reviewed + uncertain),
-                      minHeight: 3,
-                      color: BhePalette.orange,
-                      backgroundColor: BhePalette.border,
-                    ),
-                  ),
-                  _ReviewHeaderButton(
-                    icon: LucideIcons.clock3,
-                    label: '时长',
-                    onPressed: onBatchRange,
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+              child: _ReviewTierTabs(
+                status: statusFilter,
+                goals: goals,
+                uncertain: uncertain,
+                excluded: counts[MobileTier.excluded]!,
+                total: allCandidates.length,
+                onTier: onTier,
+                landscape: true,
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _ReviewTierTabs(
-                    status: statusFilter,
-                    goals: goals,
-                    uncertain: uncertain,
-                    excluded: counts[MobileTier.excluded]!,
-                    total: allCandidates.length,
-                    onTier: onTier,
-                    landscape: landscape,
-                  ),
-                ),
-                if (!landscape) ...[
-                  const SizedBox(width: 4),
-                  Badge(
-                    key: filtering ? const Key('review-filters-active') : null,
-                    isLabelVisible: filtering,
-                    label: Text(
-                      '${(rimFilter == 'all' ? 0 : 1) + (playerFilter == 'all' ? 0 : 1)}',
-                    ),
-                    child: IconButton(
-                      key: const Key('review-player-filter'),
-                      tooltip: context.bheText('筛选'),
-                      icon: const Icon(LucideIcons.listFilter, size: 19),
-                      onPressed: () async {
-                        final choice = await _showReviewFilterSheet(
-                          context,
-                          candidates: tierCandidates,
-                          players: players,
-                          rim: rimFilter,
-                          player: playerFilter,
-                          nonShotCount: nonShotCount,
-                          onOpenNonShotRestore: onOpenNonShotRestore,
-                        );
-                        if (context.mounted && choice != null) {
-                          onFilters(choice.rim, choice.player);
-                        }
-                      },
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
           Expanded(
             child: candidates.isEmpty
                 ? _empty(context, uncertain: uncertain, goals: goals)
@@ -179,32 +426,14 @@ class _CandidateRail extends StatelessWidget {
                         ? Axis.vertical
                         : Axis.horizontal,
                     padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
-                    itemCount: candidates.length + (landscape ? 0 : 1),
+                    itemCount: candidates.length,
                     separatorBuilder: (_, _) => landscape
                         ? const SizedBox(height: 5)
-                        : const SizedBox(width: 6),
+                        : const SizedBox(width: 8),
                     itemBuilder: (context, index) {
-                      if (index == candidates.length) {
-                        return SizedBox(
-                          width: 86,
-                          child: OutlinedButton.icon(
-                            key: const ValueKey('review-add-manual'),
-                            onPressed: onAdd,
-                            icon: const Icon(LucideIcons.plus, size: 16),
-                            label: Text(context.bheText('补漏')),
-                          ),
-                        );
-                      }
                       final candidate = candidates[index];
                       return SizedBox(
-                        width: landscape ? null : 176,
-                        height: landscape
-                            ? null
-                            : 72 * math.max(
-                                1,
-                                MediaQuery.textScalerOf(context).scale(14) /
-                                    14,
-                              ),
+                        width: landscape ? null : 156,
                         child: _ReviewTierCandidateTile(
                           key: landscape
                               ? ValueKey(candidate.id)
@@ -312,27 +541,6 @@ class _CandidateRail extends StatelessWidget {
   }
 }
 
-class _ReviewHeaderButton extends StatelessWidget {
-  const _ReviewHeaderButton({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    constraints: const BoxConstraints.tightFor(width: 34, height: 32),
-    padding: EdgeInsets.zero,
-    tooltip: context.bheText(label),
-    icon: Icon(icon, size: 16),
-    onPressed: onPressed,
-  );
-}
-
 class _ReviewTierTabs extends StatelessWidget {
   const _ReviewTierTabs({
     required this.status,
@@ -351,6 +559,9 @@ class _ReviewTierTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = theme.colorScheme.primary;
     final english = Localizations.localeOf(context).languageCode == 'en';
     final options = [
       ('included', '进球', goals, MobileTier.goal),
@@ -358,9 +569,18 @@ class _ReviewTierTabs extends StatelessWidget {
       ('excluded', '未进', excluded, MobileTier.excluded),
       ('all', '全部', total, null),
     ];
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      borderRadius: BorderRadius.circular(10),
+    final outerBg = dark ? BhePalette.surface : const Color(0xFFECEDF0);
+    final activeBg = dark ? BhePalette.surfaceElevated : Colors.white;
+    final activeBorder = dark
+        ? BhePalette.borderStrong
+        : const Color(0xFFD9DCE2);
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: outerBg,
+        borderRadius: BorderRadius.circular(10),
+        border: dark ? Border.all(color: BhePalette.border) : null,
+      ),
       child: Row(
         children: [
           for (final (value, label, count, tier) in options)
@@ -368,15 +588,16 @@ class _ReviewTierTabs extends StatelessWidget {
               flex: english && value == 'uncertain' ? 12 : 10,
               child: InkWell(
                 key: Key('review-filter-$value'),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(7),
                 onTap: () => onTier(value),
                 child: Container(
-                  height: 44,
+                  height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(8),
-                    color: value == status
-                        ? BhePalette.orange.withValues(alpha: .12)
+                    borderRadius: BorderRadius.circular(7),
+                    color: value == status ? activeBg : null,
+                    border: value == status
+                        ? Border.all(color: activeBorder)
                         : null,
                   ),
                   child: Padding(
@@ -389,13 +610,14 @@ class _ReviewTierTabs extends StatelessWidget {
                         children: [
                           Text(
                             '$count',
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(
-                                  color: value == status
-                                      ? BhePalette.orange
-                                      : null,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: value == status ? accent : null,
+                              fontWeight: FontWeight.w700,
+                              height: 1.15,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                           Row(
                             mainAxisSize: MainAxisSize.min,
@@ -412,15 +634,15 @@ class _ReviewTierTabs extends StatelessWidget {
                                 context.bheText(label),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: value == status
-                                          ? BhePalette.orange
-                                          : null,
-                                      fontWeight: value == status
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                    ),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: value == status
+                                      ? accent
+                                      : theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: value == status
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  height: 1.15,
+                                ),
                               ),
                             ],
                           ),
@@ -455,14 +677,21 @@ class _ReviewTierCandidateTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = BheLocalizations.of(context);
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final accent = theme.colorScheme.primary;
     final tier = mobileTier(candidate);
     final players = candidate.effectivePlayers;
     final explicitPoints =
         candidate.shotPoints == 1 || candidate.shotPoints == 3
         ? candidate.shotPoints
         : null;
-    final (status, statusColor) = switch (tier) {
-      MobileTier.goal => (context.bheText('已确认'), null),
+    final (status, statusDotColor, statusTextColor) = switch (tier) {
+      MobileTier.goal => (
+        context.bheText('已确认'),
+        BhePalette.green,
+        theme.colorScheme.onSurfaceVariant,
+      ),
       MobileTier.excluded => (
         candidate.reviewed
             ? l10n.mobileReviewTileManualMissed
@@ -471,115 +700,226 @@ class _ReviewTierCandidateTile extends StatelessWidget {
             : candidate.rimCheckStatus == 'rejected'
             ? l10n.mobileReviewTileAutoMissed
             : l10n.reviewStatusMissed,
-        null,
+        BhePalette.textTertiary,
+        theme.colorScheme.onSurfaceVariant,
       ),
       MobileTier.uncertain => switch (candidate.rimCheckStatus) {
-        'made' => (context.bheText('通过'), null),
-        'unsure' => (context.bheText('未确认'), BhePalette.warning),
-        _ => (null, null),
+        'made' => (
+          context.bheText('通过'),
+          BhePalette.green,
+          theme.colorScheme.onSurfaceVariant,
+        ),
+        'unsure' => (
+          context.bheText('未确认'),
+          BhePalette.warning,
+          BhePalette.warning,
+        ),
+        _ => (null, _tierColor(tier), theme.colorScheme.onSurfaceVariant),
       },
     };
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: active ? BhePalette.orange.withValues(alpha: .13) : null,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: active ? BhePalette.orange : BhePalette.border,
+    final cardBg = active
+        ? (dark ? BhePalette.surfaceSelected : Colors.white)
+        : (dark ? BhePalette.surface : Colors.white);
+    final cardBorder = active
+        ? accent
+        : (dark ? BhePalette.border : const Color(0xFFD9DCE2));
+    if (compact) {
+      return InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: cardBorder, width: active ? 1.3 : 1),
           ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 7),
-              child: Icon(Icons.circle, color: _tierColor(tier), size: 5),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    spacing: 6,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '#$number  ${candidate.displayTime}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelLarge,
-                        ),
-                      ),
-                      if (explicitPoints != null)
-                        _ShotPointBadge(
-                          key: ValueKey(
-                            'candidate-points-badge-${candidate.id}',
-                          ),
-                          points: explicitPoints,
-                        ),
-                      if (status != null)
-                        Flexible(
-                          child: Text(
-                            status,
-                            maxLines: compact ? 2 : 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: statusColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (players.isNotEmpty) const SizedBox(height: 4),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    spacing: 6,
-                    children: [
-                      Text(
-                        _formatMs(candidate.duration.inMilliseconds),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      if (players.isNotEmpty)
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Icon(Icons.circle, color: statusDotColor, size: 5),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      spacing: 6,
+                      children: [
                         Expanded(
-                          child: Tooltip(
-                            message: players.join(', '),
-                            child: Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 4,
-                                children: [
-                                  for (final player in players.take(2))
-                                    Flexible(
-                                      child: _PlayerTagChip(player: player),
-                                    ),
-                                  if (players.length > 2)
-                                    Text(
-                                      '+${players.length - 2}',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.labelSmall,
-                                    ),
-                                ],
+                          child: Text(
+                            '#$number  ${candidate.displayTime}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelLarge,
+                          ),
+                        ),
+                        if (explicitPoints != null)
+                          _ShotPointBadge(
+                            key: ValueKey(
+                              'candidate-points-badge-${candidate.id}',
+                            ),
+                            points: explicitPoints,
+                          ),
+                        if (status != null)
+                          Flexible(
+                            child: Text(
+                              status,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: statusTextColor,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
+                      ],
+                    ),
+                    if (players.isNotEmpty) const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      spacing: 6,
+                      children: [
+                        Text(
+                          _formatMs(candidate.duration.inMilliseconds),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall,
                         ),
-                    ],
+                        if (players.isNotEmpty)
+                          Expanded(
+                            child: Tooltip(
+                              message: players.join(', '),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 4,
+                                  children: [
+                                    for (final player in players.take(2))
+                                      Flexible(
+                                        child: _PlayerTagChip(
+                                          player: player,
+                                          neutral: true,
+                                        ),
+                                      ),
+                                    if (players.length > 2)
+                                      Text(
+                                        '+${players.length - 2}',
+                                        style: theme.textTheme.labelSmall,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: cardBorder, width: active ? 1.5 : 1),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              spacing: 6,
+              children: [
+                Expanded(
+                  child: Text(
+                    '#$number  ${candidate.displayTime}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                if (explicitPoints != null)
+                  _ShotPointBadge(
+                    key: ValueKey('candidate-points-badge-${candidate.id}'),
+                    points: explicitPoints,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Row(
+              children: [
+                Text(
+                  _formatMs(candidate.duration.inMilliseconds),
+                  maxLines: 1,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.2,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 5),
+                Icon(Icons.circle, color: statusDotColor, size: 5),
+                if (status != null) ...[
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: statusTextColor,
+                        fontWeight: FontWeight.w500,
+                        height: 1.2,
+                      ),
+                    ),
                   ),
                 ],
-              ),
+              ],
             ),
+            if (players.isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Tooltip(
+                message: players.join(', '),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: _PlayerTagChip(
+                        player: players.first,
+                        neutral: true,
+                      ),
+                    ),
+                    if (players.length > 1) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        '+${players.length - 1}',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -902,11 +1242,10 @@ class _ShotPointBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = BheLocalizations.of(context);
     final isThree = points == 3;
-    final bg = isThree ? BhePalette.orange : const Color(0xFFB45309);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
-        color: bg,
+        color: BhePalette.orange,
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(

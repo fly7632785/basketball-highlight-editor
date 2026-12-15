@@ -540,77 +540,103 @@ class _TopBar extends StatelessWidget {
       _WorkspaceSection.exportGoals => l10n?.navExport ?? '导出',
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 10, 8),
+      padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
       child: Row(
         children: [
           if (section != _WorkspaceSection.project)
             IconButton(
               onPressed: onOpenProject,
               tooltip: l10n?.backToProject ?? '返回项目',
-              icon: const Icon(LucideIcons.chevronLeft, size: 23),
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(LucideIcons.chevronLeft, size: 22),
             ),
-          Expanded(
-            child: InkWell(
-              onTap: onOpenProject,
-              borderRadius: BorderRadius.circular(7),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Row(
-                  children: [
-                    if (!exportSettings)
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: BhePalette.orange,
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                        child: const Icon(
-                          LucideIcons.play,
-                          color: Colors.white,
-                          size: 15,
-                        ),
+          InkWell(
+            onTap: onOpenProject,
+            borderRadius: BorderRadius.circular(7),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!exportSettings)
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: BhePalette.orange,
+                        borderRadius: BorderRadius.circular(7),
                       ),
-                    if (!exportSettings) const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        title,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleMedium,
+                      child: const Icon(
+                        LucideIcons.play,
+                        color: Colors.white,
+                        size: 15,
                       ),
                     ),
-                  ],
-                ),
+                  if (!exportSettings) const SizedBox(width: 8),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          Flexible(
-            child: InkWell(
-              key: const ValueKey('project-name-rename'),
-              onTap: () => _showProjectActions(
-                context,
-                state,
-                onCreateProject: onCreateProject,
-              ),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        state.project.video != null ||
-                                state.recentProjects.any(
-                                  (p) => p.id == state.project.id,
-                                )
-                            ? state.project.name
-                            : context.bheText('项目列表'),
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: InkWell(
+                key: const ValueKey('project-name-rename'),
+                borderRadius: BorderRadius.circular(9),
+                onTap: () => _showProjectActions(
+                  context,
+                  state,
+                  onCreateProject: onCreateProject,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: dark ? BhePalette.surface : Colors.white,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: dark
+                              ? BhePalette.border
+                              : const Color(0xFFD9DCE2),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              state.project.video != null ||
+                                      state.recentProjects.any(
+                                        (p) => p.id == state.project.id,
+                                      )
+                                  ? state.project.name
+                                  : context.bheText('项目列表'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          const Icon(LucideIcons.chevronDown, size: 15),
+                        ],
                       ),
                     ),
-                    const Icon(LucideIcons.chevronDown, size: 16),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -2169,82 +2195,176 @@ class _ReviewViewState extends State<_ReviewView> {
     final video = state.project.video!;
     final highlightUndo =
         state.reviewBatchNoticeCount > 0 || state.reviewNotice == '已标为非投篮';
+    final items = candidates;
+    final selectedId = selected?.id;
+    while (_candidateKeys.length < items.length) {
+      _candidateKeys.add(GlobalKey());
+    }
+    if (_candidateKeys.length > items.length) {
+      _candidateKeys.removeRange(items.length, _candidateKeys.length);
+    }
+    final foldedCount = allCandidates
+        .where((item) => isFoldedCandidate(item, foldedIds))
+        .length;
+    final session = state.projectSession;
+    void changeFilter({
+      String? status,
+      String? rim,
+      String? player,
+      bool? expanded,
+    }) {
+      unawaited(
+        _changeFilters(
+          status: status,
+          rim: rim,
+          player: player,
+          folded: expanded,
+        ),
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final actionBar = _ReviewActionBar(
+        final playbackStrip = _ReviewPlaybackStrip(
           candidate: candidate,
-          canUndo: state.canUndoReview,
-          highlightUndo: highlightUndo,
-          onUndo: () => unawaited(state.undoReview()),
           controller: controller,
           clipOnly: clipOnly,
           speed: speed,
-          onToggle: _togglePlay,
           onSeekTo: _seekTo,
           onToggleSource: _toggleSource,
           onSpeed: (value) async {
             setState(() => speed = value);
             await _enqueuePlayer((player) => player.setPlaybackSpeed(value));
           },
+        );
+        final pointsAndTags = _ReviewPointsAndTagsCard(
+          candidate: candidate,
+          players: _frequentPlayers,
+          onShotPoints: (points) => _setShotPoints(candidate, points),
+          onTogglePlayer: (player) => _toggleCandidatePlayer(candidate, player),
+          onPlayer: () => _showPlayerPicker(context, state, candidate),
+        );
+        final bottomBar = _ReviewBottomBar(
+          canUndo: state.canUndoReview,
+          highlightUndo: highlightUndo,
+          hasNonShots: nonShots.isNotEmpty,
+          onUndo: () => unawaited(state.undoReview()),
+          controller: controller,
+          onToggle: _togglePlay,
           onInclude: () => _review(CandidateSelection.included),
           onExclude: statusFilter == 'excluded'
               ? null
               : () => _review(CandidateSelection.excluded),
-          onShotPoints: (points) => _setShotPoints(candidate, points),
           onMore: () => _showReviewMoreSheet(context, candidate),
-          onPlayer: () => _showPlayerPicker(context, state, candidate),
           onPrevious: () => _select(selectedIndex - 1),
           onNext: () => _select(selectedIndex + 1),
-          players: _frequentPlayers,
-          onTogglePlayer: (player) => _toggleCandidatePlayer(candidate, player),
         );
         if (constraints.maxHeight < 320) {
-          return SingleChildScrollView(child: actionBar);
-        }
-        return Column(
-          children: [
-            if (_showNonShotHint &&
-                state.videoSourceFailure == null &&
-                constraints.maxHeight >= 480)
-              _ReviewNonShotHintBanner(
-                onDismiss: () => unawaited(_dismissNonShotHint()),
-              ),
-            Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: _ReviewSourceBody(
-                      rail: rail,
-                      hasReviewFooter:
-                          state.reviewBatchNoticeCount > 0 ||
-                          (statusFilter == 'uncertain' &&
-                              allCandidates.any(
-                                (item) => isFoldedCandidate(item, foldedIds),
-                              )),
-                      video: _ReviewVideoStage(
-                        controller: controller,
-                        unavailable: state.videoSourceFailure != null,
-                        candidate: candidate,
-                        rim: state.project.rimRoi,
-                        annotations: annotations,
-                        clipOnly: clipOnly,
-                        aspectRatio: video.width / video.height,
-                        onToggle: () => _togglePlay(),
-                        onPause: _pausePlayback,
-                        onScrubTo: _seekTo,
-                        onResume: _resumePlayback,
-                        onFullscreen: _openFullscreen,
-                        onSwipeVertical: (velocity) => _select(
-                          velocity < 0 ? selectedIndex + 1 : selectedIndex - 1,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [playbackStrip, pointsAndTags, bottomBar],
             ),
-            actionBar,
-          ],
+          );
+        }
+        final tierBar = _ReviewTierBar(
+          allCandidates: allCandidates,
+          tierCandidates: candidatesInTier,
+          players: state.project.players,
+          statusFilter: statusFilter,
+          rimFilter: rimFilter,
+          playerFilter: playerFilter,
+          foldedCount: foldedCount,
+          nonShotCount: nonShots.length,
+          onTier: (status) => changeFilter(status: status),
+          onFilters: (rim, player) => changeFilter(rim: rim, player: player),
+          onOpenNonShotRestore: nonShots.isEmpty
+              ? null
+              : () => unawaited(_showNonShotRestoreSheet(context)),
+        );
+        final clipStrip = _ReviewClipStrip(
+          controller: _railController,
+          itemKeys: _candidateKeys,
+          candidates: items,
+          allCandidates: allCandidates,
+          statusFilter: statusFilter,
+          rimFilter: rimFilter,
+          playerFilter: playerFilter,
+          selectedIndex: items.indexWhere((item) => item.id == selectedId),
+          onSelect: (index) => unawaited(_select(index)),
+          onAdd: () => _addManualCandidate(context),
+          onBatchRange: () => _showBatchRangeSheet(context),
+          foldedCount: foldedCount,
+          foldedExpanded: foldedExpanded && foldedCount > 0,
+          onToggleFold: () => changeFilter(expanded: !foldedExpanded),
+          onMarkFolded: () async {
+            final choice = await _confirmFoldedMisses(
+              context,
+              foldedCount,
+              landscape: false,
+            );
+            if (!context.mounted ||
+                !mounted ||
+                state.projectSession != session ||
+                choice == null) {
+              return;
+            }
+            if (!choice) {
+              changeFilter(expanded: true);
+              return;
+            }
+            final ids = allCandidates
+                .where((item) => isFoldedCandidate(item, foldedIds))
+                .map((item) => item.id)
+                .toSet();
+            final result = await state.markLikelyMissed(
+              ids,
+              expanded: foldedExpanded,
+              focusId: selected?.id,
+            );
+            if (context.mounted &&
+                mounted &&
+                state.projectSession == session &&
+                result == ReviewActionResult.changed &&
+                foldedExpanded) {
+              changeFilter(expanded: false);
+            }
+          },
+          batchNoticeCount: state.reviewBatchNoticeCount,
+        );
+        final videoStage = _ReviewVideoStage(
+          controller: controller,
+          unavailable: state.videoSourceFailure != null,
+          candidate: candidate,
+          rim: state.project.rimRoi,
+          annotations: annotations,
+          clipOnly: clipOnly,
+          aspectRatio: video.width / video.height,
+          onToggle: () => _togglePlay(),
+          onPause: _pausePlayback,
+          onScrubTo: _seekTo,
+          onResume: _resumePlayback,
+          onFullscreen: _openFullscreen,
+          onSwipeVertical: (velocity) =>
+              _select(velocity < 0 ? selectedIndex + 1 : selectedIndex - 1),
+        );
+        final nonShotHint =
+            _showNonShotHint && state.videoSourceFailure == null
+            ? _ReviewNonShotHintBanner(
+                onDismiss: () => unawaited(_dismissNonShotHint()),
+              )
+            : null;
+        return _ReviewSourceBody(
+          tierBar: tierBar,
+          video: videoStage,
+          playbackStrip: playbackStrip,
+          clipStrip: clipStrip,
+          pointsAndTags: pointsAndTags,
+          nonShotHint: nonShotHint,
+          bottomBar: bottomBar,
+          hasReviewFooter:
+              state.reviewBatchNoticeCount > 0 ||
+              (statusFilter == 'uncertain' && foldedCount > 0),
         );
       },
     );
@@ -2756,9 +2876,9 @@ class _ReviewViewState extends State<_ReviewView> {
                       final idleBorder = dark
                           ? BhePalette.borderStrong
                           : const Color(0xFFD9DCE2);
-                      final activeBg = accent.withValues(
-                        alpha: dark ? 0.14 : 0.10,
-                      );
+                      final activeBg = dark
+                          ? BhePalette.surfaceSelected
+                          : const Color(0xFFFFF6F2);
                       final items = <(IconData, String, bool, VoidCallback)>[
                         (
                           LucideIcons.refreshCw,
@@ -3127,97 +3247,92 @@ class _ReviewVideoStageState extends State<_ReviewVideoStage> {
     final ratio = widget.aspectRatio.isFinite && widget.aspectRatio > 0
         ? widget.aspectRatio
         : 16 / 9;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: unavailable ? null : _toggle,
-          onHorizontalDragStart: _startScrub,
-          onHorizontalDragUpdate: (details) =>
-              _updateScrub(details, MediaQuery.sizeOf(context).width),
-          onHorizontalDragEnd: (_) => _endScrub(),
-          onHorizontalDragCancel: _endScrub,
-          onVerticalDragEnd: (details) {
-            final velocity = details.primaryVelocity ?? 0;
-            if (velocity.abs() > 120) widget.onSwipeVertical(velocity);
-          },
-          child: ColoredBox(
-            color: Colors.black,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (!unavailable && player?.value.isInitialized == true)
-                  Center(
-                    child: AspectRatio(
-                      aspectRatio: ratio,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          VideoPlayer(player!),
-                          if (widget.annotations &&
-                              (widget.candidate.trajectory.isNotEmpty ||
-                                  widget.rim != null ||
-                                  widget.candidate.crossingPoint != null))
-                            CustomPaint(
-                              painter: _CandidateOverlayPainter(
-                                candidate: widget.candidate,
-                                rim: widget.rim,
-                                positionMs:
-                                    player.value.position.inMilliseconds,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  )
-                else if (unavailable)
-                  const VideoUnavailablePlaceholder()
-                else
-                  const Center(child: CircularProgressIndicator()),
-                Positioned(
-                  left: 10,
-                  right: 10,
-                  bottom: 10,
-                  child: IgnorePointer(
-                    child: Align(
-                      alignment: Alignment.bottomLeft,
-                      child: _CompactEvidence(candidate: widget.candidate),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: unavailable ? null : _toggle,
+      onHorizontalDragStart: _startScrub,
+      onHorizontalDragUpdate: (details) =>
+          _updateScrub(details, MediaQuery.sizeOf(context).width),
+      onHorizontalDragEnd: (_) => _endScrub(),
+      onHorizontalDragCancel: _endScrub,
+      onVerticalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity.abs() > 120) widget.onSwipeVertical(velocity);
+      },
+      child: ColoredBox(
+        color: Colors.black,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (!unavailable && player?.value.isInitialized == true)
+              Center(
+                child: AspectRatio(
+                  aspectRatio: ratio,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      _PlaybackTimeBadge(
-                        positionMs:
-                            player?.value.position.inMilliseconds ??
-                            widget.candidate.startMs,
-                      ),
-                      const SizedBox(width: 6),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: .62),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: IconButton(
-                          onPressed: unavailable ? null : widget.onFullscreen,
-                          icon: const Icon(
-                            LucideIcons.maximize,
-                            color: Colors.white,
-                            size: 18,
+                      VideoPlayer(player!),
+                      if (widget.annotations &&
+                          (widget.candidate.trajectory.isNotEmpty ||
+                              widget.rim != null ||
+                              widget.candidate.crossingPoint != null))
+                        CustomPaint(
+                          painter: _CandidateOverlayPainter(
+                            candidate: widget.candidate,
+                            rim: widget.rim,
+                            positionMs: player.value.position.inMilliseconds,
                           ),
-                          tooltip: context.bheText('横屏全屏'),
-                          visualDensity: VisualDensity.compact,
                         ),
-                      ),
                     ],
                   ),
                 ),
+              )
+            else if (unavailable)
+              const VideoUnavailablePlaceholder()
+            else
+              const Center(child: CircularProgressIndicator()),
+            Positioned(
+              top: 10,
+              left: 10,
+              child: IgnorePointer(
+                child: _PlaybackTimeBadge(
+                  positionMs:
+                      player?.value.position.inMilliseconds ??
+                      widget.candidate.startMs,
+                ),
+              ),
+            ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 10,
+              child: IgnorePointer(
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: _CompactEvidence(candidate: widget.candidate),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 10,
+              right: 10,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: .58),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: IconButton(
+                  onPressed: unavailable ? null : widget.onFullscreen,
+                  icon: const Icon(
+                    LucideIcons.maximize,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                  tooltip: context.bheText('横屏全屏'),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
                 if (_scrubbing)
                   Positioned(
                     left: _scrubPosition < _dragStartPosition ? 28 : null,
@@ -3282,9 +3397,7 @@ class _ReviewVideoStageState extends State<_ReviewVideoStage> {
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
+          ],
         ),
       ),
     );
@@ -4047,13 +4160,18 @@ class _ReviewNonShotHintBanner extends StatelessWidget {
     final l10n = BheLocalizations.of(context);
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    return Material(
+    return Padding(
       key: const ValueKey('review-non-shot-hint'),
-      color: dark
-          ? BhePalette.surface2
-          : theme.colorScheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+      padding: const EdgeInsets.fromLTRB(12, 3, 12, 4),
+      child: Container(
+        decoration: BoxDecoration(
+          color: dark ? BhePalette.surface : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: dark ? BhePalette.border : const Color(0xFFD9DCE2),
+          ),
+        ),
+        padding: const EdgeInsets.fromLTRB(10, 4, 2, 4),
         child: Row(
           children: [
             Icon(LucideIcons.info, size: 14, color: theme.colorScheme.primary),
@@ -4061,7 +4179,10 @@ class _ReviewNonShotHintBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 l10n.mobileReviewHintNonShot,
-                style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 11,
+                  height: 1.32,
+                ),
               ),
             ),
             IconButton(
@@ -4069,7 +4190,7 @@ class _ReviewNonShotHintBanner extends StatelessWidget {
               onPressed: onDismiss,
               tooltip: context.bheText('关闭'),
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              constraints: const BoxConstraints.tightFor(width: 28, height: 28),
               padding: EdgeInsets.zero,
               icon: const Icon(LucideIcons.x, size: 14),
             ),
@@ -4691,11 +4812,33 @@ class _PlayerChoiceChip extends StatelessWidget {
 }
 
 class _PlayerTagChip extends StatelessWidget {
-  const _PlayerTagChip({required this.player});
+  const _PlayerTagChip({required this.player, this.neutral = false});
   final String player;
+  final bool neutral;
 
   @override
   Widget build(BuildContext context) {
+    if (neutral) {
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: dark ? BhePalette.surfaceElevated : const Color(0xFFECEDF0),
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Text(
+          player,
+          style: TextStyle(
+            color: dark ? BhePalette.text : const Color(0xFF15171C),
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            height: 1.15,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
     final color = _playerTagColor(player);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),

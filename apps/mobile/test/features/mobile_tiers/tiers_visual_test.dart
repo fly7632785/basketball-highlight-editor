@@ -377,7 +377,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(ListView).first,
-        matching: find.text('乔丹'),
+        matching: find.text('+1'),
       ),
       findsOneWidget,
     );
@@ -597,7 +597,7 @@ void main() {
         'Drew',
       ]);
       expect(fixture.state.reviewHistory.allEntries, hasLength(1));
-      expect(find.text('+1'), findsOneWidget);
+      expect(find.text('+2'), findsOneWidget);
       if (multiTagOutput != null) {
         await capture(tester, root, '$multiTagOutput/portrait-review.png');
       }

@@ -581,37 +581,55 @@ class _ExportFramingCard extends StatelessWidget {
               ExcludeSemantics(
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (coverPath != null && File(coverPath!).existsSync())
-                        Image.file(
-                          File(coverPath!),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                        )
-                      else
-                        CustomPaint(
-                          painter: _PortraitFramingDiagram(
-                            cropped: value == ExportFraming.portrait916,
-                          ),
-                        ),
-                      if (value == ExportFraming.portrait916)
-                        Center(
-                          child: AspectRatio(
-                            aspectRatio: 9 / 16,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: BhePalette.orange,
-                                  width: 2,
-                                ),
-                                color: BhePalette.orange.withValues(alpha: .12),
+                  child: Builder(
+                    builder: (_) {
+                      final hasCover =
+                          coverPath != null && File(coverPath!).existsSync();
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (hasCover)
+                            Image.file(
+                              File(coverPath!),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.shrink(),
+                            )
+                          else
+                            CustomPaint(
+                              painter: _PortraitFramingDiagram(
+                                cropped: value == ExportFraming.portrait916,
                               ),
                             ),
-                          ),
-                        ),
-                    ],
+                          if (hasCover && value == ExportFraming.portrait916)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ColoredBox(
+                                    color: Colors.black.withValues(alpha: .46),
+                                  ),
+                                ),
+                                AspectRatio(
+                                  aspectRatio: 9 / 16,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: BhePalette.orange,
+                                        width: 2,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: ColoredBox(
+                                    color: Colors.black.withValues(alpha: .46),
+                                  ),
+                                ),
+                              ],
+                            ),
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),

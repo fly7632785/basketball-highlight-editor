@@ -15,14 +15,27 @@ import '../../support/export_settings_actions.dart';
 import '../../support/fake_video_platform.dart';
 import '../../support/mobile_video_fixture.dart';
 
+const _courtFramePath =
+    '/Users/macmima1234/.orca/bots/bhe/artifacts/mobile-review-export-ab/assets/court-frame.jpg';
+
 class _StageVideoPlatform extends FakeVideoPlatform {
+  _StageVideoPlatform({this.frameBytes});
+
+  final Uint8List? frameBytes;
+
   @override
-  Widget buildViewWithOptions(VideoViewOptions options) => const ColoredBox(
-    color: Color(0xFF242830),
-    child: Center(
-      child: Icon(Icons.sports_basketball, color: Color(0xFFFF6B2C), size: 54),
-    ),
-  );
+  Widget buildViewWithOptions(VideoViewOptions options) => frameBytes != null
+      ? Image.memory(frameBytes!, fit: BoxFit.cover)
+      : const ColoredBox(
+          color: Color(0xFF242830),
+          child: Center(
+            child: Icon(
+              Icons.sports_basketball,
+              color: Color(0xFFFF6B2C),
+              size: 54,
+            ),
+          ),
+        );
 }
 
 Candidate _shot(
@@ -83,9 +96,32 @@ List<Candidate> _sampleCandidates({required bool english}) {
   final stamp = DateTime.utc(2026, 12, 14, 12);
   return [
     // 3 uncertain clips (one with 3PT, one with 1PT, one default 2PT)
-    _shot('u1', 0, 23, reviewed: false, shotPoints: 3, players: [t1, t2]),
-    _shot('u2', 0, 48, reviewed: false, shotPoints: 1, players: [t4]),
-    _shot('u3', 1, 12, reviewed: false, players: [t3]),
+    _shot(
+      'u1',
+      0,
+      23,
+      reviewed: false,
+      shotPoints: 3,
+      players: [t2, t1],
+      rimCheck: const {'status': 'made', 'score': 0.71},
+    ),
+    _shot(
+      'u2',
+      0,
+      48,
+      reviewed: false,
+      shotPoints: 1,
+      players: [t4],
+      rimCheck: const {'status': 'unsure'},
+    ),
+    _shot(
+      'u3',
+      1,
+      12,
+      reviewed: false,
+      players: [t3],
+      rimCheck: const {'status': 'unsure'},
+    ),
     // 17 made shots (4 FT = 4, 9 2PT = 18, 4 3PT = 12 -> 34 pts)
     _shot('ft_m1', 2, 10, shotPoints: 1, players: [t4]),
     _shot('ft_m2', 5, 15, shotPoints: 1, players: [t1]),
@@ -302,8 +338,12 @@ void main() {
   ) async {
     if (captureDir == null || captureDir.isEmpty) return;
 
+    final courtFile = File(_courtFramePath);
+    final courtBytes = await tester.runAsync(
+      () async => await courtFile.exists() ? courtFile.readAsBytes() : null,
+    );
     final previousVideo = VideoPlayerPlatform.instance;
-    VideoPlayerPlatform.instance = _StageVideoPlatform();
+    VideoPlayerPlatform.instance = _StageVideoPlatform(frameBytes: courtBytes);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
 
@@ -330,6 +370,8 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 80));
       }
+      await tester.pump(const Duration(milliseconds: 950));
+      await tester.pump(const Duration(milliseconds: 220));
     }
 
     try {
@@ -358,6 +400,11 @@ void main() {
           players: const ['快攻', '底角接球', '干拔跳投', '关键球'],
           candidates: _sampleCandidates(english: false),
         );
+        if (courtBytes != null) {
+          zhFixture.state.coverPaths = {
+            zhFixture.state.project.id: _courtFramePath,
+          };
+        }
         final root = GlobalKey();
         await tester.pumpWidget(
           RepaintBoundary(
@@ -378,7 +425,7 @@ void main() {
         await settle();
         await saveShot(root, '01-review-dark-zh-390x844.png');
         await tester.binding.setSurfaceSize(const Size(375, 667));
-        await tester.pumpAndSettle();
+        await settle();
         await saveShot(root, '02-review-dark-zh-375x667.png');
         await tester.binding.setSurfaceSize(const Size(390, 844));
         await tester.pumpAndSettle();
@@ -399,6 +446,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('导出').first);
         await settleExportRoute(tester);
+        await settle();
         await saveShot(root, '05-export-settings-dark-zh-390x844.png');
 
         // Open Game Stats page (dark, ZH)
@@ -436,6 +484,11 @@ void main() {
           players: const ['Fast Break', 'Corner 3', 'Pull-up', 'Clutch'],
           candidates: _sampleCandidates(english: true),
         );
+        if (courtBytes != null) {
+          enFixture.state.coverPaths = {
+            enFixture.state.project.id: _courtFramePath,
+          };
+        }
         final root = GlobalKey();
         await tester.pumpWidget(
           RepaintBoundary(
