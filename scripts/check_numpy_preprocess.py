@@ -14,7 +14,7 @@ from ultralytics.engine.predictor import BasePredictor
 torch.from_numpy(np.zeros(1))
 predictor = object.__new__(BasePredictor)
 predictor.pre_transform = lambda frames: frames
-predictor.device = 'cpu'
+predictor.device = torch.device('cpu')
 predictor.model = SimpleNamespace(fp16=False)
 result = predictor.preprocess([np.zeros((32, 32, 3), dtype=np.uint8)])
 assert tuple(result.shape) == (1, 3, 32, 32), result.shape
