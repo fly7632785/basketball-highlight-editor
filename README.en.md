@@ -37,13 +37,13 @@ Use the suggested hoop area and adjust it when needed. Desktop export offers opt
 
 ## Download
 
-Current desktop release: [v0.1.17](https://github.com/fly7632785/basketball-highlight-editor/releases/tag/v0.1.17). Downloads are also available from the [website](https://bhe.jafir.top/en/#download) and [GitHub Releases](https://github.com/fly7632785/basketball-highlight-editor/releases).
+Current desktop release: [v0.1.18](https://github.com/fly7632785/basketball-highlight-editor/releases/tag/v0.1.18). Downloads are also available from the [website](https://bhe.jafir.top/en/#download) and [GitHub Releases](https://github.com/fly7632785/basketball-highlight-editor/releases).
 
 | System | Package | Notes |
 |---|---|---|
-| macOS | [Apple silicon](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.17/BHE-macos-arm64-v0.1.17-adhoc.dmg) · [Intel](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.17/BHE-macos-x86_64-v0.1.17-adhoc.dmg) | Intel Macs require macOS 13 or later. On first launch, right-click and select Open. |
-| Windows 10 / 11 | [x64 .zip](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.17/BHE-windows-x64-v0.1.17.zip) | Extract the archive; see [setup notes](docs/GETTING_STARTED.en.md). |
-| Android | [arm64-v8a .apk](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.17/BHE-android-arm64-v8a-v0.1.17-debug-signed.apk) | v0.1.17 test build for sideloading. Allow installation from unknown sources. |
+| macOS | [Apple silicon](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-macos-arm64-v0.1.18-adhoc.dmg) · [Intel](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-macos-x86_64-v0.1.18-adhoc.dmg) | Intel Macs require macOS 13 or later. On first launch, right-click and select Open. |
+| Windows 10 / 11 | [x64 .zip](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-windows-x64-v0.1.18.zip) | Extract the archive; see [setup notes](docs/GETTING_STARTED.en.md). |
+| Android | [arm64-v8a .apk](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-android-arm64-v8a-v0.1.18-debug-signed.apk) | v0.1.18 test build for sideloading. Allow installation from unknown sources. |
 
 Windows ZIPs built with the updated packaging script bundle unmodified Microsoft Visual C++ runtime files. See `THIRD_PARTY_NOTICES_VC_RUNTIME.txt` in the extracted folder for their source and applicable terms.
 
@@ -88,6 +88,7 @@ See [CHANGELOG](CHANGELOG.md) for all changes. Windows one-click updates start w
 
 | Version | Date | Highlights |
 |---|---|---|
+| v0.1.18 | 2026-12-15 | Desktop adds automatic shooter grouping and a grouping workbench with full-page preview, drag-and-drop, and shortcut batch assignment, plus portrait 9:16 ball tracking with pre-export preview picking and saved previews. Desktop and mobile add a Non-Shot status (alongside made, uncertain, and missed) and 1/2/3-point tagging, updated game stats with CSV export, and a Game Highlights card on desktop. Fixes washed-out iPhone HDR previews and clips without a detected hoop not being skipped automatically, and polishes Chinese and English copy across the app. |
 | v0.1.17 | 2026-11-28 | Fixes Windows file-picker crashes, pauses between merged desktop clips, missing frames at Android cuts, and portrait exports following the wrong ball. Desktop merges use the highest source frame-rate tier, and iPhone portrait exports follow the source frame rate up to 60 fps. |
 | v0.1.16 | 2026-11-25 | Adds made, uncertain, and excluded groups to desktop review and portrait exports that follow the ball, brings multiple tags per clip and simpler exporting and sharing to mobile, and fixes large-project review on Windows and large imports and clip joins on Android |
 | v0.1.15 | 2026-11-15 | Improves Intel Mac analysis, candidate coverage for small balls and adjacent shots, low-confidence handling and duplicate detection; improves Windows folder opening and shared-folder playback with cancellable waits; review filters keep the nearest clip; retains the Windows.5 fixes and waits for pending drafts after leaving import; makes naming more consistent and improves Mac save-dialog recovery |
