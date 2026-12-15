@@ -713,7 +713,7 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('stats-overall-hit-rate'))).data,
         '66.7%',
       );
-      expect(find.textContaining('运动战 FG% 50.0%'), findsOneWidget);
+      expect(find.textContaining('两分+三分 50.0%'), findsOneWidget);
       // 固定三栏
       expect(find.text('罚球 (1分)'), findsOneWidget);
       expect(find.text('两分 (默认)'), findsOneWidget);
@@ -739,8 +739,8 @@ void main() {
       expect(find.textContaining('各行不相加汇总'), findsOneWidget);
 
       // 底部口径说明
-      expect(find.textContaining('另有 1 段疑似未审核'), findsOneWidget);
-      expect(find.textContaining('已剔除非投篮 2 段（手动标非投篮 1 · 未近筐 1）'), findsOneWidget);
+      expect(find.textContaining('1 段疑似还没看，暂不算命中率'), findsOneWidget);
+      expect(find.textContaining('已排除 2 段非投篮（手动 1 · 球没到筐 1）'), findsOneWidget);
 
       // 导出 CSV：原子写入 UTF-8 BOM 四区块且不调用视频导出
       await tester.ensureVisible(find.byKey(const Key('export-stats-csv')));
@@ -1210,26 +1210,26 @@ void main() {
       final winHint = await pumpAndReadHint(TargetPlatform.windows);
       expect(winHint, contains('Ctrl+Z'));
       expect(winHint, contains('Del / ⇧X'));
-      expect(winHint, contains('拖拽归组'));
+      expect(winHint, contains('拖拽卡片到左侧分组'));
       expect(winHint, isNot(contains('⌘Z')));
 
       final macHint = await pumpAndReadHint(TargetPlatform.macOS);
       expect(macHint, contains('⌘Z'));
       expect(macHint, contains('⌫ / ⇧X'));
-      expect(macHint, contains('拖拽归组'));
+      expect(macHint, contains('拖拽卡片到左侧分组'));
       expect(macHint, isNot(contains('Ctrl+Z')));
 
       final zhSelectedHint = await pumpAndReadHint(
         TargetPlatform.macOS,
         selectClip: true,
       );
-      expect(zhSelectedHint, contains('拖拽归组'));
+      expect(zhSelectedHint, contains('拖到左侧分组'));
 
       final enHint = await pumpAndReadHint(
         TargetPlatform.macOS,
         locale: const Locale('en'),
       );
-      expect(enHint, contains('Drag to group'));
+      expect(enHint, contains('Drag cards to a group'));
       expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(enHint), isFalse);
 
       final enSelectedHint = await pumpAndReadHint(
@@ -1237,7 +1237,7 @@ void main() {
         locale: const Locale('en'),
         selectClip: true,
       );
-      expect(enSelectedHint, contains('Drag to group'));
+      expect(enSelectedHint, contains('Drag to a group'));
       expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(enSelectedHint), isFalse);
       expect(tester.takeException(), isNull);
     },

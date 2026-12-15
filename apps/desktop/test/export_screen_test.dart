@@ -1214,7 +1214,7 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('stats-overall-hit-rate'))).data,
       '50.0%',
     );
-    expect(find.textContaining('1 / 2 有效出手'), findsOneWidget);
+    expect(find.textContaining('进 1 / 共 2 投'), findsOneWidget);
     expect(find.text('0–10 分'), findsOneWidget);
     expect(find.text('10–20 分'), findsNothing);
   });

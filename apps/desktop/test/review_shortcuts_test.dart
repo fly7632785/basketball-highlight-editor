@@ -165,7 +165,7 @@ void main() {
     expect(find.text('Shift + X'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('shortcuts-tab-2')));
     await tester.pumpAndSettle();
-    expect(find.text('保留当前片段用于本次导出'), findsOneWidget);
+    expect(find.text('导出这个片段'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

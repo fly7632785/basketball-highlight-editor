@@ -92,7 +92,7 @@ class _PlayerGroupEditorState extends State<_PlayerGroupEditor> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: Text(context.bheText('确认移除球员？')),
+          title: Text(context.bheText('确认移除标签？')),
           content: Text(_players[index].name),
           actions: [
             TextButton(
@@ -101,7 +101,7 @@ class _PlayerGroupEditorState extends State<_PlayerGroupEditor> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: Text(context.bheText('移除球员')),
+              child: Text(context.bheText('移除标签')),
             ),
           ],
         ),
@@ -128,7 +128,7 @@ class _PlayerGroupEditorState extends State<_PlayerGroupEditor> {
           onPressed: _saving ? null : () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back),
         ),
-        title: Text(context.bheText('编辑球员分组')),
+        title: Text(context.bheText('编辑标签分组')),
       ),
       body: SafeArea(
         child: Padding(
@@ -209,7 +209,7 @@ class _PlayerGroupEditorState extends State<_PlayerGroupEditor> {
                                 ),
                                 PopupMenuItem(
                                   value: 'remove',
-                                  child: Text(context.bheText('移除球员')),
+                                  child: Text(context.bheText('移除标签')),
                                 ),
                               ],
                             ),

@@ -102,14 +102,14 @@ class _RosterConfirmationState extends State<_RosterConfirmation> {
                       ),
                       const SizedBox(height: 8),
                       if (groups.isEmpty)
-                        Text(context.bheText('还没有球员分组，可以在审核页把球员存为分组。'))
+                        Text(context.bheText('还没有标签分组，可以在审核页把标签存为分组。'))
                       else ...[
                         DropdownButtonFormField<String>(
                           key: ValueKey('roster-group-$selection'),
                           isExpanded: true,
                           initialValue: selection,
                           decoration: InputDecoration(
-                            labelText: context.bheText('选择球员分组'),
+                            labelText: context.bheText('选择标签分组'),
                           ),
                           items: [
                             DropdownMenuItem(
@@ -140,7 +140,7 @@ class _RosterConfirmationState extends State<_RosterConfirmation> {
                                 }),
                         ),
                         if (draft.groupChanged)
-                          Text(context.bheText('球员分组已不存在，请重新选择')),
+                          Text(context.bheText('标签分组已不存在，请重新选择')),
                         if (draft.groupName != null) ...[
                           const SizedBox(height: 8),
                           OutlinedButton(

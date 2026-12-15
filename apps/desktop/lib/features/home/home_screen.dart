@@ -1018,7 +1018,7 @@ class _ProjectCard extends StatelessWidget {
                                   if (deleteBlocked)
                                     Text(
                                       l10n?.deleteProjectRedirected ??
-                                          '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。',
+                                          '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除',
                                       style: theme.textTheme.bodySmall?.copyWith(
                                         color: c.textSecondary,
                                       ),

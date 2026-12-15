@@ -113,8 +113,8 @@ void main() {
   });
 
   for (final (language, reason) in [
-    ('zh', '系统排除：没看到球到筐'),
-    ('en', 'Automatically excluded: the ball was not seen near the rim'),
+    ('zh', '系统判非投篮：球没到篮筐'),
+    ('en', 'Auto non-shot: ball never reached the rim'),
   ]) {
     testWidgets('system exclusion reason and one-click restore ($language)', (
       tester,

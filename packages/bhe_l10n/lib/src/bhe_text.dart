@@ -16,7 +16,8 @@ extension BheLocalizedText on BheLocalizations {
     if (source == '该项目文件夹内还有其他项目，已取消删除以保护其中的数据。') {
       return deleteProjectNested;
     }
-    if (source == '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。') {
+    if (source == '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。' ||
+        source == '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除') {
       return deleteProjectRedirected;
     }
     final direct = _englishText[source];
@@ -566,6 +567,7 @@ const _englishText = <String, String>{
   '依据详情': 'Details',
   '可能没进 · 没看到球穿过篮筐': 'Maybe missed · ball not seen going through the rim',
   '人工确认：进': 'Confirmed by you: goal',
+  '人工确认：未进': 'Confirmed by you: missed',
   '人工确认：排除': 'Confirmed by you: excluded',
   '篮筐复核：进': 'Rim check: made',
   '，球从网底落下': ', the ball dropped from the bottom of the net',
@@ -614,6 +616,8 @@ const _englishText = <String, String>{
   '按标签、篮筐复核结果再细分。': 'Narrow further by tag or rim check result.',
   '整个片段里没看到球穿过篮筐，大多数没进；为了不漏掉真进球没有直接排除，收在最底下，想看再点开。':
       'The ball was not seen going through the rim in this clip; most of these are misses. To avoid dropping real goals, they are not auto-excluded; they sit at the bottom. Open them if you want to check.',
+  '整个片段里没看到球穿过篮筐，大多数没进；为了不漏掉真进球先收在最底下，想看再点开。':
+      'The ball was not seen going through the rim in this clip; most of these are misses. To avoid dropping real goals, they sit at the bottom. Open them if you want to check.',
   '不限': 'Any tag',
   '档位': 'Tier',
   '＋标签': '+ Tags',
@@ -729,6 +733,8 @@ const _englishText = <String, String>{
   '全部完成': 'All complete',
 
   '重命名球员': 'Rename player',
+  '重命名标签': 'Rename tag',
+  '确认移除标签？': 'Remove this tag?',
   '名称不能为空': 'Name cannot be empty',
   '正在切换项目，请稍候': 'Switching projects, please wait',
   '本次审核未保存': 'This review was not saved',
@@ -1556,6 +1562,8 @@ const _englishText = <String, String>{
   '拖动两端调整范围，点时间轴跳到该位置。': 'Drag either end to adjust the range; tap the timeline to jump there.',
   '按原视频逐帧放大篮筐区域，确认球从篮筐上方进入、被篮网遮挡并从网底落下。只有看清球没进的候选会自动排除；没看清的保留并标为未确认，都可以随时修改。':
       'Zooms into the rim on every source frame to confirm the ball enters from above, is hidden by the net and drops out of the bottom. Only candidates clearly seen missing are auto-excluded; unclear ones stay and are marked unsure. You can change any of them.',
+  '按原视频逐帧放大篮筐区域，确认球从篮筐上方进入、穿过篮网落下。看清没进的会归到未进，没看清的留在疑似，都可以随时改判。':
+      'Zooms into the rim frame by frame to confirm the ball enters from above and drops through the net. Clear misses go to Missed, unclear ones stay in Uncertain, and you can change any verdict anytime.',
   '通过：球穿过篮网落下': 'Passed: the ball dropped through the net',
   '未通过：没有看到球穿过篮筐': 'Failed: no ball was seen crossing the rim',
   '未通过：球不是从篮筐上方落下': 'Failed: the ball did not come down from above the rim',
@@ -1676,6 +1684,8 @@ const _englishText = <String, String>{
   '前后 1 秒': '1 s back / forward',
   '按球员标签各出一个视频': 'One video per player tag',
   '给候选打过球员标签后，这里会多出「每个标签各合成一个视频」：每个标签一个 MP4，文件名就是标签名。': 'Once candidates are tagged with players, "One video per tag" appears here: one MP4 per tag, named after the tag.',
+  '按标签各出一个视频': 'One video per tag',
+  '给片段打过标签后，这里会多出「每个标签各合成一个视频」：每个标签一个 MP4，文件名就是标签名。': 'Once clips are tagged, "One video per tag" appears here: one MP4 per tag, named after the tag.',
   '导入分四步': 'Import in four steps',
   '选视频 → 定分析范围 → 设检测区域 → 开始分析。上面的步骤条可以点回已经完成的步骤，设置会自动保存为草稿。': 'Pick a video → set the analysis range → set detection areas → start analysis. Click a finished step above to go back; settings are saved as a draft automatically.',
   '先选原始视频': 'Pick the original video first',
@@ -1727,8 +1737,10 @@ const _englishText = <String, String>{
   '这里是找到的候选': 'Candidates found for you',
   '先选输出方式': 'Choose how to export',
   '合并成一个视频，或每个片段单独导出；有球员标签时还能按标签各出一个。': 'Merge into one video, or export each clip separately; with player tags you can also get one video per tag.',
+  '合并成一个视频，或每个片段单独导出；打过标签时还能按标签各出一个。': 'Merge into one video, or export each clip separately; once tagged, you can also get one video per tag.',
   '点这里导出': 'Export from here',
   '接着选保存位置，已排除的片段不会进入输出。导出在后台进行，期间可以回审核继续看；原视频不会被修改。': 'Next you pick where to save. Excluded clips are left out. Export runs in the background, so you can go back to Review; your original video is never changed.',
+  '接着选保存位置，未选中的片段不会导出。导出在后台进行，期间可以回审核继续看；原视频不会被修改。': 'Next you pick where to save. Unselected clips won\'t be exported. Export runs in the background, so you can go back to Review; your original video is never changed.',
   '视频画面准备较慢，已直接打开选择窗口': 'The video view was slow to get ready; opening the picker now',
   '导出任务未返回 id': 'The export task did not return an id',
   '检查视频输入': 'Check video input',
@@ -1892,10 +1904,15 @@ const _englishText = <String, String>{
   '非投篮': 'Non-Shot',
   '手动标为非投篮的片段（移出统计、不删原片），可在此随时恢复。':
       'Clips manually marked as non-shot (excluded from stats, footage kept). Restore them here anytime.',
+  '标为非投篮的片段（不算投篮、不删原视频），随时可在这里找回。':
+      'Clips marked as Non-Shot (not counted as shots, original video kept). Restore them here anytime.',
   '已判未进': 'Marked as missed',
+  '手动判没进': 'Marked missed',
+  '系统判没进': 'System missed',
+  '球没到筐': "Didn't reach rim",
   '已标为非投篮': 'Marked as Non-Shot',
   '已恢复片段': 'Clip restored',
-  '判没进 → 未进': 'Missed → Missed',
+  '判没进 → 未进': 'Marked missed → Missed',
   '标为未进': 'Mark as missed',
   '标为非投篮': 'Mark as Non-Shot',
   '标 1 分（罚球）': 'Mark 1PT (FT)',
@@ -1907,6 +1924,8 @@ const _englishText = <String, String>{
       'Uncertain clips that need a quick look. Click ✓ for Goals, or ✕ for Missed.',
   '系统亲眼看到没进的（弹出来、偏到筐外、从侧边飞出），加上你点过 ✕ 的。默认不导出，可随时改判；未近筐自动过滤收在底部。':
       'Shots seen missing the hoop plus clips you marked ✕. Excluded from export by default; auto-filtered not-near-rim clips are folded at the bottom.',
+  '系统看到没进的（弹出来、偏到筐外、从侧边飞出），加上你点过 ✕ 的。默认不导出，可随时改判；球没到筐的片段收在底部。':
+      'Shots seen missing the hoop plus clips you marked ✕. Not exported by default and changeable anytime; clips that didn\'t reach the rim are folded at the bottom.',
   'C 保留 · X 未进 · Del 非投篮 · Z 跳过 · {undo} 撤销':
       'C keep · X missed · Del non-shot · Z skip · {undo} undo',
   '进球 / 疑似 / 未进 / 全部': 'Goals / Uncertain / Missed / All',

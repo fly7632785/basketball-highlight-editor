@@ -202,7 +202,7 @@ void main() {
     await tester.pump();
     expect(tester.widget<CheckboxListTile>(portrait).value, isTrue);
     expect(tester.widget<CheckboxListTile>(grouping).value, isFalse);
-    expect(find.text('Export is available when analysis and preparation finish.'), findsOneWidget);
+    expect(find.text('Export will be ready once analysis and preparation finish.'), findsOneWidget);
     await tester.ensureVisible(grouping);
     await tester.tap(grouping);
     await tester.pump();

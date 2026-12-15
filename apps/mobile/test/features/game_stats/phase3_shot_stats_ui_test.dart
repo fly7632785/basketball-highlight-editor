@@ -283,7 +283,7 @@ void main() {
         find.byKey(const ValueKey('review-more-mark-non-shot')),
         findsOneWidget,
       );
-      expect(find.text('查看已剔除的非投篮片段 (0)'), findsOneWidget);
+      expect(find.text('查看非投篮片段 (0)'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('review-more-mark-non-shot')));
       await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
       await _settleShort(tester);
@@ -324,7 +324,7 @@ void main() {
       await _settleShort(tester);
       await tester.tap(find.byKey(const ValueKey('review-more-actions')));
       await tester.pumpAndSettle();
-      expect(find.text('查看已剔除的非投篮片段 (1)'), findsOneWidget);
+      expect(find.text('查看非投篮片段 (1)'), findsOneWidget);
       await tester.tap(
         find.byKey(const ValueKey('review-more-non-shot-restore')),
       );

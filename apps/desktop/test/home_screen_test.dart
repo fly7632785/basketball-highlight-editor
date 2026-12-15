@@ -116,13 +116,13 @@ void main() {
       BheLocale.zh,
       '项目操作',
       '删除项目',
-      '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。',
+      '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除',
     ),
     (
       BheLocale.en,
       'Project actions',
       'Delete project',
-      'This folder is linked or its path cannot be verified. Open the project from its original location to delete it.',
+      'Project path could not be verified (it may be a shortcut or link). Open the project from its original location to delete it.',
     ),
   ]) {
     testWidgets('linked entry can open but cannot delete in ${locale.languageCode}', (

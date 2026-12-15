@@ -307,7 +307,7 @@ void main() {
     await tester.pumpAndSettle();
     project.show(_preparation(state: 'failed'));
     await tester.pumpAndSettle();
-    expect(find.text('有准备阶段失败'), findsOneWidget);
+    expect(find.text('部分预处理失败'), findsOneWidget);
     await tester.tap(find.text('重试此项'));
     expect(project.actions.last, ('retry', 'shooter_grouping'));
     await harness.screenshot(tester, 'preparation-failed-zh-dark');

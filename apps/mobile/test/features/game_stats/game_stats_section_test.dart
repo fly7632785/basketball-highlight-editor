@@ -126,7 +126,11 @@ void main() {
         expect(find.text('Bob'), findsOneWidget);
         expect(find.text(locale == 'zh' ? '未标记' : 'Untagged'), findsOneWidget);
         expect(
-          find.text(locale == 'zh' ? '手动未进 6 · 复核未进 6' : 'Manual 6 · Auto 6'),
+          find.text(
+            locale == 'zh'
+                ? '手动判没进 6 · 系统判没进 6'
+                : 'Marked missed 6 · System missed 6',
+          ),
           findsOneWidget,
         );
         expect(

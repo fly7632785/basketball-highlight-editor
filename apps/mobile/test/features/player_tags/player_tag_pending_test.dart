@@ -86,7 +86,7 @@ void main() {
         expect(
           tester
               .widget<OutlinedButton>(
-                find.widgetWithText(OutlinedButton, l10n.text('球员分组')),
+                find.widgetWithText(OutlinedButton, l10n.text('标签分组')),
               )
               .onPressed,
           isNull,
@@ -94,7 +94,7 @@ void main() {
         expect(
           tester
               .widget<OutlinedButton>(
-                find.widgetWithText(OutlinedButton, l10n.text('新建球员标签')),
+                find.widgetWithText(OutlinedButton, l10n.text('新建标签')),
               )
               .onPressed,
           isNull,

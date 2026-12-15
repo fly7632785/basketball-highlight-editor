@@ -38,14 +38,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get prepareShooter => '投篮人分组';
 
   @override
-  String get preparePortraitDescription =>
-      '为默认导出清单里的每个输出区间准备 9:16 跟球预览。Mac 上首次预览约 16 秒／段。';
+  String get preparePortraitDescription => '分析完顺便生成 9:16 竖屏预览，会增加分析时间';
 
   @override
-  String get prepareShooterDescription => '识别必选和疑似片段中的投篮人。约 7.5 秒／合格段。';
+  String get prepareShooterDescription => '自动把进球和疑似片段按投篮人分组，会增加分析时间';
 
   @override
-  String get prepareExportLocked => '分析和准备全部结束后可导出。';
+  String get prepareExportLocked => '等分析和预处理完成后即可导出';
 
   @override
   String get prepareBackground => '正在后台准备';
@@ -138,7 +137,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get prepareRetry => '重试此项';
 
   @override
-  String get prepareFailureTitle => '有准备阶段失败';
+  String get prepareFailureTitle => '部分预处理失败';
 
   @override
   String get prepareSourceFailed => '原视频无法读取或已变化。';
@@ -153,7 +152,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get prepareRenderFailed => '无法生成竖屏预览。';
 
   @override
-  String get prepareGroupingFailed => '无法识别或发布投篮人分组。';
+  String get prepareGroupingFailed => '投篮人分组失败';
 
   @override
   String get prepareAnalysisFailed => '当前视频分析失败，请检查项目后重试。';
@@ -225,10 +224,10 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get workDirectoryTiming =>
-      '新建项目和下次启动的导出使用这里的设置。已有项目及分析缓存保留在原处，正在处理的任务沿用启动时的路径，成片仍保存到导出时选择的位置。';
+      '新项目和后续导出会使用这里的目录；已有项目位置不变，导出成片仍按导出时选择的位置保存。';
 
   @override
-  String get workDirectoryLocked => '当前由 BHE_PROJECTS_ROOT 指定项目目录。';
+  String get workDirectoryLocked => '当前工作目录已由启动参数固定，无法在此修改';
 
   @override
   String get workDirectoryUnavailable => '工作目录无法访问或写入，请在偏好设置中重新选择文件夹。';
@@ -385,7 +384,7 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get deleteProjectRedirected => '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。';
+  String get deleteProjectRedirected => '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除';
 
   @override
   String get noProjects => '还没有项目';
@@ -400,7 +399,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get exportHighlights => '导出集锦';
 
   @override
-  String get exportDescription => '分析结果默认保留，导出时只排除你打叉的片段。';
+  String get exportDescription => '分析出的进球默认保留，导出时只跳过未进和未选中的片段。';
 
   @override
   String get totalDuration => '合计时长';
@@ -847,7 +846,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get reviewWillNotExport => '不会导出';
 
   @override
-  String get reviewNeverNearRim => '系统排除：没看到球到筐';
+  String get reviewNeverNearRim => '系统判非投篮：球没到篮筐';
 
   @override
   String get reviewUndoLast => '撤销上一步';
@@ -891,13 +890,13 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get exportStartHint => '下一步选择保存位置，已排除的片段不会进入输出。';
+  String get exportStartHint => '下一步选择保存位置，未选中的片段不会导出。';
 
   @override
   String get exportClipCount => '片段';
 
   @override
-  String get exportScopeHint => '可多选球员';
+  String get exportScopeHint => '可多选标签';
 
   @override
   String get exportRecent => '最近导出';
@@ -1445,10 +1444,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterExport => '按投篮人导出';
 
   @override
-  String get shooterLegacy => '档位与标签';
+  String get shooterLegacy => '按筛选导出';
 
   @override
-  String get shooterExportHint => '每位投篮人一个视频，跳过已排除和待辨认片段。';
+  String get shooterExportHint => '每人导出一个视频，跳过未进和待辨认片段';
 
   @override
   String get shooterAll => '全部投篮人';
@@ -1494,7 +1493,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String exportScopeOwners(int assigned, int unknown) {
-    return '已归人 $assigned 段，未归人 $unknown 段。两者均可导出。';
+    return '已分好投篮人 $assigned 段，待辨认 $unknown 段（都会导出）';
   }
 
   @override
@@ -1671,29 +1670,29 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterHelpPreview =>
-      '悬停可放大并循环预览进球前 3 秒到进球后 1 秒。空格播放或暂停焦点卡，点卡片右上角可查看原片。';
+      '鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原片。';
 
   @override
   String get shooterHelpMove =>
-      '单击聚焦并切换勾选，Shift 连选，⌘/Ctrl 点击加选。将片段拖到人名，或按 1–9、Q W E R T Y U I O P 归入第 1–19 组。有勾选时归属已选片段，否则归属焦点卡，然后跳到下一张待辨认片段。';
+      '单击选中并勾选片段，Shift 可连选，⌘/Ctrl 点击可多选。把片段拖到左侧人名，或按 1–9、Q–P 归入第 1–19 组。有勾选时移动已选片段，否则移动当前片段，然后自动跳到下一段待辨认片段。';
 
   @override
   String get shooterHelpBatch =>
-      '方向键移动焦点，Enter 确认焦点卡带 ↩ 的首选，也可按建议分批确认。Esc 清空勾选并保留焦点，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次归属。';
+      '用方向键切换当前片段，按 Enter 确认当前片段的推荐分组（↩），也可以直接按建议整批确认。Esc 清空勾选，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次分组。';
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
-    return '已选 $count 段 · 拖拽归组或按 1–9 / Q–P · $nonShotKey 非投篮';
+    return '已选 $count 段 · 拖到左侧分组，或按 1–9/Q–P 分组 · $nonShotKey 非投篮';
   }
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return '拖拽归组 · 1–9/Q–P 归组 · 空格播放 · V 看原片 · $nonShotKey 非投篮';
+    return '拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · $nonShotKey 非投篮';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return '方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 拖拽归组 / 1–9 / Q–P 快速归组 · $undoKey 撤销 · $nonShotKey 非投篮';
+    return '拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · $nonShotKey 非投篮 · $undoKey 撤销';
   }
 
   @override
@@ -1912,20 +1911,20 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get reviewMarkNonShotTooltip => '标为非投篮（移出统计，不删原片，可随时恢复）';
+  String get reviewMarkNonShotTooltip => '标为非投篮（不算投篮、不删原视频，随时可找回）';
 
   @override
   String get reviewRestoreClip => '恢复';
 
   @override
-  String get reviewRestoreClipTooltip => '恢复为原审核状态与分值';
+  String get reviewRestoreClipTooltip => '放回原列表并保留分数';
 
   @override
-  String get reviewRestoreHint => '恢复后还原原审核状态与分值';
+  String get reviewRestoreHint => '恢复后会放回原列表并保留分数';
 
   @override
   String reviewNonShotBanner(int count) {
-    return '非投篮 · $count 段（已移出统计，不删原片）';
+    return '非投篮 · $count 段（不算投篮，不删原视频）';
   }
 
   @override
@@ -1972,15 +1971,15 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String reviewNeverNearRimGroup(int count) {
-    return '系统过滤：未到筐口 $count · 不计入命中率';
+    return '没到篮筐 $count 段（不算命中率）';
   }
 
   @override
-  String get reviewNeverNearRimHelp => '球路全程未靠近篮筐，已自动归入非投篮且不计入命中率；展开可人工救回。';
+  String get reviewNeverNearRimHelp => '这些片段球没靠近篮筐，不算投篮；展开可改回。';
 
   @override
   String reviewNonShotFirstHint(String keys) {
-    return '「未进」算投丢，计入命中率；「非投篮」($keys) 移出统计且不删原片，可在顶栏「非投篮」随时恢复。';
+    return '「未进」算投丢、计命中率；「非投篮」($keys) 不算投篮、不删原视频，随时可在顶栏「非投篮」找回。';
   }
 
   @override
@@ -2035,7 +2034,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shortcutsFilterTipBody =>
-      '默认未标分出手按 2 分计。被标为「非投篮」的片段保存在右侧顶栏「非投篮」页签中，可随时无损恢复。';
+      '未标分的球默认算 2 分。标为「非投篮」的片段放在右侧顶栏「非投篮」里，随时可找回。';
 
   @override
   String get shortcutsPlatformNote => 'Windows 端 ⌘ 对应 Ctrl，⌥ 对应 Alt';
@@ -2050,7 +2049,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsReviewMissed => '判定为未进（计入命中率）';
 
   @override
-  String get shortcutsReviewNonShot => '标为非投篮（移出统计，不删原片）';
+  String get shortcutsReviewNonShot => '标为非投篮（不算投篮，不删原视频）';
 
   @override
   String get shortcutsReviewSkip => '跳过当前候选';
@@ -2068,7 +2067,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsReviewPointClear => '清除分值（回默认 2 分）';
 
   @override
-  String get shortcutsReviewTags => '快速切换战术/动作标签（0 清除）';
+  String get shortcutsReviewTags => '打标签（0 清除）';
 
   @override
   String get shortcutsReviewShooters => '快速归属投篮人（支持未进片段）';
@@ -2092,22 +2091,22 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsReviewAudio => '静音 / 音量 -10% / +10%';
 
   @override
-  String get shortcutsShooterMove => '移动焦点卡片';
+  String get shortcutsShooterMove => '切换片段';
 
   @override
-  String get shortcutsShooterPlay => '播放 / 暂停当前焦点片段';
+  String get shortcutsShooterPlay => '播放 / 暂停当前片段';
 
   @override
   String get shortcutsShooterOriginal => '查看原片';
 
   @override
-  String get shortcutsShooterConfirm => '确认焦点卡首选建议';
+  String get shortcutsShooterConfirm => '按推荐归组';
 
   @override
   String get shortcutsShooterAssign => '快速归入第 1–19 个投篮人分组';
 
   @override
-  String get shortcutsShooterNonShot => '标为非投篮（移出统计，不删原片）';
+  String get shortcutsShooterNonShot => '标为非投篮（不算投篮，不删原视频）';
 
   @override
   String get shortcutsShooterSelectAll => '全选当前分组卡片';
@@ -2125,10 +2124,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsPortraitPlay => '播放 / 暂停竖屏预览';
 
   @override
-  String get shortcutsPortraitKeep => '保留当前片段用于本次导出';
+  String get shortcutsPortraitKeep => '导出这个片段';
 
   @override
-  String get shortcutsPortraitExclude => '从本次导出移除当前片段';
+  String get shortcutsPortraitExclude => '不导出这个片段';
 
   @override
   String get statsTitle => '比赛数据';
@@ -2160,23 +2159,23 @@ class BheLocalizationsZh extends BheLocalizations {
   String get statsPointsUnit => '分';
 
   @override
-  String get statsDefaultTwoHint => '未标 1/3 分默认按 2 分计';
+  String get statsDefaultTwoHint => '未标分的球默认算 2 分';
 
   @override
   String get statsOverallHitRate => '总命中率';
 
   @override
   String statsEffectiveAttempts(int made, int attempts) {
-    return '$made / $attempts 有效出手';
+    return '进 $made / 共 $attempts 投';
   }
 
   @override
   String statsFieldGoalRate(String rate) {
-    return '运动战 FG% $rate';
+    return '两分+三分 $rate';
   }
 
   @override
-  String get statsShotBreakdown => '有效出手分布';
+  String get statsShotBreakdown => '投篮分布';
 
   @override
   String statsMadeCount(int count) {
@@ -2190,7 +2189,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String statsMissedSplit(int manual, int auto) {
-    return '手动判未进 $manual · 复核判未进 $auto';
+    return '手动判没进 $manual · 系统判没进 $auto';
   }
 
   @override
@@ -2261,20 +2260,20 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String statsFootnoteWithUnreviewed(int count) {
-    return '另有 $count 段疑似未审核，未计入命中率 · 未单独标 1/3 分的出手默认按 2 分计';
+    return '$count 段疑似还没看，暂不算命中率 · 未标分的球默认算 2 分';
   }
 
   @override
-  String get statsFootnoteDefaultTwo => '未单独标 1/3 分的出手默认按 2 分计';
+  String get statsFootnoteDefaultTwo => '未标分的球默认算 2 分';
 
   @override
   String statsFootnoteNonShots(int total, int manual, int auto) {
-    return '已剔除非投篮 $total 段（手动标非投篮 $manual · 未近筐 $auto）';
+    return '已排除 $total 段非投篮（手动 $manual · 球没到筐 $auto）';
   }
 
   @override
   String get mobileReviewHintNonShot =>
-      '「未进」算投丢，计入命中率；「非投篮」在「···」更多里标记，移出统计不删原片，可随时恢复。';
+      '「未进」算投丢、计命中率；不是投篮的片段可在「···」标为「非投篮」，不删原视频、随时能找回。';
 
   @override
   String get mobileReviewPointsHint => '默认 2 分';
@@ -2291,11 +2290,11 @@ class BheLocalizationsZh extends BheLocalizations {
   String get mobileReviewMarkNonShotTitle => '标为非投篮';
 
   @override
-  String get mobileReviewMarkNonShotDesc => '移出列表与命中率统计，不删原片，可随时无损恢复';
+  String get mobileReviewMarkNonShotDesc => '不算入命中率，不删原视频，随时能找回';
 
   @override
   String mobileReviewViewNonShots(int count) {
-    return '查看已剔除的非投篮片段 ($count)';
+    return '查看非投篮片段 ($count)';
   }
 
   @override
@@ -2303,11 +2302,11 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String mobileReviewRestoreSheetTitle(int count) {
-    return '已剔除的非投篮片段 ($count)';
+    return '非投篮片段 ($count)';
   }
 
   @override
-  String get mobileReviewRestoreSheetDesc => '不删原片，点恢复可还原原审核状态与分值';
+  String get mobileReviewRestoreSheetDesc => '不删原视频，点恢复放回原列表并保留分数';
 
   @override
   String mobileReviewRestoreWasStatus(String status) {
@@ -2319,7 +2318,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String mobileReviewAllNonShotDetail(int count) {
-    return '已有 $count 段标为非投篮，可随时无损恢复。';
+    return '已有 $count 段标为非投篮，随时可找回。';
   }
 
   @override
@@ -2335,13 +2334,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get mobileReviewMissedDone => '已判未进';
 
   @override
-  String get mobileReviewTileManualMissed => '手动未进';
+  String get mobileReviewTileManualMissed => '手动判没进';
 
   @override
-  String get mobileReviewTileAutoMissed => '复核未进';
+  String get mobileReviewTileAutoMissed => '系统判没进';
 
   @override
-  String get mobileReviewTileNotNearRim => '未近筐';
+  String get mobileReviewTileNotNearRim => '球没到筐';
 
   @override
   String get mobileStatsShareCsv => '分享 CSV';
@@ -2367,12 +2366,12 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String mobileStatsMissedSplit(int manual, int auto) {
-    return '手动未进 $manual · 复核未进 $auto';
+    return '手动判没进 $manual · 系统判没进 $auto';
   }
 
   @override
   String mobileStatsUnreviewedLine(int count) {
-    return '另有 $count 段疑似未审核，未计入命中率';
+    return '$count 段疑似还没看，暂不算命中率';
   }
 
   @override

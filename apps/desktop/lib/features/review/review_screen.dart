@@ -4101,7 +4101,7 @@ String _primaryTierReason(
     // The review can be applied locally before the engine returns a new reason.
     if (candidate['tier_source'] == 'user') {
       return translate(
-        candidateTier(candidate) == 'must' ? '人工确认：进' : '人工确认：排除',
+        candidateTier(candidate) == 'must' ? '人工确认：进' : '人工确认：未进',
       );
     }
     return neverNearRimReason;
@@ -4111,7 +4111,7 @@ String _primaryTierReason(
   }
   const reasons = {
     'user_goal': '人工确认：进',
-    'user_excluded': '人工确认：排除',
+    'user_excluded': '人工确认：未进',
     'r2_net_motion': '篮筐复核：进 · 篮网明显',
     'weak_net_motion': '疑似：网动偏弱',
     'missing_calibration': '疑似：校准样本不足',
@@ -4167,7 +4167,7 @@ String _primaryTierReason(
   if (candidate['tier_source'] == 'user') {
     return candidateTier(candidate) == 'must'
         ? tr('人工确认：进')
-        : tr('人工确认：排除');
+        : tr('人工确认：未进');
   }
   return switch (check is Map ? check['status'] : null) {
     'made' => tr('篮筐复核：进 · 待确认分档'),
@@ -4347,7 +4347,7 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
                     value: context.bheText(rimCheck?.label ?? '未复核'),
                     color: rimCheck?.color ?? c.textTertiary,
                     tooltip: context.bheText(
-                      '按原视频逐帧放大篮筐区域，确认球从篮筐上方进入、被篮网遮挡并从网底落下。只有看清球没进的候选会自动排除；没看清的保留并标为未确认，都可以随时修改。',
+                      '按原视频逐帧放大篮筐区域，确认球从篮筐上方进入、穿过篮网落下。看清没进的会归到未进，没看清的留在疑似，都可以随时改判。',
                     ),
                   ),
                 ),

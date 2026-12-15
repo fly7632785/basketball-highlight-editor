@@ -336,7 +336,7 @@ void main() {
     final excluded = fixture.state.project.candidates.single;
     expect(excluded.selection, CandidateSelection.excluded);
     expect(excluded.effectivePlayers, ['科比', '乔丹']);
-    expect(find.text('手动未进'), findsOneWidget);
+    expect(find.text('手动判没进'), findsOneWidget);
     expect(find.text('科比'), findsOneWidget);
     expect(find.text('乔丹'), findsOneWidget);
     if (rowOutput != null) {

@@ -41,7 +41,7 @@ void main() {
     await tester.tap(find.byTooltip(l10n.text('球员：Alice')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text(l10n.text('球员分组')).last);
+    await tester.tap(find.text(l10n.text('标签分组')).last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     tester

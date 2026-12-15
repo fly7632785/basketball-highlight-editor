@@ -155,19 +155,19 @@ abstract class BheLocalizations {
   /// No description provided for @preparePortraitDescription.
   ///
   /// In zh, this message translates to:
-  /// **'为默认导出清单里的每个输出区间准备 9:16 跟球预览。Mac 上首次预览约 16 秒／段。'**
+  /// **'分析完顺便生成 9:16 竖屏预览，会增加分析时间'**
   String get preparePortraitDescription;
 
   /// No description provided for @prepareShooterDescription.
   ///
   /// In zh, this message translates to:
-  /// **'识别必选和疑似片段中的投篮人。约 7.5 秒／合格段。'**
+  /// **'自动把进球和疑似片段按投篮人分组，会增加分析时间'**
   String get prepareShooterDescription;
 
   /// No description provided for @prepareExportLocked.
   ///
   /// In zh, this message translates to:
-  /// **'分析和准备全部结束后可导出。'**
+  /// **'等分析和预处理完成后即可导出'**
   String get prepareExportLocked;
 
   /// No description provided for @prepareBackground.
@@ -317,7 +317,7 @@ abstract class BheLocalizations {
   /// No description provided for @prepareFailureTitle.
   ///
   /// In zh, this message translates to:
-  /// **'有准备阶段失败'**
+  /// **'部分预处理失败'**
   String get prepareFailureTitle;
 
   /// No description provided for @prepareSourceFailed.
@@ -347,7 +347,7 @@ abstract class BheLocalizations {
   /// No description provided for @prepareGroupingFailed.
   ///
   /// In zh, this message translates to:
-  /// **'无法识别或发布投篮人分组。'**
+  /// **'投篮人分组失败'**
   String get prepareGroupingFailed;
 
   /// No description provided for @prepareAnalysisFailed.
@@ -485,13 +485,13 @@ abstract class BheLocalizations {
   /// No description provided for @workDirectoryTiming.
   ///
   /// In zh, this message translates to:
-  /// **'新建项目和下次启动的导出使用这里的设置。已有项目及分析缓存保留在原处，正在处理的任务沿用启动时的路径，成片仍保存到导出时选择的位置。'**
+  /// **'新项目和后续导出会使用这里的目录；已有项目位置不变，导出成片仍按导出时选择的位置保存。'**
   String get workDirectoryTiming;
 
   /// No description provided for @workDirectoryLocked.
   ///
   /// In zh, this message translates to:
-  /// **'当前由 BHE_PROJECTS_ROOT 指定项目目录。'**
+  /// **'当前工作目录已由启动参数固定，无法在此修改'**
   String get workDirectoryLocked;
 
   /// No description provided for @workDirectoryUnavailable.
@@ -797,7 +797,7 @@ abstract class BheLocalizations {
   /// No description provided for @deleteProjectRedirected.
   ///
   /// In zh, this message translates to:
-  /// **'此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。'**
+  /// **'项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除'**
   String get deleteProjectRedirected;
 
   /// No description provided for @noProjects.
@@ -827,7 +827,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportDescription.
   ///
   /// In zh, this message translates to:
-  /// **'分析结果默认保留，导出时只排除你打叉的片段。'**
+  /// **'分析出的进球默认保留，导出时只跳过未进和未选中的片段。'**
   String get exportDescription;
 
   /// No description provided for @totalDuration.
@@ -1637,7 +1637,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewNeverNearRim.
   ///
   /// In zh, this message translates to:
-  /// **'系统排除：没看到球到筐'**
+  /// **'系统判非投篮：球没到篮筐'**
   String get reviewNeverNearRim;
 
   /// No description provided for @reviewUndoLast.
@@ -1721,7 +1721,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportStartHint.
   ///
   /// In zh, this message translates to:
-  /// **'下一步选择保存位置，已排除的片段不会进入输出。'**
+  /// **'下一步选择保存位置，未选中的片段不会导出。'**
   String get exportStartHint;
 
   /// No description provided for @exportClipCount.
@@ -1733,7 +1733,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportScopeHint.
   ///
   /// In zh, this message translates to:
-  /// **'可多选球员'**
+  /// **'可多选标签'**
   String get exportScopeHint;
 
   /// No description provided for @exportRecent.
@@ -2681,13 +2681,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterLegacy.
   ///
   /// In zh, this message translates to:
-  /// **'档位与标签'**
+  /// **'按筛选导出'**
   String get shooterLegacy;
 
   /// No description provided for @shooterExportHint.
   ///
   /// In zh, this message translates to:
-  /// **'每位投篮人一个视频，跳过已排除和待辨认片段。'**
+  /// **'每人导出一个视频，跳过未进和待辨认片段'**
   String get shooterExportHint;
 
   /// No description provided for @shooterAll.
@@ -2753,7 +2753,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportScopeOwners.
   ///
   /// In zh, this message translates to:
-  /// **'已归人 {assigned} 段，未归人 {unknown} 段。两者均可导出。'**
+  /// **'已分好投篮人 {assigned} 段，待辨认 {unknown} 段（都会导出）'**
   String exportScopeOwners(int assigned, int unknown);
 
   /// No description provided for @exportScopeShooterFiles.
@@ -3071,37 +3071,37 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpPreview.
   ///
   /// In zh, this message translates to:
-  /// **'悬停可放大并循环预览进球前 3 秒到进球后 1 秒。空格播放或暂停焦点卡，点卡片右上角可查看原片。'**
+  /// **'鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原片。'**
   String get shooterHelpPreview;
 
   /// No description provided for @shooterHelpMove.
   ///
   /// In zh, this message translates to:
-  /// **'单击聚焦并切换勾选，Shift 连选，⌘/Ctrl 点击加选。将片段拖到人名，或按 1–9、Q W E R T Y U I O P 归入第 1–19 组。有勾选时归属已选片段，否则归属焦点卡，然后跳到下一张待辨认片段。'**
+  /// **'单击选中并勾选片段，Shift 可连选，⌘/Ctrl 点击可多选。把片段拖到左侧人名，或按 1–9、Q–P 归入第 1–19 组。有勾选时移动已选片段，否则移动当前片段，然后自动跳到下一段待辨认片段。'**
   String get shooterHelpMove;
 
   /// No description provided for @shooterHelpBatch.
   ///
   /// In zh, this message translates to:
-  /// **'方向键移动焦点，Enter 确认焦点卡带 ↩ 的首选，也可按建议分批确认。Esc 清空勾选并保留焦点，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次归属。'**
+  /// **'用方向键切换当前片段，按 Enter 确认当前片段的推荐分组（↩），也可以直接按建议整批确认。Esc 清空勾选，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次分组。'**
   String get shooterHelpBatch;
 
   /// No description provided for @shooterWorkspaceHintSelected.
   ///
   /// In zh, this message translates to:
-  /// **'已选 {count} 段 · 拖拽归组或按 1–9 / Q–P · {nonShotKey} 非投篮'**
+  /// **'已选 {count} 段 · 拖到左侧分组，或按 1–9/Q–P 分组 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintSelected(int count, String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'拖拽归组 · 1–9/Q–P 归组 · 空格播放 · V 看原片 · {nonShotKey} 非投篮'**
+  /// **'拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintShort(String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 拖拽归组 / 1–9 / Q–P 快速归组 · {undoKey} 撤销 · {nonShotKey} 非投篮'**
+  /// **'拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · {nonShotKey} 非投篮 · {undoKey} 撤销'**
   String shooterWorkspaceHint(String undoKey, String nonShotKey);
 
   /// No description provided for @shooterSelectAll.
@@ -3467,7 +3467,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewMarkNonShotTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'标为非投篮（移出统计，不删原片，可随时恢复）'**
+  /// **'标为非投篮（不算投篮、不删原视频，随时可找回）'**
   String get reviewMarkNonShotTooltip;
 
   /// No description provided for @reviewRestoreClip.
@@ -3479,19 +3479,19 @@ abstract class BheLocalizations {
   /// No description provided for @reviewRestoreClipTooltip.
   ///
   /// In zh, this message translates to:
-  /// **'恢复为原审核状态与分值'**
+  /// **'放回原列表并保留分数'**
   String get reviewRestoreClipTooltip;
 
   /// No description provided for @reviewRestoreHint.
   ///
   /// In zh, this message translates to:
-  /// **'恢复后还原原审核状态与分值'**
+  /// **'恢复后会放回原列表并保留分数'**
   String get reviewRestoreHint;
 
   /// No description provided for @reviewNonShotBanner.
   ///
   /// In zh, this message translates to:
-  /// **'非投篮 · {count} 段（已移出统计，不删原片）'**
+  /// **'非投篮 · {count} 段（不算投篮，不删原视频）'**
   String reviewNonShotBanner(int count);
 
   /// No description provided for @reviewBackToReview.
@@ -3569,19 +3569,19 @@ abstract class BheLocalizations {
   /// No description provided for @reviewNeverNearRimGroup.
   ///
   /// In zh, this message translates to:
-  /// **'系统过滤：未到筐口 {count} · 不计入命中率'**
+  /// **'没到篮筐 {count} 段（不算命中率）'**
   String reviewNeverNearRimGroup(int count);
 
   /// No description provided for @reviewNeverNearRimHelp.
   ///
   /// In zh, this message translates to:
-  /// **'球路全程未靠近篮筐，已自动归入非投篮且不计入命中率；展开可人工救回。'**
+  /// **'这些片段球没靠近篮筐，不算投篮；展开可改回。'**
   String get reviewNeverNearRimHelp;
 
   /// No description provided for @reviewNonShotFirstHint.
   ///
   /// In zh, this message translates to:
-  /// **'「未进」算投丢，计入命中率；「非投篮」({keys}) 移出统计且不删原片，可在顶栏「非投篮」随时恢复。'**
+  /// **'「未进」算投丢、计命中率；「非投篮」({keys}) 不算投篮、不删原视频，随时可在顶栏「非投篮」找回。'**
   String reviewNonShotFirstHint(String keys);
 
   /// No description provided for @reviewInspectorNavHint.
@@ -3683,7 +3683,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsFilterTipBody.
   ///
   /// In zh, this message translates to:
-  /// **'默认未标分出手按 2 分计。被标为「非投篮」的片段保存在右侧顶栏「非投篮」页签中，可随时无损恢复。'**
+  /// **'未标分的球默认算 2 分。标为「非投篮」的片段放在右侧顶栏「非投篮」里，随时可找回。'**
   String get shortcutsFilterTipBody;
 
   /// No description provided for @shortcutsPlatformNote.
@@ -3713,7 +3713,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsReviewNonShot.
   ///
   /// In zh, this message translates to:
-  /// **'标为非投篮（移出统计，不删原片）'**
+  /// **'标为非投篮（不算投篮，不删原视频）'**
   String get shortcutsReviewNonShot;
 
   /// No description provided for @shortcutsReviewSkip.
@@ -3749,7 +3749,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsReviewTags.
   ///
   /// In zh, this message translates to:
-  /// **'快速切换战术/动作标签（0 清除）'**
+  /// **'打标签（0 清除）'**
   String get shortcutsReviewTags;
 
   /// No description provided for @shortcutsReviewShooters.
@@ -3797,13 +3797,13 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsShooterMove.
   ///
   /// In zh, this message translates to:
-  /// **'移动焦点卡片'**
+  /// **'切换片段'**
   String get shortcutsShooterMove;
 
   /// No description provided for @shortcutsShooterPlay.
   ///
   /// In zh, this message translates to:
-  /// **'播放 / 暂停当前焦点片段'**
+  /// **'播放 / 暂停当前片段'**
   String get shortcutsShooterPlay;
 
   /// No description provided for @shortcutsShooterOriginal.
@@ -3815,7 +3815,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsShooterConfirm.
   ///
   /// In zh, this message translates to:
-  /// **'确认焦点卡首选建议'**
+  /// **'按推荐归组'**
   String get shortcutsShooterConfirm;
 
   /// No description provided for @shortcutsShooterAssign.
@@ -3827,7 +3827,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsShooterNonShot.
   ///
   /// In zh, this message translates to:
-  /// **'标为非投篮（移出统计，不删原片）'**
+  /// **'标为非投篮（不算投篮，不删原视频）'**
   String get shortcutsShooterNonShot;
 
   /// No description provided for @shortcutsShooterSelectAll.
@@ -3863,13 +3863,13 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsPortraitKeep.
   ///
   /// In zh, this message translates to:
-  /// **'保留当前片段用于本次导出'**
+  /// **'导出这个片段'**
   String get shortcutsPortraitKeep;
 
   /// No description provided for @shortcutsPortraitExclude.
   ///
   /// In zh, this message translates to:
-  /// **'从本次导出移除当前片段'**
+  /// **'不导出这个片段'**
   String get shortcutsPortraitExclude;
 
   /// No description provided for @statsTitle.
@@ -3929,7 +3929,7 @@ abstract class BheLocalizations {
   /// No description provided for @statsDefaultTwoHint.
   ///
   /// In zh, this message translates to:
-  /// **'未标 1/3 分默认按 2 分计'**
+  /// **'未标分的球默认算 2 分'**
   String get statsDefaultTwoHint;
 
   /// No description provided for @statsOverallHitRate.
@@ -3941,19 +3941,19 @@ abstract class BheLocalizations {
   /// No description provided for @statsEffectiveAttempts.
   ///
   /// In zh, this message translates to:
-  /// **'{made} / {attempts} 有效出手'**
+  /// **'进 {made} / 共 {attempts} 投'**
   String statsEffectiveAttempts(int made, int attempts);
 
   /// No description provided for @statsFieldGoalRate.
   ///
   /// In zh, this message translates to:
-  /// **'运动战 FG% {rate}'**
+  /// **'两分+三分 {rate}'**
   String statsFieldGoalRate(String rate);
 
   /// No description provided for @statsShotBreakdown.
   ///
   /// In zh, this message translates to:
-  /// **'有效出手分布'**
+  /// **'投篮分布'**
   String get statsShotBreakdown;
 
   /// No description provided for @statsMadeCount.
@@ -3971,7 +3971,7 @@ abstract class BheLocalizations {
   /// No description provided for @statsMissedSplit.
   ///
   /// In zh, this message translates to:
-  /// **'手动判未进 {manual} · 复核判未进 {auto}'**
+  /// **'手动判没进 {manual} · 系统判没进 {auto}'**
   String statsMissedSplit(int manual, int auto);
 
   /// No description provided for @statsFreeThrowLabel.
@@ -4097,25 +4097,25 @@ abstract class BheLocalizations {
   /// No description provided for @statsFootnoteWithUnreviewed.
   ///
   /// In zh, this message translates to:
-  /// **'另有 {count} 段疑似未审核，未计入命中率 · 未单独标 1/3 分的出手默认按 2 分计'**
+  /// **'{count} 段疑似还没看，暂不算命中率 · 未标分的球默认算 2 分'**
   String statsFootnoteWithUnreviewed(int count);
 
   /// No description provided for @statsFootnoteDefaultTwo.
   ///
   /// In zh, this message translates to:
-  /// **'未单独标 1/3 分的出手默认按 2 分计'**
+  /// **'未标分的球默认算 2 分'**
   String get statsFootnoteDefaultTwo;
 
   /// No description provided for @statsFootnoteNonShots.
   ///
   /// In zh, this message translates to:
-  /// **'已剔除非投篮 {total} 段（手动标非投篮 {manual} · 未近筐 {auto}）'**
+  /// **'已排除 {total} 段非投篮（手动 {manual} · 球没到筐 {auto}）'**
   String statsFootnoteNonShots(int total, int manual, int auto);
 
   /// No description provided for @mobileReviewHintNonShot.
   ///
   /// In zh, this message translates to:
-  /// **'「未进」算投丢，计入命中率；「非投篮」在「···」更多里标记，移出统计不删原片，可随时恢复。'**
+  /// **'「未进」算投丢、计命中率；不是投篮的片段可在「···」标为「非投篮」，不删原视频、随时能找回。'**
   String get mobileReviewHintNonShot;
 
   /// No description provided for @mobileReviewPointsHint.
@@ -4145,13 +4145,13 @@ abstract class BheLocalizations {
   /// No description provided for @mobileReviewMarkNonShotDesc.
   ///
   /// In zh, this message translates to:
-  /// **'移出列表与命中率统计，不删原片，可随时无损恢复'**
+  /// **'不算入命中率，不删原视频，随时能找回'**
   String get mobileReviewMarkNonShotDesc;
 
   /// No description provided for @mobileReviewViewNonShots.
   ///
   /// In zh, this message translates to:
-  /// **'查看已剔除的非投篮片段 ({count})'**
+  /// **'查看非投篮片段 ({count})'**
   String mobileReviewViewNonShots(int count);
 
   /// No description provided for @mobileReviewGoRestore.
@@ -4163,13 +4163,13 @@ abstract class BheLocalizations {
   /// No description provided for @mobileReviewRestoreSheetTitle.
   ///
   /// In zh, this message translates to:
-  /// **'已剔除的非投篮片段 ({count})'**
+  /// **'非投篮片段 ({count})'**
   String mobileReviewRestoreSheetTitle(int count);
 
   /// No description provided for @mobileReviewRestoreSheetDesc.
   ///
   /// In zh, this message translates to:
-  /// **'不删原片，点恢复可还原原审核状态与分值'**
+  /// **'不删原视频，点恢复放回原列表并保留分数'**
   String get mobileReviewRestoreSheetDesc;
 
   /// No description provided for @mobileReviewRestoreWasStatus.
@@ -4187,7 +4187,7 @@ abstract class BheLocalizations {
   /// No description provided for @mobileReviewAllNonShotDetail.
   ///
   /// In zh, this message translates to:
-  /// **'已有 {count} 段标为非投篮，可随时无损恢复。'**
+  /// **'已有 {count} 段标为非投篮，随时可找回。'**
   String mobileReviewAllNonShotDetail(int count);
 
   /// No description provided for @mobileReviewRestoredAll.
@@ -4217,19 +4217,19 @@ abstract class BheLocalizations {
   /// No description provided for @mobileReviewTileManualMissed.
   ///
   /// In zh, this message translates to:
-  /// **'手动未进'**
+  /// **'手动判没进'**
   String get mobileReviewTileManualMissed;
 
   /// No description provided for @mobileReviewTileAutoMissed.
   ///
   /// In zh, this message translates to:
-  /// **'复核未进'**
+  /// **'系统判没进'**
   String get mobileReviewTileAutoMissed;
 
   /// No description provided for @mobileReviewTileNotNearRim.
   ///
   /// In zh, this message translates to:
-  /// **'未近筐'**
+  /// **'球没到筐'**
   String get mobileReviewTileNotNearRim;
 
   /// No description provided for @mobileStatsShareCsv.
@@ -4270,13 +4270,13 @@ abstract class BheLocalizations {
   /// No description provided for @mobileStatsMissedSplit.
   ///
   /// In zh, this message translates to:
-  /// **'手动未进 {manual} · 复核未进 {auto}'**
+  /// **'手动判没进 {manual} · 系统判没进 {auto}'**
   String mobileStatsMissedSplit(int manual, int auto);
 
   /// No description provided for @mobileStatsUnreviewedLine.
   ///
   /// In zh, this message translates to:
-  /// **'另有 {count} 段疑似未审核，未计入命中率'**
+  /// **'{count} 段疑似还没看，暂不算命中率'**
   String mobileStatsUnreviewedLine(int count);
 
   /// No description provided for @mobileStatsCsvShareFailed.

@@ -1068,7 +1068,7 @@ void main() {
         await t.pumpAndSettle();
       }
 
-      expect(find.textContaining('未归人 ${count ~/ 4} 段'), findsOneWidget);
+      expect(find.textContaining('待辨认 ${count ~/ 4} 段'), findsOneWidget);
       await checkReview([for (var i = 0; i < count; i++) 'shot$i']);
       await _tap(t, find.widgetWithText(FilterChip, '三分'));
       await checkReview([for (var i = 2; i < count; i += 4) 'shot$i']);
@@ -1211,7 +1211,7 @@ void main() {
       expect(key('candidate-row-c0'), findsNothing);
       app.router.go('/export');
       await t.pumpAndSettle();
-      await _tap(t, find.widgetWithText(ChoiceChip, '档位与标签'));
+      await _tap(t, find.widgetWithText(ChoiceChip, '按筛选导出'));
       expect(find.text('将导出 3 段 · 00:27'), findsOneWidget);
       project.closeProject();
       await t.pumpAndSettle();

@@ -53,7 +53,7 @@ void main() {
     }
 
     await open('Alice');
-    await tester.tap(find.text(l10n.text('新建球员标签')));
+    await tester.tap(find.text(l10n.text('新建标签')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     await tester.enterText(find.byType(TextField).last, 'Carol');

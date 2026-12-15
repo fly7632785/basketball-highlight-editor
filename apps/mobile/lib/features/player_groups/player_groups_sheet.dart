@@ -107,7 +107,7 @@ class _PlayerGroupsSheetState extends State<_PlayerGroupsSheet> {
     child: AnimatedBuilder(
       animation: widget.state,
       builder: (context, _) => _SheetFrame(
-        title: context.bheText('球员分组'),
+        title: context.bheText('标签分组'),
         canClose: !_busy,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

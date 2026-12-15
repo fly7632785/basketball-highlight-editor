@@ -294,7 +294,7 @@ class _PlayerTagSheetState extends State<_PlayerTagSheet> {
                 autofocus: true,
                 textInputAction: TextInputAction.done,
                 decoration: InputDecoration(
-                  labelText: context.bheText('新建球员标签'),
+                  labelText: context.bheText('新建标签'),
                   hintText: context.bheText('例如 #10 Kobe'),
                   prefixIcon: const Icon(LucideIcons.tag, size: 18),
                   suffixIcon: TextButton(
@@ -316,14 +316,14 @@ class _PlayerTagSheetState extends State<_PlayerTagSheet> {
                           ? null
                           : () => setState(() => _creating = true),
                       icon: const Icon(LucideIcons.plus, size: 17),
-                      label: Text(context.bheText('新建球员标签')),
+                      label: Text(context.bheText('新建标签')),
                     ),
                   ),
                   const SizedBox(width: 10),
                   OutlinedButton.icon(
                     onPressed: _saving ? null : _openGroups,
                     icon: const Icon(LucideIcons.users, size: 17),
-                    label: Text(context.bheText('球员分组')),
+                    label: Text(context.bheText('标签分组')),
                   ),
                 ],
               ),
@@ -378,7 +378,7 @@ class _RenamePlayerDialogState extends State<_RenamePlayerDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(context.bheText('重命名球员')),
+    title: Text(context.bheText('重命名标签')),
     content: TextField(
       controller: controller,
       autofocus: true,
