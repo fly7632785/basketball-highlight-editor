@@ -22,6 +22,7 @@ class ShotGroupStat {
     required this.twoPoint,
     required this.threePoint,
     this.pointShare,
+    this.madeShare,
   });
 
   final String id;
@@ -39,6 +40,107 @@ class ShotGroupStat {
 
   /// 占整场总得分的比例，只在按投篮人（每个片段只归一个人）时才有。
   final double? pointShare;
+
+  /// 占整场总进球数的比例，只在按投篮人时才有。
+  final double? madeShare;
+
+  int get missed => overall.attempts - overall.made;
+
+  /// 当全场还有未归属的未进片段且该具名球员尚未归属任何未进时，隐藏虚假的 100% 命中率。
+  bool hideIndividualHitRate({required int unassignedMissed}) =>
+      !unassigned && unassignedMissed > 0 && missed == 0;
+}
+
+class ScoringLeader {
+  const ScoringLeader({
+    required this.id,
+    required this.name,
+    required this.points,
+    required this.made,
+    required this.madeShare,
+  });
+
+  final String id;
+  final String name;
+  final int points;
+  final int made;
+  final double madeShare;
+}
+
+class PointCategoryLeader {
+  const PointCategoryLeader({
+    required this.id,
+    required this.name,
+    required this.made,
+    required this.attempts,
+  });
+
+  final String id;
+  final String name;
+  final int made;
+  final int attempts;
+}
+
+class MadeStreak {
+  const MadeStreak({
+    required this.count,
+    required this.segment,
+    required this.startMs,
+    required this.endMs,
+  });
+
+  final int count;
+  final int? segment;
+  final int startMs;
+  final int endMs;
+}
+
+class HotPeriod {
+  const HotPeriod({
+    required this.segment,
+    required this.startMinute,
+    required this.endMinute,
+    required this.count,
+  });
+
+  final int? segment;
+  final int startMinute;
+  final int endMinute;
+  final int count;
+}
+
+class GameHighlights {
+  const GameHighlights({
+    this.scoringLeader,
+    this.longestStreak,
+    this.hottestPeriod,
+    this.threePointLeader,
+    this.freeThrowLeader,
+  });
+
+  static const empty = GameHighlights();
+
+  /// 得分王：仅当存在具名投篮人且最高分 > 0 时非空。
+  final ScoringLeader? scoringLeader;
+
+  /// 全场最长连进：按时间顺序连续进球不中断且 >= 2 球时非空。
+  final MadeStreak? longestStreak;
+
+  /// 火力最旺时段：进球最多的 10 分钟分段，仅当 count > 0 时非空。
+  final HotPeriod? hottestPeriod;
+
+  /// 三分王：仅当至少有 1 记标 3 分的具名球员进球时非空。
+  final PointCategoryLeader? threePointLeader;
+
+  /// 罚球王：仅当至少有 1 记标 1 分的具名球员进球时非空。
+  final PointCategoryLeader? freeThrowLeader;
+
+  bool get isEmpty =>
+      scoringLeader == null &&
+      longestStreak == null &&
+      hottestPeriod == null &&
+      threePointLeader == null &&
+      freeThrowLeader == null;
 }
 
 /// 导出页「比赛数据」用到的统计，只读审核结果，不改任何数据。
@@ -65,6 +167,8 @@ class GameStats {
     required this.playerCounts,
     required this.unassignedCount,
     required this.timeBuckets,
+    this.unassignedMissedCount = 0,
+    this.highlights = GameHighlights.empty,
   });
 
   /// 没被标成非投篮的全部片段：进球、没进、疑似、未近筐过滤。
@@ -103,6 +207,12 @@ class GameStats {
   final int unassignedCount;
   final List<({int? segment, int startMinute, int endMinute, int count})>
   timeBuckets;
+
+  /// 尚未归属给任何具名投篮人的有效未进数。
+  final int unassignedMissedCount;
+
+  /// 右侧「本场亮点」摘要，严格基于真实字段计算。
+  final GameHighlights highlights;
 
   int get attemptCount => madeCount + missedCount;
 
@@ -144,6 +254,7 @@ class _Acc {
     int index, {
     bool unassigned = false,
     int? totalPoints,
+    int? totalMadeAll,
   }) => ShotGroupStat(
     id: id,
     name: name,
@@ -158,6 +269,9 @@ class _Acc {
     pointShare: totalPoints == null || totalPoints == 0
         ? null
         : points / totalPoints,
+    madeShare: totalMadeAll == null || totalMadeAll == 0
+        ? null
+        : totalMade / totalMadeAll,
   );
 }
 
@@ -196,6 +310,7 @@ GameStats computeGameStats(
   final perShooter = <String, _Acc>{};
   final noShooter = _Acc();
   final buckets = <(int?, int), int>{};
+  final effectiveShots = <({int order, int? segment, int eventMs, bool isMade})>[];
   var counted = 0;
   for (final candidate in candidates) {
     if (isCandidateNonShot(candidate)) {
@@ -215,6 +330,14 @@ GameStats computeGameStats(
     }
     final isMade = tier == 'must';
     final points = candidateShotPoints(candidate);
+    final eventMs = (candidate['event_time_ms'] as num?)?.toInt() ?? 0;
+    final segment = (candidate['segment'] as num?)?.toInt();
+    effectiveShots.add((
+      order: effectiveShots.length,
+      segment: segment,
+      eventMs: eventMs,
+      isMade: isMade,
+    ));
     if (isMade) {
       made++;
     } else {
@@ -249,11 +372,7 @@ GameStats computeGameStats(
       perShooter.putIfAbsent(shooterId, _Acc.new).add(points, isMade);
     }
     if (isMade) {
-      final eventMs = (candidate['event_time_ms'] as num?)?.toInt() ?? 0;
-      final key = (
-        (candidate['segment'] as num?)?.toInt(),
-        eventMs ~/ (_bucketMinutes * 60000),
-      );
+      final key = (segment, eventMs ~/ (_bucketMinutes * 60000));
       buckets[key] = (buckets[key] ?? 0) + 1;
     }
   }
@@ -291,6 +410,7 @@ GameStats computeGameStats(
                 shooterNames[shooterIds[index]] ?? '',
                 index,
                 totalPoints: totalPoints,
+                totalMadeAll: made,
               ),
           if (noShooter.totalAttempts > 0)
             noShooter.group(
@@ -299,8 +419,10 @@ GameStats computeGameStats(
               -1,
               unassigned: true,
               totalPoints: totalPoints,
+              totalMadeAll: made,
             ),
         ]);
+  final unassignedMissedCount = noShooter.totalAttempts - noShooter.totalMade;
 
   final playerCounts = [
     for (var index = 0; index < players.length; index++)
@@ -325,6 +447,110 @@ GameStats computeGameStats(
     for (final segment in segments)
       for (var index = 0; index <= lastBucket[segment]!; index++) (segment, index),
   ];
+  final timeBuckets = [
+    for (final key in bucketKeys)
+      (
+        segment: key.$1,
+        startMinute: key.$2 * _bucketMinutes,
+        endMinute: (key.$2 + 1) * _bucketMinutes,
+        count: buckets[key] ?? 0,
+      ),
+  ];
+
+  // 本场亮点：严格基于真实字段计算。
+  final namedShooters = shooterStats.where((row) => !row.unassigned).toList();
+  ScoringLeader? scoringLeader;
+  if (namedShooters.isNotEmpty && namedShooters.first.points > 0) {
+    final top = namedShooters.first;
+    scoringLeader = ScoringLeader(
+      id: top.id,
+      name: top.name,
+      points: top.points,
+      made: top.overall.made,
+      madeShare: made > 0 ? top.overall.made / made : 0,
+    );
+  }
+
+  effectiveShots.sort((a, b) {
+    final segCmp = (a.segment ?? 0).compareTo(b.segment ?? 0);
+    if (segCmp != 0) return segCmp;
+    final timeCmp = a.eventMs.compareTo(b.eventMs);
+    return timeCmp != 0 ? timeCmp : a.order.compareTo(b.order);
+  });
+  MadeStreak? longestStreak;
+  var curCount = 0;
+  int? curSegment;
+  var curStartMs = 0;
+  var curEndMs = 0;
+  for (final shot in effectiveShots) {
+    if (shot.isMade) {
+      if (curCount == 0 || shot.segment != curSegment) {
+        curCount = 1;
+        curSegment = shot.segment;
+        curStartMs = shot.eventMs;
+        curEndMs = shot.eventMs;
+      } else {
+        curCount++;
+        curEndMs = shot.eventMs;
+      }
+      if (curCount >= 2 &&
+          (longestStreak == null || curCount > longestStreak.count)) {
+        longestStreak = MadeStreak(
+          count: curCount,
+          segment: curSegment,
+          startMs: curStartMs,
+          endMs: curEndMs,
+        );
+      }
+    } else {
+      curCount = 0;
+    }
+  }
+
+  HotPeriod? hottestPeriod;
+  for (final bucket in timeBuckets) {
+    if (bucket.count > 0 &&
+        (hottestPeriod == null || bucket.count > hottestPeriod.count)) {
+      hottestPeriod = HotPeriod(
+        segment: bucket.segment,
+        startMinute: bucket.startMinute,
+        endMinute: bucket.endMinute,
+        count: bucket.count,
+      );
+    }
+  }
+
+  PointCategoryLeader? pickLeader(ShotTally Function(ShotGroupStat) pick) {
+    final eligible = namedShooters.where((row) => pick(row).made > 0).toList()
+      ..sort((a, b) {
+        final ta = pick(a);
+        final tb = pick(b);
+        final byMade = tb.made.compareTo(ta.made);
+        if (byMade != 0) return byMade;
+        final byAttempts = ta.attempts.compareTo(tb.attempts);
+        if (byAttempts != 0) return byAttempts;
+        final byPoints = b.points.compareTo(a.points);
+        return byPoints != 0 ? byPoints : a.index.compareTo(b.index);
+      });
+    if (eligible.isEmpty) return null;
+    final top = eligible.first;
+    final tally = pick(top);
+    return PointCategoryLeader(
+      id: top.id,
+      name: top.name,
+      made: tally.made,
+      attempts: tally.attempts,
+    );
+  }
+
+  final highlights = GameHighlights(
+    scoringLeader: scoringLeader,
+    longestStreak: longestStreak,
+    hottestPeriod: hottestPeriod,
+    threePointLeader: pickLeader((row) => row.threePoint),
+    freeThrowLeader: pickLeader((row) => row.freeThrow),
+  );
+
   return GameStats(
     candidateCount: counted,
     madeCount: made,
@@ -343,15 +569,9 @@ GameStats computeGameStats(
     tagStats: tagStats,
     playerCounts: playerCounts,
     unassignedCount: unassigned,
-    timeBuckets: [
-      for (final key in bucketKeys)
-        (
-          segment: key.$1,
-          startMinute: key.$2 * _bucketMinutes,
-          endMinute: (key.$2 + 1) * _bucketMinutes,
-          count: buckets[key] ?? 0,
-        ),
-    ],
+    timeBuckets: timeBuckets,
+    unassignedMissedCount: unassignedMissedCount,
+    highlights: highlights,
   );
 }
 
@@ -461,6 +681,7 @@ GameStatsCsvData buildGameStatsCsvData({
     unreviewedCount: stats.unreviewedCount,
     manualNonShotCount: stats.manualNonShotCount,
     autoFilteredNonShotCount: stats.autoFilteredNonShotCount,
+    unassignedMissedCount: stats.unassignedMissedCount,
     shooters: [
       for (final row in stats.shooterStats)
         toCsvGroup(row, unassignedShooter),

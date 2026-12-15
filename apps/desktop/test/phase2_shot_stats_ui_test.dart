@@ -1503,4 +1503,139 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'shooter stats hides fake 100% when unassigned misses exist, reveals real rate per assigned shooter, shows ? guide and highlights card',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final transport = _Phase2Transport()
+        ..candidates.addAll([
+          {
+            'id': 'g1',
+            'video_id': 'vid-1',
+            'event_time_ms': 4330000, // 72:10
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 3,
+          },
+          {
+            'id': 'g2',
+            'video_id': 'vid-1',
+            'event_time_ms': 4400000, // 73:20
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 2,
+          },
+          {
+            'id': 'g3',
+            'video_id': 'vid-1',
+            'event_time_ms': 4540000, // 75:40
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 2,
+          },
+          {
+            'id': 'm1',
+            'video_id': 'vid-1',
+            'event_time_ms': 100000,
+            'tier': 'excluded',
+            'review_status': 'excluded',
+            'tier_source': 'user',
+          },
+          {
+            'id': 'm2',
+            'video_id': 'vid-1',
+            'event_time_ms': 200000,
+            'tier': 'excluded',
+            'review_status': 'excluded',
+            'tier_source': 'algorithm',
+          },
+        ])
+        ..shooterGroups.addAll([
+          {'id': 's1', 'name': '7号陈宇', 'candidate_ids': ['g1', 'g2']},
+          {'id': 's2', 'name': '11号周航', 'candidate_ids': ['g3', 'm1']},
+        ])
+        ..shooterAssignments.addAll([
+          {'candidate_id': 'g1', 'shooter_id': 's1', 'source': 'auto', 'eligible': true},
+          {'candidate_id': 'g2', 'shooter_id': 's1', 'source': 'auto', 'eligible': true},
+          {'candidate_id': 'g3', 'shooter_id': 's2', 'source': 'auto', 'eligible': true},
+          {'candidate_id': 'm1', 'shooter_id': 's2', 'source': 'manual', 'eligible': false},
+          {'candidate_id': 'm2', 'shooter_id': null, 'source': 'unknown', 'eligible': false},
+        ]);
+
+      final session = _createSession(transport);
+      final notifier = _SeededProjectNotifier(
+        ProjectState(
+          video: const {'id': 'vid-1', 'duration_ms': 5000000},
+          job: const {'state': 'completed'},
+          statistics: const {
+            'project': {'id': 'proj-hi', 'name': '高亮测试赛'},
+          },
+          candidates: transport.candidates,
+        ),
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: ExportScreen(initialTab: 1)),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectSessionProvider.overrideWithValue(session),
+            projectProvider.overrideWith(() => notifier),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: appTheme(Brightness.dark),
+            locale: const Locale('zh'),
+            supportedLocales: BheLocalizations.supportedLocales,
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Notice + ? help icon visible because m2 is an unassigned miss.
+      expect(find.byKey(const Key('stats-shooter-miss-notice')), findsOneWidget);
+      expect(find.byKey(const Key('stats-hit-rate-help')), findsOneWidget);
+      // s1 has 0 misses while unassignedMissed > 0 -> shows share & '—', never '100.0%'.
+      final rowS1 = find.byKey(const Key('stats-row-s1'));
+      expect(find.descendant(of: rowS1, matching: find.text('2 球 · 67%')), findsOneWidget);
+      expect(find.descendant(of: rowS1, matching: find.text('100.0%')), findsNothing);
+      // s2 has 1 assigned miss -> shows real 1 / 2 and 50.0%.
+      final rowS2 = find.byKey(const Key('stats-row-s2'));
+      expect(find.descendant(of: rowS2, matching: find.text('1 / 2')), findsOneWidget);
+      expect(find.descendant(of: rowS2, matching: find.text('50.0%')), findsOneWidget);
+
+      // Clicking ? opens the 2-step guide popover.
+      await tester.tap(find.byKey(const Key('stats-hit-rate-help')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('stats-hit-rate-help-popover')), findsOneWidget);
+      expect(find.textContaining('为什么个人命中率显示 —'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      // Highlights card: scoring leader, longest streak (3 in a row, 72:10–75:40),
+      // hottest period (70–80 分 · 3 球), 3PT leader (7号陈宇), and NO FT leader (0 FTs).
+      expect(find.byKey(const Key('stats-highlights-card')), findsOneWidget);
+      expect(find.byKey(const Key('stats-highlight-scoring-leader')), findsOneWidget);
+      expect(find.byKey(const Key('stats-highlight-streak')), findsOneWidget);
+      expect(find.textContaining('最高连进 3 球'), findsOneWidget);
+      expect(find.textContaining('72:10–75:40'), findsOneWidget);
+      expect(find.byKey(const Key('stats-highlight-hot-period')), findsOneWidget);
+      expect(find.textContaining('70–80 分 · 3 球'), findsOneWidget);
+      expect(find.byKey(const Key('stats-highlight-three-leader')), findsOneWidget);
+      expect(find.byKey(const Key('stats-highlight-ft-leader')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -90,6 +90,7 @@ class GameStatsCsvData {
     required this.unreviewedCount,
     required this.manualNonShotCount,
     required this.autoFilteredNonShotCount,
+    this.unassignedMissedCount = 0,
     this.shooters = const [],
     this.tags = const [],
     this.shots = const [],
@@ -108,6 +109,7 @@ class GameStatsCsvData {
   final int unreviewedCount;
   final int manualNonShotCount;
   final int autoFilteredNonShotCount;
+  final int unassignedMissedCount;
   final List<GameStatsCsvGroup> shooters;
   final List<GameStatsCsvGroup> tags;
   final List<GameStatsCsvShot> shots;
@@ -148,6 +150,8 @@ String buildGameStatsCsv(GameStatsCsvData data, {bool english = false}) {
         '${data.autoFilteredNonShotCount}',
       ],
       [escapeCsvCell(text.defaultTwoNote)],
+      if (data.shooters.isNotEmpty && data.unassignedMissedCount > 0)
+        [escapeCsvCell(text.unassignedMissNote)],
     ],
     if (data.shooters.isNotEmpty)
       [
@@ -278,6 +282,10 @@ class _Labels {
   String get defaultTwoNote => _pick(
     '说明：未单独标 1 分或 3 分的出手默认按 2 分计',
     'Note: shots not marked as 1 or 3 points count as 2 points',
+  );
+  String get unassignedMissNote => _pick(
+    '说明：自动分组默认只认进球，未进片段尚在未归属中，个人命中率需归属未进后才完整',
+    'Note: auto shooter grouping covers made shots only; individual hit rates are incomplete while missed shots remain unassigned',
   );
   String get tagNote => _pick(
     '说明：多标签片段分别计入各标签，各行之和不等于整场',

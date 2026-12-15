@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 Map<String, dynamic> _candidate(
   String id, {
   int minute = 0,
+  int? eventMs,
   String tier = 'suspect',
   String? tierReason,
   String? tierSource,
@@ -16,7 +17,7 @@ Map<String, dynamic> _candidate(
   int? segment,
 }) => {
   'id': id,
-  'event_time_ms': minute * 60000 + 30000,
+  'event_time_ms': eventMs ?? (minute * 60000 + 30000),
   'tier': tier,
   'tier_reason': ?tierReason,
   'tier_source': ?tierSource,
@@ -30,13 +31,13 @@ Map<String, dynamic> _candidate(
   'segment': segment,
 };
 
-Map<String, dynamic> _made(String id, {int minute = 0, String? playerId, int? points, int? segment, bool nonShot = false, List<String> tags = const []}) =>
-    _candidate(id, minute: minute, tier: 'must', tierReason: 'user_goal', tierSource: 'user', reviewStatus: 'goal', playerId: playerId, points: points, segment: segment, nonShot: nonShot, tags: tags);
+Map<String, dynamic> _made(String id, {int minute = 0, int? eventMs, String? playerId, int? points, int? segment, bool nonShot = false, List<String> tags = const []}) =>
+    _candidate(id, minute: minute, eventMs: eventMs, tier: 'must', tierReason: 'user_goal', tierSource: 'user', reviewStatus: 'goal', playerId: playerId, points: points, segment: segment, nonShot: nonShot, tags: tags);
 
-Map<String, dynamic> _missed(String id, {int? points, bool byAlgorithm = false, bool nonShot = false, List<String> tags = const []}) =>
+Map<String, dynamic> _missed(String id, {int minute = 0, int? eventMs, int? points, bool byAlgorithm = false, bool nonShot = false, List<String> tags = const []}) =>
     byAlgorithm
-        ? _candidate(id, tier: 'excluded', tierReason: 'seen_miss', tierSource: 'algorithm', reviewStatus: 'excluded', reason: 'auto_rim_check', points: points, nonShot: nonShot, tags: tags)
-        : _candidate(id, tier: 'excluded', tierReason: 'user_excluded', tierSource: 'user', reviewStatus: 'excluded', points: points, nonShot: nonShot, tags: tags);
+        ? _candidate(id, minute: minute, eventMs: eventMs, tier: 'excluded', tierReason: 'seen_miss', tierSource: 'algorithm', reviewStatus: 'excluded', reason: 'auto_rim_check', points: points, nonShot: nonShot, tags: tags)
+        : _candidate(id, minute: minute, eventMs: eventMs, tier: 'excluded', tierReason: 'user_excluded', tierSource: 'user', reviewStatus: 'excluded', points: points, nonShot: nonShot, tags: tags);
 
 void main() {
   const players = [
@@ -278,5 +279,104 @@ void main() {
     // 标签不在名单里（已删除的球员）也不算具名标签。
     final stale = computeGameStats([_made('c', tags: ['gone'])], players);
     expect(stale.tagStats, isEmpty);
+  });
+
+  test('hides individual hit rate only when unassigned misses exist and shooter has 0 misses', () {
+    final stats = computeGameStats(
+      [
+        _made('g1', points: 2, eventMs: 10000),
+        _made('g2', points: 3, eventMs: 20000),
+        _made('g3', points: 2, eventMs: 30000),
+        _made('g4', points: 2, eventMs: 40000),
+        _missed('m1', eventMs: 50000), // assigned to s2
+        _missed('m2', eventMs: 60000), // unassigned
+      ],
+      players,
+      shooterAssignments: {'g1': 's1', 'g2': 's1', 'g3': 's2', 'g4': 's2', 'm1': 's2'},
+      shooterNames: {'s1': '7号陈宇', 's2': '11号周航'},
+    );
+    expect(stats.unassignedMissedCount, 1);
+    final s1 = stats.shooterStats.firstWhere((r) => r.id == 's1');
+    final s2 = stats.shooterStats.firstWhere((r) => r.id == 's2');
+    final un = stats.shooterStats.firstWhere((r) => r.unassigned);
+
+    expect(s1.missed, 0);
+    expect(s1.madeShare, closeTo(2 / 4, 1e-9));
+    expect(s1.hideIndividualHitRate(unassignedMissed: stats.unassignedMissedCount), isTrue);
+
+    expect(s2.missed, 1);
+    expect(s2.hideIndividualHitRate(unassignedMissed: stats.unassignedMissedCount), isFalse);
+
+    expect(un.hideIndividualHitRate(unassignedMissed: stats.unassignedMissedCount), isFalse);
+
+    // Assigning the last miss restores every named shooter to real hit rate.
+    final allAssigned = computeGameStats(
+      [
+        _made('g1', points: 2, eventMs: 10000),
+        _made('g2', points: 3, eventMs: 20000),
+        _missed('m1', eventMs: 50000),
+      ],
+      players,
+      shooterAssignments: {'g1': 's1', 'g2': 's1', 'm1': 's2'},
+      shooterNames: {'s1': '7号陈宇', 's2': '11号周航'},
+    );
+    expect(allAssigned.unassignedMissedCount, 0);
+    final s1Full = allAssigned.shooterStats.firstWhere((r) => r.id == 's1');
+    expect(s1Full.hideIndividualHitRate(unassignedMissed: allAssigned.unassignedMissedCount), isFalse);
+  });
+
+  test('highlights compute scoring leader, longest streak, hottest period, and conditional 3PT/FT leaders', () {
+    final candidates = [
+      // Out-of-order input to verify chronological streak calculation.
+      _made('g5', points: 2, eventMs: 4540000), // 75:40
+      _made('g3', points: 3, eventMs: 4330000), // 72:10
+      _made('g4', points: 2, eventMs: 4400000), // 73:20
+      _missed('m1', eventMs: 4300000),          // 71:40 breaks earlier streak
+      _made('g1', points: 2, eventMs: 60000),   // 01:00
+      _made('g2', points: 1, eventMs: 120000),  // 02:00
+      _made('g6', points: 2, eventMs: 4600000), // 76:40 -> streak of 4 (g3,g4,g5,g6)
+    ];
+    final stats = computeGameStats(
+      candidates,
+      players,
+      shooterAssignments: {
+        'g1': 's1',
+        'g2': 's2',
+        'g3': 's1',
+        'g4': 's1',
+        'g5': 's1',
+        'g6': 's2',
+      },
+      shooterNames: {'s1': '7号陈宇', 's2': '11号周航'},
+    );
+    final h = stats.highlights;
+    expect(h.scoringLeader?.name, '7号陈宇');
+    expect(h.scoringLeader?.points, 9);
+    expect(h.scoringLeader?.made, 4);
+    expect(h.scoringLeader?.madeShare, closeTo(4 / 6, 1e-9));
+
+    expect(h.longestStreak?.count, 4);
+    expect(h.longestStreak?.startMs, 4330000);
+    expect(h.longestStreak?.endMs, 4600000);
+
+    expect(h.hottestPeriod?.startMinute, 70);
+    expect(h.hottestPeriod?.endMinute, 80);
+    expect(h.hottestPeriod?.count, 4);
+
+    expect(h.threePointLeader?.name, '7号陈宇');
+    expect(h.threePointLeader?.made, 1);
+    expect(h.freeThrowLeader?.name, '11号周航');
+    expect(h.freeThrowLeader?.made, 1);
+
+    // Without any 3PT or FT makes, conditional leaders stay null (never show 0).
+    final twoOnly = computeGameStats(
+      [_made('a', points: 2, eventMs: 10000), _missed('b', eventMs: 20000)],
+      players,
+      shooterAssignments: {'a': 's1'},
+      shooterNames: {'s1': '7号陈宇'},
+    );
+    expect(twoOnly.highlights.longestStreak, isNull); // < 2 makes in a row
+    expect(twoOnly.highlights.threePointLeader, isNull);
+    expect(twoOnly.highlights.freeThrowLeader, isNull);
   });
 }

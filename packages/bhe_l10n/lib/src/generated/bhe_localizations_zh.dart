@@ -2404,4 +2404,83 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get exportStatsEmptyBody => '完成分析并产出候选片段后，这里会汇总得分、命中率与分项统计。';
+
+  @override
+  String get statsShooterUnassignedMissNotice =>
+      '自动分组默认只认进球，未进暂未归人，所以先不显示个人命中率。';
+
+  @override
+  String get statsHitRateHelpBody =>
+      '为什么个人命中率显示 — ？\n自动投篮人分组默认只识别进球，投丢的球还在「未归属」里；只按进球算会满屏 100%，没有参考价值。\n\n想看某位球员的真实命中率，只需两步：\n1. 去审核页「未进」里，把他的投丢片段归到他名下（可用键盘 A–L 快速归人）；\n2. 顺手把不是投篮的片段按删除键标为「非投篮」，算出来的命中率就会更准。';
+
+  @override
+  String get statsHitRateHelpTooltip => '为什么显示 — ？';
+
+  @override
+  String statsMadeWithShare(int made, String share) {
+    return '$made 球 · $share';
+  }
+
+  @override
+  String get statsMadeOnlyZero => '0 球';
+
+  @override
+  String get statsHighlightsTitle => '本场亮点';
+
+  @override
+  String get statsHighlightScoringLeader => '得分王';
+
+  @override
+  String statsHighlightScoringLeaderDetail(int points, int made, String share) {
+    return '$points 分（$made 球，占全场 $share）';
+  }
+
+  @override
+  String get statsHighlightLongestStreak => '全场最长连进';
+
+  @override
+  String statsHighlightStreakValue(int count) {
+    return '最高连进 $count 球';
+  }
+
+  @override
+  String statsHighlightStreakSegment(int segment, String range) {
+    return '第 $segment 段 $range';
+  }
+
+  @override
+  String get statsHighlightHottestPeriod => '火力最旺时段';
+
+  @override
+  String statsHighlightPeriodValue(String period, int count) {
+    return '$period · $count 球';
+  }
+
+  @override
+  String get statsHighlightThreePointLeader => '三分王';
+
+  @override
+  String statsHighlightThreePointValue(String name, int made) {
+    return '$name · $made 记三分';
+  }
+
+  @override
+  String get statsHighlightFreeThrowLeader => '罚球王';
+
+  @override
+  String statsHighlightFreeThrowValue(String name, int made) {
+    return '$name · $made 记罚球';
+  }
+
+  @override
+  String get statsHighlightScoringMix => '得分构成';
+
+  @override
+  String statsHighlightScoringMixValue(
+    String twoShare,
+    String threeShare,
+    String ftShare,
+  ) {
+    return '两分 $twoShare · 三分 $threeShare · 罚球 $ftShare';
+  }
 }

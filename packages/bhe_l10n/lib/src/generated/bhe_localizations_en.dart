@@ -2611,4 +2611,101 @@ class BheLocalizationsEn extends BheLocalizations {
   @override
   String get exportStatsEmptyBody =>
       'Points, hit rate, and shot splits appear here once analysis finds clips.';
+
+  @override
+  String get statsShooterUnassignedMissNotice =>
+      'Auto-grouping only covers made shots, so individual hit rates stay hidden while misses are unassigned.';
+
+  @override
+  String get statsHitRateHelpBody =>
+      'Why do individual hit rates show —?\nAuto shooter grouping only detects made shots, so missed shots stay under Unassigned. Counting makes alone would show 100% for everyone, which isn\'t useful.\n\nTo see a player\'s real hit rate, just two steps:\n1. Open the Missed tab in Review and assign their missed shots (use A–L keys for quick assignment);\n2. Press Delete on clips that aren\'t shots to mark them as Non-Shot for cleaner numbers.';
+
+  @override
+  String get statsHitRateHelpTooltip => 'Why does this show —?';
+
+  @override
+  String statsMadeWithShare(int made, String share) {
+    return '$made made · $share';
+  }
+
+  @override
+  String get statsMadeOnlyZero => '0 made';
+
+  @override
+  String get statsHighlightsTitle => 'Game Highlights';
+
+  @override
+  String get statsHighlightScoringLeader => 'Top Scorer';
+
+  @override
+  String statsHighlightScoringLeaderDetail(int points, int made, String share) {
+    return '$points pts ($made made, $share of team)';
+  }
+
+  @override
+  String get statsHighlightLongestStreak => 'Longest Make Streak';
+
+  @override
+  String statsHighlightStreakValue(int count) {
+    return '$count in a row';
+  }
+
+  @override
+  String statsHighlightStreakSegment(int segment, String range) {
+    return 'Part $segment · $range';
+  }
+
+  @override
+  String get statsHighlightHottestPeriod => 'Hottest Stretch';
+
+  @override
+  String statsHighlightPeriodValue(String period, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count made',
+      one: '1 made',
+    );
+    return '$period · $_temp0';
+  }
+
+  @override
+  String get statsHighlightThreePointLeader => '3PT Leader';
+
+  @override
+  String statsHighlightThreePointValue(String name, int made) {
+    String _temp0 = intl.Intl.pluralLogic(
+      made,
+      locale: localeName,
+      other: '$made threes',
+      one: '1 three',
+    );
+    return '$name · $_temp0';
+  }
+
+  @override
+  String get statsHighlightFreeThrowLeader => 'Free Throw Leader';
+
+  @override
+  String statsHighlightFreeThrowValue(String name, int made) {
+    String _temp0 = intl.Intl.pluralLogic(
+      made,
+      locale: localeName,
+      other: '$made FTs',
+      one: '1 FT',
+    );
+    return '$name · $_temp0';
+  }
+
+  @override
+  String get statsHighlightScoringMix => 'Scoring Mix';
+
+  @override
+  String statsHighlightScoringMixValue(
+    String twoShare,
+    String threeShare,
+    String ftShare,
+  ) {
+    return '2PT $twoShare · 3PT $threeShare · FT $ftShare';
+  }
 }

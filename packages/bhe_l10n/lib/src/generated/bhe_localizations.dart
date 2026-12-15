@@ -4332,6 +4332,124 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'完成分析并产出候选片段后，这里会汇总得分、命中率与分项统计。'**
   String get exportStatsEmptyBody;
+
+  /// No description provided for @statsShooterUnassignedMissNotice.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动分组默认只认进球，未进暂未归人，所以先不显示个人命中率。'**
+  String get statsShooterUnassignedMissNotice;
+
+  /// No description provided for @statsHitRateHelpBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'为什么个人命中率显示 — ？\n自动投篮人分组默认只识别进球，投丢的球还在「未归属」里；只按进球算会满屏 100%，没有参考价值。\n\n想看某位球员的真实命中率，只需两步：\n1. 去审核页「未进」里，把他的投丢片段归到他名下（可用键盘 A–L 快速归人）；\n2. 顺手把不是投篮的片段按删除键标为「非投篮」，算出来的命中率就会更准。'**
+  String get statsHitRateHelpBody;
+
+  /// No description provided for @statsHitRateHelpTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'为什么显示 — ？'**
+  String get statsHitRateHelpTooltip;
+
+  /// No description provided for @statsMadeWithShare.
+  ///
+  /// In zh, this message translates to:
+  /// **'{made} 球 · {share}'**
+  String statsMadeWithShare(int made, String share);
+
+  /// No description provided for @statsMadeOnlyZero.
+  ///
+  /// In zh, this message translates to:
+  /// **'0 球'**
+  String get statsMadeOnlyZero;
+
+  /// No description provided for @statsHighlightsTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场亮点'**
+  String get statsHighlightsTitle;
+
+  /// No description provided for @statsHighlightScoringLeader.
+  ///
+  /// In zh, this message translates to:
+  /// **'得分王'**
+  String get statsHighlightScoringLeader;
+
+  /// No description provided for @statsHighlightScoringLeaderDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'{points} 分（{made} 球，占全场 {share}）'**
+  String statsHighlightScoringLeaderDetail(int points, int made, String share);
+
+  /// No description provided for @statsHighlightLongestStreak.
+  ///
+  /// In zh, this message translates to:
+  /// **'全场最长连进'**
+  String get statsHighlightLongestStreak;
+
+  /// No description provided for @statsHighlightStreakValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'最高连进 {count} 球'**
+  String statsHighlightStreakValue(int count);
+
+  /// No description provided for @statsHighlightStreakSegment.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {segment} 段 {range}'**
+  String statsHighlightStreakSegment(int segment, String range);
+
+  /// No description provided for @statsHighlightHottestPeriod.
+  ///
+  /// In zh, this message translates to:
+  /// **'火力最旺时段'**
+  String get statsHighlightHottestPeriod;
+
+  /// No description provided for @statsHighlightPeriodValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{period} · {count} 球'**
+  String statsHighlightPeriodValue(String period, int count);
+
+  /// No description provided for @statsHighlightThreePointLeader.
+  ///
+  /// In zh, this message translates to:
+  /// **'三分王'**
+  String get statsHighlightThreePointLeader;
+
+  /// No description provided for @statsHighlightThreePointValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · {made} 记三分'**
+  String statsHighlightThreePointValue(String name, int made);
+
+  /// No description provided for @statsHighlightFreeThrowLeader.
+  ///
+  /// In zh, this message translates to:
+  /// **'罚球王'**
+  String get statsHighlightFreeThrowLeader;
+
+  /// No description provided for @statsHighlightFreeThrowValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · {made} 记罚球'**
+  String statsHighlightFreeThrowValue(String name, int made);
+
+  /// No description provided for @statsHighlightScoringMix.
+  ///
+  /// In zh, this message translates to:
+  /// **'得分构成'**
+  String get statsHighlightScoringMix;
+
+  /// No description provided for @statsHighlightScoringMixValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'两分 {twoShare} · 三分 {threeShare} · 罚球 {ftShare}'**
+  String statsHighlightScoringMixValue(
+    String twoShare,
+    String threeShare,
+    String ftShare,
+  );
 }
 
 class _BheLocalizationsDelegate

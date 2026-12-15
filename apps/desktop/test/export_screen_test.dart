@@ -1215,8 +1215,8 @@ void main() {
       '50.0%',
     );
     expect(find.textContaining('进 1 / 共 2 投'), findsOneWidget);
-    expect(find.text('0–10 分'), findsOneWidget);
-    expect(find.text('10–20 分'), findsNothing);
+    expect(find.textContaining('0–10 分'), findsOneWidget);
+    expect(find.textContaining('10–20 分'), findsNothing);
   });
 
   testWidgets(

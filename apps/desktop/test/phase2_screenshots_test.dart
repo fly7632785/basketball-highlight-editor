@@ -1063,4 +1063,314 @@ void main() {
       await _saveScreenshot(tester, '15-review-empty-tab-locked-height-dark-zh');
     },
   );
+
+  testWidgets(
+    'screenshot: export stats highlights unassigned misses (190/518 dark zh)',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // 17: Realistic 190 made / 518 unassigned missed game in dark zh
+      final shooterDefs = <(String, String, int)>[
+        ('s1', '7号陈宇', 46),
+        ('s2', '11号周航', 38),
+        ('s3', '3号林峰', 32),
+        ('s4', '23号王鹏', 28),
+        ('s5', '8号赵强', 24),
+        ('s6', '15号孙凯', 22),
+      ];
+      final candidates17 = <Map<String, dynamic>>[];
+      final assignments17 = <Map<String, dynamic>>[];
+      final groupClips17 = <String, List<String>>{
+        for (final s in shooterDefs) s.$1: <String>[],
+      };
+
+      // Build 518 unassigned misses spread across 0–100 min (leaving a 72:10–75:40 streak window clean!)
+      var missIdx = 0;
+      for (var i = 0; i < 518; i++) {
+        final minute = (i * 100) ~/ 518;
+        final sec = (i * 17) % 60;
+        var eventMs = (minute * 60 + sec) * 1000;
+        // Keep 72:00–76:00 clear for a clean 6-shot streak
+        if (eventMs >= 4320000 && eventMs <= 4560000) {
+          eventMs = 4600000 + (i % 200) * 1000;
+        }
+        final id = 'm-${missIdx++}';
+        candidates17.add({
+          'id': id,
+          'video_id': 'v1',
+          'event_time_ms': eventMs,
+          'tier': 'excluded',
+          'review_status': 'excluded',
+          'tier_source': i < 180 ? 'user' : 'algorithm',
+        });
+        assignments17.add({
+          'candidate_id': id,
+          'shooter_id': null,
+          'source': 'unknown',
+          'eligible': false,
+        });
+      }
+
+      // Build 190 made shots distributed across the 6 named shooters
+      var madeIdx = 0;
+      for (final (sid, _, count) in shooterDefs) {
+        for (var j = 0; j < count; j++) {
+          final id = 'g-${madeIdx++}';
+          int eventMs;
+          if (madeIdx <= 6) {
+            // 6 consecutive makes between 72:10 and 75:40
+            eventMs = 4330000 + (madeIdx - 1) * 42000;
+          } else if (madeIdx <= 30) {
+            // Concentrate 24 makes in 70–80 min hottest stretch (total 30 makes in 70–80)
+            eventMs = 4210000 + (madeIdx - 7) * 4000;
+          } else {
+            final bucket = (madeIdx * 9) % 10;
+            final minute = bucket == 7 ? 6 : bucket;
+            eventMs = (minute * 10 * 60 + (madeIdx * 23) % 580) * 1000;
+          }
+          candidates17.add({
+            'id': id,
+            'video_id': 'v1',
+            'event_time_ms': eventMs,
+            'tier': 'must',
+            'review_status': 'goal',
+            'tier_source': 'algorithm',
+          });
+          assignments17.add({
+            'candidate_id': id,
+            'shooter_id': sid,
+            'source': 'auto',
+            'eligible': true,
+          });
+          groupClips17[sid]!.add(id);
+        }
+      }
+
+      final transport17 = _ShotTransport(
+        candidates: candidates17,
+        players: const [],
+        shooterGroups: [
+          for (final (sid, name, _) in shooterDefs)
+            {'id': sid, 'name': name, 'candidate_ids': groupClips17[sid]!},
+        ],
+        shooterAssignments: assignments17,
+      );
+      final session17 = _makeSession(transport17);
+      final notifier17 = _StaticProjectNotifier(
+        ProjectState(
+          video: const {'id': 'v1', 'duration_ms': 6200000, 'source_exists': false},
+          job: const {'state': 'completed'},
+          statistics: const {
+            'project': {'id': 'proj-17', 'name': '周日全场实拍 5v5'},
+          },
+          candidates: candidates17,
+        ),
+      );
+      final router17 = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: ExportScreen(initialTab: 1)),
+          ),
+        ],
+      );
+      addTearDown(router17.dispose);
+
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const Key('screenshot-root'),
+          child: ProviderScope(
+            overrides: [
+              projectSessionProvider.overrideWithValue(session17),
+              projectProvider.overrideWith(() => notifier17),
+            ],
+            child: MaterialApp.router(
+              debugShowCheckedModeBanner: false,
+              routerConfig: router17,
+              theme: appTheme(Brightness.dark),
+              locale: const Locale('zh'),
+              supportedLocales: BheLocalizations.supportedLocales,
+              localizationsDelegates: BheLocalizations.localizationsDelegates,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('stats-shooter-miss-notice')), findsOneWidget);
+      expect(find.byKey(const Key('stats-hit-rate-help')), findsOneWidget);
+      expect(find.byKey(const Key('stats-highlights-card')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _saveScreenshot(
+        tester,
+        '17-export-stats-highlights-unassigned-miss-dark-zh',
+      );
+    },
+  );
+
+  testWidgets(
+    'screenshot: export stats highlights partial assigned misses (light en)',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // 18: Partial assigned misses + 3PT & FT leaders in light en
+      final candidates18 = <Map<String, dynamic>>[
+        // #7 Chen: 8 made (4x3PT, 4x2PT) + 4 assigned misses -> 8/12 = 66.7% (green)
+        for (var i = 0; i < 4; i++)
+          {
+            'id': 'e-g1-$i',
+            'video_id': 'v1',
+            'event_time_ms': 4330000 + i * 35000, // 72:10..73:55 (4-streak start)
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 3,
+          },
+        for (var i = 0; i < 4; i++)
+          {
+            'id': 'e-g2-$i',
+            'video_id': 'v1',
+            'event_time_ms': 4470000 + i * 25000, // continues streak to 8 in a row
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 2,
+          },
+        for (var i = 0; i < 4; i++)
+          {
+            'id': 'e-m1-$i',
+            'video_id': 'v1',
+            'event_time_ms': 600000 + i * 40000,
+            'tier': 'excluded',
+            'review_status': 'excluded',
+            'tier_source': 'user',
+          },
+        // #11 Zhou: 6 made (3xFT, 3x2PT) + 4 assigned misses -> 6/10 = 60.0% (green)
+        for (var i = 0; i < 3; i++)
+          {
+            'id': 'e-g3-$i',
+            'video_id': 'v1',
+            'event_time_ms': 1200000 + i * 30000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 1,
+          },
+        for (var i = 0; i < 3; i++)
+          {
+            'id': 'e-g4-$i',
+            'video_id': 'v1',
+            'event_time_ms': 1800000 + i * 30000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 2,
+          },
+        for (var i = 0; i < 4; i++)
+          {
+            'id': 'e-m2-$i',
+            'video_id': 'v1',
+            'event_time_ms': 1950000 + i * 30000,
+            'tier': 'excluded',
+            'review_status': 'excluded',
+            'tier_source': 'user',
+          },
+        // #3 Lin: 5 made (all 2PT) + 0 assigned misses -> shows '5 made · 26%' & '—'
+        for (var i = 0; i < 5; i++)
+          {
+            'id': 'e-g5-$i',
+            'video_id': 'v1',
+            'event_time_ms': 2500000 + i * 30000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'shot_points': 2,
+          },
+        // 12 unassigned misses remain
+        for (var i = 0; i < 12; i++)
+          {
+            'id': 'e-mu-$i',
+            'video_id': 'v1',
+            'event_time_ms': 3100000 + i * 45000,
+            'tier': 'excluded',
+            'review_status': 'excluded',
+            'tier_source': 'algorithm',
+          },
+      ];
+      final assignments18 = <Map<String, dynamic>>[
+        for (var i = 0; i < 4; i++)
+          {'candidate_id': 'e-g1-$i', 'shooter_id': 's1', 'source': 'auto', 'eligible': true},
+        for (var i = 0; i < 4; i++)
+          {'candidate_id': 'e-g2-$i', 'shooter_id': 's1', 'source': 'auto', 'eligible': true},
+        for (var i = 0; i < 4; i++)
+          {'candidate_id': 'e-m1-$i', 'shooter_id': 's1', 'source': 'manual', 'eligible': false},
+        for (var i = 0; i < 3; i++)
+          {'candidate_id': 'e-g3-$i', 'shooter_id': 's2', 'source': 'auto', 'eligible': true},
+        for (var i = 0; i < 3; i++)
+          {'candidate_id': 'e-g4-$i', 'shooter_id': 's2', 'source': 'auto', 'eligible': true},
+        for (var i = 0; i < 4; i++)
+          {'candidate_id': 'e-m2-$i', 'shooter_id': 's2', 'source': 'manual', 'eligible': false},
+        for (var i = 0; i < 5; i++)
+          {'candidate_id': 'e-g5-$i', 'shooter_id': 's3', 'source': 'auto', 'eligible': true},
+        for (var i = 0; i < 12; i++)
+          {'candidate_id': 'e-mu-$i', 'shooter_id': null, 'source': 'unknown', 'eligible': false},
+      ];
+      final transport18 = _ShotTransport(
+        candidates: candidates18,
+        players: const [],
+        shooterGroups: [
+          {'id': 's1', 'name': '#7 Chen', 'candidate_ids': const <String>[]},
+          {'id': 's2', 'name': '#11 Zhou', 'candidate_ids': const <String>[]},
+          {'id': 's3', 'name': '#3 Lin', 'candidate_ids': const <String>[]},
+        ],
+        shooterAssignments: assignments18,
+      );
+      final session18 = _makeSession(transport18);
+      final notifier18 = _StaticProjectNotifier(
+        ProjectState(
+          video: const {'id': 'v1', 'duration_ms': 4800000, 'source_exists': false},
+          job: const {'state': 'completed'},
+          statistics: const {
+            'project': {'id': 'proj-18', 'name': 'Sunday Scrimmage 5v5'},
+          },
+          candidates: candidates18,
+        ),
+      );
+      final router18 = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(body: ExportScreen(initialTab: 1)),
+          ),
+        ],
+      );
+      addTearDown(router18.dispose);
+
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const Key('screenshot-root'),
+          child: ProviderScope(
+            overrides: [
+              projectSessionProvider.overrideWithValue(session18),
+              projectProvider.overrideWith(() => notifier18),
+            ],
+            child: MaterialApp.router(
+              debugShowCheckedModeBanner: false,
+              routerConfig: router18,
+              theme: appTheme(Brightness.light),
+              locale: const Locale('en'),
+              supportedLocales: BheLocalizations.supportedLocales,
+              localizationsDelegates: BheLocalizations.localizationsDelegates,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('stats-highlight-three-leader')), findsOneWidget);
+      expect(find.byKey(const Key('stats-highlight-ft-leader')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _saveScreenshot(
+        tester,
+        '18-export-stats-highlights-assigned-miss-light-en',
+      );
+    },
+  );
 }

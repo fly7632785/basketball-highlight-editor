@@ -1260,6 +1260,20 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
       ],
     );
 
+    String formatSharePct(double? ratio) {
+      if (ratio == null) return '0%';
+      final pct = ratio * 100;
+      if (pct > 0 && pct < 1) return '<1%';
+      return '${pct.round()}%';
+    }
+
+    String formatHighlightClock(int ms) {
+      final totalSeconds = (ms / 1000).floor().clamp(0, 1 << 30);
+      final minutes = totalSeconds ~/ 60;
+      final seconds = totalSeconds % 60;
+      return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+    }
+
     Widget buildBreakdownTable() {
       const mono = TextStyle(
         fontFeatures: [FontFeature.tabularFigures()],
@@ -1269,6 +1283,8 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
         color: c.textTertiary,
         fontSize: 11,
       );
+      final hasUnassignedMissed =
+          !showTagTable && stats.unassignedMissedCount > 0;
 
       Widget cell(
         String text, {
@@ -1289,6 +1305,83 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
           ),
         ),
       );
+
+      Widget buildHitRateHelp() {
+        final isDark = theme.brightness == Brightness.dark;
+        final hoverBg = (isDark ? Colors.white : Colors.black).withValues(
+          alpha: isDark ? 0.08 : 0.06,
+        );
+        return MenuAnchor(
+          crossAxisUnconstrained: false,
+          alignmentOffset: const Offset(-280, 8),
+          style: MenuStyle(
+            backgroundColor: WidgetStatePropertyAll(c.surface2),
+            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+            shadowColor: WidgetStatePropertyAll(
+              Colors.black.withValues(alpha: isDark ? 0.42 : 0.16),
+            ),
+            elevation: const WidgetStatePropertyAll(8),
+            padding: const WidgetStatePropertyAll(EdgeInsets.all(14)),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(CsRadius.md),
+                side: BorderSide(color: c.borderStrong),
+              ),
+            ),
+          ),
+          menuChildren: [
+            SizedBox(
+              width: 332,
+              child: Text(
+                s.statsHitRateHelpBody,
+                key: const Key('stats-hit-rate-help-popover'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: c.textPrimary,
+                  height: 1.55,
+                ),
+              ),
+            ),
+          ],
+          builder: (context, controller, _) => Tooltip(
+            message: s.statsHitRateHelpBody,
+            constraints: const BoxConstraints(maxWidth: 340),
+            padding: const EdgeInsets.all(12),
+            textStyle: theme.textTheme.bodySmall?.copyWith(
+              color: c.textPrimary,
+              height: 1.5,
+            ),
+            decoration: BoxDecoration(
+              color: c.surface2,
+              borderRadius: BorderRadius.circular(CsRadius.md),
+              border: Border.all(color: c.borderStrong),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.14),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: InkWell(
+              key: const Key('stats-hit-rate-help'),
+              borderRadius: BorderRadius.circular(CsRadius.full),
+              hoverColor: hoverBg,
+              highlightColor: hoverBg,
+              splashFactory: NoSplash.splashFactory,
+              onTap: () =>
+                  controller.isOpen ? controller.close() : controller.open(),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Icon(
+                  LucideIcons.circleHelp,
+                  size: 13,
+                  color: controller.isOpen ? c.orange : c.textTertiary,
+                ),
+              ),
+            ),
+          ),
+        );
+      }
 
       return Column(
         key: Key(showTagTable ? 'stats-table-tag' : 'stats-table-shooter'),
@@ -1319,6 +1412,17 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
               ],
             ],
           ),
+          if (hasUnassignedMissed) ...[
+            const SizedBox(height: 4),
+            Text(
+              s.statsShooterUnassignedMissNotice,
+              key: const Key('stats-shooter-miss-notice'),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: c.textTertiary,
+                fontSize: 11,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -1340,7 +1444,7 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
                   ),
                 ),
                 Expanded(
-                  flex: 2,
+                  flex: 3,
                   child: Text(
                     s.statsColMadeAttempts,
                     textAlign: TextAlign.right,
@@ -1349,11 +1453,29 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
                 ),
                 Expanded(
                   flex: 2,
-                  child: Text(
-                    s.statsColHitRate,
-                    textAlign: TextAlign.right,
-                    style: headerStyle,
-                  ),
+                  child: hasUnassignedMissed
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                s.statsColHitRate,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.right,
+                                style: headerStyle,
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                            buildHitRateHelp(),
+                          ],
+                        )
+                      : Text(
+                          s.statsColHitRate,
+                          textAlign: TextAlign.right,
+                          style: headerStyle,
+                        ),
                 ),
                 Expanded(
                   flex: 2,
@@ -1384,143 +1506,332 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
           ),
           Divider(height: 1, color: c.border),
           for (final row in activeRows)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: c.border)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 3,
-                    child: Text(
-                      row.unassigned
-                          ? (showTagTable
-                                ? s.statsUntagged
-                                : s.statsUnassignedShooter)
-                          : row.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: row.unassigned ? c.textTertiary : c.textPrimary,
-                        fontWeight: row.unassigned
-                            ? FontWeight.w400
-                            : FontWeight.w500,
+            Builder(
+              builder: (context) {
+                final hideRate =
+                    !showTagTable &&
+                    row.hideIndividualHitRate(
+                      unassignedMissed: stats.unassignedMissedCount,
+                    );
+                final madeCellText = hideRate
+                    ? (row.overall.made == 0
+                          ? s.statsMadeOnlyZero
+                          : s.statsMadeWithShare(
+                              row.overall.made,
+                              formatSharePct(row.madeShare),
+                            ))
+                    : '${row.overall.made} / ${row.overall.attempts}';
+                final rateCellText = hideRate
+                    ? '—'
+                    : _formatRate(row.overall.rate);
+                final isHighRate =
+                    !hideRate &&
+                    row.overall.rate != null &&
+                    row.overall.rate! >= 0.60;
+                String splitText(ShotTally tally) {
+                  if (hideRate) {
+                    return tally.made == 0 ? '—' : '${tally.made}';
+                  }
+                  return _formatTallyPair(tally);
+                }
+
+                return Container(
+                  key: Key(
+                    row.unassigned
+                        ? 'stats-row-unassigned'
+                        : 'stats-row-${row.id}',
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: c.border)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Text(
+                          row.unassigned
+                              ? (showTagTable
+                                    ? s.statsUntagged
+                                    : s.statsUnassignedShooter)
+                              : row.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: row.unassigned
+                                ? c.textTertiary
+                                : c.textPrimary,
+                            fontWeight: row.unassigned
+                                ? FontWeight.w400
+                                : FontWeight.w500,
+                          ),
+                        ),
                       ),
-                    ),
+                      cell(
+                        '${row.points}',
+                        color: row.unassigned ? c.textSecondary : c.textPrimary,
+                        weight: row.unassigned
+                            ? FontWeight.w400
+                            : FontWeight.w600,
+                      ),
+                      cell(
+                        madeCellText,
+                        flex: 3,
+                        color: row.unassigned ? c.textSecondary : c.textPrimary,
+                      ),
+                      cell(
+                        rateCellText,
+                        color: hideRate
+                            ? c.textTertiary
+                            : isHighRate
+                            ? c.goal
+                            : row.unassigned
+                            ? c.textSecondary
+                            : c.textPrimary,
+                        weight: isHighRate ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                      cell(
+                        splitText(row.twoPoint),
+                        color: (hideRate
+                                ? row.twoPoint.made == 0
+                                : row.twoPoint.attempts == 0)
+                            ? c.textTertiary
+                            : c.textSecondary,
+                      ),
+                      cell(
+                        splitText(row.threePoint),
+                        color: (hideRate
+                                ? row.threePoint.made == 0
+                                : row.threePoint.attempts == 0)
+                            ? c.textTertiary
+                            : c.textSecondary,
+                      ),
+                      cell(
+                        splitText(row.freeThrow),
+                        color: (hideRate
+                                ? row.freeThrow.made == 0
+                                : row.freeThrow.attempts == 0)
+                            ? c.textTertiary
+                            : c.textSecondary,
+                      ),
+                    ],
                   ),
-                  cell(
-                    '${row.points}',
-                    color: row.unassigned ? c.textSecondary : c.textPrimary,
-                    weight: row.unassigned ? FontWeight.w400 : FontWeight.w600,
-                  ),
-                  cell(
-                    '${row.overall.made} / ${row.overall.attempts}',
-                    color: row.unassigned ? c.textSecondary : c.textPrimary,
-                  ),
-                  cell(
-                    _formatRate(row.overall.rate),
-                    color: row.overall.rate != null && row.overall.rate! >= 0.60
-                        ? c.goal
-                        : row.unassigned
-                        ? c.textSecondary
-                        : c.textPrimary,
-                    weight:
-                        row.overall.rate != null && row.overall.rate! >= 0.60
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                  ),
-                  cell(
-                    _formatTallyPair(row.twoPoint),
-                    color: row.twoPoint.attempts == 0
-                        ? c.textTertiary
-                        : c.textSecondary,
-                  ),
-                  cell(
-                    _formatTallyPair(row.threePoint),
-                    color: row.threePoint.attempts == 0
-                        ? c.textTertiary
-                        : c.textSecondary,
-                  ),
-                  cell(
-                    _formatTallyPair(row.freeThrow),
-                    color: row.freeThrow.attempts == 0
-                        ? c.textTertiary
-                        : c.textSecondary,
-                  ),
-                ],
-              ),
+                );
+              },
             ),
         ],
       );
     }
 
-    Widget buildTimeBuckets() {
-      final most = stats.timeBuckets.fold<int>(
-        1,
-        (maxVal, row) => row.count > maxVal ? row.count : maxVal,
-      );
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            s.statsTimeBucketsTitle,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: c.textSecondary,
-              fontWeight: FontWeight.w600,
+    final highlights = stats.highlights;
+    final showScoringMix =
+        stats.shooterStats.isEmpty && stats.totalPoints > 0;
+    final hasHighlights = !highlights.isEmpty || showScoringMix;
+
+    Widget buildHighlightItem({
+      required Key key,
+      required IconData icon,
+      required Color iconColor,
+      required String label,
+      required String primary,
+      String? detail,
+    }) {
+      return Padding(
+        key: key,
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(CsRadius.sm),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: 14, color: iconColor),
             ),
-          ),
-          const SizedBox(height: 12),
-          for (final bucket in stats.timeBuckets)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 88,
-                    child: Text(
-                      bucket.segment == null
-                          ? s.statsBucketLabel(
-                              bucket.startMinute,
-                              bucket.endMinute,
-                            )
-                          : s.statsBucketSegmentLabel(
-                              bucket.segment!,
-                              bucket.startMinute,
-                              bucket.endMinute,
-                            ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  Text(
+                    label,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: c.textTertiary,
+                      fontSize: 11,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    primary,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: c.textPrimary,
+                      fontWeight: FontWeight.w600,
+                      height: 1.3,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (detail != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      detail,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: c.textSecondary,
+                        fontSize: 11,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: CsProgressTrack(
-                      value: bucket.count / most,
-                      height: 5,
-                      color: c.orange,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 44,
-                    child: Text(
-                      s.statsBucketCount(bucket.count),
-                      textAlign: TextAlign.right,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: c.textPrimary,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ),
-        ],
+          ],
+        ),
+      );
+    }
+
+    Widget buildHighlightsCard() {
+      final items = <Widget>[];
+      final leader = highlights.scoringLeader;
+      if (leader != null) {
+        items.add(
+          buildHighlightItem(
+            key: const Key('stats-highlight-scoring-leader'),
+            icon: LucideIcons.trophy,
+            iconColor: c.orange,
+            label: s.statsHighlightScoringLeader,
+            primary: leader.name,
+            detail: s.statsHighlightScoringLeaderDetail(
+              leader.points,
+              leader.made,
+              formatSharePct(leader.madeShare),
+            ),
+          ),
+        );
+      }
+      final streak = highlights.longestStreak;
+      if (streak != null) {
+        final range =
+            '${formatHighlightClock(streak.startMs)}–${formatHighlightClock(streak.endMs)}';
+        final timeDetail = streak.segment == null
+            ? range
+            : s.statsHighlightStreakSegment(streak.segment!, range);
+        items.add(
+          buildHighlightItem(
+            key: const Key('stats-highlight-streak'),
+            icon: LucideIcons.flame,
+            iconColor: c.goal,
+            label: s.statsHighlightLongestStreak,
+            primary: s.statsHighlightStreakValue(streak.count),
+            detail: timeDetail,
+          ),
+        );
+      }
+      final hot = highlights.hottestPeriod;
+      if (hot != null) {
+        final periodLabel = hot.segment == null
+            ? s.statsBucketLabel(hot.startMinute, hot.endMinute)
+            : s.statsBucketSegmentLabel(
+                hot.segment!,
+                hot.startMinute,
+                hot.endMinute,
+              );
+        items.add(
+          buildHighlightItem(
+            key: const Key('stats-highlight-hot-period'),
+            icon: LucideIcons.zap,
+            iconColor: c.amber,
+            label: s.statsHighlightHottestPeriod,
+            primary: s.statsHighlightPeriodValue(periodLabel, hot.count),
+          ),
+        );
+      }
+      final threeLeader = highlights.threePointLeader;
+      if (threeLeader != null) {
+        items.add(
+          buildHighlightItem(
+            key: const Key('stats-highlight-three-leader'),
+            icon: LucideIcons.target,
+            iconColor: c.orange,
+            label: s.statsHighlightThreePointLeader,
+            primary: s.statsHighlightThreePointValue(
+              threeLeader.name,
+              threeLeader.made,
+            ),
+          ),
+        );
+      }
+      final ftLeader = highlights.freeThrowLeader;
+      if (ftLeader != null) {
+        items.add(
+          buildHighlightItem(
+            key: const Key('stats-highlight-ft-leader'),
+            icon: LucideIcons.award,
+            iconColor: c.goal,
+            label: s.statsHighlightFreeThrowLeader,
+            primary: s.statsHighlightFreeThrowValue(
+              ftLeader.name,
+              ftLeader.made,
+            ),
+          ),
+        );
+      }
+      if (showScoringMix) {
+        final total = stats.totalPoints;
+        final twoShare = formatSharePct((stats.twoPointStats.made * 2) / total);
+        final threeShare = formatSharePct(
+          (stats.threePointStats.made * 3) / total,
+        );
+        final ftShare = formatSharePct(stats.freeThrowStats.made / total);
+        items.add(
+          buildHighlightItem(
+            key: const Key('stats-highlight-scoring-mix'),
+            icon: LucideIcons.pieChart,
+            iconColor: c.orange,
+            label: s.statsHighlightScoringMix,
+            primary: s.statsHighlightScoringMixValue(
+              twoShare,
+              threeShare,
+              ftShare,
+            ),
+          ),
+        );
+      }
+
+      return Container(
+        key: const Key('stats-highlights-card'),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+        decoration: BoxDecoration(
+          color: c.surface2,
+          borderRadius: BorderRadius.circular(CsRadius.md),
+          border: Border.all(color: c.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(LucideIcons.sparkles, size: 14, color: c.orange),
+                const SizedBox(width: 6),
+                Text(
+                  s.statsHighlightsTitle,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: c.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            for (var i = 0; i < items.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: c.border),
+              items[i],
+            ],
+          ],
+        ),
       );
     }
 
@@ -1779,7 +2090,7 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
               ),
             ],
           ),
-          if (activeRows.isNotEmpty || stats.timeBuckets.isNotEmpty) ...[
+          if (activeRows.isNotEmpty || hasHighlights) ...[
             const SizedBox(height: Spacing.lg),
             Divider(height: 1, color: c.border),
             const SizedBox(height: Spacing.lg),
@@ -1788,14 +2099,14 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
                 final sideBySide =
                     constraints.maxWidth >= 700 &&
                     activeRows.isNotEmpty &&
-                    stats.timeBuckets.isNotEmpty;
+                    hasHighlights;
                 if (sideBySide) {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(flex: 7, child: buildBreakdownTable()),
-                      const SizedBox(width: 28),
-                      Expanded(flex: 4, child: buildTimeBuckets()),
+                      const SizedBox(width: 24),
+                      Expanded(flex: 4, child: buildHighlightsCard()),
                     ],
                   );
                 }
@@ -1803,9 +2114,9 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (activeRows.isNotEmpty) buildBreakdownTable(),
-                    if (activeRows.isNotEmpty && stats.timeBuckets.isNotEmpty)
+                    if (activeRows.isNotEmpty && hasHighlights)
                       const SizedBox(height: Spacing.lg),
-                    if (stats.timeBuckets.isNotEmpty) buildTimeBuckets(),
+                    if (hasHighlights) buildHighlightsCard(),
                   ],
                 );
               },
