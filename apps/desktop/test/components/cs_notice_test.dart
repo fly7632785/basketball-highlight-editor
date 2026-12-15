@@ -202,7 +202,7 @@ void timingTests() {
       ),
     );
     const path =
-        '/Users/someone/Movies/BasketballProjects/2026-11-30 Saturday Night Riverside League Semi-final Q2/project';
+        '/Users/.../Movies/BasketballProjects/2026-11-30 Saturday Night Riverside League Semi-final Q2/project';
     await _pumpNotice(
       tester,
       const NoticeMessage(

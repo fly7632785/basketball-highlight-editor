@@ -34,7 +34,7 @@ class _Review extends ProjectNotifier {
 
 /// 现有真实最长的几条：项目路径（带复制）、带底层错误的加载失败、更新（带查看）、审完。
 const _longPath =
-    '/Users/someone/Movies/BasketballProjects/2026-11-30 Saturday Night Riverside League Semi-final Q2/project';
+    '/Users/.../Movies/BasketballProjects/2026-11-30 Saturday Night Riverside League Semi-final Q2/project';
 final _notices = [
   NoticeMessage(
     id: 'path',

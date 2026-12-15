@@ -36,8 +36,8 @@ void main() {
       await entry.create(recursive: true);
     }
     environment = {
-      'USERPROFILE': '${sandbox.path}/C/Users/qa',
-      'LOCALAPPDATA': '${sandbox.path}/C/Users/qa/AppData/Local',
+      'USERPROFILE': '${sandbox.path}/C/Profiles/qa',
+      'LOCALAPPDATA': '${sandbox.path}/C/Profiles/qa/AppData/Local',
     };
   });
 

@@ -8,9 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// 现有最长的一类报错：导出失败带 ffmpeg 输出（多行、含长路径）。
 const _longError =
     '导出失败：ffmpeg 退出码 234\n'
-    'Error opening output file /Users/someone/Movies/BHE-Exports/Riverside League · Final/2026-11-30 Saturday Night Semi-final Q2/BHE-Riverside-League-Final-highlights.mp4.\n'
+    'Error opening output file /Users/.../Movies/BHE-Exports/Riverside League · Final/2026-11-30 Saturday Night Semi-final Q2/BHE-Riverside-League-Final-highlights.mp4.\n'
     'Error opening output files: No such file or directory\n'
-    '[out#0/mp4 @ 0x600003a1c000] Error initializing the muxer for /Users/someone/Movies/BHE-Exports/Riverside League · Final/2026-11-30 Saturday Night Semi-final Q2/BHE-Riverside-League-Final-highlights.mp4: Invalid argument\n'
+    '[out#0/mp4 @ 0x600003a1c000] Error initializing the muxer for /Users/.../Movies/BHE-Exports/Riverside League · Final/2026-11-30 Saturday Night Semi-final Q2/BHE-Riverside-League-Final-highlights.mp4: Invalid argument\n'
     'Conversion failed!';
 
 Future<BuildContext> _host(WidgetTester tester, String lang) async {
