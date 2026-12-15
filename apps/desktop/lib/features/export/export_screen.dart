@@ -1883,7 +1883,7 @@ MenuStyle _exportMenuStyle(
   shadowColor: WidgetStatePropertyAll(
     Colors.black.withValues(alpha: brightness == Brightness.dark ? 0.36 : 0.14),
   ),
-  padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+  padding: const WidgetStatePropertyAll(EdgeInsets.all(8)),
   shape: WidgetStatePropertyAll(
     RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(CsRadius.md),
@@ -1925,7 +1925,16 @@ class _ExportSetting extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final text = theme.textTheme;
     final selected = choices.firstWhere((choice) => choice.value == value);
-    final caption = text.labelSmall?.copyWith(color: c.textSecondary);
+    final caption = text.labelSmall?.copyWith(
+      color: c.textSecondary,
+      height: 1.25,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
+    final titleTextStyle = text.labelLarge?.copyWith(
+      color: c.textPrimary,
+      height: 1.25,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
     final neutralHover = (isDark ? Colors.white : Colors.black).withValues(
       alpha: isDark ? 0.055 : 0.04,
     );
@@ -1941,14 +1950,15 @@ class _ExportSetting extends StatelessWidget {
         width: _menuWidth,
         alignEnd: alignEnd,
       ),
-      alignmentOffset: Offset(alignEnd ? -_menuWidth : 0, Spacing.xs),
+      alignmentOffset: Offset(alignEnd ? -_menuWidth : 0, 8),
       menuChildren: [
         SizedBox(
-          width: _menuWidth - 12,
+          width: _menuWidth - 16,
           child: Padding(
             key: Key('export-menu-$id'),
-            padding: const EdgeInsets.fromLTRB(10, 4, 10, 6),
+            padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Text(title, style: caption),
                 if (hint != null) ...[
@@ -1965,86 +1975,152 @@ class _ExportSetting extends StatelessWidget {
             ),
           ),
         ),
-        for (final choice in choices)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Semantics(
-              selected: choice.value == value,
-              child: MenuItemButton(
-                key: Key(
-                  choice.value == 'merge_by_player'
-                      ? 'export-mode-by-player'
-                      : 'export-$id-${choice.value}',
-                ),
-                closeOnActivate: true,
-                style: ButtonStyle(
-                  padding: const WidgetStatePropertyAll(
-                    EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                  ),
-                  minimumSize: const WidgetStatePropertyAll(Size(0, 0)),
-                  splashFactory: NoSplash.splashFactory,
-                  overlayColor: const WidgetStatePropertyAll(
-                    Colors.transparent,
-                  ),
-                  shape: WidgetStatePropertyAll(
-                    RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(CsRadius.sm),
-                      side: BorderSide(
-                        color: choice.value == value
-                            ? c.orange.withValues(alpha: 0.42)
-                            : Colors.transparent,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+          child: Divider(height: 1, thickness: 1, color: c.border),
+        ),
+        for (var i = 0; i < choices.length; i++)
+          Builder(
+            builder: (context) {
+              final choice = choices[i];
+              final isSelected = choice.value == value;
+              return Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 4),
+                child: Semantics(
+                  selected: isSelected,
+                  child: MenuItemButton(
+                    key: Key(
+                      choice.value == 'merge_by_player'
+                          ? 'export-mode-by-player'
+                          : 'export-$id-${choice.value}',
+                    ),
+                    closeOnActivate: true,
+                    style: ButtonStyle(
+                      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                      minimumSize: const WidgetStatePropertyAll(Size.zero),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.standard,
+                      splashFactory: NoSplash.splashFactory,
+                      overlayColor: const WidgetStatePropertyAll(
+                        Colors.transparent,
                       ),
-                    ),
-                  ),
-                  backgroundColor: WidgetStateProperty.resolveWith<Color?>((
-                    states,
-                  ) {
-                    if (choice.value == value) {
-                      return isDark
-                          ? c.surface3
-                          : Color.alphaBlend(
-                              c.orange.withValues(alpha: 0.06),
-                              c.surface,
-                            );
-                    }
-                    if (states.contains(WidgetState.pressed)) {
-                      return neutralPress;
-                    }
-                    if (states.contains(WidgetState.hovered) ||
-                        states.contains(WidgetState.focused)) {
-                      return neutralHover;
-                    }
-                    return Colors.transparent;
-                  }),
-                ),
-                onPressed: onSelected == null
-                    ? null
-                    : () => onSelected!(choice.value),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      choice.value == value
-                          ? Icons.radio_button_checked
-                          : Icons.radio_button_unchecked,
-                      size: 18,
-                      color: choice.value == value ? c.orange : c.textTertiary,
-                    ),
-                    const SizedBox(width: Spacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            choice.title,
-                            style: text.labelLarge?.copyWith(
-                              color: c.textPrimary,
-                            ),
+                      shape: WidgetStatePropertyAll(
+                        RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(CsRadius.sm),
+                          side: BorderSide(
+                            color: isSelected
+                                ? c.orange.withValues(alpha: 0.42)
+                                : Colors.transparent,
                           ),
-                          const SizedBox(height: 2),
-                          Text(choice.summary, style: caption),
-                          if (choice.value == value &&
-                              selectedNotice != null) ...[
+                        ),
+                      ),
+                      backgroundColor: WidgetStateProperty.resolveWith<Color?>((
+                        states,
+                      ) {
+                        if (isSelected) {
+                          return isDark
+                              ? c.surface3
+                              : Color.alphaBlend(
+                                  c.orange.withValues(alpha: 0.06),
+                                  c.surface,
+                                );
+                        }
+                        if (states.contains(WidgetState.pressed)) {
+                          return neutralPress;
+                        }
+                        if (states.contains(WidgetState.hovered) ||
+                            states.contains(WidgetState.focused)) {
+                          return neutralHover;
+                        }
+                        return Colors.transparent;
+                      }),
+                    ),
+                    onPressed: onSelected == null
+                        ? null
+                        : () => onSelected!(choice.value),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Icon(
+                                isSelected
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_unchecked,
+                                size: 18,
+                                color: isSelected ? c.orange : c.textTertiary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(choice.title, style: titleTextStyle),
+                                    const SizedBox(height: 3),
+                                    Text(choice.summary, style: caption),
+                                  ],
+                                ),
+                              ),
+                              if (choice.details != null) ...[
+                                const SizedBox(width: 10),
+                                Tooltip(
+                                  message: choice.details!,
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 282,
+                                  ),
+                                  padding: const EdgeInsets.all(Spacing.sm),
+                                  textStyle: text.bodySmall?.copyWith(
+                                    color: c.textPrimary,
+                                    height: 1.4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: c.surface3,
+                                    borderRadius: BorderRadius.circular(
+                                      CsRadius.sm,
+                                    ),
+                                    border: Border.all(color: c.borderStrong),
+                                  ),
+                                  positionDelegate: (bounds) {
+                                    const margin = 8.0;
+                                    final right =
+                                        bounds.target.dx +
+                                        bounds.targetSize.width / 2 +
+                                        16;
+                                    return Offset(
+                                      right.clamp(
+                                        margin,
+                                        bounds.overlaySize.width -
+                                            bounds.tooltipSize.width -
+                                            margin,
+                                      ),
+                                      (bounds.target.dy -
+                                              bounds.tooltipSize.height / 2)
+                                          .clamp(
+                                            margin,
+                                            bounds.overlaySize.height -
+                                                bounds.tooltipSize.height -
+                                                margin,
+                                          ),
+                                    );
+                                  },
+                                  child: Icon(
+                                    LucideIcons.info,
+                                    size: 15,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (isSelected && selectedNotice != null) ...[
                             const SizedBox(height: Spacing.xs),
                             CsBanner(
                               tone: NoticeSeverity.warning,
@@ -2054,54 +2130,10 @@ class _ExportSetting extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (choice.details != null) ...[
-                      const SizedBox(width: Spacing.sm),
-                      Tooltip(
-                        message: choice.details!,
-                        constraints: const BoxConstraints(maxWidth: 282),
-                        padding: const EdgeInsets.all(Spacing.sm),
-                        textStyle: text.bodySmall?.copyWith(
-                          color: c.textPrimary,
-                          height: 1.4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.surface3,
-                          borderRadius: BorderRadius.circular(CsRadius.sm),
-                          border: Border.all(color: c.borderStrong),
-                        ),
-                        positionDelegate: (bounds) {
-                          const margin = 8.0;
-                          final right =
-                              bounds.target.dx +
-                              bounds.targetSize.width / 2 +
-                              16;
-                          return Offset(
-                            right.clamp(
-                              margin,
-                              bounds.overlaySize.width -
-                                  bounds.tooltipSize.width -
-                                  margin,
-                            ),
-                            (bounds.target.dy - bounds.tooltipSize.height / 2)
-                                .clamp(
-                                  margin,
-                                  bounds.overlaySize.height -
-                                      bounds.tooltipSize.height -
-                                      margin,
-                                ),
-                          );
-                        },
-                        child: Icon(
-                          LucideIcons.info,
-                          size: 15,
-                          color: c.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
       ],
       builder: (context, controller, _) {
@@ -2129,44 +2161,50 @@ class _ExportSetting extends StatelessWidget {
               child: SizedBox(
                 height: 70,
                 child: Padding(
-                  padding: const EdgeInsets.all(Spacing.sm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Row(
-                        children: [
-                          Icon(icon, size: 13, color: c.textSecondary),
-                          const SizedBox(width: Spacing.xs),
-                          Expanded(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: caption,
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Icon(icon, size: 13, color: c.textSecondary),
+                                const SizedBox(width: Spacing.xs),
+                                Expanded(
+                                  child: Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: caption,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
+                            const SizedBox(height: 4),
+                            Text(
                               selected.title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: text.labelLarge?.copyWith(height: 1.15),
+                              style: titleTextStyle,
                             ),
-                          ),
-                          const SizedBox(width: Spacing.xs),
-                          Icon(
-                            open
-                                ? LucideIcons.chevronUp
-                                : LucideIcons.chevronDown,
-                            size: 15,
-                            color: open ? c.orange : c.textSecondary,
-                          ),
-                        ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Icon(
+                        open
+                            ? LucideIcons.chevronUp
+                            : LucideIcons.chevronDown,
+                        size: 15,
+                        color: open ? c.orange : c.textSecondary,
                       ),
                     ],
                   ),

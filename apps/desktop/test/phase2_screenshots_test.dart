@@ -592,6 +592,15 @@ void main() {
     await tester.tap(find.byKey(const Key('export-setting-framing')));
     await tester.pumpAndSettle();
 
+    // 13b: 导出集锦 Tab + 展开「进球效果」下拉（3 项 + (i) 图标 + 3 张触发卡）
+    await tester.tap(find.byKey(const Key('export-setting-effect')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('export-menu-effect')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _saveScreenshot(tester, '13b-export-effect-dropdown-open-dark-zh');
+    await tester.tap(find.byKey(const Key('export-setting-effect')));
+    await tester.pumpAndSettle();
+
     // 切到「比赛数据」Tab 截图 06 & 14
     await tester.tap(find.byKey(const Key('export-tab-stats')));
     await tester.pumpAndSettle();
