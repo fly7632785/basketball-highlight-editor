@@ -266,4 +266,54 @@ void main() {
       expect(groups, [0, 1, 1]);
     },
   );
+
+  test(
+    'persisted saved=true preview marks saved, cleans temp dir, and survives cache clear',
+    () async {
+      final projectDir = await Directory.systemTemp.createTemp(
+        'bhe-saved-preview-test-',
+      );
+      addTearDown(() async {
+        if (await projectDir.exists()) {
+          await projectDir.delete(recursive: true);
+        }
+      });
+      final persisted = File(
+        '${projectDir.path}/artifacts/portrait_previews/key-a/preview.mp4',
+      );
+      await persisted.parent.create(recursive: true);
+      await persisted.writeAsBytes([1, 2, 3, 4]);
+
+      Directory? unusedTempDir;
+      final queue = PreviewQueue();
+      final cache = PortraitPreviewCache(
+        queue,
+        {'mode': 'merge', 'effect': 'none'},
+        () async {},
+        (payload, _) async {
+          unusedTempDir = Directory(payload['preview_directory'] as String);
+          return {'path': persisted.path, 'saved': true};
+        },
+        check: (_) async => {
+          'clips': {
+            'a': {'content_key': 'key-a'},
+          },
+        },
+      );
+      await queue.idle(() async {});
+      final file = cache.plan(['a'], playback: true)!;
+      final result = await file.result;
+      expect(result?['path'], persisted.path);
+      expect(file.saved, isTrue);
+      expect(await file.missing, isFalse);
+      // Unused temp directory is cleaned immediately when engine persisted into project.
+      expect(unusedTempDir, isNotNull);
+      expect(await unusedTempDir!.exists(), isFalse);
+      // Leaving export page / disposing cache must never delete the persisted project file.
+      cache.clear();
+      await Future<void>.delayed(Duration.zero);
+      expect(await persisted.exists(), isTrue);
+      expect(await persisted.readAsBytes(), [1, 2, 3, 4]);
+    },
+  );
 }

@@ -3560,18 +3560,39 @@ class EngineService:
             candidates = [item for item in candidates if item["id"] == candidate_id]
         if not any(item["id"] == candidate_id for item in candidates):
             raise ProtocolError("NO_EXPORT_CANDIDATES", "没有可预览的片段")
+        skip_saved = payload.get("skip_saved") is True
         try:
-            if payload.get("skip_saved") is not True and portrait_previews.has_entries(store):
-                cached = portrait_previews.lookup_selection(service=self, store=store, candidates=candidates,
-                    mode=mode, effect=effect, candidate_id=candidate_id)
+            key, _, _ = portrait_previews.selection_key(
+                service=self, store=store, candidates=candidates,
+                mode=mode, effect=effect, candidate_id=candidate_id,
+            )
+            if not skip_saved and portrait_previews.has_entries(store):
+                cached = portrait_previews.lookup_selection(
+                    service=self, store=store, candidates=candidates,
+                    mode=mode, effect=effect, candidate_id=candidate_id,
+                )
                 if cached is not None:
-                    return {**cached, "group_names": group_names}
+                    return {**cached, "group_names": group_names, "saved": True}
             videos = self._export_videos(store, candidates, preview=True)
             self._prepare_export_candidates(candidates, videos)
             with tempfile.TemporaryDirectory(prefix=".bhe-preview-", dir=output.parent.parent) as staging:
                 result = self._render_portrait_preview(store, identity, candidates, videos,
                     mode, effect, candidate_id, Path(staging), request_cancelled)
                 begin_commit()
+                if not skip_saved:
+                    try:
+                        saved_record = portrait_previews.save_rendered_preview(
+                            store,
+                            key,
+                            result["files"][0],
+                            result["preview_start_ms"],
+                            result["preview_end_ms"],
+                            result["no_tracking"],
+                        )
+                    except (OSError, sqlite3.Error) as exc:
+                        log_diagnostic(f"portrait preview persist failed, falling back to temp: {exc}")
+                    else:
+                        return {**saved_record, "group_names": group_names, "saved": True}
                 Path(result["files"][0]).replace(output)
         except PipelineCancelled:
             check_cancelled()
@@ -3581,7 +3602,7 @@ class EngineService:
         return {
             "path": str(output), "start_ms": result["preview_start_ms"],
             "end_ms": result["preview_end_ms"], "no_tracking": result["no_tracking"],
-            "group_names": group_names,
+            "group_names": group_names, "saved": False,
         }
 
     def _render_portrait_preview(self, store, identity, candidates, videos, mode, effect,

@@ -1824,17 +1824,17 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
-    return '$count selected · 1–9 / Q–P assign · $nonShotKey Non-Shot';
+    return '$count selected · Drag to group or press 1–9 / Q–P · $nonShotKey Non-Shot';
   }
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return 'Arrows move · Space play · V original · 1–9/Q–P assign · $nonShotKey Non-Shot';
+    return 'Drag to group · 1–9/Q–P assign · Space play · V original · $nonShotKey Non-Shot';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return 'Arrows move · Space play/pause · V original · Enter confirm · 1–9 / Q–P assign · $undoKey undo · $nonShotKey Non-Shot';
+    return 'Arrows move · Space play/pause · V original · Enter confirm · Drag to group / 1–9 / Q–P assign · $undoKey undo · $nonShotKey Non-Shot';
   }
 
   @override

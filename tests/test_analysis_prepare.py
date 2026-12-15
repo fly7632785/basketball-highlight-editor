@@ -93,10 +93,14 @@ def test_analysis_prepare_switches(scenario, tmp_path, portrait, group):
         cached = call("preview_export_clip", **payload)
         assert Path(cached["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
         assert Path(cached["path"]).read_bytes() == b"c1000"
+        assert cached["saved"] is True
         assert not list(directory.iterdir())
         store.update_clip_range("c1000", 400, 1600)
         changed = call("preview_export_clip", **payload)
-        assert Path(changed["path"]) == directory / "preview.mp4"
+        assert changed["saved"] is True
+        assert Path(changed["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
+        assert changed["path"] != cached["path"]
+        assert not list(directory.iterdir())
         untouched = call("preview_export_clip", **{**payload, "candidate_id": "c3000"})
         assert Path(untouched["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
 
@@ -270,10 +274,13 @@ def test_prepared_previews_back_the_default_picker_with_owned_clips(scenario, mo
                                              "player_scope": "shooter"})
     assert Path(grouped["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
     assert grouped["group_names"] == ["张三"]
-    # A suspect clip is outside the default tier and renders on demand.
+    # A suspect clip is outside the default tier, renders on demand, and persists for reuse.
     suspect = call("preview_export_clip", **{**default, "candidate_id": "c5000",
                                              "tiers": ["must", "suspect"]})
-    assert Path(suspect["path"]) == directory / "preview.mp4"
+    assert "c5000" in renders
+    assert suspect["saved"] is True
+    assert Path(suspect["path"]).is_relative_to(store.root / "artifacts/portrait_previews")
+    assert Path(suspect["path"]).read_bytes() == b"c5000"
 
 
 def test_preview_status_reopens_merged_units_without_rendering(scenario, monkeypatch, tmp_path):
@@ -321,3 +328,132 @@ def test_preview_status_reopens_merged_units_without_rendering(scenario, monkeyp
         assert all("path" not in item for item in status().values())
     finally:
         reopened.shutdown()
+
+
+def test_manual_preview_persists_across_reopen_and_respects_range_and_effect(scenario, monkeypatch, tmp_path):
+    from engine.python.basketball_engine import portrait_previews
+    from engine.python.basketball_engine.storage import ProjectStore
+
+    service, store, call, _, _ = scenario
+    renders = []
+
+    def render_any(store_arg, identity, candidates, videos, mode, effect, candidate_id, output, cancel, **kwargs):
+        candidate = next(clip for clip in candidates if clip["id"] == candidate_id)
+        renders.append((candidate_id, mode, effect, candidate["review_start_ms"], candidate["review_end_ms"]))
+        path = output / "preview.mp4"
+        path.write_bytes(f"{candidate_id}:{mode}:{effect}:{candidate['review_start_ms']}".encode())
+        return {
+            "files": [path],
+            "preview_start_ms": candidate["review_start_ms"],
+            "preview_end_ms": candidate["review_end_ms"],
+            "no_tracking": False,
+        }
+
+    monkeypatch.setattr(service, "_render_portrait_preview", render_any)
+    directory = tmp_path / "manual"
+    directory.mkdir()
+    base = {"candidate_id": "c1000", "mode": "merge", "effect": "none", "tiers": ["must"],
+            "preview_directory": str(directory)}
+    first = call("preview_export_clip", **base)
+    saved_path = Path(first["path"])
+    assert first["saved"] is True
+    assert saved_path.is_relative_to(store.root / portrait_previews.DIRECTORY)
+    assert saved_path.is_file() and saved_path.read_bytes().startswith(b"c1000:merge:none:")
+    assert not list(directory.iterdir())
+    with store.connect() as db:
+        rows = db.execute("SELECT content_key, path, start_ms, end_ms, no_tracking FROM portrait_previews").fetchall()
+    assert len(rows) == 1
+    assert rows[0]["path"] == saved_path.relative_to(store.root).as_posix()
+
+    # Fresh EngineService + ProjectStore simulates leaving export page or restarting app.
+    reopened = EngineService()
+    reopened.open_project({"project_root": str(store.root)})
+    monkeypatch.setattr(reopened, "_validated_source", reopened._validated_original_source)
+    monkeypatch.setattr(reopened, "_render_portrait_preview", lambda *a, **kw: pytest.fail("should not re-render"))
+    try:
+        fresh_store = ProjectStore(store.root)
+        assert portrait_previews.has_entries(fresh_store)
+        status = reopened.handle("portrait_preview_status", {
+            "project_root": str(store.root), "mode": "merge", "effect": "none", "tiers": ["must"],
+        })["clips"]
+        assert status["c1000"]["path"] == str(saved_path)
+        assert "path" not in status["c3000"]
+
+        # Switching effect changes content_key and does not mis-hit the none-effect preview.
+        replay_status = reopened.handle("portrait_preview_status", {
+            "project_root": str(store.root), "mode": "merge", "effect": "replay", "tiers": ["must"],
+        })["clips"]
+        assert "path" not in replay_status["c1000"]
+        assert replay_status["c1000"]["content_key"] != status["c1000"]["content_key"]
+
+        # Editing trim range changes content_key and does not mis-hit the stale preview.
+        fresh_store.update_clip_range("c1000", 450, 1650)
+        edited_status = reopened.handle("portrait_preview_status", {
+            "project_root": str(store.root), "mode": "merge", "effect": "none", "tiers": ["must"],
+        })["clips"]
+        assert "path" not in edited_status["c1000"]
+        assert edited_status["c1000"]["content_key"] != status["c1000"]["content_key"]
+    finally:
+        reopened.shutdown()
+
+    # Rendering with effect=replay also persists under its own distinct key.
+    replay = call("preview_export_clip", **{**base, "effect": "replay"})
+    assert replay["saved"] is True
+    assert Path(replay["path"]).is_relative_to(store.root / portrait_previews.DIRECTORY)
+    assert replay["path"] != first["path"]
+    assert len(renders) == 2
+
+    # cleanup_artifacts clears both persisted files and SQLite rows.
+    call("cleanup_artifacts")
+    assert not list((store.root / portrait_previews.DIRECTORY).glob("*/preview.mp4"))
+    assert not portrait_previews.has_entries(store)
+
+
+def test_manual_preview_cancel_and_readonly_fallback(scenario, monkeypatch, tmp_path):
+    from engine.python.basketball_engine import portrait_previews
+    from engine.python.basketball_engine.request_control import set_cancel_event
+
+    service, store, call, _, _ = scenario
+    directory = tmp_path / "cancel_fallback"
+    directory.mkdir()
+    payload = {"candidate_id": "c1000", "mode": "merge", "effect": "none", "tiers": ["must"],
+               "preview_directory": str(directory)}
+
+    # Cancellation during render leaves no partial file and no portrait_previews row.
+    cancel_event = threading.Event()
+
+    def render_then_cancel(store_arg, identity, candidates, videos, mode, effect, candidate_id, output, cancel, **kwargs):
+        path = output / "preview.mp4"
+        path.write_bytes(b"partial")
+        cancel_event.set()
+        return {"files": [path], "preview_start_ms": 500, "preview_end_ms": 1500, "no_tracking": False}
+
+    monkeypatch.setattr(service, "_render_portrait_preview", render_then_cancel)
+    set_cancel_event(cancel_event)
+    try:
+        with pytest.raises(ProtocolError) as err:
+            call("preview_export_clip", **payload)
+        assert err.value.code == "REQUEST_CANCELLED"
+    finally:
+        set_cancel_event(None)
+    assert not list((store.root / portrait_previews.DIRECTORY).glob("*/preview.mp4"))
+    assert not list((store.root / portrait_previews.DIRECTORY).glob("*/*.tmp"))
+    assert not portrait_previews.has_entries(store)
+
+    # Read-only / IO persistence failure gracefully falls back to temp preview_directory with saved=False.
+    def render_ok(store_arg, identity, candidates, videos, mode, effect, candidate_id, output, cancel, **kwargs):
+        path = output / "preview.mp4"
+        path.write_bytes(b"fallback-bytes")
+        return {"files": [path], "preview_start_ms": 500, "preview_end_ms": 1500, "no_tracking": False}
+
+    monkeypatch.setattr(service, "_render_portrait_preview", render_ok)
+    monkeypatch.setattr(
+        portrait_previews,
+        "save_rendered_preview",
+        lambda *a, **kw: (_ for _ in ()).throw(PermissionError("read-only project")),
+    )
+    fallback = call("preview_export_clip", **payload)
+    assert fallback["saved"] is False
+    assert Path(fallback["path"]) == directory / "preview.mp4"
+    assert Path(fallback["path"]).read_bytes() == b"fallback-bytes"
+    assert not portrait_previews.has_entries(store)

@@ -3,6 +3,8 @@
 import hashlib
 import json
 import os
+import shutil
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -81,13 +83,58 @@ def has_entries(store):
         return db.execute("SELECT 1 FROM portrait_previews LIMIT 1").fetchone() is not None
 
 
-def lookup_selection(service, store, candidates, mode, effect, candidate_id):
-    videos = {vid: store.video(vid) for vid in dict.fromkeys(c["video_id"] for c in candidates)}
+def selection_key(service, store, candidates, mode, effect, candidate_id, videos=None):
+    if videos is None:
+        videos = {vid: store.video(vid) for vid in dict.fromkeys(c["video_id"] for c in candidates)}
     for candidate in candidates:
-        candidate["source_path"] = videos[candidate["video_id"]]["source_path"]
+        candidate.setdefault("source_path", videos[candidate["video_id"]]["source_path"])
     members = next(items for items in units(candidates, mode, effect)
                    if any(item["id"] == candidate_id for item in items))
-    key = content_key(members, videos, mode, effect, _model_version(service))
+    return content_key(members, videos, mode, effect, _model_version(service)), members, videos
+
+
+def save_rendered_preview(store, key, rendered_path, start_ms, end_ms, no_tracking):
+    source = Path(rendered_path)
+    output = store.root / DIRECTORY / key / "preview.mp4"
+    output.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".preview-", suffix=".tmp", dir=output.parent)
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    try:
+        try:
+            tmp_path.unlink(missing_ok=True)
+            os.link(source, tmp_path)
+        except OSError:
+            shutil.copy2(source, tmp_path)
+        os.replace(tmp_path, output)
+    except BaseException:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    with store.connect() as db:
+        db.execute(
+            "INSERT OR REPLACE INTO portrait_previews VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                key,
+                output.relative_to(store.root).as_posix(),
+                int(start_ms),
+                int(end_ms),
+                int(bool(no_tracking)),
+                None,
+            ),
+        )
+    return {
+        "path": str(output),
+        "start_ms": int(start_ms),
+        "end_ms": int(end_ms),
+        "no_tracking": bool(no_tracking),
+    }
+
+
+def lookup_selection(service, store, candidates, mode, effect, candidate_id):
+    key, members, videos = selection_key(service, store, candidates, mode, effect, candidate_id)
     hit = lookup(store, key)
     if hit:
         for vid in {candidate["video_id"] for candidate in members}:
@@ -180,17 +227,17 @@ def prepare(service, store, job_id, progress, cancelled):
                     store, identity, members, videos, "merge", "none", candidate_id,
                     Path(staging), cancelled, preview_timing=timing,
                 )
-                output = parent / key / "preview.mp4"
                 with service._job_lock:
                     if cancelled():
                         raise PipelineCancelled("JOB_CANCELLED")
-                    output.parent.mkdir(exist_ok=True)
-                    Path(result["files"][0]).replace(output)
-                    with store.connect() as db:
-                        db.execute("INSERT OR REPLACE INTO portrait_previews VALUES (?, ?, ?, ?, ?, ?)", (
-                            key, output.relative_to(store.root).as_posix(), result["preview_start_ms"],
-                            result["preview_end_ms"], int(result["no_tracking"]), None,
-                        ))
+                    save_rendered_preview(
+                        store,
+                        key,
+                        result["files"][0],
+                        result["preview_start_ms"],
+                        result["preview_end_ms"],
+                        result["no_tracking"],
+                    )
             progress(index, len(pending))
     finally:
         work.rmdir()

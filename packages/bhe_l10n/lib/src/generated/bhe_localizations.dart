@@ -3089,19 +3089,19 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceHintSelected.
   ///
   /// In zh, this message translates to:
-  /// **'已选 {count} 段 · 1–9 / Q–P 归组 · {nonShotKey} 非投篮'**
+  /// **'已选 {count} 段 · 拖拽归组或按 1–9 / Q–P · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintSelected(int count, String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'方向键移动 · 空格播放 · V 看原片 · 1–9/Q–P 归组 · {nonShotKey} 非投篮'**
+  /// **'拖拽归组 · 1–9/Q–P 归组 · 空格播放 · V 看原片 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintShort(String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 1–9 / Q–P 快速归组 · {undoKey} 撤销 · {nonShotKey} 非投篮'**
+  /// **'方向键 移动焦点 · 空格 播放/暂停 · V 看原片 · Enter 确认首选 · 拖拽归组 / 1–9 / Q–P 快速归组 · {undoKey} 撤销 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHint(String undoKey, String nonShotKey);
 
   /// No description provided for @shooterSelectAll.

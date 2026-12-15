@@ -1927,4 +1927,6 @@ class ProjectStore:
                     else:
                         shutil.rmtree(child)
                 removed.append(str(path))
+        with self.connect() as connection:
+            connection.execute("DELETE FROM portrait_previews")
         return {"removed": removed}

@@ -58,16 +58,21 @@ class PreviewFile {
     _result.complete(value);
   }
   bool _saved = false;
+  bool get saved => _saved;
   File? _temporary;
 
-  Future<bool> get missing async {
-    final file = _temporary;
-    if (file == null) return false;
+  static Future<bool> _isMissingFile(File file) async {
     try {
       return await file.length() == 0;
     } on FileSystemException {
       return true;
     }
+  }
+
+  Future<bool> get missing async {
+    final file = _temporary;
+    if (file == null) return false;
+    return _isMissingFile(file);
   }
 
   bool _ready = false;
@@ -113,12 +118,20 @@ class PreviewFile {
               ...payload,
               'preview_directory': _directory!.path,
             }, _cancel.future);
+      final isSaved = result != null && result['saved'] == true;
       if (verifyFile && result != null) {
-        _temporary = File(result['path'] as String);
-        if (await missing) {
-          _temporary = null;
+        final file = File(result['path'] as String);
+        if (await _isMissingFile(file)) {
           throw FileSystemException('Missing or empty preview', result['path']);
         }
+        if (!isSaved) {
+          _temporary = file;
+        }
+      }
+      if (isSaved) {
+        _saved = true;
+        _temporary = null;
+        await _deleteDirectory();
       }
       _ready = result != null;
       _result.complete(result);
@@ -134,8 +147,7 @@ class PreviewFile {
     unawaited(_clean());
   }
 
-  Future<void> _clean() async {
-    if (!_result.isCompleted || !_cancel.isCompleted || _readers != 0) return;
+  Future<void> _deleteDirectory() async {
     final directory = _directory;
     _directory = null;
     try {
@@ -143,6 +155,11 @@ class PreviewFile {
     } on FileSystemException catch (error) {
       appLog('warn', 'export preview', 'preview cleanup failed: $error');
     }
+  }
+
+  Future<void> _clean() async {
+    if (!_result.isCompleted || !_cancel.isCompleted || _readers != 0) return;
+    await _deleteDirectory();
   }
 }
 

@@ -1121,7 +1121,11 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      Future<String> pumpAndReadHint(TargetPlatform platform) async {
+      Future<String> pumpAndReadHint(
+        TargetPlatform platform, {
+        Locale locale = const Locale('zh'),
+        bool selectClip = false,
+      }) async {
         final transport = _Phase2Transport()
           ..candidates.addAll([
             {
@@ -1185,7 +1189,7 @@ void main() {
             child: MaterialApp.router(
               routerConfig: router,
               theme: appTheme(Brightness.dark).copyWith(platform: platform),
-              locale: const Locale('zh'),
+              locale: locale,
               supportedLocales: BheLocalizations.supportedLocales,
               localizationsDelegates: BheLocalizations.localizationsDelegates,
             ),
@@ -1194,6 +1198,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('shooter-show-groups')));
         await tester.pumpAndSettle();
+        if (selectClip) {
+          await tester.tap(find.byKey(const Key('shooter-pick-clip-1')));
+          await tester.pumpAndSettle();
+        }
         return tester
             .widget<Text>(find.byKey(const Key('shooter-workspace-hint')))
             .data!;
@@ -1202,12 +1210,35 @@ void main() {
       final winHint = await pumpAndReadHint(TargetPlatform.windows);
       expect(winHint, contains('Ctrl+Z'));
       expect(winHint, contains('Del / ⇧X'));
+      expect(winHint, contains('拖拽归组'));
       expect(winHint, isNot(contains('⌘Z')));
 
       final macHint = await pumpAndReadHint(TargetPlatform.macOS);
       expect(macHint, contains('⌘Z'));
       expect(macHint, contains('⌫ / ⇧X'));
+      expect(macHint, contains('拖拽归组'));
       expect(macHint, isNot(contains('Ctrl+Z')));
+
+      final zhSelectedHint = await pumpAndReadHint(
+        TargetPlatform.macOS,
+        selectClip: true,
+      );
+      expect(zhSelectedHint, contains('拖拽归组'));
+
+      final enHint = await pumpAndReadHint(
+        TargetPlatform.macOS,
+        locale: const Locale('en'),
+      );
+      expect(enHint, contains('Drag to group'));
+      expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(enHint), isFalse);
+
+      final enSelectedHint = await pumpAndReadHint(
+        TargetPlatform.macOS,
+        locale: const Locale('en'),
+        selectClip: true,
+      );
+      expect(enSelectedHint, contains('Drag to group'));
+      expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(enSelectedHint), isFalse);
       expect(tester.takeException(), isNull);
     },
   );
