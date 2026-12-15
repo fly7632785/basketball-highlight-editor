@@ -317,7 +317,7 @@ void main() {
       expect(tester.getRect(video), before, reason:'Details overlay must never resize the video');
       final overlay = tester.getRect(find.byKey(const Key('candidate-evidence-overlay')));
       expect(before.contains(overlay.topLeft), isTrue); expect(before.contains(overlay.bottomRight), isTrue);
-      expect(find.text('评分'), findsOneWidget); expect(find.text('信号'), findsOneWidget); expect(find.text('系统说明'), findsOneWidget);
+      expect(find.text('评分'), findsOneWidget); expect(find.text('信号'), findsOneWidget); expect(find.text('判断说明'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await screenshot(tester, 'l437-${width.toInt()}-expanded');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -404,7 +404,7 @@ void main() {
       expect(ids(), ['p1']);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
       await tester.pumpAndSettle();
-      expect(find.text('候选 00:45'), findsOneWidget);
+      expect(find.text('片段 00:45'), findsOneWidget);
       expect(notifier.current.candidates[3]['tier'], 'suspect');
       expect(tester.takeException(), isNull);
     },
@@ -417,8 +417,8 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('candidate-row-c3')), findsOneWidget);
-      expect(find.text('候选 00:45'), findsOneWidget);
-      expect(find.textContaining('判进 1'), findsOneWidget);
+      expect(find.text('片段 00:45'), findsOneWidget);
+      expect(find.textContaining('进 1 / 没进 0'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('review-status-excluded')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('review-status-suspect')));

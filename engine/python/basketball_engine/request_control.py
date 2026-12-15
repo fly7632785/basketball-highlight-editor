@@ -25,7 +25,7 @@ def heavy_worker_lease(*, preparing=False):
     except sqlite3.Error as exc:
         db.close()
         if exc.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY:
-            raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行") from exc
+            raise ProtocolError("JOB_ALREADY_RUNNING", "有其他分析或导出正在跑，请等它结束再试") from exc
         raise
     return db
 

@@ -194,7 +194,7 @@ class ProjectSessionScope {
   String _requireVideoId() {
     final value = videoId;
     if (value == null || value.isEmpty) {
-      throw const SessionStateException('当前快照尚未关联视频');
+      throw const SessionStateException('当前项目还没选视频，请先去导入页选择');
     }
     return value;
   }
@@ -285,7 +285,7 @@ class ProjectSession {
     final root = _requireProjectRoot();
     final videoId = _videoId;
     if (requireVideo && (videoId == null || videoId.isEmpty)) {
-      throw const SessionStateException('当前会话尚未关联视频');
+      throw const SessionStateException('当前项目还没选视频，请先去导入页选择');
     }
     return ProjectSessionScope(
       engine: engine,
@@ -879,7 +879,7 @@ class ProjectSession {
   String _requireVideoId() {
     final value = _videoId;
     if (value == null || value.isEmpty) {
-      throw const SessionStateException('当前会话尚未关联视频');
+      throw const SessionStateException('当前项目还没选视频，请先去导入页选择');
     }
     return value;
   }
@@ -891,6 +891,7 @@ class ProjectSession {
         (value['id'] as String).isNotEmpty) {
       return value['id'] as String;
     }
-    throw SessionStateException('Engine 返回的 $key 缺少 id');
+    appLog('warn', 'session', 'Engine 返回的 $key 缺少 id');
+    throw const SessionStateException('服务返回异常，请重试');
   }
 }

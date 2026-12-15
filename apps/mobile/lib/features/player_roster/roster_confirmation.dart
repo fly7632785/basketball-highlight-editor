@@ -97,7 +97,7 @@ class _RosterConfirmationState extends State<_RosterConfirmation> {
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        context.bheText('球员名单'),
+                        context.bheText('本场标签'),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
@@ -177,9 +177,9 @@ class _RosterConfirmationState extends State<_RosterConfirmation> {
                                       child: Text(context.bheText('反馈')),
                                     ),
                             ),
-                          Text(context.bheText('只勾选本次出场的球员，不会修改分组。')),
+                          Text(context.bheText('只勾选本次用到的标签，不会改动原分组。')),
                           if (players.isEmpty)
-                            Text(context.bheText('这个分组还没有球员')),
+                            Text(context.bheText('这组还没有标签')),
                           for (final player in players)
                             CheckboxListTile(
                               key: ValueKey('roster-player-$player'),
@@ -224,7 +224,7 @@ class _RosterConfirmationState extends State<_RosterConfirmation> {
                         child: Text(context.bheText('管理分组')),
                       ),
                       if (state.project.players.isNotEmpty)
-                        Text(context.bheText('项目已有球员。选择分组可追加名单，不会删除或调整现有球员。')),
+                        Text(context.bheText('已有标签会保留，选择分组只会追加。')),
                     ],
                   ),
                 ),

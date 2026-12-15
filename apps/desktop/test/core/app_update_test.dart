@@ -86,7 +86,7 @@ void main() {
         isA<UpdateException>().having(
           (e) => e.message,
           'message',
-          '更新信息签名校验失败',
+          '更新文件校验未通过，请稍后重试',
         ),
       ),
     );

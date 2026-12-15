@@ -48,7 +48,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
         expect(find.byKey(const Key('review-filters-active')), findsOneWidget);
-        await tester.tap(find.byTooltip(l10n.text('球员：Alice')));
+        await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
         await tester.tap(find.byKey(const ValueKey('player-menu-Alice')));
@@ -61,12 +61,12 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
         await waitProjectWrites(tester, f.state.pendingProjectWrites);
-        Navigator.of(tester.element(find.text(l10n.text('还没有球员标签。')))).pop();
+        Navigator.of(tester.element(find.text(l10n.text('还没有标签')))).pop();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
         expect(f.state.project.players, isEmpty);
         expect(find.byKey(const Key('review-filters-active')), findsNothing);
-        expect(find.byTooltip(l10n.text('球员标签')), findsOneWidget);
+        expect(find.byTooltip(l10n.text('标签')), findsOneWidget);
         expect(tester.takeException(), isNull);
       } finally {
         await tester.pumpWidget(const SizedBox());
@@ -113,7 +113,7 @@ void main() {
         await tester.runAsync(() => f.state.renamePlayer('Alice', 'Carol'));
         await tester.pump();
         expect(find.text('Carol'), findsWidgets);
-        expect(find.byTooltip(l10n.text('球员：Carol')), findsOneWidget);
+        expect(find.byTooltip(l10n.text('标签：Carol')), findsOneWidget);
         expect(find.byKey(const Key('review-filters-active')), findsOneWidget);
         await tester.tap(find.byKey(const Key('review-player-filter')));
         await tester.pumpAndSettle();
@@ -175,7 +175,7 @@ void main() {
       await tester.pump();
       expect(f.state.project.players, ['Alice']);
       expect(find.byKey(const Key('review-filters-active')), findsOneWidget);
-      expect(find.byTooltip(l10n.text('球员：Alice')), findsOneWidget);
+      expect(find.byTooltip(l10n.text('标签：Alice')), findsOneWidget);
       expect(tester.takeException(), isNull);
     } finally {
       await tester.pumpWidget(const SizedBox());

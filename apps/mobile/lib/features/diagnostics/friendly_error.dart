@@ -43,7 +43,7 @@ FriendlyMobileError friendlyMobileError(
   }
   if (code == 'ALREADY_ACTIVE' || raw.contains('already_active')) {
     return const FriendlyMobileError(
-      '系统文件选择窗口还在占用，请稍等几秒再试；如果一直这样，请完全退出 App 后重新打开。',
+      '文件选择器还没关掉，请稍等几秒或重启 App 再试。',
     );
   }
   if (raw.contains('上一次导出尚未结束')) {
@@ -64,7 +64,7 @@ FriendlyMobileError friendlyMobileError(
   }
   if (code == 'PROJECT_METADATA_MISSING' ||
       operation == 'project.import' && raw.contains('缺少 project.json')) {
-    return const FriendlyMobileError('项目包缺少 project.json');
+    return const FriendlyMobileError('项目包已损坏或不完整，无法导入。');
   }
   if (code == 'PROJECT_READ_PERMISSION') {
     return const FriendlyMobileError('没有读取这个文件的权限，请重新选择。');
@@ -134,7 +134,9 @@ FriendlyMobileError friendlyMobileError(
     };
     final format = formats[mime];
     return FriendlyMobileError(
-      format == null ? '这个视频的格式手机无法处理。' : '这个视频的格式（$format）手机无法处理。',
+      format == null
+          ? '手机不支持这个视频格式，建议先转成普通 MP4 再导入。'
+          : '手机不支持这个视频格式（$format），建议先转成普通 MP4 再导入。',
     );
   }
   return FriendlyMobileError(switch (operation.split('.').first) {

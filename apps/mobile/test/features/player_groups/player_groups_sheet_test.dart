@@ -77,7 +77,7 @@ void main() {
             await tester.pump();
             await tester.tap(find.byKey(const Key('review-filter-included')));
             await tester.pump();
-            await tester.tap(find.byTooltip(l10n.text('球员：Alice')));
+            await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 400));
             await tester.tap(find.text(l10n.text('标签分组')).last);
@@ -132,13 +132,13 @@ void main() {
       await tester.pump();
       await tester.tap(find.byKey(const Key('review-filter-included')));
       await tester.pump();
-      await tester.tap(find.byTooltip(l10n.text('球员：Alice')));
+      await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.text(l10n.text('标签分组')).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.text(l10n.text('把当前球员存为分组')).last);
+      await tester.tap(find.text(l10n.text('把当前标签存为分组')).last);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await tester.enterText(find.byType(TextField).last, 'Team');
@@ -202,7 +202,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.byKey(const Key('review-filter-included')));
         await tester.pump();
-        await tester.tap(find.byTooltip(l10n.text('球员：Alice')));
+        await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         await tester.tap(find.text(l10n.text('标签分组')).last);
@@ -275,7 +275,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.byKey(const Key('review-filter-included')));
         await tester.pump();
-        await tester.tap(find.byTooltip(l10n.text('球员：Alice')));
+        await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         await tester.tap(find.text(l10n.text('标签分组')).last);

@@ -287,7 +287,7 @@ void main() {
     );
     final status = find.text('通过');
     final before = tester.getTopLeft(status);
-    await tester.tap(find.byTooltip('球员标签'));
+    await tester.tap(find.byTooltip('标签'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('player-select-科比')));
     await tester.pumpAndSettle();
@@ -370,7 +370,7 @@ void main() {
     expect(find.text('#1  0:01'), findsNothing);
     final empty = find.text('没有符合筛选的片段');
     expect(empty, findsOneWidget);
-    expect(find.text('已按球员标签筛选'), findsOneWidget);
+    expect(find.text('已按标签筛选'), findsOneWidget);
     final clear = find.widgetWithText(FilledButton, '清除筛选');
     expect(clear, findsOneWidget);
     expect(
@@ -516,7 +516,7 @@ void main() {
         locale: const Locale('en'),
         players: ['Alice', 'Bob', 'Carol', 'Drew'],
       );
-      await tester.tap(find.byTooltip('Player: Alice'));
+      await tester.tap(find.byTooltip('Tags: Alice'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('player-select-Bob')));
       await tester.pumpAndSettle();
@@ -571,7 +571,7 @@ void main() {
     await settleVideo(tester);
     expect(find.byTooltip('Exit landscape review'), findsOneWidget);
     expect(find.text('Alice'), findsOneWidget);
-    final tag = find.byTooltip('Choose player tag');
+    final tag = find.byTooltip('Choose tags');
     expect(tag, findsOneWidget);
     final undo = find.byKey(const ValueKey('review-undo-bottom'));
     final exclude = find.widgetWithText(OutlinedButton, 'Missed');
@@ -595,7 +595,7 @@ void main() {
     final seekCount = video.seeks.length;
     await tester.tap(tag);
     await tester.pumpAndSettle();
-    expect(find.text('Player tags'), findsOneWidget);
+    expect(find.text('Label'), findsOneWidget);
     expect(video.playing, isFalse);
     assertEnglishWidgets(tester);
     for (final name in ['Bob', 'Carol']) {

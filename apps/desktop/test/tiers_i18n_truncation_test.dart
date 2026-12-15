@@ -85,7 +85,7 @@ void main() {
         'Missed',
         'Non-Shot',
         'All',
-        'Keep · Made',
+        'Goal',
         'Add missed',
       ]) {
         expectFits(tester, label);

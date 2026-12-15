@@ -90,19 +90,14 @@ class EngineClient implements EngineTransport {
         .transform(const LineSplitter())
         .listen(_handleStderrLine);
     process.exitCode.then((exitCode) {
-      log('exit code=$exitCode');
+      final detail = _stderrTail.trim();
+      log('exit code=$exitCode${detail.isEmpty ? '' : ' detail=$detail'}');
       if (!identical(_process, process)) return;
       _process = null;
       _stdoutSubscription = null;
       _stderrSubscription = null;
-      final detail = _stderrTail.trim();
       _closePending(
-        EngineException(
-          'ENGINE_EXITED',
-          detail.isEmpty
-              ? 'Engine 进程已退出（exitCode=$exitCode）'
-              : 'Engine 进程已退出（exitCode=$exitCode）：$detail',
-        ),
+        const EngineException('ENGINE_EXITED', '分析服务意外退出了，请重试或重启 BHE'),
       );
       if (!_disposedIntentionally) {
         onUnexpectedExit?.call(exitCode, detail);
@@ -128,7 +123,7 @@ class EngineClient implements EngineTransport {
     Future<void>? cancelled,
   }) async {
     if (!isRunning) {
-      throw const EngineException('ENGINE_NOT_RUNNING', 'Engine 尚未启动');
+      throw const EngineException('ENGINE_NOT_RUNNING', '分析服务还没启动好，请稍等几秒再试');
     }
     final requestId = 'dart-${++_requestSequence}';
     final startedAt = Stopwatch()..start();
@@ -146,7 +141,11 @@ class EngineClient implements EngineTransport {
       );
     } catch (error) {
       _pending.remove(requestId);
-      throw EngineException('ENGINE_WRITE_FAILED', '无法向 Engine 发送请求：$error');
+      log('write failed ($command): $error');
+      throw const EngineException(
+        'ENGINE_WRITE_FAILED',
+        '分析服务连接中断，请重试或重启 BHE',
+      );
     }
     if (cancelled != null) {
       unawaited(cancelled.then((_) async {
@@ -159,7 +158,7 @@ class EngineClient implements EngineTransport {
         _pending.remove(requestId);
         if (cancelled != null) unawaited(_cancelRequest(requestId));
         log('$command timed out after ${startedAt.elapsedMilliseconds}ms');
-        throw EngineException('ENGINE_TIMEOUT', '请求处理超时：$command');
+        throw const EngineException('ENGINE_TIMEOUT', '操作超时，请稍后重试');
       },
     );
     if (response['ok'] != true) {
@@ -168,7 +167,7 @@ class EngineClient implements EngineTransport {
       if (error is Map) {
         throw EngineException('${error['code']}', '${error['message']}');
       }
-      throw const EngineException('ENGINE_ERROR', 'Engine 返回未知错误');
+      throw const EngineException('ENGINE_ERROR', '服务返回异常，请重试');
     }
     if (startedAt.elapsedMilliseconds >= 3000) {
       log('$command slow: ${startedAt.elapsedMilliseconds}ms');
@@ -214,7 +213,7 @@ class EngineClient implements EngineTransport {
       await _stderrSubscription?.cancel();
       _stdoutSubscription = null;
       _stderrSubscription = null;
-      _closePending(const EngineException('ENGINE_DISPOSED', 'Engine 已关闭'));
+      _closePending(const EngineException('ENGINE_DISPOSED', '分析服务已关闭'));
     } finally {
       _disposeInFlight = null;
     }
@@ -224,7 +223,7 @@ class EngineClient implements EngineTransport {
     final write = _writeQueue.catchError((Object _) {}).then((_) async {
       final process = _process;
       if (process == null) {
-        throw const EngineException('ENGINE_NOT_RUNNING', 'Engine 尚未启动');
+        throw const EngineException('ENGINE_NOT_RUNNING', '分析服务还没启动好，请稍等几秒再试');
       }
       process.stdin.writeln(line);
       await process.stdin.flush();

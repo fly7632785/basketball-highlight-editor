@@ -127,8 +127,8 @@ void main() {
           expect(
             find.text(
               language == 'zh'
-                  ? '检测到上次未完成的配置。'
-                  : 'An unfinished setup was found.',
+                  ? '发现上次未完成的配置。'
+                  : 'Found an unfinished setup from last time.',
             ),
             findsOneWidget,
           );
@@ -143,11 +143,11 @@ void main() {
             expect(rect.bottom, lessThan(canvasTop));
           }
           expect(
-            find.text(language == 'zh' ? '投篮分析区' : 'Shot analysis area'),
+            find.text(language == 'zh' ? '投篮区（橙色）' : 'Shot area (Orange)'),
             findsWidgets,
           );
           expect(
-            find.text(language == 'zh' ? '篮网检测区' : 'Net detection area'),
+            find.text(language == 'zh' ? '篮网区（白色）' : 'Net area (White)'),
             findsWidgets,
           );
           expect(tester.takeException(), isNull);
@@ -168,15 +168,15 @@ void main() {
       size: const Size(956, 648),
     );
     _expectRegionSemantics(
-      shot: 'Shot analysis area',
-      net: 'Net detection area',
+      shot: 'Shot area (Orange)',
+      net: 'Net area (White)',
       netSelected: false,
     );
     await tester.tap(_net);
     await tester.pump();
     _expectRegionSemantics(
-      shot: 'Shot analysis area',
-      net: 'Net detection area',
+      shot: 'Shot area (Orange)',
+      net: 'Net area (White)',
       netSelected: true,
     );
     semantics.dispose();
@@ -188,24 +188,24 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await _pump(tester);
-    _expectRegionSemantics(shot: '投篮分析区', net: '篮网检测区', netSelected: false);
-    expect(find.textContaining('当前编辑橙色投篮分析区域'), findsOneWidget);
+    _expectRegionSemantics(shot: '投篮区（橙色）', net: '篮网区（白色）', netSelected: false);
+    expect(find.textContaining('当前编辑橙色投篮区'), findsOneWidget);
     expect(find.text('恢复投篮区'), findsOneWidget);
 
     await tester.tap(_net);
     await tester.pump();
-    _expectRegionSemantics(shot: '投篮分析区', net: '篮网检测区', netSelected: true);
-    expect(find.textContaining('当前编辑白色篮网区域'), findsOneWidget);
-    expect(find.textContaining('当前编辑橙色投篮分析区域'), findsNothing);
+    _expectRegionSemantics(shot: '投篮区（橙色）', net: '篮网区（白色）', netSelected: true);
+    expect(find.textContaining('当前编辑白色篮网区'), findsOneWidget);
+    expect(find.textContaining('当前编辑橙色投篮区'), findsNothing);
     expect(find.text('恢复篮网区'), findsOneWidget);
 
     await tester.tap(_shot);
     await tester.pump();
-    _expectRegionSemantics(shot: '投篮分析区', net: '篮网检测区', netSelected: false);
-    expect(find.textContaining('当前编辑橙色投篮分析区域'), findsOneWidget);
+    _expectRegionSemantics(shot: '投篮区（橙色）', net: '篮网区（白色）', netSelected: false);
+    expect(find.textContaining('当前编辑橙色投篮区'), findsOneWidget);
     expect(find.text('恢复投篮区'), findsOneWidget);
     // 自动识别与草稿自动保存的说明仍在页面上。
-    expect(find.textContaining('系统会先自动识别篮筐。橙色区域用于球轨迹'), findsOneWidget);
+    expect(find.textContaining('系统会先自动识别篮筐。橙色框住投篮区'), findsOneWidget);
     semantics.dispose();
     expect(tester.takeException(), isNull);
   });
@@ -240,7 +240,7 @@ void main() {
     expect(button.style!.side!.resolve({WidgetState.focused})!.width, 2);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await tester.pump();
-    _expectRegionSemantics(shot: '投篮分析区', net: '篮网检测区', netSelected: true);
+    _expectRegionSemantics(shot: '投篮区（橙色）', net: '篮网区（白色）', netSelected: true);
     expect(find.text('恢复篮网区'), findsOneWidget);
     semantics.dispose();
     expect(tester.takeException(), isNull);

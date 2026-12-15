@@ -114,7 +114,7 @@ class ThreadedFileSelectorWindows extends FileSelectorPlatform {
       appLog('warn', 'file_dialog',
           '选择窗口失败 method=$method code=${error.code}');
       if (error.code == 'dialog_already_open') {
-        throw Exception('上一个选择窗口还没有关闭,请先关闭它再重试');
+        throw Exception('上一个文件窗口还没关，请先关掉再试。');
       }
       rethrow;
     }

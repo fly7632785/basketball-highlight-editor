@@ -167,13 +167,13 @@ abstract class BheLocalizations {
   /// No description provided for @prepareExportLocked.
   ///
   /// In zh, this message translates to:
-  /// **'等分析和预处理完成后即可导出'**
+  /// **'等分析与后台处理完即可导出'**
   String get prepareExportLocked;
 
   /// No description provided for @prepareBackground.
   ///
   /// In zh, this message translates to:
-  /// **'正在后台准备'**
+  /// **'后台处理中'**
   String get prepareBackground;
 
   /// No description provided for @prepareDetails.
@@ -263,7 +263,7 @@ abstract class BheLocalizations {
   /// No description provided for @preparePaused.
   ///
   /// In zh, this message translates to:
-  /// **'分析准备已暂停'**
+  /// **'后台处理已暂停'**
   String get preparePaused;
 
   /// No description provided for @preparePausing.
@@ -281,13 +281,13 @@ abstract class BheLocalizations {
   /// No description provided for @prepareCancel.
   ///
   /// In zh, this message translates to:
-  /// **'取消准备'**
+  /// **'取消后台处理'**
   String get prepareCancel;
 
   /// No description provided for @prepareExitDescription.
   ///
   /// In zh, this message translates to:
-  /// **'退出会暂停准备。重新打开项目后，可以从已保存的位置继续。'**
+  /// **'退出会暂停后台处理，重新打开项目后可以继续。'**
   String get prepareExitDescription;
 
   /// No description provided for @prepareExit.
@@ -305,7 +305,7 @@ abstract class BheLocalizations {
   /// No description provided for @prepareContinue.
   ///
   /// In zh, this message translates to:
-  /// **'继续准备'**
+  /// **'继续处理'**
   String get prepareContinue;
 
   /// No description provided for @prepareRetry.
@@ -317,7 +317,7 @@ abstract class BheLocalizations {
   /// No description provided for @prepareFailureTitle.
   ///
   /// In zh, this message translates to:
-  /// **'部分预处理失败'**
+  /// **'部分后台处理失败'**
   String get prepareFailureTitle;
 
   /// No description provided for @prepareSourceFailed.
@@ -443,7 +443,7 @@ abstract class BheLocalizations {
   /// No description provided for @workDirectory.
   ///
   /// In zh, this message translates to:
-  /// **'工作目录'**
+  /// **'文件存放位置'**
   String get workDirectory;
 
   /// No description provided for @workDirectoryChoose.
@@ -473,13 +473,13 @@ abstract class BheLocalizations {
   /// No description provided for @workDirectoryProjects.
   ///
   /// In zh, this message translates to:
-  /// **'项目和分析缓存'**
+  /// **'项目与分析数据'**
   String get workDirectoryProjects;
 
   /// No description provided for @workDirectoryTemp.
   ///
   /// In zh, this message translates to:
-  /// **'导出临时文件'**
+  /// **'导出临时文件夹'**
   String get workDirectoryTemp;
 
   /// No description provided for @workDirectoryTiming.
@@ -491,7 +491,7 @@ abstract class BheLocalizations {
   /// No description provided for @workDirectoryLocked.
   ///
   /// In zh, this message translates to:
-  /// **'当前工作目录已由启动参数固定，无法在此修改'**
+  /// **'当前目录由系统配置锁定，无法在此修改'**
   String get workDirectoryLocked;
 
   /// No description provided for @workDirectoryUnavailable.
@@ -578,12 +578,6 @@ abstract class BheLocalizations {
   /// **'反馈'**
   String get feedback;
 
-  /// No description provided for @feedbackMailClientMissing.
-  ///
-  /// In zh, this message translates to:
-  /// **'未找到可用的邮件客户端，请手动联系反馈邮箱。'**
-  String get feedbackMailClientMissing;
-
   /// No description provided for @about.
   ///
   /// In zh, this message translates to:
@@ -601,18 +595,6 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'本地处理'**
   String get localProcessing;
-
-  /// No description provided for @switchTheme.
-  ///
-  /// In zh, this message translates to:
-  /// **'切换主题'**
-  String get switchTheme;
-
-  /// No description provided for @switchLanguage.
-  ///
-  /// In zh, this message translates to:
-  /// **'切换语言'**
-  String get switchLanguage;
 
   /// No description provided for @languageChinese.
   ///
@@ -665,13 +647,13 @@ abstract class BheLocalizations {
   /// No description provided for @closeProjectBusyDescription.
   ///
   /// In zh, this message translates to:
-  /// **'关闭项目会先取消当前任务，项目数据和原始视频不会被删除。'**
+  /// **'关闭前会先取消当前任务，项目和原视频都不会删。'**
   String get closeProjectBusyDescription;
 
   /// No description provided for @closeProjectDescription.
   ///
   /// In zh, this message translates to:
-  /// **'项目数据和原始视频会保留，下次可以从项目列表重新打开。'**
+  /// **'项目和原视频都会保留，下次可从列表重新打开。'**
   String get closeProjectDescription;
 
   /// No description provided for @cancelTaskAndClose.
@@ -689,37 +671,37 @@ abstract class BheLocalizations {
   /// No description provided for @engineReady.
   ///
   /// In zh, this message translates to:
-  /// **'Engine 就绪'**
+  /// **'分析就绪'**
   String get engineReady;
 
   /// No description provided for @engineNotStarted.
   ///
   /// In zh, this message translates to:
-  /// **'Engine 未启动'**
+  /// **'分析未启动'**
   String get engineNotStarted;
 
   /// No description provided for @waitingEngine.
   ///
   /// In zh, this message translates to:
-  /// **'等待 Engine'**
+  /// **'正在启动'**
   String get waitingEngine;
 
   /// No description provided for @engineError.
   ///
   /// In zh, this message translates to:
-  /// **'Engine 错误'**
+  /// **'分析异常'**
   String get engineError;
 
   /// No description provided for @collapseSidebar.
   ///
   /// In zh, this message translates to:
-  /// **'收缩侧栏'**
+  /// **'收起侧边栏'**
   String get collapseSidebar;
 
   /// No description provided for @expandSidebar.
   ///
   /// In zh, this message translates to:
-  /// **'展开侧栏'**
+  /// **'展开侧边栏'**
   String get expandSidebar;
 
   /// No description provided for @exitBusyDescription.
@@ -731,7 +713,7 @@ abstract class BheLocalizations {
   /// No description provided for @exitDescription.
   ///
   /// In zh, this message translates to:
-  /// **'确认关闭软件吗？本地项目数据不会被删除。'**
+  /// **'确认退出 BHE？已保存的项目不会丢失。'**
   String get exitDescription;
 
   /// No description provided for @pressBackAgainToExit.
@@ -749,7 +731,7 @@ abstract class BheLocalizations {
   /// No description provided for @homeSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'导入固定机位视频，本地分析候选进球，剔除误检后导出集锦。所有处理在本机完成，原始视频不会被复制或上传。'**
+  /// **'导入固定机位录像，自动找出进球，挑完直接导出集锦。全程本机处理，不上传、不改原视频。'**
   String get homeSubtitle;
 
   /// No description provided for @openProject.
@@ -761,7 +743,7 @@ abstract class BheLocalizations {
   /// No description provided for @startFromVideoDescription.
   ///
   /// In zh, this message translates to:
-  /// **'选择固定机位录像，同一场比赛的多段视频可以一起选。系统会自动定位篮筐，按顺序生成候选进球片段供你审核与导出。'**
+  /// **'选择固定机位录像（同场多段可一起选），自动找篮筐并切出进球片段供审核导出。'**
   String get startFromVideoDescription;
 
   /// No description provided for @videoDuration.
@@ -791,13 +773,13 @@ abstract class BheLocalizations {
   /// No description provided for @deleteProjectDescription.
   ///
   /// In zh, this message translates to:
-  /// **'将删除“{name}”的项目数据库、分析缓存和导出文件，原始视频不会被删除。'**
+  /// **'将删除「{name}」的分析记录和导出文件，原视频不会被删除。'**
   String deleteProjectDescription(Object name);
 
   /// No description provided for @deleteProjectRedirected.
   ///
   /// In zh, this message translates to:
-  /// **'项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除'**
+  /// **'项目位置经过快捷方式，无法直接删除。请到原文件夹打开后再删。'**
   String get deleteProjectRedirected;
 
   /// No description provided for @noProjects.
@@ -824,41 +806,17 @@ abstract class BheLocalizations {
   /// **'导出集锦'**
   String get exportHighlights;
 
-  /// No description provided for @exportDescription.
-  ///
-  /// In zh, this message translates to:
-  /// **'分析出的进球默认保留，导出时只跳过未进和未选中的片段。'**
-  String get exportDescription;
-
-  /// No description provided for @totalDuration.
-  ///
-  /// In zh, this message translates to:
-  /// **'合计时长'**
-  String get totalDuration;
-
   /// No description provided for @outputCodec.
   ///
   /// In zh, this message translates to:
-  /// **'输出编码'**
+  /// **'视频格式'**
   String get outputCodec;
 
   /// No description provided for @processingMethod.
   ///
   /// In zh, this message translates to:
-  /// **'处理方式'**
+  /// **'导出方式'**
   String get processingMethod;
-
-  /// No description provided for @exportScope.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出范围'**
-  String get exportScope;
-
-  /// No description provided for @allPlayers.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部球员'**
-  String get allPlayers;
 
   /// No description provided for @unassigned.
   ///
@@ -893,7 +851,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewBatchRangeScope.
   ///
   /// In zh, this message translates to:
-  /// **'应用范围：当前列表的 {count} 个候选（随状态和标签筛选变化）'**
+  /// **'将作用于当前列表的 {count} 个片段'**
   String reviewBatchRangeScope(int count);
 
   /// No description provided for @reviewFilterCount.
@@ -917,7 +875,7 @@ abstract class BheLocalizations {
   /// No description provided for @analysisStillRunning.
   ///
   /// In zh, this message translates to:
-  /// **'视频仍在分析，分析完成后才能导出新的候选结果。'**
+  /// **'视频还在分析中，完成后就能导出。'**
   String get analysisStillRunning;
 
   /// No description provided for @fastAnalysisRisk.
@@ -956,12 +914,6 @@ abstract class BheLocalizations {
   /// **'选择视频'**
   String get selectVideo;
 
-  /// No description provided for @localCompleteDescription.
-  ///
-  /// In zh, this message translates to:
-  /// **'本地完成分析、审核和导出。'**
-  String get localCompleteDescription;
-
   /// No description provided for @configureAnalysisDescription.
   ///
   /// In zh, this message translates to:
@@ -983,7 +935,7 @@ abstract class BheLocalizations {
   /// No description provided for @mobileCandidateDescription.
   ///
   /// In zh, this message translates to:
-  /// **'BHE 会在本机生成候选片段，之后由你快速审核。'**
+  /// **'BHE 会在本机找出进球片段，之后由你快速审核。'**
   String get mobileCandidateDescription;
 
   /// No description provided for @analysisConfig.
@@ -1013,7 +965,7 @@ abstract class BheLocalizations {
   /// No description provided for @roiZones.
   ///
   /// In zh, this message translates to:
-  /// **'投篮分析区与篮网区'**
+  /// **'篮筐区域'**
   String get roiZones;
 
   /// No description provided for @notSet.
@@ -1025,7 +977,7 @@ abstract class BheLocalizations {
   /// No description provided for @roiConfigured.
   ///
   /// In zh, this message translates to:
-  /// **'已设置，篮筐标定独立保存'**
+  /// **'已设置'**
   String get roiConfigured;
 
   /// No description provided for @analysisRange.
@@ -1037,7 +989,7 @@ abstract class BheLocalizations {
   /// No description provided for @noCandidatesAdvice.
   ///
   /// In zh, this message translates to:
-  /// **'没有找到候选片段。建议检查检测区域或分析范围后重新分析。'**
+  /// **'没有找到片段。建议检查篮筐区域或分析范围后重新分析。'**
   String get noCandidatesAdvice;
 
   /// No description provided for @analysisInterrupted.
@@ -1091,20 +1043,20 @@ abstract class BheLocalizations {
   /// No description provided for @processingValue.
   ///
   /// In zh, this message translates to:
-  /// **'硬件编码优先，软件回退'**
+  /// **'自动硬件加速'**
   String get processingValue;
 
   /// No description provided for @standardQuality.
   ///
   /// In zh, this message translates to:
-  /// **'标准 · {size} 输入 / {fps}fps'**
-  String standardQuality(Object fps, Object size);
+  /// **'标准（推荐）'**
+  String get standardQuality;
 
   /// No description provided for @highQuality.
   ///
   /// In zh, this message translates to:
-  /// **'高质量 · {size} 输入 / {fps}fps'**
-  String highQuality(Object fps, Object size);
+  /// **'高质量'**
+  String get highQuality;
 
   /// No description provided for @analysisInProgress.
   ///
@@ -1157,7 +1109,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportIncluded.
   ///
   /// In zh, this message translates to:
-  /// **'导出保留片段'**
+  /// **'导出选中片段'**
   String get exportIncluded;
 
   /// No description provided for @replay.
@@ -1226,29 +1178,11 @@ abstract class BheLocalizations {
   /// **'不选'**
   String get exclude;
 
-  /// No description provided for @statusConfirmed.
-  ///
-  /// In zh, this message translates to:
-  /// **'已确认'**
-  String get statusConfirmed;
-
-  /// No description provided for @statusPending.
-  ///
-  /// In zh, this message translates to:
-  /// **'待审核'**
-  String get statusPending;
-
   /// No description provided for @candidateCount.
   ///
   /// In zh, this message translates to:
-  /// **'候选 {count}'**
+  /// **'片段 {count}'**
   String candidateCount(Object count);
-
-  /// No description provided for @addManualCandidate.
-  ///
-  /// In zh, this message translates to:
-  /// **'补漏'**
-  String get addManualCandidate;
 
   /// No description provided for @reviewComplete.
   ///
@@ -1259,7 +1193,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewCompleteDescription.
   ///
   /// In zh, this message translates to:
-  /// **'已处理 {count} 个候选片段，可以进入导出。'**
+  /// **'已看完 {count} 个片段，可以去导出了。'**
   String reviewCompleteDescription(Object count);
 
   /// No description provided for @laterExport.
@@ -1277,7 +1211,7 @@ abstract class BheLocalizations {
   /// No description provided for @productDescription.
   ///
   /// In zh, this message translates to:
-  /// **'从固定机位视频中识别投篮候选，审核后快速导出个人或全场高光。'**
+  /// **'从固定机位录像中自动找进球，快速挑完导出个人或全场集锦。'**
   String get productDescription;
 
   /// No description provided for @feedbackEmail.
@@ -1301,14 +1235,8 @@ abstract class BheLocalizations {
   /// No description provided for @projectStats.
   ///
   /// In zh, this message translates to:
-  /// **'{included} 保留 · {candidates} 候选 · {duration}'**
+  /// **'{included} 进球 · 共 {candidates} 段 · {duration}'**
   String projectStats(Object candidates, Object duration, Object included);
-
-  /// No description provided for @filterStats.
-  ///
-  /// In zh, this message translates to:
-  /// **'{count} 个 · {duration}'**
-  String filterStats(Object count, Object duration);
 
   /// No description provided for @analysisLocalSaved.
   ///
@@ -1331,7 +1259,7 @@ abstract class BheLocalizations {
   /// No description provided for @prepareLocalAnalysis.
   ///
   /// In zh, this message translates to:
-  /// **'准备本地分析'**
+  /// **'准备分析'**
   String get prepareLocalAnalysis;
 
   /// No description provided for @processedFrames.
@@ -1340,29 +1268,11 @@ abstract class BheLocalizations {
   /// **'{processed} / {total} 帧'**
   String processedFrames(Object processed, Object total);
 
-  /// No description provided for @exportPageSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'按审核结果导出保留片段，可分别导出或合并为一条视频。'**
-  String get exportPageSubtitle;
-
-  /// No description provided for @keptClips.
-  ///
-  /// In zh, this message translates to:
-  /// **'保留片段'**
-  String get keptClips;
-
   /// No description provided for @output.
   ///
   /// In zh, this message translates to:
   /// **'输出'**
   String get output;
-
-  /// No description provided for @playerExport.
-  ///
-  /// In zh, this message translates to:
-  /// **'按球员导出'**
-  String get playerExport;
 
   /// No description provided for @optional.
   ///
@@ -1376,36 +1286,6 @@ abstract class BheLocalizations {
   /// **'输出方式'**
   String get outputMode;
 
-  /// No description provided for @mobileExportDescription.
-  ///
-  /// In zh, this message translates to:
-  /// **'当前移动端使用原视频分别导出，保留原始音频。'**
-  String get mobileExportDescription;
-
-  /// No description provided for @exportAllSeparately.
-  ///
-  /// In zh, this message translates to:
-  /// **'分别导出全部'**
-  String get exportAllSeparately;
-
-  /// No description provided for @mergeAllIncluded.
-  ///
-  /// In zh, this message translates to:
-  /// **'合并导出全部保留片段'**
-  String get mergeAllIncluded;
-
-  /// No description provided for @mergePlayerClips.
-  ///
-  /// In zh, this message translates to:
-  /// **'合并导出 {player} 的片段'**
-  String mergePlayerClips(Object player);
-
-  /// No description provided for @exportedClips.
-  ///
-  /// In zh, this message translates to:
-  /// **'已导出 {count} 个片段'**
-  String exportedClips(Object count);
-
   /// No description provided for @configureProject.
   ///
   /// In zh, this message translates to:
@@ -1415,13 +1295,13 @@ abstract class BheLocalizations {
   /// No description provided for @confirmProjectSteps.
   ///
   /// In zh, this message translates to:
-  /// **'按步骤确认视频、分析范围和篮筐检测区域，最后再开始分析。'**
+  /// **'按步骤确认视频、分析范围和篮筐区域，最后再开始分析。'**
   String get confirmProjectSteps;
 
   /// No description provided for @chooseVideoLastStep.
   ///
   /// In zh, this message translates to:
-  /// **'先选择一段固定机位视频，系统会在最后一步统一应用配置。'**
+  /// **'先选一段固定机位比赛录像，配好范围和篮筐就能开始分析。'**
   String get chooseVideoLastStep;
 
   /// No description provided for @relinkVideo.
@@ -1451,7 +1331,7 @@ abstract class BheLocalizations {
   /// No description provided for @detectRegionStep.
   ///
   /// In zh, this message translates to:
-  /// **'检测区域'**
+  /// **'篮筐区域'**
   String get detectRegionStep;
 
   /// No description provided for @confirm.
@@ -1469,7 +1349,7 @@ abstract class BheLocalizations {
   /// No description provided for @rangeManualHint.
   ///
   /// In zh, this message translates to:
-  /// **'已定位到原视频当前时间。用 I / O 设定开始和结束后加入候选。'**
+  /// **'已定位到当前画面，用 I / O 定好起止时间后添加。'**
   String get rangeManualHint;
 
   /// No description provided for @rangePlayClip.
@@ -1568,30 +1448,6 @@ abstract class BheLocalizations {
   /// **'片段时间轴'**
   String get rangeTimelineLabel;
 
-  /// No description provided for @reviewStatusAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部'**
-  String get reviewStatusAll;
-
-  /// No description provided for @reviewStatusKept.
-  ///
-  /// In zh, this message translates to:
-  /// **'保留'**
-  String get reviewStatusKept;
-
-  /// No description provided for @reviewStatusExcluded.
-  ///
-  /// In zh, this message translates to:
-  /// **'排除'**
-  String get reviewStatusExcluded;
-
-  /// No description provided for @reviewStatusFilter.
-  ///
-  /// In zh, this message translates to:
-  /// **'按保留／排除筛选'**
-  String get reviewStatusFilter;
-
   /// No description provided for @reviewClearFilters.
   ///
   /// In zh, this message translates to:
@@ -1609,30 +1465,6 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'补漏片段'**
   String get reviewAddMissed;
-
-  /// No description provided for @reviewKeepAction.
-  ///
-  /// In zh, this message translates to:
-  /// **'保留'**
-  String get reviewKeepAction;
-
-  /// No description provided for @reviewExcludeAction.
-  ///
-  /// In zh, this message translates to:
-  /// **'排除'**
-  String get reviewExcludeAction;
-
-  /// No description provided for @reviewWillExport.
-  ///
-  /// In zh, this message translates to:
-  /// **'会导出'**
-  String get reviewWillExport;
-
-  /// No description provided for @reviewWillNotExport.
-  ///
-  /// In zh, this message translates to:
-  /// **'不会导出'**
-  String get reviewWillNotExport;
 
   /// No description provided for @reviewNeverNearRim.
   ///
@@ -1718,24 +1550,6 @@ abstract class BheLocalizations {
   /// **'导出 {count} 个片段'**
   String exportStartButton(int count);
 
-  /// No description provided for @exportStartHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'下一步选择保存位置，未选中的片段不会导出。'**
-  String get exportStartHint;
-
-  /// No description provided for @exportClipCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'片段'**
-  String get exportClipCount;
-
-  /// No description provided for @exportScopeHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'可多选标签'**
-  String get exportScopeHint;
-
   /// No description provided for @exportRecent.
   ///
   /// In zh, this message translates to:
@@ -1781,25 +1595,25 @@ abstract class BheLocalizations {
   /// No description provided for @homeSupportedFormats.
   ///
   /// In zh, this message translates to:
-  /// **'MP4 · MOV · M4V · AVI · MKV · 原始视频不会被修改'**
+  /// **'MP4 · MOV · M4V · AVI · MKV · 不改原视频'**
   String get homeSupportedFormats;
 
   /// No description provided for @homeCandidates.
   ///
   /// In zh, this message translates to:
-  /// **'候选'**
+  /// **'片段'**
   String get homeCandidates;
 
   /// No description provided for @homeKept.
   ///
   /// In zh, this message translates to:
-  /// **'保留'**
+  /// **'进球'**
   String get homeKept;
 
   /// No description provided for @homeExcluded.
   ///
   /// In zh, this message translates to:
-  /// **'排除'**
+  /// **'未进'**
   String get homeExcluded;
 
   /// No description provided for @homeStatusPending.
@@ -1817,7 +1631,7 @@ abstract class BheLocalizations {
   /// No description provided for @homeStatusEmpty.
   ///
   /// In zh, this message translates to:
-  /// **'暂无候选'**
+  /// **'暂无片段'**
   String get homeStatusEmpty;
 
   /// No description provided for @homeStatusMissingVideo.
@@ -1853,7 +1667,7 @@ abstract class BheLocalizations {
   /// No description provided for @importReplacesCandidates.
   ///
   /// In zh, this message translates to:
-  /// **'已有候选会被本次结果替换'**
+  /// **'重新分析后会替换现有片段'**
   String get importReplacesCandidates;
 
   /// No description provided for @importRangeAnalyzed.
@@ -1865,7 +1679,7 @@ abstract class BheLocalizations {
   /// No description provided for @importRangeExcluded.
   ///
   /// In zh, this message translates to:
-  /// **'已排除'**
+  /// **'跳过时长'**
   String get importRangeExcluded;
 
   /// No description provided for @importRangeCoverage.
@@ -1991,7 +1805,7 @@ abstract class BheLocalizations {
   /// No description provided for @importFastDescription.
   ///
   /// In zh, this message translates to:
-  /// **'使用低规格代理，更快，但可能漏检少量片段。'**
+  /// **'降低画质快速扫描，耗时更短，但可能漏掉少量进球。'**
   String get importFastDescription;
 
   /// No description provided for @importRecommended.
@@ -2015,7 +1829,7 @@ abstract class BheLocalizations {
   /// No description provided for @importEstimate.
   ///
   /// In zh, this message translates to:
-  /// **'预计耗时 {estimate} · 实际受视频编码、磁盘和设备负载影响'**
+  /// **'预计耗时 {estimate}（实际受视频清晰度和电脑性能影响）'**
   String importEstimate(String estimate);
 
   /// No description provided for @reviewProgress.
@@ -2023,12 +1837,6 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'已审核 {done} / {total}'**
   String reviewProgress(int done, int total);
-
-  /// No description provided for @reviewUnreviewed.
-  ///
-  /// In zh, this message translates to:
-  /// **'未审核'**
-  String get reviewUnreviewed;
 
   /// No description provided for @homeDropHint.
   ///
@@ -2249,7 +2057,7 @@ abstract class BheLocalizations {
   /// No description provided for @mobileExportRestartHistory.
   ///
   /// In zh, this message translates to:
-  /// **'重启后可查看已记录的文件，并继续支持恢复的导出任务。'**
+  /// **'重启后可在导出历史里查看已有文件，或接着导未完成的任务。'**
   String get mobileExportRestartHistory;
 
   /// No description provided for @exportContinue.
@@ -2273,19 +2081,19 @@ abstract class BheLocalizations {
   /// No description provided for @exportCompletedWithSkips.
   ///
   /// In zh, this message translates to:
-  /// **'导出结束，有项目已跳过'**
+  /// **'导出完成，有几段被跳过'**
   String get exportCompletedWithSkips;
 
   /// No description provided for @exportRecoveryUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'这次导出目前无法继续。请刷新导出历史后重试。'**
+  /// **'这次导出没法接着跑了，请刷新记录或重新导出。'**
   String get exportRecoveryUnavailable;
 
   /// No description provided for @exportRecoveryFailedItem.
   ///
   /// In zh, this message translates to:
-  /// **'第 {number} 项导出失败'**
+  /// **'第 {number} 段导出失败'**
   String exportRecoveryFailedItem(int number);
 
   /// No description provided for @exportRecoveryCounts.
@@ -2399,7 +2207,7 @@ abstract class BheLocalizations {
   /// No description provided for @portraitNoTracking.
   ///
   /// In zh, this message translates to:
-  /// **'未找到可靠的篮球轨迹，请通过预览确认自动取景效果。'**
+  /// **'这段没跟稳篮球，请先预览看看画面切得准不准。'**
   String get portraitNoTracking;
 
   /// No description provided for @portraitPreview.
@@ -2504,18 +2312,6 @@ abstract class BheLocalizations {
   /// **'将导出 {count} 段'**
   String mobileExportClipPlan(int count);
 
-  /// No description provided for @mobileFrameFast.
-  ///
-  /// In zh, this message translates to:
-  /// **'不裁切 · 更快'**
-  String get mobileFrameFast;
-
-  /// No description provided for @mobileFrameBattery.
-  ///
-  /// In zh, this message translates to:
-  /// **'更慢 · 更费电'**
-  String get mobileFrameBattery;
-
   /// No description provided for @shooterStart.
   ///
   /// In zh, this message translates to:
@@ -2585,13 +2381,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterNew.
   ///
   /// In zh, this message translates to:
-  /// **'新建标签'**
+  /// **'新建投篮人'**
   String get shooterNew;
 
   /// No description provided for @shooterName.
   ///
   /// In zh, this message translates to:
-  /// **'标签名称'**
+  /// **'投篮人姓名'**
   String get shooterName;
 
   /// No description provided for @shooterRename.
@@ -2599,12 +2395,6 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'改名字'**
   String get shooterRename;
-
-  /// No description provided for @shooterMove.
-  ///
-  /// In zh, this message translates to:
-  /// **'移动所选片段'**
-  String get shooterMove;
 
   /// No description provided for @shooterMerge.
   ///
@@ -2621,14 +2411,8 @@ abstract class BheLocalizations {
   /// No description provided for @shooterReferenceHint.
   ///
   /// In zh, this message translates to:
-  /// **'认对本人再留图，供以后在本机匹配名字。'**
+  /// **'确认是本人再保存，方便下次自动认出他。'**
   String get shooterReferenceHint;
-
-  /// No description provided for @shooterNoRef.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有可用的出手图'**
-  String get shooterNoRef;
 
   /// No description provided for @shooterRerun.
   ///
@@ -2645,7 +2429,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterRerunImpact.
   ///
   /// In zh, this message translates to:
-  /// **'成功后会更新自动分组。候选片段和已手动指定的投篮人会保留。'**
+  /// **'会重新自动分组，你手动分好的人和片段都会保留。'**
   String get shooterRerunImpact;
 
   /// No description provided for @shooterRetry.
@@ -2759,13 +2543,13 @@ abstract class BheLocalizations {
   /// No description provided for @exportScopeShooterFiles.
   ///
   /// In zh, this message translates to:
-  /// **'输出 {count} 个 MP4 · 每位命中的投篮人一个文件'**
+  /// **'共导出 {count} 个 MP4，每人一个视频'**
   String exportScopeShooterFiles(int count);
 
   /// No description provided for @exportScopeFilename.
   ///
   /// In zh, this message translates to:
-  /// **'文件名使用「投篮人姓名.mp4」格式。特殊字符会调整，重名从 _2 起编号。'**
+  /// **'以投篮人姓名命名（重名自动加 _2 区分）。'**
   String get exportScopeFilename;
 
   /// No description provided for @shooterClips.
@@ -2791,12 +2575,6 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'球员 {number}'**
   String shooterAnonymous(int number);
-
-  /// No description provided for @shooterEmptyGroups.
-  ///
-  /// In zh, this message translates to:
-  /// **'暂无分组'**
-  String get shooterEmptyGroups;
 
   /// No description provided for @shooterReviewRef.
   ///
@@ -2825,7 +2603,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWatch.
   ///
   /// In zh, this message translates to:
-  /// **'查看原片'**
+  /// **'看原视频'**
   String get shooterWatch;
 
   /// No description provided for @shooterSourceMissing.
@@ -2837,14 +2615,8 @@ abstract class BheLocalizations {
   /// No description provided for @shooterSourceChanged.
   ///
   /// In zh, this message translates to:
-  /// **'候选片段已更改'**
+  /// **'片段有变动'**
   String get shooterSourceChanged;
-
-  /// No description provided for @shooterTaskError.
-  ///
-  /// In zh, this message translates to:
-  /// **'任务未完成'**
-  String get shooterTaskError;
 
   /// No description provided for @shooterRecheck.
   ///
@@ -2867,13 +2639,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterOrphans.
   ///
   /// In zh, this message translates to:
-  /// **'找回旧归属 · {count}'**
+  /// **'恢复之前分好的人 · {count}'**
   String shooterOrphans(int count);
 
   /// No description provided for @shooterOldDecision.
   ///
   /// In zh, this message translates to:
-  /// **'原投篮人 {name}'**
+  /// **'之前归给 {name}'**
   String shooterOldDecision(String name);
 
   /// No description provided for @shooterChooseTarget.
@@ -2885,7 +2657,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterNoTarget.
   ///
   /// In zh, this message translates to:
-  /// **'这段视频暂无可找回归属的待辨认片段。'**
+  /// **'这段视频里没有可对应上的待辨认片段。'**
   String get shooterNoTarget;
 
   /// No description provided for @shooterOldClip.
@@ -2909,7 +2681,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpDetails.
   ///
   /// In zh, this message translates to:
-  /// **'球员被挡住、穿同款球衣或拍摄角度变了，都可能分错。可查看原片，认出投篮人后再换人。'**
+  /// **'人被挡住、穿同款球衣或拍摄角度变了，都可能分错。可看原视频，认出投篮人后再换人。'**
   String get shooterHelpDetails;
 
   /// No description provided for @shooterShowDetails.
@@ -2957,7 +2729,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterImageUnreadable.
   ///
   /// In zh, this message translates to:
-  /// **'出手图无法解码'**
+  /// **'出手图打不开'**
   String get shooterImageUnreadable;
 
   /// No description provided for @shooterZoomIn.
@@ -2989,12 +2761,6 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'可以继续审核片段。'**
   String get shooterHelpRunning;
-
-  /// No description provided for @shooterHelpRetry.
-  ///
-  /// In zh, this message translates to:
-  /// **'点「重试」就能重新按人分组。'**
-  String get shooterHelpRetry;
 
   /// No description provided for @shooterReadFailed.
   ///
@@ -3071,19 +2837,19 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpPreview.
   ///
   /// In zh, this message translates to:
-  /// **'鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原片。'**
+  /// **'鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原视频。'**
   String get shooterHelpPreview;
 
   /// No description provided for @shooterHelpMove.
   ///
   /// In zh, this message translates to:
-  /// **'单击选中并勾选片段，Shift 可连选，⌘/Ctrl 点击可多选。把片段拖到左侧人名，或按 1–9、Q–P 归入第 1–19 组。有勾选时移动已选片段，否则移动当前片段，然后自动跳到下一段待辨认片段。'**
+  /// **'点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 1–9、Q–P 归组，分完自动跳下一段。'**
   String get shooterHelpMove;
 
   /// No description provided for @shooterHelpBatch.
   ///
   /// In zh, this message translates to:
-  /// **'用方向键切换当前片段，按 Enter 确认当前片段的推荐分组（↩），也可以直接按建议整批确认。Esc 清空勾选，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次分组。'**
+  /// **'方向键切段，Enter 确认推荐人选（也可整批确认）；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。'**
   String get shooterHelpBatch;
 
   /// No description provided for @shooterWorkspaceHintSelected.
@@ -3095,13 +2861,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · {nonShotKey} 非投篮'**
+  /// **'拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintShort(String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · {nonShotKey} 非投篮 · {undoKey} 撤销'**
+  /// **'拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销'**
   String shooterWorkspaceHint(String undoKey, String nonShotKey);
 
   /// No description provided for @shooterSelectAll.
@@ -3233,7 +2999,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterRemoveImpact.
   ///
   /// In zh, this message translates to:
-  /// **'此人的片段将回到待辨认。共享名单及其他比赛会保留此人。'**
+  /// **'他的片段会回到「待辨认」，名单和其他比赛里仍会保留。'**
   String get shooterRemoveImpact;
 
   /// No description provided for @shooterRemovedFromGame.
@@ -3263,7 +3029,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'原片无法播放'**
+  /// **'原视频无法播放'**
   String get shooterWorkspaceUnavailable;
 
   /// No description provided for @shooterWorkspacePause.
@@ -3311,7 +3077,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportPreviewShortcuts.
   ///
   /// In zh, this message translates to:
-  /// **'↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 保留并继续 · X 不导出并继续'**
+  /// **'↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 选中并继续 · X 不导出并继续'**
   String get exportPreviewShortcuts;
 
   /// No description provided for @exportPreviewDone.
@@ -3341,13 +3107,13 @@ abstract class BheLocalizations {
   /// No description provided for @exportPreviewReady.
   ///
   /// In zh, this message translates to:
-  /// **'9:16 导出取景'**
+  /// **'9:16 竖屏预览'**
   String get exportPreviewReady;
 
   /// No description provided for @exportPreviewLoading.
   ///
   /// In zh, this message translates to:
-  /// **'正在准备这段的导出取景…'**
+  /// **'正在生成竖屏预览…'**
   String get exportPreviewLoading;
 
   /// No description provided for @exportPreviewFailed.
@@ -3389,7 +3155,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportPreviewOverlapping.
   ///
   /// In zh, this message translates to:
-  /// **'合集时间 {range}'**
+  /// **'合并后时间 {range}'**
   String exportPreviewOverlapping(String range);
 
   /// No description provided for @exportPreviewPrepareAll.
@@ -3419,7 +3185,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportPreviewPreloading.
   ///
   /// In zh, this message translates to:
-  /// **'正在预加载 · 已就绪 {done}/{total}'**
+  /// **'正在生成预览 · {done}/{total}'**
   String exportPreviewPreloading(int done, int total);
 
   /// No description provided for @exportPreviewPrepared.
@@ -3500,18 +3266,6 @@ abstract class BheLocalizations {
   /// **'返回审核'**
   String get reviewBackToReview;
 
-  /// No description provided for @reviewMoreFilterNonShotSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'非投篮（可恢复）'**
-  String get reviewMoreFilterNonShotSection;
-
-  /// No description provided for @reviewMoreFilterNonShotChip.
-  ///
-  /// In zh, this message translates to:
-  /// **'非投篮 ({count})'**
-  String reviewMoreFilterNonShotChip(int count);
-
   /// No description provided for @reviewPointsLabel.
   ///
   /// In zh, this message translates to:
@@ -3581,7 +3335,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewNonShotFirstHint.
   ///
   /// In zh, this message translates to:
-  /// **'「未进」算投丢、计命中率；「非投篮」({keys}) 不算投篮、不删原视频，随时可在顶栏「非投篮」找回。'**
+  /// **'「未进」会算入命中率；不是投篮可按 {keys} 标为「非投篮」，不删原视频，随时可在顶栏找回。'**
   String reviewNonShotFirstHint(String keys);
 
   /// No description provided for @reviewInspectorNavHint.
@@ -3593,7 +3347,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewDecisionKeep.
   ///
   /// In zh, this message translates to:
-  /// **'保留 · 进'**
+  /// **'进球'**
   String get reviewDecisionKeep;
 
   /// No description provided for @reviewDecisionMissed.
@@ -3601,24 +3355,6 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'未进'**
   String get reviewDecisionMissed;
-
-  /// No description provided for @reviewNoticeMarkedNonShot.
-  ///
-  /// In zh, this message translates to:
-  /// **'已标为非投篮'**
-  String get reviewNoticeMarkedNonShot;
-
-  /// No description provided for @reviewNoticeRestored.
-  ///
-  /// In zh, this message translates to:
-  /// **'已恢复片段'**
-  String get reviewNoticeRestored;
-
-  /// No description provided for @reviewNoticeMarkedMissed.
-  ///
-  /// In zh, this message translates to:
-  /// **'已判未进'**
-  String get reviewNoticeMarkedMissed;
 
   /// No description provided for @shooterWorkspaceMarkedNonShot.
   ///
@@ -3701,7 +3437,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsReviewKeep.
   ///
   /// In zh, this message translates to:
-  /// **'保留 · 判定为进球'**
+  /// **'判为进球'**
   String get shortcutsReviewKeep;
 
   /// No description provided for @shortcutsReviewMissed.
@@ -3719,7 +3455,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsReviewSkip.
   ///
   /// In zh, this message translates to:
-  /// **'跳过当前候选'**
+  /// **'跳过当前片段'**
   String get shortcutsReviewSkip;
 
   /// No description provided for @shortcutsReviewUndo.
@@ -3767,7 +3503,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsReviewPrevNext.
   ///
   /// In zh, this message translates to:
-  /// **'切换上一段 / 下一段候选'**
+  /// **'切换上一段 / 下一段'**
   String get shortcutsReviewPrevNext;
 
   /// No description provided for @shortcutsReviewSeek.
@@ -3779,7 +3515,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsReviewAnnotations.
   ///
   /// In zh, this message translates to:
-  /// **'开关画面标注显示'**
+  /// **'显示 / 隐藏球路标注'**
   String get shortcutsReviewAnnotations;
 
   /// No description provided for @shortcutsReviewLoop.
@@ -3809,7 +3545,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsShooterOriginal.
   ///
   /// In zh, this message translates to:
-  /// **'查看原片'**
+  /// **'看原视频'**
   String get shortcutsShooterOriginal;
 
   /// No description provided for @shortcutsShooterConfirm.
@@ -3851,7 +3587,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsPortraitPrevNext.
   ///
   /// In zh, this message translates to:
-  /// **'切换上一段 / 下一段候选'**
+  /// **'切换上一段 / 下一段'**
   String get shortcutsPortraitPrevNext;
 
   /// No description provided for @shortcutsPortraitPlay.
@@ -4013,7 +3749,7 @@ abstract class BheLocalizations {
   /// No description provided for @statsColShooter.
   ///
   /// In zh, this message translates to:
-  /// **'球员'**
+  /// **'投篮人'**
   String get statsColShooter;
 
   /// No description provided for @statsColTag.
@@ -4109,7 +3845,7 @@ abstract class BheLocalizations {
   /// No description provided for @statsFootnoteNonShots.
   ///
   /// In zh, this message translates to:
-  /// **'已排除 {total} 段非投篮（手动 {manual} · 球没到筐 {auto}）'**
+  /// **'未计入 {total} 段非投篮（手动 {manual} · 球没到筐 {auto}）'**
   String statsFootnoteNonShots(int total, int manual, int auto);
 
   /// No description provided for @mobileReviewHintNonShot.
@@ -4294,13 +4030,13 @@ abstract class BheLocalizations {
   /// No description provided for @mobileExportNonShotExcluded.
   ///
   /// In zh, this message translates to:
-  /// **'已自动排除非投篮片段'**
+  /// **'已自动跳过非投篮片段'**
   String get mobileExportNonShotExcluded;
 
   /// No description provided for @reviewInspectorEmptyHint.
   ///
   /// In zh, this message translates to:
-  /// **'当前筛选下暂无候选片段，可切换上方页签查看'**
+  /// **'当前筛选下暂无片段，可切换上方页签查看'**
   String get reviewInspectorEmptyHint;
 
   /// No description provided for @exportTabClips.
@@ -4330,7 +4066,7 @@ abstract class BheLocalizations {
   /// No description provided for @exportStatsEmptyBody.
   ///
   /// In zh, this message translates to:
-  /// **'完成分析并产出候选片段后，这里会汇总得分、命中率与分项统计。'**
+  /// **'分析出片段后，这里会自动统计得分和命中率。'**
   String get exportStatsEmptyBody;
 
   /// No description provided for @statsShooterUnassignedMissNotice.
@@ -4450,6 +4186,30 @@ abstract class BheLocalizations {
     String threeShare,
     String ftShare,
   );
+
+  /// No description provided for @projectTotalClips.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部片段'**
+  String get projectTotalClips;
+
+  /// No description provided for @projectExportReadyClips.
+  ///
+  /// In zh, this message translates to:
+  /// **'待导出片段'**
+  String get projectExportReadyClips;
+
+  /// No description provided for @homeStatusUncounted.
+  ///
+  /// In zh, this message translates to:
+  /// **'未统计'**
+  String get homeStatusUncounted;
+
+  /// No description provided for @privacyNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'隐私说明'**
+  String get privacyNote;
 }
 
 class _BheLocalizationsDelegate

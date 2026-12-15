@@ -53,7 +53,7 @@ class MobileExportEngineUnavailable implements MobileExportEngine {
     required String outputDirectory,
     String projectName = 'Project',
   }) => Stream<ExportProgress>.error(
-    const MobileExportException('移动端视频剪辑引擎尚未接入。'),
+    const MobileExportException('当前设备暂不支持导出，请重装应用后重试。'),
   );
 
   @override
@@ -62,7 +62,7 @@ class MobileExportEngineUnavailable implements MobileExportEngine {
     required List<Candidate> candidates,
     required String outputPath,
   }) => Stream<ExportProgress>.error(
-    const MobileExportException('移动端视频剪辑引擎尚未接入。'),
+    const MobileExportException('当前设备暂不支持导出，请重装应用后重试。'),
   );
 
   @override
@@ -70,7 +70,7 @@ class MobileExportEngineUnavailable implements MobileExportEngine {
 
   @override
   Future<void> saveToLibrary(String path) async {
-    throw const MobileExportException('当前平台尚未注册媒体保存模块。');
+    throw const MobileExportException('当前设备暂不支持保存到相册，请重装应用后重试。');
   }
 }
 

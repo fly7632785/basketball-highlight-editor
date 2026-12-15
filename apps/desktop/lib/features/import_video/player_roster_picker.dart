@@ -117,7 +117,7 @@ class _PlayerRosterPickerState extends ConsumerState<PlayerRosterPicker> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          context.bheText('球员名单'),
+          context.bheText('本场标签'),
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
             fontSize: 15,
             height: 1.3,

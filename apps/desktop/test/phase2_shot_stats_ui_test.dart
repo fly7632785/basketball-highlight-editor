@@ -740,7 +740,7 @@ void main() {
 
       // 底部口径说明
       expect(find.textContaining('1 段疑似还没看，暂不算命中率'), findsOneWidget);
-      expect(find.textContaining('已排除 2 段非投篮（手动 1 · 球没到筐 1）'), findsOneWidget);
+      expect(find.textContaining('未计入 2 段非投篮（手动 1 · 球没到筐 1）'), findsOneWidget);
 
       // 导出 CSV：原子写入 UTF-8 BOM 四区块且不调用视频导出
       await tester.ensureVisible(find.byKey(const Key('export-stats-csv')));
@@ -1229,7 +1229,7 @@ void main() {
         TargetPlatform.macOS,
         locale: const Locale('en'),
       );
-      expect(enHint, contains('Drag cards to a group'));
+      expect(enHint, contains('Drag to a group'));
       expect(RegExp(r'[\u4e00-\u9fff]').hasMatch(enHint), isFalse);
 
       final enSelectedHint = await pumpAndReadHint(
@@ -1339,7 +1339,7 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('review-status-all')));
       await tester.pumpAndSettle();
-      expect(find.text('候选 00:10'), findsOneWidget);
+      expect(find.text('片段 00:10'), findsOneWidget);
 
       // 无标签时打开「更多筛选」：不显示「标签 +0」，也不再重复显示非投篮
       await tester.tap(find.byKey(const Key('review-tag-more')));
@@ -1376,7 +1376,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(find.text('候选 00:20'), findsOneWidget);
+      expect(find.text('片段 00:20'), findsOneWidget);
       expect(find.text('本页已审完'), findsNothing);
 
       // b) 在全部页签（疑似=0，且后续 c3 已审）按 X 标未进，正常推进到 c3，不提前弹「本页已审完」
@@ -1391,7 +1391,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(find.text('候选 00:30'), findsOneWidget);
+      expect(find.text('片段 00:30'), findsOneWidget);
       expect(find.text('本页已审完'), findsNothing);
 
       // d) 顶栏切到「非投篮」页签（计数 1），恢复 c1
@@ -1497,7 +1497,7 @@ void main() {
       expect(emptyRect.top, closeTo(populatedRect.top, 1.0));
       expect(emptyRect.height, closeTo(populatedRect.height, 1.0));
       expect(
-        find.text('当前筛选下暂无候选片段，可切换上方页签查看'),
+        find.text('当前筛选下暂无片段，可切换上方页签查看'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

@@ -48,10 +48,10 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get prepareExportLocked =>
-      'Export will be ready once analysis and preparation finish.';
+      'Export unlocks once analysis and background tasks finish.';
 
   @override
-  String get prepareBackground => 'Preparing in the background';
+  String get prepareBackground => 'Processing in background';
 
   @override
   String get prepareDetails => 'Preparation details';
@@ -114,7 +114,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get prepareCancelled => 'Cancelled';
 
   @override
-  String get preparePaused => 'Analysis preparation paused';
+  String get preparePaused => 'Background processing paused';
 
   @override
   String get preparePausing => 'Pausing after the current video';
@@ -123,11 +123,11 @@ class BheLocalizationsEn extends BheLocalizations {
   String get prepareCancelling => 'Stopping preparation';
 
   @override
-  String get prepareCancel => 'Cancel preparation';
+  String get prepareCancel => 'Cancel background tasks';
 
   @override
   String get prepareExitDescription =>
-      'Exiting pauses preparation. Reopen the project to continue from the saved progress.';
+      'Exiting pauses background tasks. Reopen the project to continue from saved progress.';
 
   @override
   String get prepareExit => 'Exit and keep progress';
@@ -136,13 +136,13 @@ class BheLocalizationsEn extends BheLocalizations {
   String get preparePause => 'Pause after this video';
 
   @override
-  String get prepareContinue => 'Continue preparation';
+  String get prepareContinue => 'Continue processing';
 
   @override
   String get prepareRetry => 'Retry stage';
 
   @override
-  String get prepareFailureTitle => 'Some preparation steps failed';
+  String get prepareFailureTitle => 'Some background tasks failed';
 
   @override
   String get prepareSourceFailed =>
@@ -211,7 +211,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get close => 'Close';
 
   @override
-  String get workDirectory => 'Work folder';
+  String get workDirectory => 'Storage folder';
 
   @override
   String get workDirectoryChoose => 'Choose folder';
@@ -226,10 +226,10 @@ class BheLocalizationsEn extends BheLocalizations {
   String get workDirectorySelected => 'Selected folder';
 
   @override
-  String get workDirectoryProjects => 'Projects and analysis cache';
+  String get workDirectoryProjects => 'Projects and analysis data';
 
   @override
-  String get workDirectoryTemp => 'Temporary export files';
+  String get workDirectoryTemp => 'Temporary export folder';
 
   @override
   String get workDirectoryTiming =>
@@ -237,7 +237,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get workDirectoryLocked =>
-      'The work folder is locked by a launch option and cannot be changed here.';
+      'This folder is locked by system configuration and cannot be changed here.';
 
   @override
   String get workDirectoryUnavailable =>
@@ -287,10 +287,6 @@ class BheLocalizationsEn extends BheLocalizations {
   String get feedback => 'Feedback';
 
   @override
-  String get feedbackMailClientMissing =>
-      'No mail client is available. Please contact the feedback email manually.';
-
-  @override
   String get about => 'About BHE';
 
   @override
@@ -298,12 +294,6 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get localProcessing => 'Local only';
-
-  @override
-  String get switchTheme => 'Switch theme';
-
-  @override
-  String get switchLanguage => 'Switch language';
 
   @override
   String get languageChinese => '简体中文';
@@ -331,11 +321,11 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get closeProjectBusyDescription =>
-      'The current task will be cancelled first. Project data and the source video will not be deleted.';
+      'The current task will be cancelled first. Your project and original video will not be deleted.';
 
   @override
   String get closeProjectDescription =>
-      'Project data and the source video will be kept and can be reopened from the project list.';
+      'Your project and original video will be kept and can be reopened from the project list.';
 
   @override
   String get cancelTaskAndClose => 'Cancel task and close';
@@ -344,16 +334,16 @@ class BheLocalizationsEn extends BheLocalizations {
   String get closeProject => 'Close project';
 
   @override
-  String get engineReady => 'Engine ready';
+  String get engineReady => 'Analysis ready';
 
   @override
-  String get engineNotStarted => 'Engine not started';
+  String get engineNotStarted => 'Analysis not started';
 
   @override
-  String get waitingEngine => 'Waiting for Engine';
+  String get waitingEngine => 'Starting up';
 
   @override
-  String get engineError => 'Engine error';
+  String get engineError => 'Analysis error';
 
   @override
   String get collapseSidebar => 'Collapse sidebar';
@@ -367,7 +357,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get exitDescription =>
-      'Close the app? Local project data will not be deleted.';
+      'Quit BHE? Your saved projects will not be lost.';
 
   @override
   String get pressBackAgainToExit => 'Press back again to exit BHE';
@@ -377,14 +367,14 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get homeSubtitle =>
-      'Import a fixed-camera video, find scoring candidates locally, remove false positives, and export a highlight reel. Processing stays on this device; the source video is not copied or uploaded.';
+      'Import fixed-camera footage, find goals automatically, review, and export highlights. Everything stays on this device—nothing is uploaded or altered.';
 
   @override
   String get openProject => 'Open project';
 
   @override
   String get startFromVideoDescription =>
-      'Choose fixed-camera recordings; pick several parts of one game together. BHE locates the hoop and creates scoring candidates in order for review and export.';
+      'Choose fixed-camera recordings (you can pick multiple parts of a game together) to detect the hoop and cut shot clips for review and export.';
 
   @override
   String get videoDuration => 'Video duration';
@@ -400,12 +390,12 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String deleteProjectDescription(Object name) {
-    return 'This deletes the project database, analysis cache, and exports for “$name”. The source video will not be deleted.';
+    return 'This deletes the analysis records and exported files for “$name”. The original video will not be deleted.';
   }
 
   @override
   String get deleteProjectRedirected =>
-      'Project path could not be verified (it may be a shortcut or link). Open the project from its original location to delete it.';
+      'This project was opened via a shortcut and cannot be deleted directly. Open it from its original folder to delete it.';
 
   @override
   String get noProjects => 'No projects yet';
@@ -421,23 +411,10 @@ class BheLocalizationsEn extends BheLocalizations {
   String get exportHighlights => 'Export highlights';
 
   @override
-  String get exportDescription =>
-      'Detected goals are kept by default; missed and unselected clips are left out of export.';
+  String get outputCodec => 'Video format';
 
   @override
-  String get totalDuration => 'Total duration';
-
-  @override
-  String get outputCodec => 'Output codec';
-
-  @override
-  String get processingMethod => 'Processing';
-
-  @override
-  String get exportScope => 'Export scope';
-
-  @override
-  String get allPlayers => 'All players';
+  String get processingMethod => 'Export mode';
 
   @override
   String get unassigned => 'Unassigned';
@@ -456,7 +433,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String reviewBatchRangeScope(int count) {
-    return 'Applies to the $count candidates in the current list (follows status and tag filters)';
+    return 'Applies to the $count clips in the current list';
   }
 
   @override
@@ -472,7 +449,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get analysisStillRunning =>
-      'The video is still being analyzed. New candidates can be exported when analysis finishes.';
+      'Video is still being analyzed. You can export once it finishes.';
 
   @override
   String get fastAnalysisRisk =>
@@ -495,9 +472,6 @@ class BheLocalizationsEn extends BheLocalizations {
   String get selectVideo => 'Choose video';
 
   @override
-  String get localCompleteDescription => 'Analyze, review, and export locally.';
-
-  @override
   String get configureAnalysisDescription =>
       'Configure the analysis regions to start detection.';
 
@@ -509,7 +483,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get mobileCandidateDescription =>
-      'BHE creates candidate clips locally for quick review.';
+      'BHE finds shot clips locally for quick review.';
 
   @override
   String get analysisConfig => 'Analysis settings';
@@ -524,20 +498,20 @@ class BheLocalizationsEn extends BheLocalizations {
   String get clipDuration => 'Clip duration';
 
   @override
-  String get roiZones => 'Shot and net regions';
+  String get roiZones => 'Hoop region';
 
   @override
   String get notSet => 'Not set';
 
   @override
-  String get roiConfigured => 'Set; hoop calibration is saved separately';
+  String get roiConfigured => 'Set';
 
   @override
   String get analysisRange => 'Analysis range';
 
   @override
   String get noCandidatesAdvice =>
-      'No candidate clips were found. Check the detection regions or analysis range and try again.';
+      'No clips were found. Check the hoop region or analysis range and try again.';
 
   @override
   String get analysisInterrupted =>
@@ -570,17 +544,13 @@ class BheLocalizationsEn extends BheLocalizations {
   String get start => 'Start';
 
   @override
-  String get processingValue => 'Hardware encoding first, software fallback';
+  String get processingValue => 'Auto hardware acceleration';
 
   @override
-  String standardQuality(Object fps, Object size) {
-    return 'Standard · $size input / ${fps}fps';
-  }
+  String get standardQuality => 'Standard (Recommended)';
 
   @override
-  String highQuality(Object fps, Object size) {
-    return 'High quality · $size input / ${fps}fps';
-  }
+  String get highQuality => 'High quality';
 
   @override
   String get analysisInProgress => 'Analyzing video';
@@ -607,7 +577,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get viewEvidence => 'View evidence';
 
   @override
-  String get exportIncluded => 'Export included clips';
+  String get exportIncluded => 'Export selected clips';
 
   @override
   String get replay => 'Replay';
@@ -649,25 +619,16 @@ class BheLocalizationsEn extends BheLocalizations {
   String get exclude => 'Exclude';
 
   @override
-  String get statusConfirmed => 'Confirmed';
-
-  @override
-  String get statusPending => 'Needs review';
-
-  @override
   String candidateCount(Object count) {
-    return 'Candidates $count';
+    return 'Clips $count';
   }
-
-  @override
-  String get addManualCandidate => 'Add manually';
 
   @override
   String get reviewComplete => 'Review complete';
 
   @override
   String reviewCompleteDescription(Object count) {
-    return 'Processed $count candidate clips. You can continue to export.';
+    return 'Reviewed $count clips. Ready to export.';
   }
 
   @override
@@ -678,7 +639,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get productDescription =>
-      'Identify shot candidates from fixed-camera video and quickly export personal or full-game highlights after review.';
+      'Automatically find goals in fixed-camera footage, review quickly, and export personal or full-game highlights.';
 
   @override
   String get feedbackEmail => 'Feedback email';
@@ -691,12 +652,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String projectStats(Object candidates, Object duration, Object included) {
-    return '$included included · $candidates candidates · $duration';
-  }
-
-  @override
-  String filterStats(Object count, Object duration) {
-    return '$count clips · $duration';
+    return '$included goals · $candidates clips · $duration';
   }
 
   @override
@@ -714,7 +670,7 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
-  String get prepareLocalAnalysis => 'Preparing local analysis';
+  String get prepareLocalAnalysis => 'Preparing analysis';
 
   @override
   String processedFrames(Object processed, Object total) {
@@ -722,17 +678,7 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
-  String get exportPageSubtitle =>
-      'Export included clips from the review. Export separately or merge them into one video.';
-
-  @override
-  String get keptClips => 'Included clips';
-
-  @override
   String get output => 'Output';
-
-  @override
-  String get playerExport => 'Export by player';
 
   @override
   String get optional => 'Optional';
@@ -741,35 +687,15 @@ class BheLocalizationsEn extends BheLocalizations {
   String get outputMode => 'Output mode';
 
   @override
-  String get mobileExportDescription =>
-      'Mobile export uses the original video separately and keeps the original audio.';
-
-  @override
-  String get exportAllSeparately => 'Export all separately';
-
-  @override
-  String get mergeAllIncluded => 'Merge all included clips';
-
-  @override
-  String mergePlayerClips(Object player) {
-    return 'Merge $player clips';
-  }
-
-  @override
-  String exportedClips(Object count) {
-    return 'Exported $count clips';
-  }
-
-  @override
   String get configureProject => 'Configure analysis project';
 
   @override
   String get confirmProjectSteps =>
-      'Confirm the video, analysis range, and hoop detection regions step by step before starting analysis.';
+      'Confirm the video, analysis range, and hoop region step by step before starting analysis.';
 
   @override
   String get chooseVideoLastStep =>
-      'Choose a fixed-camera video first. Settings will be applied together in the final step.';
+      'Choose a fixed-camera game recording first, then set the range and hoop to start analysis.';
 
   @override
   String get relinkVideo => 'Relink video';
@@ -784,7 +710,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get confirmAndStartAnalysis => 'Confirm settings and start analysis';
 
   @override
-  String get detectRegionStep => 'Detection region';
+  String get detectRegionStep => 'Hoop region';
 
   @override
   String get confirm => 'Confirm';
@@ -795,7 +721,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get rangeManualHint =>
-      'Positioned at the current source time. Set the start and end with I / O, then add it to candidates.';
+      'Positioned at the current frame. Use I / O to set start and end, then add.';
 
   @override
   String get rangePlayClip => 'Play clip (Space)';
@@ -850,18 +776,6 @@ class BheLocalizationsEn extends BheLocalizations {
   String get rangeTimelineLabel => 'Clip timeline';
 
   @override
-  String get reviewStatusAll => 'All';
-
-  @override
-  String get reviewStatusKept => 'Kept';
-
-  @override
-  String get reviewStatusExcluded => 'Excluded';
-
-  @override
-  String get reviewStatusFilter => 'Filter by kept / excluded';
-
-  @override
   String get reviewClearFilters => 'Clear filters';
 
   @override
@@ -869,18 +783,6 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get reviewAddMissed => 'Add missed';
-
-  @override
-  String get reviewKeepAction => 'Keep';
-
-  @override
-  String get reviewExcludeAction => 'Exclude';
-
-  @override
-  String get reviewWillExport => 'Will export';
-
-  @override
-  String get reviewWillNotExport => 'Won\'t export';
 
   @override
   String get reviewNeverNearRim => 'Auto non-shot: ball never reached the rim';
@@ -929,16 +831,6 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
-  String get exportStartHint =>
-      'Choose where to save next. Unselected clips won\'t be exported.';
-
-  @override
-  String get exportClipCount => 'Clips';
-
-  @override
-  String get exportScopeHint => 'Select one or more tags';
-
-  @override
   String get exportRecent => 'Recent exports';
 
   @override
@@ -962,16 +854,16 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get homeSupportedFormats =>
-      'MP4 · MOV · M4V · AVI · MKV · Source video stays unchanged';
+      'MP4 · MOV · M4V · AVI · MKV · Original video stays untouched';
 
   @override
-  String get homeCandidates => 'Candidates';
+  String get homeCandidates => 'Clips';
 
   @override
-  String get homeKept => 'Kept';
+  String get homeKept => 'Goals';
 
   @override
-  String get homeExcluded => 'Excluded';
+  String get homeExcluded => 'Missed';
 
   @override
   String get homeStatusPending => 'To review';
@@ -980,7 +872,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get homeStatusExported => 'Exported';
 
   @override
-  String get homeStatusEmpty => 'No candidates';
+  String get homeStatusEmpty => 'No clips';
 
   @override
   String get homeStatusMissingVideo => 'Video missing';
@@ -1000,13 +892,14 @@ class BheLocalizationsEn extends BheLocalizations {
   String get importConfirmStep => 'Confirm & analyze';
 
   @override
-  String get importReplacesCandidates => 'Existing candidates will be replaced';
+  String get importReplacesCandidates =>
+      'Existing clips will be replaced after re-analysis';
 
   @override
   String get importRangeAnalyzed => 'Analyzed';
 
   @override
-  String get importRangeExcluded => 'Excluded';
+  String get importRangeExcluded => 'Skipped';
 
   @override
   String importRangeCoverage(String total, int percent) {
@@ -1120,7 +1013,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get importFastDescription =>
-      'Uses a low-resolution proxy. Faster, but may miss a few clips.';
+      'Scans faster at lower resolution; saves time, but may miss a few goals.';
 
   @override
   String get importRecommended => 'Recommended';
@@ -1136,16 +1029,13 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String importEstimate(String estimate) {
-    return 'Estimated $estimate · Actual time depends on encoding, disk and device load';
+    return 'Estimated $estimate (actual time depends on video quality and computer performance)';
   }
 
   @override
   String reviewProgress(int done, int total) {
     return 'Reviewed $done / $total';
   }
-
-  @override
-  String get reviewUnreviewed => 'Not reviewed';
 
   @override
   String get homeDropHint => 'Or drop one or more videos here';
@@ -1300,7 +1190,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get mobileExportRestartHistory =>
-      'After restarting, open Export history to find recorded files and continue supported exports.';
+      'After restarting, check Export history to view saved files or resume unfinished exports.';
 
   @override
   String get exportContinue => 'Continue export';
@@ -1312,15 +1202,16 @@ class BheLocalizationsEn extends BheLocalizations {
   String get exportSkip => 'Skip this item and continue';
 
   @override
-  String get exportCompletedWithSkips => 'Export finished with skipped items';
+  String get exportCompletedWithSkips =>
+      'Export finished with some clips skipped';
 
   @override
   String get exportRecoveryUnavailable =>
-      'This export cannot be continued right now. Refresh Export history and try again.';
+      'This export can\'t be resumed. Refresh history or start a new export.';
 
   @override
   String exportRecoveryFailedItem(int number) {
-    return 'Item $number failed to export';
+    return 'Clip $number failed to export';
   }
 
   @override
@@ -1388,7 +1279,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get portraitNoTracking =>
-      'No reliable ball tracking was found. Check the automatic framing in the preview.';
+      'Couldn\'t track the ball steadily in this clip. Preview to check the framing.';
 
   @override
   String get portraitPreview => '9:16 preview';
@@ -1464,12 +1355,6 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
-  String get mobileFrameFast => 'No crop · faster';
-
-  @override
-  String get mobileFrameBattery => 'Slower · uses more battery';
-
-  @override
   String get shooterStart => 'Identify shooters';
 
   @override
@@ -1512,16 +1397,13 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterSearchRoster => 'Search rosters, names or numbers';
 
   @override
-  String get shooterNew => 'New tag';
+  String get shooterNew => 'New shooter';
 
   @override
-  String get shooterName => 'Tag name';
+  String get shooterName => 'Shooter name';
 
   @override
   String get shooterRename => 'Rename';
-
-  @override
-  String get shooterMove => 'Move selected clips';
 
   @override
   String get shooterMerge => 'Reassign or merge group';
@@ -1531,10 +1413,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterReferenceHint =>
-      'If you recognize the shooter, save this image to match their name on this device later.';
-
-  @override
-  String get shooterNoRef => 'No shot image available';
+      'Save only when you\'re sure it\'s them, so future games recognize them automatically.';
 
   @override
   String get shooterRerun => 'Run shooter recognition again';
@@ -1544,7 +1423,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterRerunImpact =>
-      'A successful run updates automatic groups. Your clips and manual shooter assignments are kept.';
+      'Automatic grouping will run again. Your clips and manual shooter assignments will be kept.';
 
   @override
   String get shooterRetry => 'Retry';
@@ -1621,15 +1500,15 @@ class BheLocalizationsEn extends BheLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count MP4 files',
-      one: '1 MP4 file',
+      other: '$count MP4 videos',
+      one: '1 MP4 video',
     );
-    return '$_temp0 · One per matching shooter';
+    return '$_temp0 · One per shooter';
   }
 
   @override
   String get exportScopeFilename =>
-      'Files are named “Shooter name.mp4”. Unsupported characters are cleaned up. Duplicate names are numbered from _2.';
+      'Named after each shooter (duplicates get _2, _3, etc.).';
 
   @override
   String shooterClips(int count) {
@@ -1654,9 +1533,6 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
-  String get shooterEmptyGroups => 'No groups yet';
-
-  @override
   String get shooterReviewRef => 'Verify shot image';
 
   @override
@@ -1670,16 +1546,13 @@ class BheLocalizationsEn extends BheLocalizations {
       'Export is available when identification finishes';
 
   @override
-  String get shooterWatch => 'Watch original';
+  String get shooterWatch => 'Watch original video';
 
   @override
   String get shooterSourceMissing => 'Some source videos could not be read';
 
   @override
-  String get shooterSourceChanged => 'Some clips changed during identification';
-
-  @override
-  String get shooterTaskError => 'Task did not finish';
+  String get shooterSourceChanged => 'Clips changed';
 
   @override
   String shooterRecheck(String name) {
@@ -1694,12 +1567,12 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterOrphans(int count) {
-    return 'Recover previous assignments · $count';
+    return 'Restore previous assignments · $count';
   }
 
   @override
   String shooterOldDecision(String name) {
-    return 'Previous shooter: $name';
+    return 'Previously assigned to $name';
   }
 
   @override
@@ -1708,7 +1581,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterNoTarget =>
-      'This video has no unidentified clips available for recovery.';
+      'No unidentified clips in this video match previous assignments.';
 
   @override
   String shooterOldClip(String clip) {
@@ -1724,7 +1597,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpDetails =>
-      'A blocked view, matching jerseys or a different camera angle can lead to a mix-up. Watch the original clip, then assign it to the player who took the shot.';
+      'Blocked views, matching jerseys, or camera angle changes can cause mix-ups. Watch the original video to verify, then reassign.';
 
   @override
   String get shooterShowDetails => 'Show grouping details';
@@ -1748,7 +1621,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterImageFileMissing => 'Image file missing';
 
   @override
-  String get shooterImageUnreadable => 'Unreadable image';
+  String get shooterImageUnreadable => 'Can\'t open shot image';
 
   @override
   String get shooterZoomIn => 'Zoom in';
@@ -1765,9 +1638,6 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpRunning => 'You can keep reviewing clips.';
-
-  @override
-  String get shooterHelpRetry => 'Click “Retry” to identify shooters again.';
 
   @override
   String get shooterReadFailed => 'Can’t load shooter groups';
@@ -1810,15 +1680,15 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpPreview =>
-      'Hover over a card to zoom and loop from 3 seconds before the basket to 1 second after. Press Space to play or pause the current clip, or click the top-right button to watch the original.';
+      'Hover over a card to zoom and loop (3s before to 1s after the shot). Press Space to play/pause, or click the top-right button to watch the original video.';
 
   @override
   String get shooterHelpMove =>
-      'Click to select and check a clip, Shift-click for a range, or Cmd/Ctrl-click to add clips. Drag clips to a name on the left, or press 1–9 and Q–P for groups 1–19. Keys assign checked clips, or the current clip if none are checked, then jump to the next unidentified clip.';
+      'Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left or press 1–9 and Q–P to assign; jumps to the next clip automatically.';
 
   @override
   String get shooterHelpBatch =>
-      'Use arrow keys to switch the current clip, and press Enter to confirm its suggested group (↩), or confirm a suggested batch at once. Esc clears checks, Cmd/Ctrl+A selects this group, and Cmd/Ctrl+Z undoes the last move.';
+      'Use arrow keys to switch clips and Enter to confirm the suggested shooter (or confirm in batch). Esc clears selection, Cmd/Ctrl+A selects all, Cmd/Ctrl+Z undoes.';
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
@@ -1827,12 +1697,12 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return 'Drag or press 1–9/Q–P to group · Space play · V original · $nonShotKey Non-Shot';
+    return 'Drag or press 1–9/Q–P to group · Space play · V original video · $nonShotKey non-shot';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return 'Drag cards to a group on the left, or press 1–9/Q–P · Space play · V original · $nonShotKey Non-Shot · $undoKey undo';
+    return 'Drag to a group on the left or press 1–9/Q–P · Space play · V original video · $nonShotKey non-shot · $undoKey undo';
   }
 
   @override
@@ -1917,7 +1787,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterRemoveImpact =>
-      'Their clips will return to Unidentified. Your shared roster and other games will keep this shooter.';
+      'Their clips will move back to Unidentified. They\'ll remain in your roster and other games.';
 
   @override
   String shooterRemovedFromGame(Object name) {
@@ -1936,7 +1806,7 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
-  String get shooterWorkspaceUnavailable => 'Source video unavailable';
+  String get shooterWorkspaceUnavailable => 'Original video unavailable';
 
   @override
   String get shooterWorkspacePause => 'Pause clip';
@@ -1963,7 +1833,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get exportPreviewShortcuts =>
-      '↑/↓ Prev/next · Space Play/pause · C Keep & next · X Exclude & next';
+      '↑/↓ Prev/Next · Space Play/Pause · C Select & next · X Skip & next';
 
   @override
   String get exportPreviewDone => 'Done';
@@ -1980,10 +1850,10 @@ class BheLocalizationsEn extends BheLocalizations {
   }
 
   @override
-  String get exportPreviewReady => '9:16 export framing';
+  String get exportPreviewReady => '9:16 portrait preview';
 
   @override
-  String get exportPreviewLoading => 'Preparing the export framing…';
+  String get exportPreviewLoading => 'Generating portrait preview…';
 
   @override
   String get exportPreviewFailed => 'Could not play this export preview.';
@@ -2015,7 +1885,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String exportPreviewOverlapping(String range) {
-    return 'Merged range $range';
+    return 'Merged time $range';
   }
 
   @override
@@ -2034,7 +1904,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String exportPreviewPreloading(int done, int total) {
-    return 'Preloading · $done/$total ready';
+    return 'Generating previews · $done/$total';
   }
 
   @override
@@ -2095,14 +1965,6 @@ class BheLocalizationsEn extends BheLocalizations {
   String get reviewBackToReview => 'Back to review';
 
   @override
-  String get reviewMoreFilterNonShotSection => 'Non-Shot (Restorable)';
-
-  @override
-  String reviewMoreFilterNonShotChip(int count) {
-    return 'Non-Shot ($count)';
-  }
-
-  @override
   String get reviewPointsLabel => 'Points';
 
   @override
@@ -2150,26 +2012,17 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String reviewNonShotFirstHint(String keys) {
-    return '\"Missed\" counts in hit rate. \"Non-Shot\" ($keys) is excluded from shots without deleting the original video, and can be restored anytime from the top Non-Shot tab.';
+    return '\"Missed\" counts toward hit rate. Press $keys to mark non-shots—this won\'t delete the original video, and you can restore them anytime from the top bar.';
   }
 
   @override
   String get reviewInspectorNavHint => 'Space play · ↑↓ nav';
 
   @override
-  String get reviewDecisionKeep => 'Keep · Made';
+  String get reviewDecisionKeep => 'Goal';
 
   @override
   String get reviewDecisionMissed => 'Missed';
-
-  @override
-  String get reviewNoticeMarkedNonShot => 'Marked as Non-Shot';
-
-  @override
-  String get reviewNoticeRestored => 'Clip restored';
-
-  @override
-  String get reviewNoticeMarkedMissed => 'Marked as missed';
 
   @override
   String shooterWorkspaceMarkedNonShot(int count) {
@@ -2221,7 +2074,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shortcutsCloseEsc => 'Close (Esc)';
 
   @override
-  String get shortcutsReviewKeep => 'Keep · Mark as Made';
+  String get shortcutsReviewKeep => 'Mark as goal';
 
   @override
   String get shortcutsReviewMissed => 'Mark as Missed (counts in hit rate)';
@@ -2257,13 +2110,13 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shortcutsReviewPlay => 'Play / pause current clip';
 
   @override
-  String get shortcutsReviewPrevNext => 'Previous / next candidate';
+  String get shortcutsReviewPrevNext => 'Previous / next clip';
 
   @override
   String get shortcutsReviewSeek => 'Seek -2s / +2s (add Shift for 0.1s)';
 
   @override
-  String get shortcutsReviewAnnotations => 'Toggle overlay annotations';
+  String get shortcutsReviewAnnotations => 'Show / hide ball path overlay';
 
   @override
   String get shortcutsReviewLoop => 'Toggle clip loop';
@@ -2278,7 +2131,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shortcutsShooterPlay => 'Play / pause current clip';
 
   @override
-  String get shortcutsShooterOriginal => 'Watch original footage';
+  String get shortcutsShooterOriginal => 'Watch original video';
 
   @override
   String get shortcutsShooterConfirm => 'Confirm suggested group';
@@ -2458,7 +2311,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String statsFootnoteNonShots(int total, int manual, int auto) {
-    return 'Excluded $total non-shots ($manual manual · $auto didn\'t reach rim)';
+    return 'Not counted: $total non-shots ($manual manual · $auto didn\'t reach rim)';
   }
 
   @override
@@ -2590,11 +2443,11 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get mobileExportNonShotExcluded =>
-      'Non-shot clips excluded automatically';
+      'Non-shot clips skipped automatically';
 
   @override
   String get reviewInspectorEmptyHint =>
-      'No clips in this filter. Switch tabs above to view other clips.';
+      'No clips match this filter. Switch tabs above to view others.';
 
   @override
   String get exportTabClips => 'Export Clips';
@@ -2610,7 +2463,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get exportStatsEmptyBody =>
-      'Points, hit rate, and shot splits appear here once analysis finds clips.';
+      'Points and hit rate will appear here once clips are found.';
 
   @override
   String get statsShooterUnassignedMissNotice =>
@@ -2708,4 +2561,16 @@ class BheLocalizationsEn extends BheLocalizations {
   ) {
     return '2PT $twoShare · 3PT $threeShare · FT $ftShare';
   }
+
+  @override
+  String get projectTotalClips => 'All clips';
+
+  @override
+  String get projectExportReadyClips => 'Ready to export';
+
+  @override
+  String get homeStatusUncounted => 'Uncounted';
+
+  @override
+  String get privacyNote => 'Privacy';
 }

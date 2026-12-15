@@ -36,7 +36,7 @@ Future<void> _confirmManagedDelete(
     builder: (context) => AlertDialog(
       title: Text(context.bheText('删除项目？')),
       content: Text(
-        '${project.name}\n\n${context.bheText('将删除项目及应用内视频副本、封面和导出文件；不会删除原视频或相册中的文件。')}',
+        '${project.name}\n\n${context.bheText('会删除这个项目和里面的导出文件，不会删相册里的原视频。')}',
       ),
       actions: [
         TextButton(
@@ -244,7 +244,7 @@ class _ProjectListPageState extends State<_ProjectListPage> {
                                 ],
                               ),
                               Text(
-                                '${context.bheText('最近修改')} $dateText\n${context.bheText('片段')} ${project.candidates.length} · ${context.bheText('保留')} ${project.includedCount} · ${context.bheText(switch (project.lastAnalysisStatus) {
+                                '${context.bheText('最近修改')} $dateText\n${context.bheText('共 ${project.candidates.length} 段')} · ${context.bheText('进球')} ${project.includedCount} · ${context.bheText(switch (project.lastAnalysisStatus) {
                                   'completed' => '已分析',
                                   'running' => '分析中',
                                   'interrupted' => '分析中断',

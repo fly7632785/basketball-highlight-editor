@@ -12,6 +12,7 @@ from PIL import Image
 from ..protocol import ProtocolError
 from .analysis import PipelineCancelled
 from .portrait import PortraitTracker, SAMPLE_FPS
+from ..diagnostics import log_diagnostic
 from .shooter_identity import describe, identify
 from .shooter_resources import MODELS, valid
 
@@ -30,8 +31,12 @@ def _sessions():
         return [ort.InferenceSession(str(root / name), config, providers=["CPUExecutionProvider"])
                 for name in ("deim_m_640.onnx", "person-reidentification-retail-0270.onnx")]
     except Exception as exc:
+        log_diagnostic(
+            f"shooter models unavailable dir={root} reason={exc} "
+            "(source install: scripts/prepare_shooter_models.py --output models/shooter)"
+        )
         raise ProtocolError("SHOOTER_MODELS_UNAVAILABLE",
-                            "投手模型未安装或无法读取。请重新安装含投手模型的桌面运行时；源码安装可运行 scripts/prepare_shooter_models.py --output models/shooter。",
+                            "缺少投篮人识别组件，请重新安装完整版 BHE 后再试。",
                             {"model_dir": str(root), "reason": str(exc)}) from exc
 
 

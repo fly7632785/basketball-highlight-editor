@@ -116,7 +116,7 @@ void main() {
     );
     addTearDown(container.dispose);
     await container.read(projectProvider.notifier).export('merge');
-    expect(log(), contains('[warn] [notice] 上一次导出启动结果未确认'));
+    expect(log(), contains('[warn] [notice] 上次导出状态没确认'));
   });
 
   test('诊断信息带上屏幕信息', () async {

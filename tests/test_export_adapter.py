@@ -47,7 +47,8 @@ def test_windows_merge_rejects_long_clip_path_before_encoding(tmp_path, monkeypa
     with pytest.raises(ProtocolError) as failure:
         export.export_goal_clips(candidates, output_dir, "merge", effect="approach")
     assert failure.value.code == "EXPORT_PATH_INVALID"
-    assert "goal_001" in str(failure.value)
+    assert "保存路径太长" in str(failure.value)
+    assert any("goal_001" in item for item in failure.value.details["violations"])
     assert not output_dir.exists()
 
 

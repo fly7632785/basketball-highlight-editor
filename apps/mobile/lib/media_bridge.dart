@@ -171,7 +171,7 @@ class NativeMediaExportEngine implements MobileExportEngine {
           ).skippedAudioTracks;
         } on MissingPluginException {
           failed = true;
-          throw const MobileExportException('当前平台尚未注册视频导出模块。');
+          throw const MobileExportException('当前设备暂不支持导出，请重装应用后重试。');
         } on PlatformException catch (error, stack) {
           MobileDiagnostics.instance.error(error, stack, operation: 'export');
           failed = true;
@@ -328,7 +328,7 @@ class NativeMediaExportEngine implements MobileExportEngine {
         committed: committed,
       );
     } on MissingPluginException {
-      throw const MobileExportException('当前平台尚未注册合并导出模块。');
+      throw const MobileExportException('当前设备暂不支持导出，请重装应用后重试。');
     } on PlatformException catch (error, stack) {
       MobileDiagnostics.instance.error(error, stack, operation: 'export');
       throw MobileDiagnosticException(error, 'export');
@@ -430,7 +430,7 @@ class NativeMediaExportEngine implements MobileExportEngine {
       await _channel.invokeMethod<void>('saveToLibrary', {'path': path});
     } on MissingPluginException {
       throw const MobileDiagnosticException(
-        MobileExportException('当前平台尚未注册相册保存模块。'),
+        MobileExportException('当前设备暂不支持保存到相册，请重装应用后重试。'),
         'gallery.save',
       );
     } on PlatformException catch (error, stack) {

@@ -82,7 +82,7 @@ void main() {
     expect(english.reviewTagged, 'Tagged');
     expect(english.reviewUntagged, 'Untagged');
     expect(english.reviewFilterPlayerTags, 'Filter tags');
-    expect(english.reviewBatchRangeScope(12), contains('12 candidates'));
+    expect(english.reviewBatchRangeScope(12), contains('12 clips'));
     expect(english.reviewFilterCount(2, 389), 'Showing 2 / 389');
     expect(english.reviewInvalidClipRange, contains('at least 1 second'));
     expect(english.reviewRangeOpenFailed('test'),
@@ -130,7 +130,7 @@ void main() {
     expect(chinese.text('删除项目'), '删除项目');
     expect(chinese.text('删除'), '删除');
     expect(chinese.reviewAllTags, '全部标签');
-    expect(chinese.reviewBatchRangeScope(12), contains('当前列表的 12 个候选'));
+    expect(chinese.reviewBatchRangeScope(12), contains('当前列表的 12 个片段'));
     expect(chinese.reviewFilterCount(2, 389), '显示 2 / 389');
     expect(chinese.reviewInvalidClipRange, contains('至少为 1 秒'));
     expect(chinese.reviewRangeOpenFailed('test'), '无法暂停预览并打开范围编辑：test');

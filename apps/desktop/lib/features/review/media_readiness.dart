@@ -69,6 +69,5 @@ class MediaReadinessTimeout implements Exception {
 
   @override
   String toString() =>
-      '等待视频元数据超时（已等待 $seconds 秒）。视频若在 NAS 或共享文件夹上，'
-      '可能是网络较慢或连接已断开，请检查网络后点击「重新加载视频」重试。';
+      '视频读取超时（已等 $seconds 秒）。如果视频在网盘或共享文件夹里，请检查网络后点「重新加载视频」。';
 }

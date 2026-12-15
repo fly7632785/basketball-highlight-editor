@@ -202,7 +202,7 @@ void main() {
     await tester.pump();
     expect(tester.widget<CheckboxListTile>(portrait).value, isTrue);
     expect(tester.widget<CheckboxListTile>(grouping).value, isFalse);
-    expect(find.text('Export will be ready once analysis and preparation finish.'), findsOneWidget);
+    expect(find.text('Export unlocks once analysis and background tasks finish.'), findsOneWidget);
     await tester.ensureVisible(grouping);
     await tester.tap(grouping);
     await tester.pump();
@@ -219,7 +219,7 @@ void main() {
 
     expect(find.text('分析已就绪的 2 段'), findsOneWidget);
     expect(_noteText(tester), '2 段已就绪\n第 2 段待确认篮筐，本次暂不分析\n确认第 2 段篮筐');
-    expect(find.text('已完成 · 102 个候选'), findsOneWidget);
+    expect(find.text('已完成 · 102 个片段'), findsOneWidget);
 
     await tester.tap(find.byKey(_analyzeAll));
     await tester.pump();
@@ -356,7 +356,7 @@ void main() {
     expect(notifier.activated, ['v2']);
     expect(notifier.relinked, ['/v/found/v2.mp4']);
     expect(find.byKey(_note), findsNothing, reason: '找回后直接进入这一段的配置流程去确认篮筐');
-    final next = find.widgetWithText(CsButton, '下一步：检测区域');
+    final next = find.widgetWithText(CsButton, '下一步：篮筐区域');
     expect(next, findsOneWidget);
     expect(tester.widget<CsButton>(next).onPressed, isNotNull);
   });
@@ -384,7 +384,7 @@ void main() {
 
   testWidgets('列表说明不再要求每段都设好篮筐才能分析', (tester) async {
     await _pump(tester, _PartsNotifier(_screenshotParts()));
-    expect(find.text('篮筐已设置的段会按顺序逐段分析，分析完的段可以先去审核。'), findsOneWidget);
+    expect(find.text('设好篮筐的段会按顺序分析，先完的可以直接去审核。'), findsOneWidget);
     expect(find.textContaining('每段都设置好篮筐后'), findsNothing);
   });
 

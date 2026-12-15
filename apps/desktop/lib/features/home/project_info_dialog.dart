@@ -107,7 +107,7 @@ class ProjectInfoDialog extends StatelessWidget {
                         ' · ${_formatDuration(totalDurationMs)}',
             ),
             _Row(
-              label: l10n?.homeCandidates ?? '候选',
+              label: l10n?.projectTotalClips ?? '全部片段',
               value: '$candidateCount',
             ),
             _Row(
@@ -116,7 +116,7 @@ class ProjectInfoDialog extends StatelessWidget {
               color: goalCount > 0 ? c.goal : null,
             ),
             _Row(
-              label: l10n?.homeKept ?? '保留',
+              label: l10n?.projectExportReadyClips ?? '待导出片段',
               value: '$includedCount',
             ),
             const SizedBox(height: Spacing.sm),

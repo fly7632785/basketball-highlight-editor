@@ -70,7 +70,7 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester) async {
-    final setting = find.text('投篮分析区与篮网区');
+    final setting = find.text('篮筐区域');
     await tester.ensureVisible(setting);
     await tester.pump();
     await tester.tap(setting);

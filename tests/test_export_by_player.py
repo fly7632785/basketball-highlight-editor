@@ -208,7 +208,8 @@ def test_per_player_failure_cleans_completed_groups(tmp_path, tagged_project, ca
             cancel_check=(lambda: cancelled) if cancel else None,
         )
     if not cancel:
-        assert 'missing.mp4' in error.value.message
+        assert error.value.code == 'EXPORT_FAILED'
+        assert '无法合并' in error.value.message
     assert not list(out.glob('*.mp4'))
     assert not list((store.root / 'artifacts' / 'exports').rglob('*.*'))
 

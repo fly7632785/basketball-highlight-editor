@@ -193,7 +193,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
               context.bheText(
                 canInstall
                     ? '下载完成。安装更新会保存当前项目、退出 BHE 并在更新后重新打开。旧版本会保留在原文件夹旁。'
-                    : '下载完成。退出 BHE，打开安装包把 BHE 拖进「应用程序」替换旧版本，再重新打开。项目保存在别的位置，不会丢。',
+                    : '已下载好。退出 BHE 后打开安装包，把 BHE 拖进「应用程序」覆盖安装即可，已有项目不会丢。',
               ),
               style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
             ),

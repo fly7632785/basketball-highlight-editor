@@ -94,9 +94,12 @@ class FileUpdateInstallSession implements UpdateInstallSession {
       if (await File('${directory.path}/$marker').exists()) return;
       final exitCode = _helperExitCode;
       if (exitCode != null) {
-        throw UpdateException(
+        appLog(
+          'warn',
+          'windows_update_installer',
           '更新助手提前退出（退出码 $exitCode），请查看 ${directory.path}/helper.stderr.log',
         );
+        throw const UpdateException('自动更新失败，请打开所在文件夹手动安装');
       }
       await Future<void>.delayed(const Duration(milliseconds: 200));
     }

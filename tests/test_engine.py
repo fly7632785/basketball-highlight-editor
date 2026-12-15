@@ -81,7 +81,7 @@ def test_inspect_video_rejects_invalid_ffprobe_duration(tmp_path: Path, monkeypa
     assert error.value.code == "VIDEO_OPEN_FAILED"
 
 
-def test_inspect_video_uses_runtime_ffprobe_and_surfaces_stderr(tmp_path: Path, monkeypatch):
+def test_inspect_video_uses_runtime_ffprobe_and_surfaces_stderr(tmp_path: Path, monkeypatch, capsys):
     source = tmp_path / "broken.mp4"
     source.write_bytes(b"video")
     ffprobe = tmp_path / "runtime" / "bin" / "ffprobe"
@@ -111,8 +111,11 @@ def test_inspect_video_uses_runtime_ffprobe_and_surfaces_stderr(tmp_path: Path, 
         EngineService().inspect_video({"video_path": str(source)})
 
     assert calls[0][0] == str(ffprobe)
-    assert "exit=8" in error.value.message
-    assert "Unrecognized option" in error.value.message
+    assert error.value.code == "VIDEO_OPEN_FAILED"
+    assert "无法读取这个视频" in error.value.message
+    captured = capsys.readouterr().err
+    assert "exit=8" in captured
+    assert "Unrecognized option" in captured
 
 
 def test_create_project_and_statistics(tmp_path: Path):
@@ -1409,8 +1412,9 @@ def test_roi_is_required_before_analysis(tmp_path: Path):
     payload = {"project_root": str(project_root), "video_id": video["id"]}
     try:
         service._create_analysis_job(payload)
-    except Exception as exc:
-        assert "ROI" in str(exc)
+    except ProtocolError as exc:
+        assert exc.code == "ROI_INVALID"
+        assert "框好篮筐" in str(exc)
     else:
         raise AssertionError("analysis must require ROI")
     service.handle("save_roi", {**payload, "x1": 10, "y1": 20, "x2": 100, "y2": 120})
@@ -1973,7 +1977,7 @@ def test_start_analysis_rejects_second_heavy_job(tmp_path: Path):
     }
     service.handle("start_analysis", payload)
     assert started.wait(timeout=1)
-    with pytest.raises(ProtocolError, match="已有重型任务正在运行"):
+    with pytest.raises(ProtocolError, match="有其他分析或导出正在跑"):
         service.handle("start_analysis", payload)
     release.set()
     for thread in list(service._job_threads.values()):

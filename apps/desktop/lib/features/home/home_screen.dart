@@ -119,7 +119,7 @@ class HomeScreen extends ConsumerWidget {
           title: Text(l10n?.deleteProjectQuestion ?? '删除项目？'),
           content: Text(
             l10n?.deleteProjectDescription(name) ??
-                '将删除“$name”的项目数据库、分析缓存和导出文件，原始视频不会被删除。',
+                '将删除「$name」的分析记录和导出文件，原视频不会被删除。',
           ),
           actions: [
             TextButton(
@@ -159,7 +159,7 @@ class HomeScreen extends ConsumerWidget {
     final currentStatus = state.analysisRunning
         ? (l10n?.homeStatusAnalyzing ?? '分析中', c.warning)
         : state.candidates.isEmpty
-        ? (l10n?.homeStatusEmpty ?? '暂无候选', c.textTertiary)
+        ? (l10n?.homeStatusEmpty ?? '暂无片段', c.textTertiary)
         : state.exportHistory.isNotEmpty || _int(statistics['export_count']) > 0
         ? (l10n?.homeStatusExported ?? '已导出', c.textSecondary)
         : (l10n?.homeStatusPending ?? '待审核', c.goal);
@@ -172,10 +172,10 @@ class HomeScreen extends ConsumerWidget {
       title: l10n?.newProject ?? '新建项目',
       description:
           l10n?.startFromVideoDescription ??
-          '选择固定机位录像，同一场比赛的多段视频可以一起选。系统会自动定位篮筐，按顺序生成候选进球片段供你审核与导出。',
+          '选择固定机位录像（同场多段可一起选），自动找篮筐并切出进球片段供审核导出。',
       formats:
           l10n?.homeSupportedFormats ??
-          'MP4 · MOV · M4V · AVI · MKV · 原始视频不会被修改',
+          'MP4 · MOV · M4V · AVI · MKV · 不改原视频',
     );
     final currentCover = state.recentProjects
         .where(
@@ -260,16 +260,16 @@ class HomeScreen extends ConsumerWidget {
                     runSpacing: Spacing.sm,
                     children: [
                       _HomeStat(
-                        label: l10n?.homeCandidates ?? '候选',
+                        label: l10n?.homeCandidates ?? '片段',
                         value: '${state.candidates.length}',
                       ),
                       _HomeStat(
-                        label: l10n?.homeKept ?? '保留',
+                        label: l10n?.homeKept ?? '进球',
                         value: '$included',
                         color: included > 0 ? c.goal : null,
                       ),
                       _HomeStat(
-                        label: l10n?.homeExcluded ?? '排除',
+                        label: l10n?.homeExcluded ?? '未进',
                         value: '$excluded',
                       ),
                       _HomeStat(
@@ -354,7 +354,7 @@ class HomeScreen extends ConsumerWidget {
                         const SizedBox(height: Spacing.xs),
                         Text(
                           l10n?.homeSubtitle ??
-                              '导入固定机位视频，本地分析候选进球，剔除误检后导出集锦。所有处理在本机完成，原始视频不会被复制或上传。',
+                              '导入固定机位录像，自动找出进球，挑完直接导出集锦。全程本机处理，不上传、不改原视频。',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: c.textSecondary,
                           ),
@@ -899,9 +899,9 @@ class _ProjectCard extends StatelessWidget {
     final status = missing
         ? (l10n?.homeStatusMissingVideo ?? '视频缺失', c.warning)
         : countsUnknown
-        ? (context.bheText('待同步'), c.textTertiary)
+        ? (l10n?.homeStatusUncounted ?? '未统计', c.textTertiary)
         : candidates == 0
-        ? (l10n?.homeStatusEmpty ?? '暂无候选', c.textTertiary)
+        ? (l10n?.homeStatusEmpty ?? '暂无片段', c.textTertiary)
         : _int(statistics['export_count']) > 0
         ? (l10n?.homeStatusExported ?? '已导出', c.textSecondary)
         : (l10n?.homeStatusPending ?? '待审核', c.goal);
@@ -1047,7 +1047,7 @@ class _ProjectCard extends StatelessWidget {
                                 candidates,
                                 _formatDuration(duration),
                               ) ??
-                              '$goals 保留 · $candidates 候选 · ${_formatDuration(duration)}',
+                              '$goals 进球 · 共 $candidates 段 · ${_formatDuration(duration)}',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: c.textTertiary,
                     ),

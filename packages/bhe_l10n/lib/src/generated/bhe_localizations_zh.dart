@@ -44,10 +44,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get prepareShooterDescription => '自动把进球和疑似片段按投篮人分组，会增加分析时间';
 
   @override
-  String get prepareExportLocked => '等分析和预处理完成后即可导出';
+  String get prepareExportLocked => '等分析与后台处理完即可导出';
 
   @override
-  String get prepareBackground => '正在后台准备';
+  String get prepareBackground => '后台处理中';
 
   @override
   String get prepareDetails => '准备明细';
@@ -110,7 +110,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get prepareCancelled => '已取消';
 
   @override
-  String get preparePaused => '分析准备已暂停';
+  String get preparePaused => '后台处理已暂停';
 
   @override
   String get preparePausing => '当前视频分析结束后暂停';
@@ -119,10 +119,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get prepareCancelling => '正在停止准备';
 
   @override
-  String get prepareCancel => '取消准备';
+  String get prepareCancel => '取消后台处理';
 
   @override
-  String get prepareExitDescription => '退出会暂停准备。重新打开项目后，可以从已保存的位置继续。';
+  String get prepareExitDescription => '退出会暂停后台处理，重新打开项目后可以继续。';
 
   @override
   String get prepareExit => '退出并保留进度';
@@ -131,13 +131,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get preparePause => '分析完本段后暂停';
 
   @override
-  String get prepareContinue => '继续准备';
+  String get prepareContinue => '继续处理';
 
   @override
   String get prepareRetry => '重试此项';
 
   @override
-  String get prepareFailureTitle => '部分预处理失败';
+  String get prepareFailureTitle => '部分后台处理失败';
 
   @override
   String get prepareSourceFailed => '原视频无法读取或已变化。';
@@ -202,7 +202,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get close => '关闭';
 
   @override
-  String get workDirectory => '工作目录';
+  String get workDirectory => '文件存放位置';
 
   @override
   String get workDirectoryChoose => '选择文件夹';
@@ -217,17 +217,17 @@ class BheLocalizationsZh extends BheLocalizations {
   String get workDirectorySelected => '已选择的文件夹';
 
   @override
-  String get workDirectoryProjects => '项目和分析缓存';
+  String get workDirectoryProjects => '项目与分析数据';
 
   @override
-  String get workDirectoryTemp => '导出临时文件';
+  String get workDirectoryTemp => '导出临时文件夹';
 
   @override
   String get workDirectoryTiming =>
       '新项目和后续导出会使用这里的目录；已有项目位置不变，导出成片仍按导出时选择的位置保存。';
 
   @override
-  String get workDirectoryLocked => '当前工作目录已由启动参数固定，无法在此修改';
+  String get workDirectoryLocked => '当前目录由系统配置锁定，无法在此修改';
 
   @override
   String get workDirectoryUnavailable => '工作目录无法访问或写入，请在偏好设置中重新选择文件夹。';
@@ -272,9 +272,6 @@ class BheLocalizationsZh extends BheLocalizations {
   String get feedback => '反馈';
 
   @override
-  String get feedbackMailClientMissing => '未找到可用的邮件客户端，请手动联系反馈邮箱。';
-
-  @override
   String get about => '关于 BHE';
 
   @override
@@ -282,12 +279,6 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get localProcessing => '本地处理';
-
-  @override
-  String get switchTheme => '切换主题';
-
-  @override
-  String get switchLanguage => '切换语言';
 
   @override
   String get languageChinese => '简体中文';
@@ -314,10 +305,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get confirmCloseProject => '关闭当前项目？';
 
   @override
-  String get closeProjectBusyDescription => '关闭项目会先取消当前任务，项目数据和原始视频不会被删除。';
+  String get closeProjectBusyDescription => '关闭前会先取消当前任务，项目和原视频都不会删。';
 
   @override
-  String get closeProjectDescription => '项目数据和原始视频会保留，下次可以从项目列表重新打开。';
+  String get closeProjectDescription => '项目和原视频都会保留，下次可从列表重新打开。';
 
   @override
   String get cancelTaskAndClose => '取消任务并关闭';
@@ -326,28 +317,28 @@ class BheLocalizationsZh extends BheLocalizations {
   String get closeProject => '关闭项目';
 
   @override
-  String get engineReady => 'Engine 就绪';
+  String get engineReady => '分析就绪';
 
   @override
-  String get engineNotStarted => 'Engine 未启动';
+  String get engineNotStarted => '分析未启动';
 
   @override
-  String get waitingEngine => '等待 Engine';
+  String get waitingEngine => '正在启动';
 
   @override
-  String get engineError => 'Engine 错误';
+  String get engineError => '分析异常';
 
   @override
-  String get collapseSidebar => '收缩侧栏';
+  String get collapseSidebar => '收起侧边栏';
 
   @override
-  String get expandSidebar => '展开侧栏';
+  String get expandSidebar => '展开侧边栏';
 
   @override
   String get exitBusyDescription => '当前任务还在进行，退出前需要先取消任务。';
 
   @override
-  String get exitDescription => '确认关闭软件吗？本地项目数据不会被删除。';
+  String get exitDescription => '确认退出 BHE？已保存的项目不会丢失。';
 
   @override
   String get pressBackAgainToExit => '再按一次返回键退出 BHE';
@@ -356,15 +347,14 @@ class BheLocalizationsZh extends BheLocalizations {
   String get homeHeadline => '把整场比赛，变成你的高光。';
 
   @override
-  String get homeSubtitle =>
-      '导入固定机位视频，本地分析候选进球，剔除误检后导出集锦。所有处理在本机完成，原始视频不会被复制或上传。';
+  String get homeSubtitle => '导入固定机位录像，自动找出进球，挑完直接导出集锦。全程本机处理，不上传、不改原视频。';
 
   @override
   String get openProject => '打开项目';
 
   @override
   String get startFromVideoDescription =>
-      '选择固定机位录像，同一场比赛的多段视频可以一起选。系统会自动定位篮筐，按顺序生成候选进球片段供你审核与导出。';
+      '选择固定机位录像（同场多段可一起选），自动找篮筐并切出进球片段供审核导出。';
 
   @override
   String get videoDuration => '视频时长';
@@ -380,11 +370,11 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String deleteProjectDescription(Object name) {
-    return '将删除“$name”的项目数据库、分析缓存和导出文件，原始视频不会被删除。';
+    return '将删除「$name」的分析记录和导出文件，原视频不会被删除。';
   }
 
   @override
-  String get deleteProjectRedirected => '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除';
+  String get deleteProjectRedirected => '项目位置经过快捷方式，无法直接删除。请到原文件夹打开后再删。';
 
   @override
   String get noProjects => '还没有项目';
@@ -399,22 +389,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get exportHighlights => '导出集锦';
 
   @override
-  String get exportDescription => '分析出的进球默认保留，导出时只跳过未进和未选中的片段。';
+  String get outputCodec => '视频格式';
 
   @override
-  String get totalDuration => '合计时长';
-
-  @override
-  String get outputCodec => '输出编码';
-
-  @override
-  String get processingMethod => '处理方式';
-
-  @override
-  String get exportScope => '导出范围';
-
-  @override
-  String get allPlayers => '全部球员';
+  String get processingMethod => '导出方式';
 
   @override
   String get unassigned => '未标记';
@@ -433,7 +411,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String reviewBatchRangeScope(int count) {
-    return '应用范围：当前列表的 $count 个候选（随状态和标签筛选变化）';
+    return '将作用于当前列表的 $count 个片段';
   }
 
   @override
@@ -448,7 +426,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get cancelExport => '取消导出';
 
   @override
-  String get analysisStillRunning => '视频仍在分析，分析完成后才能导出新的候选结果。';
+  String get analysisStillRunning => '视频还在分析中，完成后就能导出。';
 
   @override
   String get fastAnalysisRisk => '当前结果来自快速分析，可能漏检；如需更完整结果，建议先用标准模式重新分析。';
@@ -469,9 +447,6 @@ class BheLocalizationsZh extends BheLocalizations {
   String get selectVideo => '选择视频';
 
   @override
-  String get localCompleteDescription => '本地完成分析、审核和导出。';
-
-  @override
   String get configureAnalysisDescription => '配置好分析区域后即可开始识别。';
 
   @override
@@ -481,7 +456,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get selectMatchVideo => '选择一段比赛视频';
 
   @override
-  String get mobileCandidateDescription => 'BHE 会在本机生成候选片段，之后由你快速审核。';
+  String get mobileCandidateDescription => 'BHE 会在本机找出进球片段，之后由你快速审核。';
 
   @override
   String get analysisConfig => '分析配置';
@@ -496,19 +471,19 @@ class BheLocalizationsZh extends BheLocalizations {
   String get clipDuration => '片段时长';
 
   @override
-  String get roiZones => '投篮分析区与篮网区';
+  String get roiZones => '篮筐区域';
 
   @override
   String get notSet => '尚未设置';
 
   @override
-  String get roiConfigured => '已设置，篮筐标定独立保存';
+  String get roiConfigured => '已设置';
 
   @override
   String get analysisRange => '分析范围';
 
   @override
-  String get noCandidatesAdvice => '没有找到候选片段。建议检查检测区域或分析范围后重新分析。';
+  String get noCandidatesAdvice => '没有找到片段。建议检查篮筐区域或分析范围后重新分析。';
 
   @override
   String get analysisInterrupted => '上次分析未完成，可以重新开始。';
@@ -540,17 +515,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get start => '开始';
 
   @override
-  String get processingValue => '硬件编码优先，软件回退';
+  String get processingValue => '自动硬件加速';
 
   @override
-  String standardQuality(Object fps, Object size) {
-    return '标准 · $size 输入 / ${fps}fps';
-  }
+  String get standardQuality => '标准（推荐）';
 
   @override
-  String highQuality(Object fps, Object size) {
-    return '高质量 · $size 输入 / ${fps}fps';
-  }
+  String get highQuality => '高质量';
 
   @override
   String get analysisInProgress => '正在分析视频';
@@ -577,7 +548,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get viewEvidence => '查看判断依据';
 
   @override
-  String get exportIncluded => '导出保留片段';
+  String get exportIncluded => '导出选中片段';
 
   @override
   String get replay => '重播';
@@ -619,25 +590,16 @@ class BheLocalizationsZh extends BheLocalizations {
   String get exclude => '不选';
 
   @override
-  String get statusConfirmed => '已确认';
-
-  @override
-  String get statusPending => '待审核';
-
-  @override
   String candidateCount(Object count) {
-    return '候选 $count';
+    return '片段 $count';
   }
-
-  @override
-  String get addManualCandidate => '补漏';
 
   @override
   String get reviewComplete => '审核完成';
 
   @override
   String reviewCompleteDescription(Object count) {
-    return '已处理 $count 个候选片段，可以进入导出。';
+    return '已看完 $count 个片段，可以去导出了。';
   }
 
   @override
@@ -647,7 +609,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get goExport => '去导出';
 
   @override
-  String get productDescription => '从固定机位视频中识别投篮候选，审核后快速导出个人或全场高光。';
+  String get productDescription => '从固定机位录像中自动找进球，快速挑完导出个人或全场集锦。';
 
   @override
   String get feedbackEmail => '反馈邮箱';
@@ -660,12 +622,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String projectStats(Object candidates, Object duration, Object included) {
-    return '$included 保留 · $candidates 候选 · $duration';
-  }
-
-  @override
-  String filterStats(Object count, Object duration) {
-    return '$count 个 · $duration';
+    return '$included 进球 · 共 $candidates 段 · $duration';
   }
 
   @override
@@ -682,7 +639,7 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get prepareLocalAnalysis => '准备本地分析';
+  String get prepareLocalAnalysis => '准备分析';
 
   @override
   String processedFrames(Object processed, Object total) {
@@ -690,16 +647,7 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get exportPageSubtitle => '按审核结果导出保留片段，可分别导出或合并为一条视频。';
-
-  @override
-  String get keptClips => '保留片段';
-
-  @override
   String get output => '输出';
-
-  @override
-  String get playerExport => '按球员导出';
 
   @override
   String get optional => '可选';
@@ -708,32 +656,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get outputMode => '输出方式';
 
   @override
-  String get mobileExportDescription => '当前移动端使用原视频分别导出，保留原始音频。';
-
-  @override
-  String get exportAllSeparately => '分别导出全部';
-
-  @override
-  String get mergeAllIncluded => '合并导出全部保留片段';
-
-  @override
-  String mergePlayerClips(Object player) {
-    return '合并导出 $player 的片段';
-  }
-
-  @override
-  String exportedClips(Object count) {
-    return '已导出 $count 个片段';
-  }
-
-  @override
   String get configureProject => '配置分析项目';
 
   @override
-  String get confirmProjectSteps => '按步骤确认视频、分析范围和篮筐检测区域，最后再开始分析。';
+  String get confirmProjectSteps => '按步骤确认视频、分析范围和篮筐区域，最后再开始分析。';
 
   @override
-  String get chooseVideoLastStep => '先选择一段固定机位视频，系统会在最后一步统一应用配置。';
+  String get chooseVideoLastStep => '先选一段固定机位比赛录像，配好范围和篮筐就能开始分析。';
 
   @override
   String get relinkVideo => '重新定位视频';
@@ -748,7 +677,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get confirmAndStartAnalysis => '确认配置并开始分析';
 
   @override
-  String get detectRegionStep => '检测区域';
+  String get detectRegionStep => '篮筐区域';
 
   @override
   String get confirm => '确认';
@@ -758,7 +687,7 @@ class BheLocalizationsZh extends BheLocalizations {
       '播放片段会在范围内循环；拖动两端、拖到边缘可继续延长，或用 I / O 把当前位置设为开始 / 结束。原视频不会被修改。';
 
   @override
-  String get rangeManualHint => '已定位到原视频当前时间。用 I / O 设定开始和结束后加入候选。';
+  String get rangeManualHint => '已定位到当前画面，用 I / O 定好起止时间后添加。';
 
   @override
   String get rangePlayClip => '播放片段（Space）';
@@ -813,18 +742,6 @@ class BheLocalizationsZh extends BheLocalizations {
   String get rangeTimelineLabel => '片段时间轴';
 
   @override
-  String get reviewStatusAll => '全部';
-
-  @override
-  String get reviewStatusKept => '保留';
-
-  @override
-  String get reviewStatusExcluded => '排除';
-
-  @override
-  String get reviewStatusFilter => '按保留／排除筛选';
-
-  @override
   String get reviewClearFilters => '清除筛选';
 
   @override
@@ -832,18 +749,6 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get reviewAddMissed => '补漏片段';
-
-  @override
-  String get reviewKeepAction => '保留';
-
-  @override
-  String get reviewExcludeAction => '排除';
-
-  @override
-  String get reviewWillExport => '会导出';
-
-  @override
-  String get reviewWillNotExport => '不会导出';
 
   @override
   String get reviewNeverNearRim => '系统判非投篮：球没到篮筐';
@@ -890,15 +795,6 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get exportStartHint => '下一步选择保存位置，未选中的片段不会导出。';
-
-  @override
-  String get exportClipCount => '片段';
-
-  @override
-  String get exportScopeHint => '可多选标签';
-
-  @override
   String get exportRecent => '最近导出';
 
   @override
@@ -920,16 +816,16 @@ class BheLocalizationsZh extends BheLocalizations {
   String get homeNoCurrentProjectDescription => '新建项目，或从下方最近项目中打开一个继续。';
 
   @override
-  String get homeSupportedFormats => 'MP4 · MOV · M4V · AVI · MKV · 原始视频不会被修改';
+  String get homeSupportedFormats => 'MP4 · MOV · M4V · AVI · MKV · 不改原视频';
 
   @override
-  String get homeCandidates => '候选';
+  String get homeCandidates => '片段';
 
   @override
-  String get homeKept => '保留';
+  String get homeKept => '进球';
 
   @override
-  String get homeExcluded => '排除';
+  String get homeExcluded => '未进';
 
   @override
   String get homeStatusPending => '待审核';
@@ -938,7 +834,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get homeStatusExported => '已导出';
 
   @override
-  String get homeStatusEmpty => '暂无候选';
+  String get homeStatusEmpty => '暂无片段';
 
   @override
   String get homeStatusMissingVideo => '视频缺失';
@@ -958,13 +854,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get importConfirmStep => '确认并分析';
 
   @override
-  String get importReplacesCandidates => '已有候选会被本次结果替换';
+  String get importReplacesCandidates => '重新分析后会替换现有片段';
 
   @override
   String get importRangeAnalyzed => '分析时长';
 
   @override
-  String get importRangeExcluded => '已排除';
+  String get importRangeExcluded => '跳过时长';
 
   @override
   String importRangeCoverage(String total, int percent) {
@@ -1049,7 +945,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get importStandardDescription => '完整检测，漏检更少。';
 
   @override
-  String get importFastDescription => '使用低规格代理，更快，但可能漏检少量片段。';
+  String get importFastDescription => '降低画质快速扫描，耗时更短，但可能漏掉少量进球。';
 
   @override
   String get importRecommended => '推荐';
@@ -1064,16 +960,13 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String importEstimate(String estimate) {
-    return '预计耗时 $estimate · 实际受视频编码、磁盘和设备负载影响';
+    return '预计耗时 $estimate（实际受视频清晰度和电脑性能影响）';
   }
 
   @override
   String reviewProgress(int done, int total) {
     return '已审核 $done / $total';
   }
-
-  @override
-  String get reviewUnreviewed => '未审核';
 
   @override
   String get homeDropHint => '也可以把一段或多段视频拖到这里';
@@ -1206,7 +1099,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get mobileExportCanQueue => '上一次还没确认停下。新导出会等它结束。';
 
   @override
-  String get mobileExportRestartHistory => '重启后可查看已记录的文件，并继续支持恢复的导出任务。';
+  String get mobileExportRestartHistory => '重启后可在导出历史里查看已有文件，或接着导未完成的任务。';
 
   @override
   String get exportContinue => '继续导出';
@@ -1218,14 +1111,14 @@ class BheLocalizationsZh extends BheLocalizations {
   String get exportSkip => '跳过此项并继续';
 
   @override
-  String get exportCompletedWithSkips => '导出结束，有项目已跳过';
+  String get exportCompletedWithSkips => '导出完成，有几段被跳过';
 
   @override
-  String get exportRecoveryUnavailable => '这次导出目前无法继续。请刷新导出历史后重试。';
+  String get exportRecoveryUnavailable => '这次导出没法接着跑了，请刷新记录或重新导出。';
 
   @override
   String exportRecoveryFailedItem(int number) {
-    return '第 $number 项导出失败';
+    return '第 $number 段导出失败';
   }
 
   @override
@@ -1285,7 +1178,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get portraitPreviewFailed => '无法播放预览。';
 
   @override
-  String get portraitNoTracking => '未找到可靠的篮球轨迹，请通过预览确认自动取景效果。';
+  String get portraitNoTracking => '这段没跟稳篮球，请先预览看看画面切得准不准。';
 
   @override
   String get portraitPreview => '9:16 预览';
@@ -1349,12 +1242,6 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get mobileFrameFast => '不裁切 · 更快';
-
-  @override
-  String get mobileFrameBattery => '更慢 · 更费电';
-
-  @override
   String get shooterStart => '识别投篮人';
 
   @override
@@ -1396,16 +1283,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterSearchRoster => '搜索名单、姓名或号码';
 
   @override
-  String get shooterNew => '新建标签';
+  String get shooterNew => '新建投篮人';
 
   @override
-  String get shooterName => '标签名称';
+  String get shooterName => '投篮人姓名';
 
   @override
   String get shooterRename => '改名字';
-
-  @override
-  String get shooterMove => '移动所选片段';
 
   @override
   String get shooterMerge => '整组换人或合并';
@@ -1414,10 +1298,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterSaveRef => '留作参考图';
 
   @override
-  String get shooterReferenceHint => '认对本人再留图，供以后在本机匹配名字。';
-
-  @override
-  String get shooterNoRef => '没有可用的出手图';
+  String get shooterReferenceHint => '确认是本人再保存，方便下次自动认出他。';
 
   @override
   String get shooterRerun => '重新分析投篮人';
@@ -1426,7 +1307,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterRerunTitle => '重新分析投篮人？';
 
   @override
-  String get shooterRerunImpact => '成功后会更新自动分组。候选片段和已手动指定的投篮人会保留。';
+  String get shooterRerunImpact => '会重新自动分组，你手动分好的人和片段都会保留。';
 
   @override
   String get shooterRetry => '重试';
@@ -1498,11 +1379,11 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String exportScopeShooterFiles(int count) {
-    return '输出 $count 个 MP4 · 每位命中的投篮人一个文件';
+    return '共导出 $count 个 MP4，每人一个视频';
   }
 
   @override
-  String get exportScopeFilename => '文件名使用「投篮人姓名.mp4」格式。特殊字符会调整，重名从 _2 起编号。';
+  String get exportScopeFilename => '以投篮人姓名命名（重名自动加 _2 区分）。';
 
   @override
   String shooterClips(int count) {
@@ -1521,9 +1402,6 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get shooterEmptyGroups => '暂无分组';
-
-  @override
   String get shooterReviewRef => '核对出手图';
 
   @override
@@ -1536,16 +1414,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterWaitExport => '识别完成后可开始导出';
 
   @override
-  String get shooterWatch => '查看原片';
+  String get shooterWatch => '看原视频';
 
   @override
   String get shooterSourceMissing => '部分视频无法读取';
 
   @override
-  String get shooterSourceChanged => '候选片段已更改';
-
-  @override
-  String get shooterTaskError => '任务未完成';
+  String get shooterSourceChanged => '片段有变动';
 
   @override
   String shooterRecheck(String name) {
@@ -1560,19 +1435,19 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterOrphans(int count) {
-    return '找回旧归属 · $count';
+    return '恢复之前分好的人 · $count';
   }
 
   @override
   String shooterOldDecision(String name) {
-    return '原投篮人 $name';
+    return '之前归给 $name';
   }
 
   @override
   String get shooterChooseTarget => '请选择同一视频中对应的新片段';
 
   @override
-  String get shooterNoTarget => '这段视频暂无可找回归属的待辨认片段。';
+  String get shooterNoTarget => '这段视频里没有可对应上的待辨认片段。';
 
   @override
   String shooterOldClip(String clip) {
@@ -1586,7 +1461,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterHelpBody => '按投篮人分组时可能认错人。看不准的片段会放到待辨认。';
 
   @override
-  String get shooterHelpDetails => '球员被挡住、穿同款球衣或拍摄角度变了，都可能分错。可查看原片，认出投篮人后再换人。';
+  String get shooterHelpDetails => '人被挡住、穿同款球衣或拍摄角度变了，都可能分错。可看原视频，认出投篮人后再换人。';
 
   @override
   String get shooterShowDetails => '展开分组说明';
@@ -1610,7 +1485,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterImageFileMissing => '找不到出手图';
 
   @override
-  String get shooterImageUnreadable => '出手图无法解码';
+  String get shooterImageUnreadable => '出手图打不开';
 
   @override
   String get shooterZoomIn => '放大';
@@ -1626,9 +1501,6 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterHelpRunning => '可以继续审核片段。';
-
-  @override
-  String get shooterHelpRetry => '点「重试」就能重新按人分组。';
 
   @override
   String get shooterReadFailed => '暂时读不到投篮人分组';
@@ -1670,15 +1542,15 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterHelpPreview =>
-      '鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原片。';
+      '鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原视频。';
 
   @override
   String get shooterHelpMove =>
-      '单击选中并勾选片段，Shift 可连选，⌘/Ctrl 点击可多选。把片段拖到左侧人名，或按 1–9、Q–P 归入第 1–19 组。有勾选时移动已选片段，否则移动当前片段，然后自动跳到下一段待辨认片段。';
+      '点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 1–9、Q–P 归组，分完自动跳下一段。';
 
   @override
   String get shooterHelpBatch =>
-      '用方向键切换当前片段，按 Enter 确认当前片段的推荐分组（↩），也可以直接按建议整批确认。Esc 清空勾选，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次分组。';
+      '方向键切段，Enter 确认推荐人选（也可整批确认）；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。';
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
@@ -1687,12 +1559,12 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return '拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · $nonShotKey 非投篮';
+    return '拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return '拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · $nonShotKey 非投篮 · $undoKey 撤销';
+    return '拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮 · $undoKey 撤销';
   }
 
   @override
@@ -1769,7 +1641,7 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get shooterRemoveImpact => '此人的片段将回到待辨认。共享名单及其他比赛会保留此人。';
+  String get shooterRemoveImpact => '他的片段会回到「待辨认」，名单和其他比赛里仍会保留。';
 
   @override
   String shooterRemovedFromGame(Object name) {
@@ -1788,7 +1660,7 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get shooterWorkspaceUnavailable => '原片无法播放';
+  String get shooterWorkspaceUnavailable => '原视频无法播放';
 
   @override
   String get shooterWorkspacePause => '暂停片段';
@@ -1815,7 +1687,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get exportPreviewShortcuts =>
-      '↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 保留并继续 · X 不导出并继续';
+      '↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 选中并继续 · X 不导出并继续';
 
   @override
   String get exportPreviewDone => '完成';
@@ -1832,10 +1704,10 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get exportPreviewReady => '9:16 导出取景';
+  String get exportPreviewReady => '9:16 竖屏预览';
 
   @override
-  String get exportPreviewLoading => '正在准备这段的导出取景…';
+  String get exportPreviewLoading => '正在生成竖屏预览…';
 
   @override
   String get exportPreviewFailed => '无法播放这段的导出预览。';
@@ -1861,7 +1733,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String exportPreviewOverlapping(String range) {
-    return '合集时间 $range';
+    return '合并后时间 $range';
   }
 
   @override
@@ -1880,7 +1752,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String exportPreviewPreloading(int done, int total) {
-    return '正在预加载 · 已就绪 $done/$total';
+    return '正在生成预览 · $done/$total';
   }
 
   @override
@@ -1931,14 +1803,6 @@ class BheLocalizationsZh extends BheLocalizations {
   String get reviewBackToReview => '返回审核';
 
   @override
-  String get reviewMoreFilterNonShotSection => '非投篮（可恢复）';
-
-  @override
-  String reviewMoreFilterNonShotChip(int count) {
-    return '非投篮 ($count)';
-  }
-
-  @override
   String get reviewPointsLabel => '分值';
 
   @override
@@ -1979,26 +1843,17 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String reviewNonShotFirstHint(String keys) {
-    return '「未进」算投丢、计命中率；「非投篮」($keys) 不算投篮、不删原视频，随时可在顶栏「非投篮」找回。';
+    return '「未进」会算入命中率；不是投篮可按 $keys 标为「非投篮」，不删原视频，随时可在顶栏找回。';
   }
 
   @override
   String get reviewInspectorNavHint => '空格 播放 · ↑↓ 切段';
 
   @override
-  String get reviewDecisionKeep => '保留 · 进';
+  String get reviewDecisionKeep => '进球';
 
   @override
   String get reviewDecisionMissed => '未进';
-
-  @override
-  String get reviewNoticeMarkedNonShot => '已标为非投篮';
-
-  @override
-  String get reviewNoticeRestored => '已恢复片段';
-
-  @override
-  String get reviewNoticeMarkedMissed => '已判未进';
 
   @override
   String shooterWorkspaceMarkedNonShot(int count) {
@@ -2043,7 +1898,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsCloseEsc => '关闭 (Esc)';
 
   @override
-  String get shortcutsReviewKeep => '保留 · 判定为进球';
+  String get shortcutsReviewKeep => '判为进球';
 
   @override
   String get shortcutsReviewMissed => '判定为未进（计入命中率）';
@@ -2052,7 +1907,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsReviewNonShot => '标为非投篮（不算投篮，不删原视频）';
 
   @override
-  String get shortcutsReviewSkip => '跳过当前候选';
+  String get shortcutsReviewSkip => '跳过当前片段';
 
   @override
   String get shortcutsReviewUndo => '撤销上一步操作';
@@ -2076,13 +1931,13 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsReviewPlay => '播放 / 暂停当前片段';
 
   @override
-  String get shortcutsReviewPrevNext => '切换上一段 / 下一段候选';
+  String get shortcutsReviewPrevNext => '切换上一段 / 下一段';
 
   @override
   String get shortcutsReviewSeek => '后退 / 前进 2 秒（加 Shift 微调 0.1 秒）';
 
   @override
-  String get shortcutsReviewAnnotations => '开关画面标注显示';
+  String get shortcutsReviewAnnotations => '显示 / 隐藏球路标注';
 
   @override
   String get shortcutsReviewLoop => '开关片段循环播放';
@@ -2097,7 +1952,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsShooterPlay => '播放 / 暂停当前片段';
 
   @override
-  String get shortcutsShooterOriginal => '查看原片';
+  String get shortcutsShooterOriginal => '看原视频';
 
   @override
   String get shortcutsShooterConfirm => '按推荐归组';
@@ -2118,7 +1973,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsShooterClear => '清除选择';
 
   @override
-  String get shortcutsPortraitPrevNext => '切换上一段 / 下一段候选';
+  String get shortcutsPortraitPrevNext => '切换上一段 / 下一段';
 
   @override
   String get shortcutsPortraitPlay => '播放 / 暂停竖屏预览';
@@ -2211,7 +2066,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get statsTableTagNote => '多标签片段分别计入各标签，各行不相加汇总';
 
   @override
-  String get statsColShooter => '球员';
+  String get statsColShooter => '投篮人';
 
   @override
   String get statsColTag => '标签';
@@ -2268,7 +2123,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String statsFootnoteNonShots(int total, int manual, int auto) {
-    return '已排除 $total 段非投篮（手动 $manual · 球没到筐 $auto）';
+    return '未计入 $total 段非投篮（手动 $manual · 球没到筐 $auto）';
   }
 
   @override
@@ -2385,10 +2240,10 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get mobileExportNonShotExcluded => '已自动排除非投篮片段';
+  String get mobileExportNonShotExcluded => '已自动跳过非投篮片段';
 
   @override
-  String get reviewInspectorEmptyHint => '当前筛选下暂无候选片段，可切换上方页签查看';
+  String get reviewInspectorEmptyHint => '当前筛选下暂无片段，可切换上方页签查看';
 
   @override
   String get exportTabClips => '导出集锦';
@@ -2403,7 +2258,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get exportStatsEmptyTitle => '暂无比赛数据';
 
   @override
-  String get exportStatsEmptyBody => '完成分析并产出候选片段后，这里会汇总得分、命中率与分项统计。';
+  String get exportStatsEmptyBody => '分析出片段后，这里会自动统计得分和命中率。';
 
   @override
   String get statsShooterUnassignedMissNotice =>
@@ -2483,4 +2338,16 @@ class BheLocalizationsZh extends BheLocalizations {
   ) {
     return '两分 $twoShare · 三分 $threeShare · 罚球 $ftShare';
   }
+
+  @override
+  String get projectTotalClips => '全部片段';
+
+  @override
+  String get projectExportReadyClips => '待导出片段';
+
+  @override
+  String get homeStatusUncounted => '未统计';
+
+  @override
+  String get privacyNote => '隐私说明';
 }

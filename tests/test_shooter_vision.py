@@ -75,7 +75,7 @@ def test_distinct_time_and_no_manual_overwrite(tmp_path, monkeypatch):
                   references=[], output_dir=tmp_path, progress=None, cancel_check=lambda: False)
     assert vision.group_shooters(**kwargs) == []
     kwargs["candidates"] = [{"id": "shot", "video_id": "lost", "event_time_ms": 1000}]
-    with pytest.raises(ProtocolError, match="prepare_shooter_models") as e:
+    with pytest.raises(ProtocolError, match="缺少投篮人识别组件") as e:
         vision.group_shooters(**kwargs)
     assert e.value.code == "SHOOTER_MODELS_UNAVAILABLE"
     monkeypatch.setattr(vision, "_sessions", lambda: (None, None))

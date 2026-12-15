@@ -144,7 +144,7 @@ class _PlayerTagSheetState extends State<_PlayerTagSheet> {
     if (await _saveRosterChange(
       () => widget.state.renamePlayer(player, name),
       rejectedMessage: () =>
-          widget.state.project.players.contains(name) ? '已有同名球员' : '操作已取消',
+          widget.state.project.players.contains(name) ? '已有同名标签' : '操作已取消',
     )) {
       setState(() {
         _selected = {
@@ -174,7 +174,7 @@ class _PlayerTagSheetState extends State<_PlayerTagSheet> {
       curve: Curves.easeOut,
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: _SheetFrame(
-        title: context.bheText('球员标签'),
+        title: context.bheText('标签'),
         canClose: !_saving,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,7 +196,7 @@ class _PlayerTagSheetState extends State<_PlayerTagSheet> {
               ),
             if (_players.isEmpty)
               Text(
-                context.bheText('还没有球员标签。'),
+                context.bheText('还没有标签'),
                 style: Theme.of(context).textTheme.bodySmall,
               )
             else ...[
@@ -398,7 +398,7 @@ class _RenamePlayerDialogState extends State<_RenamePlayerDialog> {
               ? '名称不能为空'
               : value != widget.player &&
                     widget.state.project.players.contains(value)
-              ? '已有同名球员'
+              ? '已有同名标签'
               : null;
           if (problem != null) {
             setState(() => error = problem);

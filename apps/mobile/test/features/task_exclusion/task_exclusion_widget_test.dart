@@ -88,7 +88,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('导出'));
       await tester.pump();
-      expect(find.text('上次分析尚未确认停止，暂时不能导出。'), findsOneWidget);
+      expect(find.text('上次分析还没完全停下，请先确认停止后再导出。'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('uncertain-analysis-notice')),
         findsOneWidget,

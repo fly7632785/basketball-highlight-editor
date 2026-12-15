@@ -53,7 +53,7 @@ void main() {
             await tester.tap(find.byKey(const ValueKey('start-analysis')));
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 400));
-            expect(find.text(l10n.text('球员名单')), findsOneWidget);
+            expect(find.text(l10n.text('本场标签')), findsOneWidget);
             expect(
               find.byKey(const ValueKey('roster-player-Alice')),
               findsOneWidget,

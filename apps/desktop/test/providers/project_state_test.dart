@@ -763,7 +763,7 @@ void main() {
       expect(state.candidates.first['review_status'], 'goal');
       final notices = container.read(noticeProvider);
       expect(notices.last.severity, NoticeSeverity.success);
-      expect(notices.last.title, '已保留片段');
+      expect(notices.last.title, '已判进球');
     });
 
     test('reviewCandidate(id,"rejected") push 排除 notice', () async {
@@ -964,7 +964,7 @@ void main() {
     ]);
     addTearDown(container.dispose);
     await container.read(projectProvider.notifier).export('merge');
-    expect(container.read(noticeProvider).last.title, '上一次导出启动结果未确认，请先查看导出任务');
+    expect(container.read(noticeProvider).last.title, '上次导出状态没确认，请先检查是否还在跑');
     expect(container.read(projectProvider).busy, isFalse);
     expect(container.read(projectProvider).exportStartUnconfirmed, isTrue);
     await container.read(projectProvider.notifier).export('merge');
@@ -1026,7 +1026,7 @@ void main() {
       expect(await notifier.openProject('/project'), isTrue);
       expect(container.read(projectProvider).exportStartUnconfirmed, isFalse);
       expect(await notifier.openProject('/project'), isTrue);
-      expect(container.read(noticeProvider).where((n) => n.title == '导出任务保护状态读取失败，已忽略'), hasLength(1));
+      expect(container.read(noticeProvider).where((n) => n.title == '导出状态读取异常，请自行确认输出文件'), hasLength(1));
       if (damaged != 'json') {
         session.restore(const ProjectSessionCheckpoint(projectRoot: '/other', projectId: 'other'));
         expect(await notifier.openProject('/other'), isTrue);
@@ -1080,7 +1080,7 @@ void main() {
     final notifier = container.read(projectProvider.notifier);
     expect(await notifier.openProject('/project'), isTrue);
     expect(container.read(projectProvider).exportStartUnconfirmed, isFalse);
-    expect(container.read(noticeProvider).where((n) => n.title == '导出任务保护状态读取失败，已忽略'), hasLength(1));
+    expect(container.read(noticeProvider).where((n) => n.title == '导出状态读取异常，请自行确认输出文件'), hasLength(1));
     backend.fail = false;
     expect(await notifier.openProject('/project'), isTrue);
     expect(container.read(projectProvider).exportStartUnconfirmed, isTrue);
@@ -1100,7 +1100,7 @@ void main() {
     addTearDown(container.dispose);
     await container.read(projectProvider.notifier).export('merge');
     expect(session.exportCalls, 0);
-    expect(container.read(noticeProvider).last.title, '无法保存导出任务状态，未开始导出。');
+    expect(container.read(noticeProvider).last.title, '导出状态保存失败，本次未开始，请重试。');
   });
 
   group('ProjectNotifier.saveRoi', () {

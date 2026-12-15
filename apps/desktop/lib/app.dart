@@ -157,10 +157,10 @@ class _CourtsideAppState extends ConsumerState<CourtsideApp>
           ),
           content: Text(
             preparing
-                ? (l10n?.prepareExitDescription ?? '退出会暂停准备，重新打开项目后可以继续。')
+                ? (l10n?.prepareExitDescription ?? '退出会暂停后台处理，重新打开项目后可以继续。')
                 : busy
                 ? (l10n?.exitBusyDescription ?? '当前任务还在进行，退出前需要先取消任务。')
-                : (l10n?.exitDescription ?? '确认关闭软件吗？本地项目数据不会被删除。'),
+                : (l10n?.exitDescription ?? '确认退出 BHE？已保存的项目不会丢失。'),
           ),
           actions: [
             TextButton(

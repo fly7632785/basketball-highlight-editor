@@ -120,7 +120,7 @@ class _ProjectInfoPageState extends State<_ProjectInfoPage> {
               ),
               field('所在位置', video?.path ?? unknown),
               field('分析时间', date(project.lastAnalysisAt)),
-              field('候选数', '${project.candidates.length}'),
+              field('片段数', '${project.candidates.length}'),
             ],
           );
         },

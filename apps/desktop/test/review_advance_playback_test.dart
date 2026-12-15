@@ -124,14 +124,14 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
         await tester.pumpAndSettle();
         expect(n.current.candidates.first['review_status'], 'goal');
-        expect(find.text('候选 00:54'), findsOneWidget);
+        expect(find.text('片段 00:54'), findsOneWidget);
         expect(p.state.position.inMilliseconds, 45000);
         expect(p.state.playing, isTrue);
         await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
         await tester.pumpAndSettle();
-        expect(find.text('候选 00:36'), findsOneWidget);
+        expect(find.text('片段 00:36'), findsOneWidget);
         expect(
           n.current.candidates.first['review_status'],
           tier == 'excluded' ? 'excluded' : 'pending',
@@ -148,11 +148,11 @@ void main() {
     final p = await launch(tester, n);
     await tester.tap(find.byKey(const Key('inspector-keep')));
     await tester.pumpAndSettle();
-    expect(find.text('候选 00:45'), findsOneWidget);
+    expect(find.text('片段 00:45'), findsOneWidget);
     expect(p.state.playing, isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.backquote);
     await tester.pumpAndSettle();
-    expect(find.text('候选 00:45'), findsOneWidget);
+    expect(find.text('片段 00:45'), findsOneWidget);
     expect(find.text('本页已审完'), findsOneWidget);
     expect(p.state.playing, isFalse);
     expect(n.current.candidates.last['review_status'], 'pending');
@@ -185,7 +185,7 @@ void main() {
     await tester.tap(find.byKey(const Key('review-likely-miss-group')));
     await tester.pumpAndSettle();
     expect(p.state.playing, isFalse);
-    expect(find.text('候选 00:36'), findsOneWidget);
+    expect(find.text('片段 00:36'), findsOneWidget);
     expect(p.state.position.inMilliseconds, 27000);
   });
   testWidgets('explicit next plays across video activation; analysis completion still pauses', (tester) async {

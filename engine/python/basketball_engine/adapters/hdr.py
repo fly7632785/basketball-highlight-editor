@@ -11,8 +11,8 @@ from ..diagnostics import log_diagnostic
 from ..media_tools import resolve_media_tool
 
 HDR_TRANSFERS = {'smpte2084', 'arib-std-b67'}
-HDR_UNAVAILABLE = 'HDR 色调映射不可用，画面可能偏亮'
-HDR_UNKNOWN = '视频色彩信息不完整，HDR 色调映射未启用，画面可能偏亮'
+HDR_UNAVAILABLE = '无法自动转换 HDR 色彩，导出画面可能偏亮或发灰'
+HDR_UNKNOWN = '原视频色彩信息不完整，HDR 画面可能偏亮'
 TONEMAP_FILTER = (
     'zscale=transfer=linear:npl=100,format=gbrpf32le,'
     'tonemap=tonemap=hable:desat=0,'

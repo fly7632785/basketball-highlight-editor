@@ -114,7 +114,7 @@ void main() {
       expect(f.state.pickerBusy, isFalse);
       expect(
         f.state.errorMessage,
-        contains('系统文件选择窗口还在占用'),
+        contains('文件选择器还没关掉'),
       );
     } finally {
       await f.close();

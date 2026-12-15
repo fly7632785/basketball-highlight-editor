@@ -69,7 +69,7 @@ void main() {
     expect(find.text('把整场比赛，变成你的高光。'), findsOneWidget);
     expect(find.text('最近项目'), findsOneWidget);
     expect(find.text('周末训练赛'), findsOneWidget);
-    expect(find.textContaining('4 保留'), findsOneWidget);
+    expect(find.textContaining('4 进球'), findsOneWidget);
   });
 
   testWidgets('unknown recent counts never appear as an empty project', (
@@ -82,10 +82,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('待同步'), findsOneWidget);
-    expect(find.text('暂无候选'), findsNothing);
-    expect(find.textContaining('0 保留'), findsNothing);
-    expect(find.textContaining('0 候选'), findsNothing);
+    expect(find.text('未统计'), findsOneWidget);
+    expect(find.text('暂无片段'), findsNothing);
+    expect(find.textContaining('0 进球'), findsNothing);
+    expect(find.textContaining('0 段'), findsNothing);
     expect(find.textContaining('— ·'), findsOneWidget);
   });
 
@@ -116,13 +116,13 @@ void main() {
       BheLocale.zh,
       '项目操作',
       '删除项目',
-      '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除',
+      '项目位置经过快捷方式，无法直接删除。请到原文件夹打开后再删。',
     ),
     (
       BheLocale.en,
       'Project actions',
       'Delete project',
-      'Project path could not be verified (it may be a shortcut or link). Open the project from its original location to delete it.',
+      'This project was opened via a shortcut and cannot be deleted directly. Open it from its original folder to delete it.',
     ),
   ]) {
     testWidgets('linked entry can open but cannot delete in ${locale.languageCode}', (

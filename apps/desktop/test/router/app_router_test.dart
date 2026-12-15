@@ -51,12 +51,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await _pumpHarness(tester);
-      await tester.tap(find.byTooltip('收缩侧栏'));
+      await tester.tap(find.byTooltip('收起侧边栏'));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('展开侧栏'), findsOneWidget);
+      expect(find.byTooltip('展开侧边栏'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.sports_basketball_rounded));
       await tester.pumpAndSettle();
-      expect(find.byTooltip('收缩侧栏'), findsOneWidget);
+      expect(find.byTooltip('收起侧边栏'), findsOneWidget);
     });
 
     testWidgets(
@@ -227,7 +227,7 @@ void main() {
       );
       container.read(appRouterProvider).go('/import');
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('关闭当前项目'));
+      await tester.tap(find.byTooltip('关闭项目'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.tap(find.text('关闭项目'));

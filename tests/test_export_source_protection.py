@@ -204,9 +204,10 @@ def test_windows_first_merge_save_ignores_unused_backup_and_manifest(tmp_path, m
         assert original and len(commands) == 3
         assert "-filter_complex" in commands[-1]
 
-        with pytest.raises(ProtocolError, match=r"\.bhe-backup_") as failure:
+        with pytest.raises(ProtocolError, match="保存路径太长") as failure:
             service._execute_export(request)
         assert failure.value.code == "EXPORT_PATH_INVALID"
+        assert any(".bhe-backup_" in item for item in failure.value.details["violations"])
         assert len(commands) == 3
         assert output.read_bytes() == original
     finally:

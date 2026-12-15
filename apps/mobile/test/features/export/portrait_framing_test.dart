@@ -23,7 +23,7 @@ const _clip = Candidate(
   reviewed: true,
 );
 const _hdrCopy =
-    'Exports in standard dynamic range. Colors may look flatter than the original.';
+    'Exported in standard color; tones may look slightly flatter than the original.';
 
 final _disabledCaptureDir = Platform.environment['BHE_L531_CAPTURE_DIR'];
 final _captureDir = Platform.environment['BHE_L525_CAPTURE_DIR'];
@@ -259,8 +259,8 @@ void main() {
   ) async {
     final app = await _openExport(tester, locale: const Locale('zh'));
     await _openPicture(tester, zh: true);
-    expect(find.textContaining('输出 1080 × 1920'), findsOneWidget);
-    expect(find.textContaining('逐帧重新生成'), findsOneWidget);
+    expect(find.textContaining('输出 1080×1920'), findsOneWidget);
+    expect(find.textContaining('竖屏需重新生成画面'), findsOneWidget);
     await _capture(tester, app.root, 'l525-3-picture-picker');
   });
 
@@ -271,7 +271,7 @@ void main() {
     await _choosePortrait(tester);
     await _openPicture(tester);
     expect(find.text(_hdrCopy).hitTestable(), findsOneWidget);
-    expect(find.textContaining('Cropping and upscaling'), findsOneWidget);
+    expect(find.textContaining('cropped 1080p footage'), findsOneWidget);
     _assertEnglish(tester);
     await _capture(tester, app.root, 'l525-4-hdr-sdr');
     await tester.ensureVisible(find.text('Done'));

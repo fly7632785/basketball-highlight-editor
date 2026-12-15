@@ -138,7 +138,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
               NoticeMessage(
                 id: 'import-draft-${DateTime.now().microsecondsSinceEpoch}',
                 severity: NoticeSeverity.error,
-                title: '配置草稿加载失败',
+                title: '上次配置读取失败',
                 description: context.bheText(error.toString()),
               ),
             );
@@ -292,7 +292,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
             NoticeMessage(
               id: 'import-draft-save-${DateTime.now().microsecondsSinceEpoch}',
               severity: NoticeSeverity.error,
-              title: '配置草稿保存失败',
+              title: '配置保存失败',
                 description: context.bheText(error.toString()),
             ),
           );
@@ -605,7 +605,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
       NoticeMessage(
         id: 'roster-import',
         severity: NoticeSeverity.error,
-        title: '球员名单未完整导入',
+        title: '标签未完整导入',
         description: '请重试导入后再开始分析。',
       ),
     );
@@ -741,7 +741,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
               id:
                   'import-draft-leave-${DateTime.now().microsecondsSinceEpoch}',
               severity: NoticeSeverity.error,
-              title: '配置草稿保存失败',
+              title: '配置保存失败',
               description: _leaveDraftFailureText,
             ),
           );
@@ -843,7 +843,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
           title: Text(context.bheText('应用新配置？')),
           content: Text(
             context.bheText(
-              '当前已有 ${state.candidates.length} 个候选片段。应用后会按新配置重新生成候选，原始视频不会被删除。',
+              '当前已有 ${state.candidates.length} 个片段。重新分析后会替换现有结果，原视频不变。',
             ),
           ),
           actions: [
@@ -983,7 +983,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
         completed: hasVideo,
       ),
       (
-        title: l10n?.detectRegionStep ?? '检测区域',
+        title: l10n?.detectRegionStep ?? '篮筐区域',
         completed: _roi != null,
       ),
       (
@@ -1053,9 +1053,9 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
                             Text(
                               hasVideo
                                   ? (l10n?.confirmProjectSteps ??
-                                        '按步骤确认视频、分析范围和篮筐检测区域，最后再开始分析。')
+                                        '按步骤确认视频、分析范围和篮筐区域，最后再开始分析。')
                                   : (l10n?.chooseVideoLastStep ??
-                                        '先选择一段固定机位视频，系统会在最后一步统一应用配置。'),
+                                        '先选一段固定机位比赛录像，配好范围和篮筐就能开始分析。'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 fontSize: 12,
                                 height: 1.45,
@@ -1215,7 +1215,7 @@ KeyedSubtree(
                         : _step == _stepCount - 1 && replacesCandidates
                         ? Text(
                             l10n?.importReplacesCandidates ??
-                                '已有候选会被本次结果替换',
+                                '重新分析后会替换现有片段',
                             textAlign: TextAlign.right,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: c.textSecondary,
@@ -1363,12 +1363,12 @@ KeyedSubtree(
       OnboardingStep(
         id: 'import.steps',
         title: '导入分四步',
-        body: '选视频 → 定分析范围 → 设检测区域 → 开始分析。上面的步骤条可以点回已经完成的步骤，设置会自动保存为草稿。',
+        body: '选视频 → 定分析范围 → 设篮筐区域 → 开始分析。上面的步骤条可以点回已经完成的步骤，设置会自动保存。',
         target: _importGuideStepperKey,
       ),
       OnboardingStep(
         id: 'import.pick',
-        title: '先选原始视频',
+        title: '先选原视频',
         body: '支持 MP4、MOV、M4V、AVI、MKV。同一场的多段视频可以一起选，会建成一个项目。原视频不会被修改或上传。',
         target: _importGuideBodyKey,
       ),
@@ -1384,9 +1384,9 @@ KeyedSubtree(
     2 => [
       OnboardingStep(
         id: 'calibrate.shootzone',
-        title: '先框投篮分析区（橙色）',
+        title: '先框投篮区（橙色）',
         body:
-            '橙色框覆盖球靠近篮圈上方、穿过篮圈到落出网下的整段路线。区域要明显大于篮圈，宽约占画面的四分之一以上，太小系统会提示；别框进整块篮板、球员或地面。系统会先自动识别，不准就拖动或缩放；篮筐被挡住先换画面时间。',
+            '橙框包住篮筐及球飞进、落网的上下范围（比篮圈大一圈，别框进球员和地面）。自动识别不准可直接拖动，篮筐被挡就换一帧。',
         target: _importGuideRoiKey,
         // 示例默认就显示在侧栏里，想放大再看仍可点「看示例」。
         extra: (context) => Column(
@@ -1407,9 +1407,9 @@ KeyedSubtree(
       ),
       OnboardingStep(
         id: 'calibrate.netzone',
-        title: '再框篮网检测区（白色）',
+        title: '再框篮网区（白色）',
         body:
-            '点「篮网检测区」切换到白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动自动保存。',
+            '点「篮网区（白色）」切换到白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动会自动保存。',
         target: _importGuideRegionKey,
         extra: (context) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1444,7 +1444,7 @@ KeyedSubtree(
       OnboardingStep(
         id: 'analysis.start',
         title: '开始分析',
-        body: '点右下角的按钮开始（多段视频先保存这一段的设置，再在列表里「分析全部」）。分析在后台进行，结束后到「审核」页逐个确认候选。',
+        body: '点右下角的按钮开始（多段视频先保存这一段的设置，再在列表里「分析全部」）。分析在后台进行，结束后到「审核」页逐个确认片段。',
         target: _importGuideFooterKey,
       ),
     ],
@@ -1814,14 +1814,14 @@ class _DraftBanner extends StatelessWidget {
     return CsBanner(
       tone: NoticeSeverity.info,
       icon: Icons.restore_rounded,
-      text: context.bheText('检测到上次未完成的配置。'),
+      text: context.bheText('发现上次未完成的配置。'),
       action: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextButton(
             onPressed: onDiscard,
             style: _compactTextButtonStyle(context),
-            child: Text(context.bheText('放弃草稿')),
+            child: Text(context.bheText('放弃上次配置')),
           ),
           const SizedBox(width: Spacing.xs),
           FilledButton(
@@ -1870,7 +1870,7 @@ class _VideoStep extends StatelessWidget {
             Icon(LucideIcons.fileVideo, size: 34, color: c.orange),
             const SizedBox(height: Spacing.md),
             Text(
-              context.bheText('选择原始视频'),
+              context.bheText('选择原视频'),
               textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontSize: 17,
@@ -1881,7 +1881,7 @@ class _VideoStep extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              context.bheText('支持 MP4、MOV、M4V、AVI、MKV。同一场比赛的多段视频可以一起选，会建成一个项目。原始视频不会被修改或上传。'),
+              context.bheText('支持 MP4、MOV、M4V、AVI、MKV。同一场比赛的多段视频可以一起选，会建成一个项目。原视频不会被修改或上传。'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontSize: 12,
@@ -2027,21 +2027,21 @@ _VideoProcessingAdvice _videoProcessingAdvice(JsonMap video) {
   if (heavy) {
     return _VideoProcessingAdvice(
       heavy: true,
-      title: '视频体量较大，后续处理可能需要较长时间',
-      importDetail: '$videoLabel。若只是想减少等待，建议先压缩为 1080p MP4 再导入；分析期间不要关闭应用。',
+      title: '视频较大，分析会久一些',
+      importDetail: '$videoLabel。想更快可先转成 1080p MP4 再导入；分析期间不要关闭应用。',
     );
   }
   if (elevated) {
     return _VideoProcessingAdvice(
       heavy: false,
-      title: '视频体量偏大，处理时间会比普通视频更长',
-      importDetail: '$videoLabel。建议保持电源和磁盘空间充足，想加快速度可先压缩后导入。',
+      title: '视频偏大，分析时间会比普通视频长一些',
+      importDetail: '$videoLabel。建议保持电源和磁盘空间充足，想更快可先转成 1080p 再导入。',
     );
   }
   return const _VideoProcessingAdvice(
     heavy: false,
     title: '视频已就绪',
-    importDetail: '分析会在本地进行，耗时主要取决于视频时长、分辨率和文件码率。',
+    importDetail: '全程本机分析，耗时取决于视频时长和清晰度。',
   );
 }
 
@@ -2170,7 +2170,7 @@ class _AnalysisStep extends StatelessWidget {
               ),
               const SizedBox(height: Spacing.sm),
               Text(
-                context.bheText('默认分析全片。拖动范围手柄排除热身、暂停或比赛结束部分，修改会自动保存在当前草稿。'),
+                context.bheText('默认分析全片。拖动范围手柄跳过热身、暂停或比赛结束部分，修改会自动保存。'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontSize: 12,
                   color: c.textSecondary,
@@ -2195,7 +2195,7 @@ class _AnalysisStep extends StatelessWidget {
                   ),
                   Expanded(
                     child: _RangeStat(
-                      label: l10n?.importRangeExcluded ?? '已排除',
+                      label: l10n?.importRangeExcluded ?? '跳过时长',
                       value: _formatDuration(durationMs - analyzed),
                       muted: true,
                     ),
@@ -2516,7 +2516,7 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
     final c = AppColors.of(context);
     final state = widget.state;
     return _InfoPanel(
-      title: context.bheText('检测区域'),
+      title: context.bheText('篮筐区域'),
       icon: LucideIcons.target,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2537,7 +2537,7 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
                     _CalibrationTargetButton(
                       key: const ValueKey('region-target-shot'),
                       index: '1',
-                      label: context.bheText('投篮分析区'),
+                      label: context.bheText('投篮区（橙色）'),
                       color: c.orange,
                       selected: !widget.editingNet,
                       onPressed: widget.enabled
@@ -2548,7 +2548,7 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
                     _CalibrationTargetButton(
                       key: const ValueKey('region-target-net'),
                       index: '2',
-                      label: context.bheText('篮网检测区'),
+                      label: context.bheText('篮网区（白色）'),
                       color: Colors.white,
                       selected: widget.editingNet,
                       onPressed: widget.enabled
@@ -2590,10 +2590,10 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
           Text(
             widget.editingNet
                 ? context.bheText(
-                    '当前编辑白色篮网区域：覆盖篮圈下方到网底，尽量不要包含篮板、球员或地面。',
+                    '当前编辑白色篮网区：覆盖篮圈下方到网底，尽量不要包含篮板、球员或地面。',
                   )
                 : context.bheText(
-                    '当前编辑橙色投篮分析区域：覆盖来球轨迹、篮圈和篮网下方的落球范围。',
+                    '当前编辑橙色投篮区：覆盖来球路线、篮圈和篮网下方的落球范围。',
                   ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 12,
@@ -2605,7 +2605,7 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
           if (state.roiSource == 'auto') ...[
             Text(
               context.bheText(
-                '系统已自动选择 ${_formatPreviewTime(state.previewTimeMs)} 作为标记画面',
+                '已自动挑好 ${_formatPreviewTime(state.previewTimeMs)} 的画面用来框篮筐',
               ),
               style: Theme.of(
                 context,
@@ -2613,7 +2613,7 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
             ),
             const SizedBox(height: Spacing.xs),
             Text(
-              context.bheText('篮筐可见度较高，如被遮挡可调整画面时间。'),
+              context.bheText('当前能看清篮筐；如果被挡住，拖进度条换一帧就行。'),
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: c.textSecondary),
@@ -2637,9 +2637,9 @@ KeyedSubtree(
             secondaryRoi: widget.editingNet ? widget.roi : widget.netRoi,
             activeColor: widget.editingNet ? Colors.white : c.orange,
             secondaryColor: widget.editingNet ? c.orange : Colors.white,
-            activeLabel: context.bheText(widget.editingNet ? '篮网检测区' : '投篮分析区'),
+            activeLabel: context.bheText(widget.editingNet ? '篮网区' : '投篮区'),
             secondaryLabel: context.bheText(
-              widget.editingNet ? '投篮分析区' : '篮网检测区',
+              widget.editingNet ? '投篮区' : '篮网区',
             ),
             onRefreshPreview: widget.onRefreshPreview,
             onChanged: widget.onChanged,
@@ -2672,7 +2672,7 @@ KeyedSubtree(
                 const CsSpinner(size: 13),
                 const SizedBox(width: Spacing.xs),
                 Text(
-                  context.bheText('正在切换标记画面…'),
+                  context.bheText('正在切换框选画面…'),
                   style: Theme.of(
                     context,
                   ).textTheme.labelSmall?.copyWith(color: c.textSecondary),
@@ -2683,7 +2683,7 @@ KeyedSubtree(
           const SizedBox(height: 10),
           Text(
             context.bheText(
-              '系统会先自动识别篮筐。橙色区域用于球轨迹，白色区域只覆盖篮网摆动范围；拖动或缩放后会自动保存到草稿。',
+              '系统会先自动识别篮筐。橙色框住投篮区，白色框住篮网摆动范围；拖动或缩放后会自动保存。',
             ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               fontSize: 12,
@@ -2742,7 +2742,7 @@ class _ClipWindowSelector extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.end,
             children: [
               Text(
-                context.bheText('候选片段长度'),
+                context.bheText('片段时长'),
                 style: _sectionTitleStyle(context),
               ),
               Padding(
@@ -3070,7 +3070,7 @@ class _SummaryStep extends StatelessWidget {
                 ),
                 Text(
                   '${l10n?.importRangeAnalyzed ?? '分析时长'} ${_formatDuration(analyzed)} · '
-                  '${l10n?.importRangeExcluded ?? '已排除'} ${_formatDuration(durationMs - analyzed)}',
+                  '${l10n?.importRangeExcluded ?? '跳过时长'} ${_formatDuration(durationMs - analyzed)}',
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.w400,
                     color: c.textTertiary,
@@ -3081,20 +3081,20 @@ class _SummaryStep extends StatelessWidget {
             ),
           ),
           _SummaryRow(
-            label: context.bheText('检测区域'),
+            label: context.bheText('篮筐区域'),
             onEdit: onEditStep == null ? null : () => onEditStep!(2),
             last: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 regionLine(
-                  context.bheText('投篮分析区'),
+                  context.bheText('投篮区（橙色）'),
                   roi == null ? context.bheText('未设置') : context.bheText('已设置'),
                   c.orange,
                   roi != null,
                 ),
                 regionLine(
-                  context.bheText('篮网检测区'),
+                  context.bheText('篮网区（白色）'),
                   netRoi == null
                       ? context.bheText('自动推荐')
                       : context.bheText('已设置'),
@@ -3141,7 +3141,7 @@ class _SummaryStep extends StatelessWidget {
                   title: context.bheText('快速分析'),
                   description:
                       l10n?.importFastDescription ??
-                      '使用低规格代理，更快，但可能漏检少量片段。',
+                      '降低画质快速扫描，耗时更短，但可能漏掉少量进球。',
                   selected: analysisMode == 'fast',
                   onTap: () => onAnalysisModeChanged('fast'),
                 ),
@@ -3178,7 +3178,7 @@ KeyedSubtree(
               Expanded(
                 child: Text(
                   l10n?.importEstimate(context.bheText(estimate.label)) ??
-                      '预计耗时 ${estimate.label} · 实际受视频编码、磁盘和设备负载影响',
+                      '预计耗时 ${estimate.label}（实际受视频清晰度和电脑性能影响）',
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontSize: 12,
                     color: c.textSecondary,
@@ -4407,7 +4407,7 @@ class _PreviewTimeControls extends StatelessWidget {
     return Row(
       children: [
         Text(
-          context.bheText('标记画面'),
+          context.bheText('框选画面'),
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
@@ -4772,7 +4772,7 @@ class _RoiCanvasState extends State<_RoiCanvas> {
                                     icon: LucideIcons.lock,
                                     title: context.bheText('请先选择视频'),
                                     description: context.bheText(
-                                      '选择原始视频后即可框选篮筐区域。',
+                                      '选择原视频后即可框选篮筐区域。',
                                     ),
                                   ),
                                 )
@@ -4780,15 +4780,15 @@ class _RoiCanvasState extends State<_RoiCanvas> {
                                 Center(
                                   child: CsEmptyState(
                                     icon: LucideIcons.circleAlert,
-                                    title: context.bheText('预览帧不可用'),
+                                    title: context.bheText('画面暂不可用'),
                                     description: context.bheText(
-                                      '视频元数据已读取，可以重新生成预览后继续框选。',
+                                      '视频信息已读取，点重新生成画面后即可框选篮筐。',
                                     ),
                                     action: widget.onRefreshPreview == null
                                         ? null
                                         : CsButton(
                                             label: Text(
-                                              context.bheText('重新生成预览'),
+                                              context.bheText('重新生成画面'),
                                             ),
                                             icon: LucideIcons.refreshCw,
                                             variant: CsButtonVariant.secondary,
@@ -5190,7 +5190,7 @@ class _VideoSegmentList extends StatelessWidget {
               '${context.bheText('这场比赛的视频')} · ${videos.length} · ${_formatDuration(totalMs)}',
           icon: LucideIcons.listVideo,
           subtitle: context.bheText(
-            '篮筐已设置的段会按顺序逐段分析，分析完的段可以先去审核。',
+            '设好篮筐的段会按顺序分析，先完的可以直接去审核。',
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -5549,7 +5549,7 @@ class _VideoSegmentRow extends StatelessWidget {
       analysisColor = c.textSecondary;
     } else if (jobState == 'completed') {
       analysisLabel =
-          '${context.bheText('已完成')} · $candidateCount ${context.bheText('个候选')}';
+          '${context.bheText('已完成')} · $candidateCount ${context.bheText('个片段')}';
       analysisColor = c.success;
     } else if (skippedMessage != null) {
       analysisLabel = context.bheText(skippedMessage);

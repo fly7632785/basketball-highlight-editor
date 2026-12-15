@@ -41,7 +41,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.byKey(const Key('review-filter-included')));
         await tester.pump();
-        await tester.tap(find.byTooltip(l10n.text('球员：Alice')));
+        await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         await tester.tap(find.byKey(const ValueKey('player-menu-Alice')));
@@ -158,7 +158,7 @@ void main() {
         await tester.pump();
         await tester.tap(find.byKey(const Key('review-filter-included')));
         await tester.pump();
-        await tester.tap(find.byTooltip(l10n.text('球员：Alice')));
+        await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         await tester.tap(find.byKey(const ValueKey('player-menu-Alice')));

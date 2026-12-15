@@ -225,8 +225,8 @@ class _CandidateRail extends StatelessWidget {
       _ when filtering => (
         '没有符合筛选的片段',
         switch ((playerFilter != 'all', rimFilter != 'all')) {
-          (true, true) => '已按球员标签和篮筐复核筛选',
-          (true, false) => '已按球员标签筛选',
+          (true, true) => '已按标签和篮筐复核筛选',
+          (true, false) => '已按标签筛选',
           _ => '已按篮筐复核筛选',
         },
       ),
@@ -553,7 +553,7 @@ class _ReviewFoldBar extends StatelessWidget {
       label: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
-          context.bheText(offerToReview ? '看折叠的 $count' : '很可能没进 $count'),
+          context.bheText('可能没进 $count 段'),
         ),
       ),
       style: TextButton.styleFrom(
@@ -737,7 +737,7 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
                 ],
               ),
               const SizedBox(height: 6),
-              Text(context.bheText('球员标签')),
+              Text(context.bheText('标签')),
               Wrap(
                 spacing: 6,
                 children: [

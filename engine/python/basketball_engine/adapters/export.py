@@ -195,9 +195,10 @@ def validate_windows_export_paths(paths) -> None:
         if units > 259:
             violations.append(f"「{path.name}」的完整路径长 {units} 个 UTF-16 单元")
     if violations:
+        log_diagnostic(f"export path too long: {violations}")
         raise ProtocolError(
             "EXPORT_PATH_INVALID",
-            f"{violations[0]}，超过 Windows 路径上限，请选择更浅的目录或缩短名称",
+            "保存路径太长（超过 Windows 限制），请选更靠外层的文件夹或改短文件名",
             {"violations": violations},
         )
 
@@ -713,8 +714,7 @@ def _source_timing_error(path, start_ms, end_ms, exc) -> ProtocolError:
     log_diagnostic(f"merge source timing probe failed for {path.name} [{start_ms}, {end_ms}]: {exc}")
     return ProtocolError(
         "EXPORT_FAILED",
-        f"「{path.name}」在 {start_ms / 1000:.3f}–{end_ms / 1000:.3f} 秒的视频时间戳无法用于合并。"
-        "请选择有画面的时间段，或从原设备重新导出该视频后再试。",
+        "该时间段画面异常，无法合并，请微调起止时间或重导原视频",
     )
 
 
@@ -778,7 +778,7 @@ class MergeClip:
 
 class MergeTimingError(OSError):
     def __init__(self) -> None:
-        super().__init__("合并成品流或时长校验失败")
+        super().__init__("合并后的视频校验失败，请重试或改用单独导出")
 
 
 def _probe_merge_clip(path: Path, *, video_only=False, **probe_options) -> MergeClip:

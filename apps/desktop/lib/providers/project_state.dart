@@ -1360,7 +1360,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
         if (originalPath != video['source_path']) {
           _pushNotice(
             analysisInvalidated
-                ? '视频内容与原项目不一致，旧候选和 ROI 已清空，请重新设置后分析'
+                ? '选中的视频和之前不是同一段，已清空旧片段和篮筐框选，请重新设置后再分析。'
                 : '视频已重新定位，项目数据和审核记录已保留',
             analysisInvalidated ? NoticeSeverity.info : NoticeSeverity.success,
           );
@@ -2883,10 +2883,10 @@ class ProjectNotifier extends Notifier<ProjectState> {
             : showNotice;
         if (notify) {
           _pushNotice(switch (status) {
-            'goal' || 'included' => '已保留片段',
+            'goal' || 'included' => '已判进球',
             'deferred' => '已暂缓审核',
             'second_review' => '已标记二次复核',
-            'pending' => '已保留片段',
+            'pending' => '已判进球',
             _ => '已判未进',
           }, NoticeSeverity.success);
         }
@@ -3638,7 +3638,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
         _uncertainLoad = null;
         if (!_uncertainLoadWarned && !_disposed) {
           _uncertainLoadWarned = true;
-          _pushNotice('导出任务保护状态读取失败，已忽略', NoticeSeverity.warning);
+          _pushNotice('导出状态读取异常，请自行确认输出文件', NoticeSeverity.warning);
         }
       }
       completer.complete();
@@ -3768,7 +3768,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
   }) async {
     if (state.preparationActive) return;
     if (state.exportStartUnconfirmed) {
-      _pushNotice('上一次导出启动结果未确认，请先查看导出任务', NoticeSeverity.warning);
+      _pushNotice('上次导出状态没确认，请先检查是否还在跑', NoticeSeverity.warning);
       return;
     }
     if (state.busy || _isActiveJob(state.exportJob)) return;
@@ -3818,7 +3818,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
       if (_disposed || generation != _projectLoadGeneration) return;
       if (_uncertainExportStarts.containsKey(projectKey)) {
         state = state.copyWith(busy: false, exportStartUnconfirmed: true);
-        _pushNotice('上一次导出启动结果未确认，请先查看导出任务', NoticeSeverity.warning);
+        _pushNotice('上次导出状态没确认，请先检查是否还在跑', NoticeSeverity.warning);
         return;
       }
       await flushReviewQueue();
@@ -3837,7 +3837,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
       } catch (error) {
         appLog('warn', 'project_state', 'export 忽略了错误: $error');
         _uncertainExportStarts.remove(projectKey);
-        throw const SessionStateException('无法保存导出任务状态，未开始导出。');
+        throw const SessionStateException('导出状态保存失败，本次未开始，请重试。');
       }
       if (_disposed || generation != _projectLoadGeneration) {
         _uncertainExportStarts.remove(projectKey);
@@ -3898,7 +3898,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
           appLog('warn', 'project_state', 'export 忽略了错误: $error');
           _pushNotice('导出任务状态无法保存，请下次打开项目时重新检查。', NoticeSeverity.warning);
         }
-        _pushNotice('上一次导出启动结果未确认，请先查看导出任务', NoticeSeverity.warning);
+        _pushNotice('上次导出状态没确认，请先检查是否还在跑', NoticeSeverity.warning);
       } else {
         if (guardSaved) {
           _uncertainExportStarts.remove(projectKey);

@@ -37,9 +37,10 @@ Future<void> openInWindowsExplorer({
 
 /// shell 调用失败的异常,携带可读的错误描述。
 class ShellRevealException implements Exception {
-  const ShellRevealException(this.message);
+  const ShellRevealException(this.message, {this.detail});
 
   final String message;
+  final String? detail;
 
   @override
   String toString() => message;
@@ -91,7 +92,8 @@ void _revealSync({required String directory, String? select}) {
       hr != 1 /* S_FALSE */ &&
       hr != 0x80010106 /* RPC_E_CHANGED_MODE */) {
     throw ShellRevealException(
-      'CoInitializeEx 失败 (hr=0x${hr.toRadixString(16)})',
+      '无法打开文件夹，请复制路径手动打开',
+      detail: 'CoInitializeEx 失败 (hr=0x${hr.toRadixString(16)})',
     );
   }
   final shouldCoUninitialize = hr == 0 || hr == 1;
@@ -188,7 +190,10 @@ void _revealSync({required String directory, String? select}) {
 
     if (nativeSelect == null) {
       shellOpen(nativeDirectory, () {
-        throw ShellRevealException(_shellExecuteError(3));
+        throw ShellRevealException(
+          '无法打开文件夹，请复制路径手动打开',
+          detail: _shellExecuteError(3),
+        );
       });
       return;
     }
@@ -206,14 +211,19 @@ void _revealSync({required String directory, String? select}) {
       if (hr < 0 || pidl.value == ffi.nullptr) {
         // 路径解析失败时目录还是照常打开(不带选中),总好过落到「文档」。
         shellOpen(nativeDirectory, () {
-          throw ShellRevealException(_shellExecuteError(3));
+          throw ShellRevealException(
+          '无法打开文件夹，请复制路径手动打开',
+          detail: _shellExecuteError(3),
+        );
         });
         return;
       }
       final hrOpen = openAndSelect(pidl.value, 0, ffi.nullptr, 0);
       if (hrOpen < 0) {
         throw ShellRevealException(
-          'SHOpenFolderAndSelectItems 失败 (hr=0x${hrOpen.toUnsigned(32).toRadixString(16)})',
+          '无法打开文件夹，请复制路径手动打开',
+          detail:
+              'SHOpenFolderAndSelectItems 失败 (hr=0x${hrOpen.toUnsigned(32).toRadixString(16)})',
         );
       }
     } finally {

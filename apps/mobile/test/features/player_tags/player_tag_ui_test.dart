@@ -50,7 +50,7 @@ void main() {
             await tester.pump();
             await tester.tap(find.byKey(const Key('review-filter-included')));
             await tester.pump();
-            await tester.tap(find.byTooltip(l10n.text('球员：Alice')));
+            await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 300));
             expect(tester.takeException(), isNull);
@@ -69,7 +69,7 @@ void main() {
             await tester.enterText(find.byType(TextField).last, 'Bob');
             await tester.tap(find.text(l10n.text('保存')).last);
             await tester.pump();
-            expect(find.text(l10n.text('已有同名球员')), findsOneWidget);
+            expect(find.text(l10n.text('已有同名标签')), findsOneWidget);
             await tester.enterText(find.byType(TextField).last, 'Carol');
             await tester.tap(find.text(l10n.text('保存')).last);
             await tester.pump();

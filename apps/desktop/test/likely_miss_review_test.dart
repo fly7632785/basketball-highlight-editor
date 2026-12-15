@@ -110,15 +110,15 @@ void main() {
     final notifier = _BulkProject(initial);
     final app = await harness.pump(tester, notifier, session: session);
     const button = Key('review-bulk-miss');
-    expect(find.text('可能没进 4 · 没看到球穿过篮筐'), findsOneWidget);
+    expect(find.text('可能没进 4 段 · 没看到进筐'), findsOneWidget);
     expect(find.byKey(button), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('review-tag-option-untagged')));
     await tester.pumpAndSettle();
-    expect(find.text('可能没进 3 · 没看到球穿过篮筐'), findsOneWidget);
+    expect(find.text('可能没进 3 段 · 没看到进筐'), findsOneWidget);
 
     await tester.tap(find.byKey(button));
     await tester.pumpAndSettle();
-    expect(find.text('将这 2 段未判定片段标为没进。可在撤销里恢复。'), findsOneWidget);
+    expect(find.text('把这 2 段还没审的片段都标为未进？可随时撤销。'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
     expect(transport.writes, isEmpty);
@@ -147,7 +147,7 @@ void main() {
       ('c0', 'excluded'), ('c1', 'excluded'), ('c1', 'pending'), ('c0', 'pending'),
     ]);
     expect(transport.stored.values.toList(), initial.candidates);
-    expect(find.text('可能没进 3 · 没看到球穿过篮筐'), findsOneWidget);
+    expect(find.text('可能没进 3 段 · 没看到进筐'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -203,15 +203,15 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('可能没进 1 · 没看到球穿过篮筐'), findsOneWidget);
+      expect(find.text('可能没进 1 段 · 没看到进筐'), findsOneWidget);
       expect(find.byKey(const ValueKey('candidate-row-c3')), findsNothing);
-      expect(find.text('候选 00:45'), findsOneWidget);
+      expect(find.text('片段 00:45'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
-      expect(find.text('候选 00:54'), findsOneWidget);
+      expect(find.text('片段 00:54'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
       await tester.pumpAndSettle();
-      expect(find.text('候选 00:54'), findsOneWidget);
+      expect(find.text('片段 00:54'), findsOneWidget);
       expect(notifier.current.candidates.first['tier'], 'suspect');
       await tester.tap(find.byKey(const Key('review-likely-miss-group')));
       await tester.pumpAndSettle();
@@ -228,7 +228,7 @@ void main() {
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
       await tester.pumpAndSettle();
-      expect(find.text('候选 00:36'), findsOneWidget);
+      expect(find.text('片段 00:36'), findsOneWidget);
       expect(find.text('可能没进 · 没看到球穿过篮筐'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
       await tester.pumpAndSettle();
@@ -379,7 +379,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('可能没进 2 · 没看到球穿过篮筐'), findsOneWidget);
+      expect(find.text('可能没进 2 段 · 没看到进筐'), findsOneWidget);
       expect(find.byKey(const ValueKey('candidate-row-s1_miss')), findsNothing);
       expect(find.byKey(const ValueKey('candidate-row-s2_miss')), findsNothing);
       await tester.tap(find.byKey(const Key('review-likely-miss-group')));
@@ -555,7 +555,7 @@ void main() {
           scrollable: find.byType(Scrollable).last,
         );
         await tester.pumpAndSettle();
-        expect(find.text('可能没进 65 · 没看到球穿过篮筐'), findsOneWidget);
+        expect(find.text('可能没进 65 段 · 没看到进筐'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await harness.screenshot(tester, 'l439b-${width.toInt()}-collapsed');
         await tester.tap(group);

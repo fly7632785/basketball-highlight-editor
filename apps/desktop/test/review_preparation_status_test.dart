@@ -209,7 +209,7 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text('No work needed'), findsOneWidget);
             await harness.screenshot(tester, 'running-en-light-narrow-details');
-            final cancel = find.text('Cancel preparation');
+            final cancel = find.text('Cancel background tasks');
             await tester.tap(cancel);
             expect(project.actions, [('cancel', null)]);
             await tester.ensureVisible(find.text('Waiting for shooter groups'));
@@ -289,9 +289,9 @@ void main() {
       analysis: {'state': 'running', 'type': 'analysis'},
     );
     await tester.pumpAndSettle();
-    expect(find.text('分析准备已暂停'), findsOneWidget);
+    expect(find.text('后台处理已暂停'), findsOneWidget);
     expect(find.text('其他分析或导出任务正在运行'), findsNothing);
-    await tester.tap(find.text('继续准备'));
+    await tester.tap(find.text('继续处理'));
     expect(project.actions.single, ('continue', null));
     expect(read.reads, 1);
     await harness.screenshot(tester, 'paused-zh-dark');
@@ -307,7 +307,7 @@ void main() {
     await tester.pumpAndSettle();
     project.show(_preparation(state: 'failed'));
     await tester.pumpAndSettle();
-    expect(find.text('部分预处理失败'), findsOneWidget);
+    expect(find.text('部分后台处理失败'), findsOneWidget);
     await tester.tap(find.text('重试此项'));
     expect(project.actions.last, ('retry', 'shooter_grouping'));
     await harness.screenshot(tester, 'preparation-failed-zh-dark');

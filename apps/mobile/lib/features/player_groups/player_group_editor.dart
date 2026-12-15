@@ -33,7 +33,7 @@ class _PlayerGroupEditorState extends State<_PlayerGroupEditor> {
   bool _addPlayer() {
     final name = _newPlayer.text.trim();
     if (name.isEmpty || _players.any((player) => player.name == name)) {
-      setState(() => _error = name.isEmpty ? '球员名不能为空' : '分组内的球员不能重名');
+      setState(() => _error = name.isEmpty ? '标签名不能为空' : '分组内不能有重名标签');
       return false;
     }
     setState(() {
@@ -58,7 +58,7 @@ class _PlayerGroupEditorState extends State<_PlayerGroupEditor> {
     final names = _players.map((player) => player.name.trim()).toList();
     if (names.any((name) => name.isEmpty) ||
         names.toSet().length != names.length) {
-      setState(() => _error = '分组内的球员不能重名');
+      setState(() => _error = '分组内不能有重名标签');
       return;
     }
     final before = widget.state.playerGroupError;
@@ -154,10 +154,10 @@ class _PlayerGroupEditorState extends State<_PlayerGroupEditor> {
                           child: Text(context.bheText('反馈')),
                         ),
                 ),
-              Text(context.bheText('球员顺序影响名单显示顺序')),
+              Text(context.bheText('拖动可调整顺序')),
               Expanded(
                 child: _players.isEmpty
-                    ? Center(child: Text(context.bheText('还没有球员，请添加。')))
+                    ? Center(child: Text(context.bheText('还没有标签，请添加。')))
                     : ReorderableListView.builder(
                         buildDefaultDragHandles: false,
                         itemCount: _players.length,
@@ -225,7 +225,7 @@ class _PlayerGroupEditorState extends State<_PlayerGroupEditor> {
                       controller: _newPlayer,
                       enabled: !_saving,
                       decoration: InputDecoration(
-                        labelText: context.bheText('球员姓名'),
+                        labelText: context.bheText('标签名称'),
                       ),
                       onSubmitted: (_) => _addPlayer(),
                     ),

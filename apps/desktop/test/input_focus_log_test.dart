@@ -119,9 +119,9 @@ void main() {
       await tester.pumpAndSettle();
 
       final log = _log();
-      expect(log, contains('[info] [input] 候选备注 打开'));
-      expect(log, contains('[info] [input] 候选备注 获得焦点'));
-      expect(log, contains('[info] [input] 候选备注 失去焦点'));
+      expect(log, contains('[info] [input] 片段备注 打开'));
+      expect(log, contains('[info] [input] 片段备注 获得焦点'));
+      expect(log, contains('[info] [input] 片段备注 失去焦点'));
       expect(log, isNot(contains('秘密备注')));
     });
   });

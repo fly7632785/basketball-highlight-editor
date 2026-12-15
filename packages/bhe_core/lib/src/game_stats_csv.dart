@@ -277,8 +277,8 @@ class _Labels {
   String get tagColumn => _pick('标签', 'Tag');
   String get made => _pick('进球', 'Made');
   String get missed => _pick('未进', 'Missed');
-  String get byUser => _pick('人工', 'User');
-  String get byAlgorithm => _pick('算法', 'Algorithm');
+  String get byUser => _pick('手动', 'Manual');
+  String get byAlgorithm => _pick('系统', 'System');
   String get defaultTwoNote => _pick(
     '说明：未单独标 1 分或 3 分的出手默认按 2 分计',
     'Note: shots not marked as 1 or 3 points count as 2 points',
@@ -295,21 +295,21 @@ class _Labels {
   List<String> get summaryHeader => english
       ? [
           'Project Name', 'Exported At', 'Total Points', 'Attempts', 'Made',
-          'Missed', 'Manual Missed', 'Algorithm Missed', 'Hit Rate',
+          'Missed', 'Manual Missed', 'System Missed', 'Hit Rate',
           'Field Goal% (excl. free throws)',
           '1PT Made', '1PT Attempts', '1PT%',
           '2PT Made (default)', '2PT Attempts', '2PT%',
           '3PT Made', '3PT Attempts', '3PT%',
-          'Unreviewed (not counted)', 'Marked Non-Shot (not counted)',
-          'Auto-filtered Not Near Rim (not counted)',
+          'Unreviewed (not counted)', 'Non-Shot (not counted)',
+          "Didn't Reach Rim (not counted)",
         ]
       : [
           '项目名称', '导出时间', '总得分', '有效出手', '总命中', '总未进',
-          '其中手动判未进', '其中算法判未进', '总命中率', '运动战命中率',
+          '其中手动判未进', '其中系统判未进', '总命中率', '运动战命中率',
           '1分(罚球)命中', '1分出手', '1分命中率',
           '2分(默认)命中', '2分出手', '2分命中率',
           '3分命中', '3分出手', '3分命中率',
-          '未审疑似(未计入)', '手动标非投篮(未计入)', '未近筐自动过滤(未计入)',
+          '待审疑似(未计入)', '非投篮(未计入)', '球没到筐(未计入)',
         ];
 
   List<String> groupHeader(String name, {required bool shooter}) => english
@@ -335,6 +335,6 @@ class _Labels {
         ]
       : [
           '序号', '视频段', '事件时间', '片段开始', '片段结束', '结果',
-          '判定来源', '分值', '投篮人', '标签', '备注',
+          '判断方式', '分值', '投篮人', '标签', '备注',
         ];
 }

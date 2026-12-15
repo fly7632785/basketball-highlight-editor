@@ -105,7 +105,7 @@ class UpdateManifest {
       throw const UpdateException('更新信息里的下载地址无效');
     }
     if (sha256 is! String || sha256.length != 64 || size is! int || size <= 0) {
-      throw const UpdateException('更新信息里的安装包校验信息无效');
+      throw const UpdateException('更新文件校验未通过，请稍后重试');
     }
     final version = json['version'];
     final notes = json['notes'];
@@ -232,7 +232,7 @@ Future<UpdateManifest> fetchUpdateManifest({
         ),
       ),
     );
-    if (!verified) throw const UpdateException('更新信息签名校验失败');
+    if (!verified) throw const UpdateException('更新文件校验未通过，请稍后重试');
     final decoded = jsonDecode(utf8.decode(body));
     if (decoded is! Map) throw const UpdateException('更新信息格式无效');
     return UpdateManifest.fromJson(decoded.cast());
@@ -252,7 +252,7 @@ Future<List<int>> _getBytes(HttpClient http, Uri url) async {
   final response = await request.close().timeout(const Duration(seconds: 20));
   if (response.statusCode != HttpStatus.ok) {
     await response.drain<void>();
-    throw UpdateException('获取更新信息失败（HTTP ${response.statusCode}）');
+    throw UpdateException('连不上更新服务（状态码 ${response.statusCode}），请稍后再试');
   }
   final builder = BytesBuilder(copy: false);
   await for (final chunk in response.timeout(const Duration(seconds: 20))) {
@@ -320,7 +320,7 @@ Future<File> _downloadUpdate(
         received = 0;
       } else {
         await response.drain<void>();
-        throw UpdateException('下载失败（HTTP ${response.statusCode}）');
+        throw UpdateException('下载失败（状态码 ${response.statusCode}），请稍后再试');
       }
       final sink = partial.openWrite(mode: mode);
       try {
@@ -342,7 +342,7 @@ Future<File> _downloadUpdate(
   }
   if (await _sha256(partial) != package.sha256) {
     await partial.delete();
-    throw const UpdateException('安装包校验失败，请重新下载');
+    throw const UpdateException('安装包下载不完整，请重新下载');
   }
   if (await target.exists()) await target.delete();
   final downloaded = await partial.rename(target.path);

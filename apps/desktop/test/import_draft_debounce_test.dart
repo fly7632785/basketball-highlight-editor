@@ -361,7 +361,7 @@ void main() {
     expect(
       container
           .read(noticeProvider)
-          .any((notice) => notice.title.contains('配置草稿保存失败')),
+          .any((notice) => notice.title.contains('配置保存失败')),
       isTrue,
     );
 
@@ -430,7 +430,7 @@ void main() {
     expect(
       container
           .read(noticeProvider)
-          .any((notice) => notice.title.contains('配置草稿保存失败')),
+          .any((notice) => notice.title.contains('配置保存失败')),
       isTrue,
     );
   });

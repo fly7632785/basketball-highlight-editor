@@ -81,7 +81,7 @@ class _UncertainExportNotice extends StatelessWidget {
     operation: '导出',
     explanation: forExport
         ? _exportL10n(context).mobileExportCanQueue
-        : '上次任务尚未确认结束，暂时不能开始新的同类任务。',
+        : '上一次导出可能还没完全结束，请先点「检查状态」确认。',
     guidance: '请先复制诊断信息；若仍无法确认，请在系统设置中强制停止 BHE，重新打开后检查项目和已导出文件。',
     busy: state.checkingUncertainExport,
     status: state.uncertainExportStatus,
@@ -98,7 +98,7 @@ class _UncertainAnalysisNotice extends StatelessWidget {
   Widget build(BuildContext context) => _UncertainTaskNotice(
     keyName: 'uncertain-analysis-notice',
     operation: '分析',
-    explanation: '上次分析尚未确认停止，暂时不能开始新分析。',
+    explanation: '上次分析还没完全停下，请先点「检查状态」确认。',
     guidance: '请先复制诊断信息；若仍无法确认，请在系统设置中强制停止 BHE，重新打开后检查项目。',
     busy: state.checkingUncertainAnalysis,
     status: state.uncertainAnalysisStatus,

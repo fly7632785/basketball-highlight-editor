@@ -290,8 +290,8 @@ void main() {
           await checkCard(exportCard, language == 'zh' ? '导出' : 'Export');
           await checkCard(analysisCard, language == 'zh' ? '分析' : 'Analysis');
           final analysisText = language == 'zh'
-              ? '上次分析尚未确认停止，暂时不能开始新分析。'
-              : 'The previous analysis may still be running. A new analysis cannot start yet.';
+              ? '上次分析还没完全停下，请先点「检查状态」确认。'
+              : 'The previous analysis may still be stopping. Tap “Check status” to confirm.';
           expect(
             find.descendant(
               of: analysisCard,

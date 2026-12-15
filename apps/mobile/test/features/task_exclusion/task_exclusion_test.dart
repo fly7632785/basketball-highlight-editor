@@ -192,7 +192,7 @@ void main() {
       expect(analyses, 0);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(f.state.hasUncertainExport, isTrue);
-      expect(f.state.analysisStartBlockReason, '上次任务尚未确认结束，请先确认停止。');
+      expect(f.state.analysisStartBlockReason, '上次任务还没完全停下，请先点「检查状态」确认。');
       await f.state.startAnalysis();
       expect(analyses, 0);
       final oldNotices = notices;
@@ -244,7 +244,7 @@ void main() {
     await f.state.mergeClips();
     await f.state.exportClips();
     expect(exports, 0);
-    expect(f.state.exportStartBlockReason, '上次任务尚未确认结束，请先确认停止。');
+    expect(f.state.exportStartBlockReason, '上次分析还没完全停下，请先确认停止后再导出。');
     expect(f.state.errorMessage, error);
     expect(f.state.progressMessage, progress);
     expect(f.state.project.candidates.single.note, 'keep');

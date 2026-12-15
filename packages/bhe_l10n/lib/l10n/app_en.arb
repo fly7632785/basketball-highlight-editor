@@ -2,7 +2,13 @@
   "@@locale": "en",
   "reviewInvalidClipRange": "Enter valid times within the video, with a duration of at least 1 second.",
   "reviewRangeOpenFailed": "Could not pause the preview and open the range editor: {error}",
-  "@reviewRangeOpenFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@reviewRangeOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "appName": "BHE",
   "navProject": "Project",
   "navImport": "Import",
@@ -12,38 +18,83 @@
   "prepareShooter": "Shooter grouping",
   "preparePortraitDescription": "Generate 9:16 portrait previews right after analysis. Adds extra processing time.",
   "prepareShooterDescription": "Automatically group made and uncertain clips by shooter. Adds extra processing time.",
-  "prepareExportLocked": "Export will be ready once analysis and preparation finish.",
-  "prepareBackground": "Preparing in the background",
+  "prepareExportLocked": "Export unlocks once analysis and background tasks finish.",
+  "prepareBackground": "Processing in background",
   "prepareDetails": "Preparation details",
   "prepareKeepReviewing": "You can keep reviewing",
   "prepareAnalysisProgress": "Video analysis · {done} of {total} videos complete",
-  "@prepareAnalysisProgress": {"placeholders":{"done":{"type":"int"},"total":{"type":"int"}}},
+  "@prepareAnalysisProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "prepareClipProgress": "{done} of {total} clips processed",
-  "@prepareClipProgress": {"placeholders":{"done":{"type":"int"},"total":{"type":"int"}}},
+  "@prepareClipProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "prepareEstimate": "About {seconds} seconds remaining",
-  "@prepareEstimate": {"placeholders":{"seconds":{"type":"int"}}},
+  "@prepareEstimate": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "prepareEstimateSecondsShort": "About {seconds} sec left",
-  "@prepareEstimateSecondsShort": {"placeholders":{"seconds":{"type":"int"}}},
+  "@prepareEstimateSecondsShort": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "prepareEstimateMinutes": "About {minutes} min left",
-  "@prepareEstimateMinutes": {"placeholders":{"minutes":{"type":"int"}}},
+  "@prepareEstimateMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "prepareEstimateHours": "About {hours} hr{minutes, plural, =0{} other{ {minutes} min}} left",
-  "@prepareEstimateHours": {"placeholders":{"hours":{"type":"int"},"minutes":{"type":"int"}}},
+  "@prepareEstimateHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "prepareQueued": "Queued",
   "prepareWorking": "In progress",
   "prepareCompleted": "Complete",
   "prepareSkipped": "No work needed",
   "prepareFailed": "Failed",
   "prepareCancelled": "Cancelled",
-  "preparePaused": "Analysis preparation paused",
+  "preparePaused": "Background processing paused",
   "preparePausing": "Pausing after the current video",
   "prepareCancelling": "Stopping preparation",
-  "prepareCancel": "Cancel preparation",
-  "prepareExitDescription": "Exiting pauses preparation. Reopen the project to continue from the saved progress.",
+  "prepareCancel": "Cancel background tasks",
+  "prepareExitDescription": "Exiting pauses background tasks. Reopen the project to continue from saved progress.",
   "prepareExit": "Exit and keep progress",
   "preparePause": "Pause after this video",
-  "prepareContinue": "Continue preparation",
+  "prepareContinue": "Continue processing",
   "prepareRetry": "Retry stage",
-  "prepareFailureTitle": "Some preparation steps failed",
+  "prepareFailureTitle": "Some background tasks failed",
   "prepareSourceFailed": "Source video is unavailable or has changed.",
   "prepareDiskFailed": "The project disk is out of space.",
   "prepareRoiFailed": "Confirm the hoop region before continuing.",
@@ -64,15 +115,15 @@
   "save": "Save",
   "cancel": "Cancel",
   "close": "Close",
-  "workDirectory": "Work folder",
+  "workDirectory": "Storage folder",
   "workDirectoryChoose": "Choose folder",
   "workDirectoryAutomatic": "Restore automatic",
   "workDirectoryCurrent": "Current location",
   "workDirectorySelected": "Selected folder",
-  "workDirectoryProjects": "Projects and analysis cache",
-  "workDirectoryTemp": "Temporary export files",
+  "workDirectoryProjects": "Projects and analysis data",
+  "workDirectoryTemp": "Temporary export folder",
   "workDirectoryTiming": "Applies to new projects and future exports. Existing projects stay where they are, and exported videos still go to the folder you choose.",
-  "workDirectoryLocked": "The work folder is locked by a launch option and cannot be changed here.",
+  "workDirectoryLocked": "This folder is locked by system configuration and cannot be changed here.",
   "workDirectoryUnavailable": "The work folder is unavailable or cannot be written to. Choose another folder in Preferences.",
   "workDirectoryInsideProject": "This folder is inside an existing project. Choose a folder outside the project.",
   "workDirectorySaveFailed": "Could not save the work folder setting. Choose a folder again.",
@@ -87,12 +138,9 @@
   "projectStorageLocation": "Storage location",
   "more": "More",
   "feedback": "Feedback",
-  "feedbackMailClientMissing": "No mail client is available. Please contact the feedback email manually.",
   "about": "About BHE",
   "backToProject": "Back to project",
   "localProcessing": "Local only",
-  "switchTheme": "Switch theme",
-  "switchLanguage": "Switch language",
   "languageChinese": "简体中文",
   "languageEnglish": "English",
   "taskInProgress": "Task in progress",
@@ -101,76 +149,81 @@
   "exitApp": "Exit",
   "returnAction": "Back",
   "confirmCloseProject": "Close current project?",
-  "closeProjectBusyDescription": "The current task will be cancelled first. Project data and the source video will not be deleted.",
-  "closeProjectDescription": "Project data and the source video will be kept and can be reopened from the project list.",
+  "closeProjectBusyDescription": "The current task will be cancelled first. Your project and original video will not be deleted.",
+  "closeProjectDescription": "Your project and original video will be kept and can be reopened from the project list.",
   "cancelTaskAndClose": "Cancel task and close",
   "closeProject": "Close project",
-  "engineReady": "Engine ready",
-  "engineNotStarted": "Engine not started",
-  "waitingEngine": "Waiting for Engine",
-  "engineError": "Engine error",
+  "engineReady": "Analysis ready",
+  "engineNotStarted": "Analysis not started",
+  "waitingEngine": "Starting up",
+  "engineError": "Analysis error",
   "collapseSidebar": "Collapse sidebar",
   "expandSidebar": "Expand sidebar",
   "exitBusyDescription": "A task is still running and must be cancelled before exiting.",
-  "exitDescription": "Close the app? Local project data will not be deleted.",
+  "exitDescription": "Quit BHE? Your saved projects will not be lost.",
   "pressBackAgainToExit": "Press back again to exit BHE",
   "homeHeadline": "Turn the whole game into your highlights.",
-  "homeSubtitle": "Import a fixed-camera video, find scoring candidates locally, remove false positives, and export a highlight reel. Processing stays on this device; the source video is not copied or uploaded.",
+  "homeSubtitle": "Import fixed-camera footage, find goals automatically, review, and export highlights. Everything stays on this device—nothing is uploaded or altered.",
   "openProject": "Open project",
-  "startFromVideoDescription": "Choose fixed-camera recordings; pick several parts of one game together. BHE locates the hoop and creates scoring candidates in order for review and export.",
+  "startFromVideoDescription": "Choose fixed-camera recordings (you can pick multiple parts of a game together) to detect the hoop and cut shot clips for review and export.",
   "videoDuration": "Video duration",
   "recentProjects": "Recent projects",
   "refreshRecentProjects": "Refresh recent projects",
   "deleteProjectQuestion": "Delete project?",
-  "deleteProjectDescription": "This deletes the project database, analysis cache, and exports for “{name}”. The source video will not be deleted.",
-  "deleteProjectRedirected": "Project path could not be verified (it may be a shortcut or link). Open the project from its original location to delete it.",
+  "deleteProjectDescription": "This deletes the analysis records and exported files for “{name}”. The original video will not be deleted.",
+  "deleteProjectRedirected": "This project was opened via a shortcut and cannot be deleted directly. Open it from its original folder to delete it.",
   "noProjects": "No projects yet",
   "recentProjectsLoadFailed": "Could not load recent projects",
   "noProjectsDescription": "Create a project to see its analysis records and export history here.",
   "exportHighlights": "Export highlights",
-  "exportDescription": "Detected goals are kept by default; missed and unselected clips are left out of export.",
-  "totalDuration": "Total duration",
-  "outputCodec": "Output codec",
-  "processingMethod": "Processing",
-  "exportScope": "Export scope",
-  "allPlayers": "All players",
+  "outputCodec": "Video format",
+  "processingMethod": "Export mode",
   "unassigned": "Unassigned",
   "reviewFilterPlayerTags": "Filter tags",
   "reviewAllTags": "All tags",
   "reviewTagged": "Tagged",
   "reviewUntagged": "Untagged",
-  "reviewBatchRangeScope": "Applies to the {count} candidates in the current list (follows status and tag filters)",
-  "@reviewBatchRangeScope": {"placeholders": {"count": {"type": "int"}}},
+  "reviewBatchRangeScope": "Applies to the {count} clips in the current list",
+  "@reviewBatchRangeScope": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reviewFilterCount": "Showing {count} / {total}",
   "@reviewFilterCount": {
     "placeholders": {
-      "count": {"type": "int"},
-      "total": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "currentFilter": "Current filter",
   "cancelExport": "Cancel export",
-  "analysisStillRunning": "The video is still being analyzed. New candidates can be exported when analysis finishes.",
+  "analysisStillRunning": "Video is still being analyzed. You can export once it finishes.",
   "fastAnalysisRisk": "This result came from fast analysis and may miss clips. Use standard analysis for a more complete result.",
   "dismissHint": "Dismiss hint",
   "exportInterrupted": "The previous export was interrupted. You can export again with the same settings.",
   "projectWorkspace": "Project workspace",
   "startVideoProject": "Start a video project",
   "selectVideo": "Choose video",
-  "localCompleteDescription": "Analyze, review, and export locally.",
   "configureAnalysisDescription": "Configure the analysis regions to start detection.",
   "prepareVideo": "Preparing video",
   "selectMatchVideo": "Choose a game video",
-  "mobileCandidateDescription": "BHE creates candidate clips locally for quick review.",
+  "mobileCandidateDescription": "BHE finds shot clips locally for quick review.",
   "analysisConfig": "Analysis settings",
   "autoSave": "Auto-saved",
   "analysisQuality": "Analysis quality",
   "clipDuration": "Clip duration",
-  "roiZones": "Shot and net regions",
+  "roiZones": "Hoop region",
   "notSet": "Not set",
-  "roiConfigured": "Set; hoop calibration is saved separately",
+  "roiConfigured": "Set",
   "analysisRange": "Analysis range",
-  "noCandidatesAdvice": "No candidate clips were found. Check the detection regions or analysis range and try again.",
+  "noCandidatesAdvice": "No clips were found. Check the hoop region or analysis range and try again.",
   "analysisInterrupted": "The previous analysis did not finish. You can start it again.",
   "startAnalysis": "Start analysis",
   "redoAnalysis": "Analyze again",
@@ -179,9 +232,9 @@
   "startAnalysisTitle": "Start analysis",
   "foregroundAnalysisWarning": "Keep BHE in the foreground and keep the screen on during analysis. Locking the screen or switching apps may slow down or pause analysis.",
   "start": "Start",
-  "processingValue": "Hardware encoding first, software fallback",
-  "standardQuality": "Standard · {size} input / {fps}fps",
-  "highQuality": "High quality · {size} input / {fps}fps",
+  "processingValue": "Auto hardware acceleration",
+  "standardQuality": "Standard (Recommended)",
+  "highQuality": "High quality",
   "analysisInProgress": "Analyzing video",
   "checkingVideo": "Check video",
   "showTrajectory": "Show trajectory",
@@ -190,7 +243,7 @@
   "moreReviewActions": "More review actions",
   "editClipRange": "Adjust clip range",
   "viewEvidence": "View evidence",
-  "exportIncluded": "Export included clips",
+  "exportIncluded": "Export selected clips",
   "replay": "Replay",
   "openAutoReplay": "Enable auto replay",
   "closeAutoReplay": "Disable auto replay",
@@ -202,49 +255,35 @@
   "fullVideoTime": "Full video {duration}",
   "include": "Include",
   "exclude": "Exclude",
-  "statusConfirmed": "Confirmed",
-  "statusPending": "Needs review",
-  "candidateCount": "Candidates {count}",
-  "addManualCandidate": "Add manually",
+  "candidateCount": "Clips {count}",
   "reviewComplete": "Review complete",
-  "reviewCompleteDescription": "Processed {count} candidate clips. You can continue to export.",
+  "reviewCompleteDescription": "Reviewed {count} clips. Ready to export.",
   "laterExport": "Export later",
   "goExport": "Go to export",
-  "productDescription": "Identify shot candidates from fixed-camera video and quickly export personal or full-game highlights after review.",
+  "productDescription": "Automatically find goals in fixed-camera footage, review quickly, and export personal or full-game highlights.",
   "feedbackEmail": "Feedback email",
   "githubComingSoon": "Coming soon",
   "sendFeedback": "Send feedback",
-  "projectStats": "{included} included · {candidates} candidates · {duration}",
-  "filterStats": "{count} clips · {duration}",
+  "projectStats": "{included} goals · {candidates} clips · {duration}",
   "analysisLocalSaved": "Analysis runs locally and saves the result automatically when complete.",
   "elapsed": "Elapsed {duration}",
   "remaining": "About {duration} left",
-  "prepareLocalAnalysis": "Preparing local analysis",
+  "prepareLocalAnalysis": "Preparing analysis",
   "processedFrames": "{processed} / {total} frames",
-  "exportPageSubtitle": "Export included clips from the review. Export separately or merge them into one video.",
-  "keptClips": "Included clips",
   "output": "Output",
-  "playerExport": "Export by player",
   "optional": "Optional",
   "outputMode": "Output mode",
-  "mobileExportDescription": "Mobile export uses the original video separately and keeps the original audio.",
-  "exportAllSeparately": "Export all separately",
-  "mergeAllIncluded": "Merge all included clips",
-  "mergePlayerClips": "Merge {player} clips",
-  "exportedClips": "Exported {count} clips",
   "configureProject": "Configure analysis project",
-  "confirmProjectSteps": "Confirm the video, analysis range, and hoop detection regions step by step before starting analysis.",
-  "chooseVideoLastStep": "Choose a fixed-camera video first. Settings will be applied together in the final step.",
+  "confirmProjectSteps": "Confirm the video, analysis range, and hoop region step by step before starting analysis.",
+  "chooseVideoLastStep": "Choose a fixed-camera game recording first, then set the range and hoop to start analysis.",
   "relinkVideo": "Relink video",
   "replaceVideo": "Replace video",
   "nextStep": "Next",
   "confirmAndStartAnalysis": "Confirm settings and start analysis",
-  "detectRegionStep": "Detection region",
+  "detectRegionStep": "Hoop region",
   "confirm": "Confirm",
-  "cancel": "Cancel",
-  "close": "Close",
   "rangeEditorHint": "Clip playback loops inside the range. Drag either end (hold it at the edge to keep extending), or press I / O to set the start / end at the current position. The source video is not modified.",
-  "rangeManualHint": "Positioned at the current source time. Set the start and end with I / O, then add it to candidates.",
+  "rangeManualHint": "Positioned at the current frame. Use I / O to set start and end, then add.",
   "rangePlayClip": "Play clip (Space)",
   "rangePause": "Pause (Space)",
   "rangePreviewEnding": "Preview ending",
@@ -252,9 +291,27 @@
   "rangeStatusBefore": "Before range",
   "rangeStatusAfter": "After range",
   "rangePosition": "Position {time}",
-  "@rangePosition": {"placeholders": {"time": {"type": "String"}}},
+  "@rangePosition": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "rangeSummary": "Clip {start} – {end} · {duration}",
-  "@rangeSummary": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}, "duration": {"type": "String"}}},
+  "@rangeSummary": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "rangeSetStart": "Set start (I)",
   "rangeSetEnd": "Set end (O)",
   "rangeExtendStart": "Start −2s",
@@ -263,17 +320,9 @@
   "rangeLegendEvent": "Shot moment",
   "rangeLegendOriginal": "Original range",
   "rangeTimelineLabel": "Clip timeline",
-  "reviewStatusAll": "All",
-  "reviewStatusKept": "Kept",
-  "reviewStatusExcluded": "Excluded",
-  "reviewStatusFilter": "Filter by kept / excluded",
   "reviewClearFilters": "Clear filters",
   "reviewMoreActions": "More actions",
   "reviewAddMissed": "Add missed",
-  "reviewKeepAction": "Keep",
-  "reviewExcludeAction": "Exclude",
-  "reviewWillExport": "Will export",
-  "reviewWillNotExport": "Won't export",
   "reviewNeverNearRim": "Auto non-shot: ball never reached the rim",
   "reviewUndoLast": "Undo last",
   "reviewAdjustRange": "Adjust range",
@@ -288,10 +337,13 @@
   "exportSeparateTitle": "Export each clip",
   "exportSeparateDescription": "One file per clip in a single folder, ready for further editing.",
   "exportStartButton": "Export {count} clips",
-  "@exportStartButton": {"placeholders": {"count": {"type": "int"}}},
-  "exportStartHint": "Choose where to save next. Unselected clips won't be exported.",
-  "exportClipCount": "Clips",
-  "exportScopeHint": "Select one or more tags",
+  "@exportStartButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "exportRecent": "Recent exports",
   "exportRunningTitle": "Exporting",
   "homeContinueTitle": "Continue",
@@ -299,46 +351,127 @@
   "homeContinueSetup": "Continue setup",
   "homeNoCurrentProject": "No project open",
   "homeNoCurrentProjectDescription": "Create a project, or open one from recent projects below.",
-  "homeSupportedFormats": "MP4 · MOV · M4V · AVI · MKV · Source video stays unchanged",
-  "homeCandidates": "Candidates",
-  "homeKept": "Kept",
-  "homeExcluded": "Excluded",
+  "homeSupportedFormats": "MP4 · MOV · M4V · AVI · MKV · Original video stays untouched",
+  "homeCandidates": "Clips",
+  "homeKept": "Goals",
+  "homeExcluded": "Missed",
   "homeStatusPending": "To review",
   "homeStatusExported": "Exported",
-  "homeStatusEmpty": "No candidates",
+  "homeStatusEmpty": "No clips",
   "homeStatusMissingVideo": "Video missing",
   "homeStatusAnalyzing": "Analyzing",
   "homeProjectActions": "Project actions",
   "importNextTo": "Next: {step}",
-  "@importNextTo": {"placeholders": {"step": {"type": "String"}}},
+  "@importNextTo": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "importConfirmStep": "Confirm & analyze",
-  "importReplacesCandidates": "Existing candidates will be replaced",
+  "importReplacesCandidates": "Existing clips will be replaced after re-analysis",
   "importRangeAnalyzed": "Analyzed",
-  "importRangeExcluded": "Excluded",
+  "importRangeExcluded": "Skipped",
   "importRangeCoverage": "Full video {total} · {percent}% analyzed",
-  "@importRangeCoverage": {"placeholders": {"total": {"type": "String"}, "percent": {"type": "int"}}},
+  "@importRangeCoverage": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueAnalyzeReady": "{count, plural, one{Analyse 1 ready part} other{Analyse {count} ready parts}}",
-  "@importQueueAnalyzeReady": {"placeholders": {"count": {"type": "int"}}},
+  "@importQueueAnalyzeReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueReadyCount": "{count, plural, one{1 part ready} other{{count} parts ready}}",
-  "@importQueueReadyCount": {"placeholders": {"count": {"type": "int"}}},
+  "@importQueueReadyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueNoneReady": "No parts are ready to analyse yet",
   "importQueueAllCompleted": "Every part has been analysed",
   "importQueueNeedsHoop": "{count, plural, one{Part {segments} needs its hoop confirmed and won't be analysed this time} other{Parts {segments} need their hoops confirmed and won't be analysed this time}}",
-  "@importQueueNeedsHoop": {"placeholders": {"count": {"type": "int"}, "segments": {"type": "String"}}},
+  "@importQueueNeedsHoop": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "segments": {
+        "type": "String"
+      }
+    }
+  },
   "importQueueSourceMissing": "{count, plural, one{Part {segments}: source video not found, so it won't be analysed this time} other{Parts {segments}: source videos not found, so they won't be analysed this time}}",
-  "@importQueueSourceMissing": {"placeholders": {"count": {"type": "int"}, "segments": {"type": "String"}}},
+  "@importQueueSourceMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "segments": {
+        "type": "String"
+      }
+    }
+  },
   "importQueueConfirmHoop": "Confirm hoop for part {segment}",
-  "@importQueueConfirmHoop": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueConfirmHoop": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueRelink": "Relink part {segment}",
-  "@importQueueRelink": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueRelink": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueConfirmAfterAnalysis": "You can confirm part {segment} once this round of analysis finishes",
-  "@importQueueConfirmAfterAnalysis": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueConfirmAfterAnalysis": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueRelinkAfterAnalysis": "You can relink part {segment} once this round of analysis finishes",
-  "@importQueueRelinkAfterAnalysis": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueRelinkAfterAnalysis": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueConfirmAfterExport": "You can confirm part {segment} once the export finishes",
-  "@importQueueConfirmAfterExport": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueConfirmAfterExport": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueRelinkAfterExport": "You can relink part {segment} once the export finishes",
-  "@importQueueRelinkAfterExport": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueRelinkAfterExport": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importSegmentSeparator": ", ",
   "importSetStart": "Set start",
   "importSetEnd": "Set end",
@@ -346,16 +479,36 @@
   "importEdit": "Edit",
   "importAnalysisMode": "Analysis mode",
   "importStandardDescription": "Full detection with fewer misses.",
-  "importFastDescription": "Uses a low-resolution proxy. Faster, but may miss a few clips.",
+  "importFastDescription": "Scans faster at lower resolution; saves time, but may miss a few goals.",
   "importRecommended": "Recommended",
   "importClipLengthHint": "Each clip can still be adjusted during review",
   "importClipTotal": "{seconds}s per clip",
-  "@importClipTotal": {"placeholders": {"seconds": {"type": "int"}}},
-  "importEstimate": "Estimated {estimate} · Actual time depends on encoding, disk and device load",
-  "@importEstimate": {"placeholders": {"estimate": {"type": "String"}}},
+  "@importClipTotal": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "importEstimate": "Estimated {estimate} (actual time depends on video quality and computer performance)",
+  "@importEstimate": {
+    "placeholders": {
+      "estimate": {
+        "type": "String"
+      }
+    }
+  },
   "reviewProgress": "Reviewed {done} / {total}",
-  "@reviewProgress": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
-  "reviewUnreviewed": "Not reviewed",
+  "@reviewProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "homeDropHint": "Or drop one or more videos here",
   "homeDropActive": "Release to create a project",
   "homeDropUnsupported": "Unsupported file. Drop an MP4, MOV, M4V, AVI or MKV video.",
@@ -392,13 +545,13 @@
   "mobileExportStopWaiting": "Stop waiting",
   "mobileExportStopUnconfirmed": "Not confirmed stopped",
   "mobileExportCanQueue": "The previous export may still be running. A new export will wait for it to finish.",
-  "mobileExportRestartHistory": "After restarting, open Export history to find recorded files and continue supported exports.",
+  "mobileExportRestartHistory": "After restarting, check Export history to view saved files or resume unfinished exports.",
   "exportContinue": "Continue export",
   "exportStartNew": "Start a new export",
   "exportSkip": "Skip this item and continue",
-  "exportCompletedWithSkips": "Export finished with skipped items",
-  "exportRecoveryUnavailable": "This export cannot be continued right now. Refresh Export history and try again.",
-  "exportRecoveryFailedItem": "Item {number} failed to export",
+  "exportCompletedWithSkips": "Export finished with some clips skipped",
+  "exportRecoveryUnavailable": "This export can't be resumed. Refresh history or start a new export.",
+  "exportRecoveryFailedItem": "Clip {number} failed to export",
   "exportRecoveryCounts": "{succeeded} succeeded · {failed} failed · {skipped} skipped",
   "portraitStandaloneTitle": "Landscape to Portrait",
   "portraitStandaloneDescription": "Choose one edited landscape video to preview and export in 9:16.",
@@ -417,7 +570,7 @@
   "portraitPrepareFailed": "Could not prepare the portrait video. Choose the video again to retry.",
   "portraitSaveFailed": "Could not save the portrait video. Choose another folder and try again.",
   "portraitPreviewFailed": "Could not play the preview.",
-  "portraitNoTracking": "No reliable ball tracking was found. Check the automatic framing in the preview.",
+  "portraitNoTracking": "Couldn't track the ball steadily in this clip. Preview to check the framing.",
   "portraitPreview": "9:16 preview",
   "portraitPlay": "Play",
   "portraitPause": "Pause",
@@ -435,8 +588,6 @@
   "mobileExportClearSelection": "Clear selection",
   "mobileExportSavedSkipped": "{count} already saved; only new files will be saved",
   "mobileExportClipPlan": "{count, plural, one{Will export 1 clip} other{Will export {count} clips}}",
-  "mobileFrameFast": "No crop · faster",
-  "mobileFrameBattery": "Slower · uses more battery",
   "shooterStart": "Identify shooters",
   "shooterCount": "{count, plural, =0{No eligible clips} one{1 eligible clip} other{{count} eligible clips}}",
   "shooterNone": "No roster",
@@ -448,17 +599,15 @@
   "shooterTitle": "Shooter",
   "shooterSearch": "Search name or number",
   "shooterSearchRoster": "Search rosters, names or numbers",
-  "shooterNew": "New tag",
-  "shooterName": "Tag name",
+  "shooterNew": "New shooter",
+  "shooterName": "Shooter name",
   "shooterRename": "Rename",
-  "shooterMove": "Move selected clips",
   "shooterMerge": "Reassign or merge group",
   "shooterSaveRef": "Save reference image",
-  "shooterReferenceHint": "If you recognize the shooter, save this image to match their name on this device later.",
-  "shooterNoRef": "No shot image available",
+  "shooterReferenceHint": "Save only when you're sure it's them, so future games recognize them automatically.",
   "shooterRerun": "Run shooter recognition again",
   "shooterRerunTitle": "Run shooter recognition again?",
-  "shooterRerunImpact": "A successful run updates automatic groups. Your clips and manual shooter assignments are kept.",
+  "shooterRerunImpact": "Automatic grouping will run again. Your clips and manual shooter assignments will be kept.",
   "shooterRetry": "Retry",
   "shooterCancel": "Cancel",
   "shooterClose": "Close",
@@ -477,32 +626,30 @@
   "exportScopeAnyTag": "Any tag",
   "exportScopeNoSelection": "None selected",
   "exportScopeOwners": "{assigned} grouped by shooter, {unknown} unidentified (all included)",
-  "exportScopeShooterFiles": "{count, plural, one{1 MP4 file} other{{count} MP4 files}} · One per matching shooter",
-  "exportScopeFilename": "Files are named “Shooter name.mp4”. Unsupported characters are cleaned up. Duplicate names are numbered from _2.",
+  "exportScopeShooterFiles": "{count, plural, one{1 MP4 video} other{{count} MP4 videos}} · One per shooter",
+  "exportScopeFilename": "Named after each shooter (duplicates get _2, _3, etc.).",
   "shooterClips": "{count, plural, one{1 clip} other{{count} clips}}",
   "shooterMore": "Show all",
   "shooterReload": "Reload",
   "shooterAnonymous": "Player {number}",
-  "shooterEmptyGroups": "No groups yet",
   "shooterReviewRef": "Verify shot image",
   "shooterRosterPerson": "Link to roster player",
   "shooterBusy": "Another analysis or export task is running",
   "shooterWaitExport": "Export is available when identification finishes",
-  "shooterWatch": "Watch original",
+  "shooterWatch": "Watch original video",
   "shooterSourceMissing": "Some source videos could not be read",
-  "shooterSourceChanged": "Some clips changed during identification",
-  "shooterTaskError": "Task did not finish",
+  "shooterSourceChanged": "Clips changed",
   "shooterRecheck": "Needs review · Previously {name}",
   "shooterKeepPrevious": "Keep previous shooter",
   "shooterKeepPending": "Keep unidentified",
-  "shooterOrphans": "Recover previous assignments · {count}",
-  "shooterOldDecision": "Previous shooter: {name}",
+  "shooterOrphans": "Restore previous assignments · {count}",
+  "shooterOldDecision": "Previously assigned to {name}",
   "shooterChooseTarget": "Choose the corresponding clip in the same video",
-  "shooterNoTarget": "This video has no unidentified clips available for recovery.",
+  "shooterNoTarget": "No unidentified clips in this video match previous assignments.",
   "shooterOldClip": "Previous clip {clip}",
   "shooterHelp": "How to use",
   "shooterHelpBody": "Shots can be grouped under the wrong player. Unclear clips go to Unidentified.",
-  "shooterHelpDetails": "A blocked view, matching jerseys or a different camera angle can lead to a mix-up. Watch the original clip, then assign it to the player who took the shot.",
+  "shooterHelpDetails": "Blocked views, matching jerseys, or camera angle changes can cause mix-ups. Watch the original video to verify, then reassign.",
   "shooterShowDetails": "Show grouping details",
   "shooterHideDetails": "Hide grouping details",
   "shooterGotIt": "Got it",
@@ -510,13 +657,12 @@
   "shooterViewImage": "View full image",
   "shooterImageMissing": "Not generated",
   "shooterImageFileMissing": "Image file missing",
-  "shooterImageUnreadable": "Unreadable image",
+  "shooterImageUnreadable": "Can't open shot image",
   "shooterZoomIn": "Zoom in",
   "shooterZoomOut": "Zoom out",
   "shooterFit": "Fit to window",
   "shooterHelpResults": "Open a group to check for wrong matches. Unclear clips go to Unidentified.",
   "shooterHelpRunning": "You can keep reviewing clips.",
-  "shooterHelpRetry": "Click “Retry” to identify shooters again.",
   "shooterReadFailed": "Can’t load shooter groups",
   "shooterWaitForGroups": "Waiting for shooter groups",
   "shooterWaitForRefresh": "Updates automatically when the task ends.",
@@ -529,12 +675,12 @@
   "shooterBackToGroups": "Back to groups",
   "shooterLeaveSelection": "Discard this selection and go back?",
   "shooterKeepEditing": "Keep editing",
-  "shooterHelpPreview": "Hover over a card to zoom and loop from 3 seconds before the basket to 1 second after. Press Space to play or pause the current clip, or click the top-right button to watch the original.",
-  "shooterHelpMove": "Click to select and check a clip, Shift-click for a range, or Cmd/Ctrl-click to add clips. Drag clips to a name on the left, or press 1–9 and Q–P for groups 1–19. Keys assign checked clips, or the current clip if none are checked, then jump to the next unidentified clip.",
-  "shooterHelpBatch": "Use arrow keys to switch the current clip, and press Enter to confirm its suggested group (↩), or confirm a suggested batch at once. Esc clears checks, Cmd/Ctrl+A selects this group, and Cmd/Ctrl+Z undoes the last move.",
+  "shooterHelpPreview": "Hover over a card to zoom and loop (3s before to 1s after the shot). Press Space to play/pause, or click the top-right button to watch the original video.",
+  "shooterHelpMove": "Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left or press 1–9 and Q–P to assign; jumps to the next clip automatically.",
+  "shooterHelpBatch": "Use arrow keys to switch clips and Enter to confirm the suggested shooter (or confirm in batch). Esc clears selection, Cmd/Ctrl+A selects all, Cmd/Ctrl+Z undoes.",
   "shooterWorkspaceHintSelected": "{count} selected · Drag to a group on the left or press 1–9/Q–P · {nonShotKey} Non-Shot",
-  "shooterWorkspaceHintShort": "Drag or press 1–9/Q–P to group · Space play · V original · {nonShotKey} Non-Shot",
-  "shooterWorkspaceHint": "Drag cards to a group on the left, or press 1–9/Q–P · Space play · V original · {nonShotKey} Non-Shot · {undoKey} undo",
+  "shooterWorkspaceHintShort": "Drag or press 1–9/Q–P to group · Space play · V original video · {nonShotKey} non-shot",
+  "shooterWorkspaceHint": "Drag to a group on the left or press 1–9/Q–P · Space play · V original video · {nonShotKey} non-shot · {undoKey} undo",
   "shooterSelectAll": "Select all",
   "shooterInvertSelection": "Invert selection",
   "shooterClearSelection": "Select none",
@@ -556,12 +702,12 @@
   "shooterWorkspaceMoved": "{count, plural, one{Moved 1 clip} other{Moved {count} clips}} to {name}",
   "shooterRemoveFromGame": "Remove from this game",
   "shooterRemoveTitle": "Remove {name} from this game?",
-  "shooterRemoveImpact": "Their clips will return to Unidentified. Your shared roster and other games will keep this shooter.",
+  "shooterRemoveImpact": "Their clips will move back to Unidentified. They'll remain in your roster and other games.",
   "shooterRemovedFromGame": "Removed {name} from this game",
   "shooterWorkspaceUndone": "Change undone",
   "shooterWorkspaceExportGroup": "Export this group",
   "shooterWorkspaceVideo": "Video {number}",
-  "shooterWorkspaceUnavailable": "Source video unavailable",
+  "shooterWorkspaceUnavailable": "Original video unavailable",
   "shooterWorkspacePause": "Pause clip",
   "shooterWorkspacePlay": "Play clip",
   "shooterConfirmPerson": "Confirm shooter",
@@ -569,50 +715,66 @@
   "shooterRestoreReference": "Use this photo again",
   "shooterSuggestionEnter": "{name} · Press Enter to confirm",
   "exportPreviewChoose": "Preview and select clips",
-  "exportPreviewShortcuts": "↑/↓ Prev/next · Space Play/pause · C Keep & next · X Exclude & next",
+  "exportPreviewShortcuts": "↑/↓ Prev/Next · Space Play/Pause · C Select & next · X Skip & next",
   "exportPreviewDone": "Done",
   "exportPreviewUndo": "Undo removal",
   "exportPreviewRemove": "Remove from this export",
   "exportPreviewIncluded": "{included} of {total} clips selected",
-  "exportPreviewReady": "9:16 export framing",
-  "exportPreviewLoading": "Preparing the export framing…",
+  "exportPreviewReady": "9:16 portrait preview",
+  "exportPreviewLoading": "Generating portrait preview…",
   "exportPreviewFailed": "Could not play this export preview.",
   "exportPreviewRetry": "Retry",
   "exportPreviewEmpty": "Select a clip to preview",
   "exportPreviewSegment": "Video {number}",
   "exportPreviewFileCount": "{count, plural, one{1 MP4 file} other{{count} MP4 files}}",
   "exportPreviewUntagged": "Untagged",
-  "exportPreviewOverlapping": "Merged range {range}",
+  "exportPreviewOverlapping": "Merged time {range}",
   "exportPreviewPrepareAll": "Prepare all previews",
   "exportPreviewChecking": "Checking previews…",
   "exportPreviewRemaining": "Prepare remaining clips",
   "exportPreviewPreparing": "{done}/{total} ready",
-  "exportPreviewPreloading": "Preloading · {done}/{total} ready",
+  "exportPreviewPreloading": "Generating previews · {done}/{total}",
   "exportPreviewPrepared": "All ready {done}/{total}",
   "exportPreviewPrepareRetry": "Retry {retry} unready / {total}",
   "exportPreviewPrepareCancel": "Cancel preparation",
   "@exportPreviewPreparing": {
     "placeholders": {
-      "done": {"type": "int"},
-      "total": {"type": "int"}
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "@exportPreviewPrepared": {
     "placeholders": {
-      "done": {"type": "int"},
-      "total": {"type": "int"}
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "@exportPreviewPreloading": {
     "placeholders": {
-      "done": {"type": "int"},
-      "total": {"type": "int"}
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "@exportPreviewPrepareRetry": {
     "placeholders": {
-      "retry": {"type": "int"},
-      "total": {"type": "int"}
+      "retry": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "@exportPreviewIncluded": {
@@ -656,8 +818,6 @@
   "reviewRestoreHint": "Restores the clip to its original list and keeps its points",
   "reviewNonShotBanner": "{count, plural, one{Non-Shot · 1 clip (not counted as a shot, original video kept)} other{Non-Shot · {count} clips (not counted as a shot, original video kept)}}",
   "reviewBackToReview": "Back to review",
-  "reviewMoreFilterNonShotSection": "Non-Shot (Restorable)",
-  "reviewMoreFilterNonShotChip": "Non-Shot ({count})",
   "reviewPointsLabel": "Points",
   "reviewPointsOne": "1PT (FT)",
   "reviewPointsThree": "3PT",
@@ -669,13 +829,10 @@
   "reviewAddTag": "+ Tag",
   "reviewNeverNearRimGroup": "{count, plural, one{1 clip didn't reach the rim (not in hit rate)} other{{count} clips didn't reach the rim (not in hit rate)}}",
   "reviewNeverNearRimHelp": "The ball never came near the rim in these clips, so they don't count as shots. Expand to change them back.",
-  "reviewNonShotFirstHint": "\"Missed\" counts in hit rate. \"Non-Shot\" ({keys}) is excluded from shots without deleting the original video, and can be restored anytime from the top Non-Shot tab.",
+  "reviewNonShotFirstHint": "\"Missed\" counts toward hit rate. Press {keys} to mark non-shots—this won't delete the original video, and you can restore them anytime from the top bar.",
   "reviewInspectorNavHint": "Space play · ↑↓ nav",
-  "reviewDecisionKeep": "Keep · Made",
+  "reviewDecisionKeep": "Goal",
   "reviewDecisionMissed": "Missed",
-  "reviewNoticeMarkedNonShot": "Marked as Non-Shot",
-  "reviewNoticeRestored": "Clip restored",
-  "reviewNoticeMarkedMissed": "Marked as missed",
   "shooterWorkspaceMarkedNonShot": "{count, plural, one{Marked 1 clip as Non-Shot} other{Marked {count} clips as Non-Shot}}",
   "shortcutsModalSubtitle": "Grouped by workspace",
   "shortcutsTabReview": "Review",
@@ -689,7 +846,7 @@
   "shortcutsFilterTipBody": "Unmarked shots count as 2 pts by default. Clips marked as Non-Shot stay in the top Non-Shot tab on the right and can be restored anytime.",
   "shortcutsPlatformNote": "On Windows, ⌘ maps to Ctrl and ⌥ maps to Alt",
   "shortcutsCloseEsc": "Close (Esc)",
-  "shortcutsReviewKeep": "Keep · Mark as Made",
+  "shortcutsReviewKeep": "Mark as goal",
   "shortcutsReviewMissed": "Mark as Missed (counts in hit rate)",
   "shortcutsReviewNonShot": "Mark as Non-Shot (not counted as a shot, keeps original video)",
   "shortcutsReviewSkip": "Skip current clip",
@@ -700,14 +857,14 @@
   "shortcutsReviewTags": "Toggle tags (0 clears)",
   "shortcutsReviewShooters": "Assign shooter (also works on Missed)",
   "shortcutsReviewPlay": "Play / pause current clip",
-  "shortcutsReviewPrevNext": "Previous / next candidate",
+  "shortcutsReviewPrevNext": "Previous / next clip",
   "shortcutsReviewSeek": "Seek -2s / +2s (add Shift for 0.1s)",
-  "shortcutsReviewAnnotations": "Toggle overlay annotations",
+  "shortcutsReviewAnnotations": "Show / hide ball path overlay",
   "shortcutsReviewLoop": "Toggle clip loop",
   "shortcutsReviewAudio": "Mute / volume -10% / +10%",
   "shortcutsShooterMove": "Switch clip",
   "shortcutsShooterPlay": "Play / pause current clip",
-  "shortcutsShooterOriginal": "Watch original footage",
+  "shortcutsShooterOriginal": "Watch original video",
   "shortcutsShooterConfirm": "Confirm suggested group",
   "shortcutsShooterAssign": "Assign to shooter group 1–19",
   "shortcutsShooterNonShot": "Mark as Non-Shot (not counted as a shot, keeps original video)",
@@ -757,7 +914,7 @@
   "statsBucketCount": "{count}",
   "statsFootnoteWithUnreviewed": "{count, plural, one{1 uncertain clip not reviewed yet, excluded from hit rate} other{{count} uncertain clips not reviewed yet, excluded from hit rate}} · Unmarked shots count as 2 pts",
   "statsFootnoteDefaultTwo": "Unmarked shots count as 2 pts by default",
-  "statsFootnoteNonShots": "Excluded {total} non-shots ({manual} manual · {auto} didn't reach rim)",
+  "statsFootnoteNonShots": "Not counted: {total} non-shots ({manual} manual · {auto} didn't reach rim)",
   "mobileReviewHintNonShot": "\"Missed\" counts in hit rate. For clips that aren't shots, open More (⋯) to mark as \"Non-Shot\"—keeps the original video and can be restored anytime.",
   "mobileReviewPointsHint": "Default 2PT",
   "mobileReviewMoreTitle": "Clip #{index} · More Actions",
@@ -787,13 +944,13 @@
   "mobileStatsUnreviewedLine": "{count, plural, one{1 uncertain clip not reviewed yet, excluded from hit rate} other{{count} uncertain clips not reviewed yet, excluded from hit rate}}",
   "mobileStatsCsvShareFailed": "Could not share CSV: {error}",
   "mobileStatsTimeBucketsCustom": "Goals per {minutes} Minutes",
-  "mobileExportNonShotExcluded": "Non-shot clips excluded automatically",
-  "reviewInspectorEmptyHint": "No clips in this filter. Switch tabs above to view other clips.",
+  "mobileExportNonShotExcluded": "Non-shot clips skipped automatically",
+  "reviewInspectorEmptyHint": "No clips match this filter. Switch tabs above to view others.",
   "exportTabClips": "Export Clips",
   "exportTabStats": "Game Stats",
   "exportViewFullStats": "Full stats",
   "exportStatsEmptyTitle": "No game stats yet",
-  "exportStatsEmptyBody": "Points, hit rate, and shot splits appear here once analysis finds clips.",
+  "exportStatsEmptyBody": "Points and hit rate will appear here once clips are found.",
   "statsShooterUnassignedMissNotice": "Auto-grouping only covers made shots, so individual hit rates stay hidden while misses are unassigned.",
   "statsHitRateHelpBody": "Why do individual hit rates show —?\nAuto shooter grouping only detects made shots, so missed shots stay under Unassigned. Counting makes alone would show 100% for everyone, which isn't useful.\n\nTo see a player's real hit rate, just two steps:\n1. Open the Missed tab in Review and assign their missed shots (use A–L keys for quick assignment);\n2. Press Delete on clips that aren't shots to mark them as Non-Shot for cleaner numbers.",
   "statsHitRateHelpTooltip": "Why does this show —?",
@@ -812,5 +969,9 @@
   "statsHighlightFreeThrowLeader": "Free Throw Leader",
   "statsHighlightFreeThrowValue": "{name} · {made, plural, one{1 FT} other{{made} FTs}}",
   "statsHighlightScoringMix": "Scoring Mix",
-  "statsHighlightScoringMixValue": "2PT {twoShare} · 3PT {threeShare} · FT {ftShare}"
+  "statsHighlightScoringMixValue": "2PT {twoShare} · 3PT {threeShare} · FT {ftShare}",
+  "projectTotalClips": "All clips",
+  "projectExportReadyClips": "Ready to export",
+  "homeStatusUncounted": "Uncounted",
+  "privacyNote": "Privacy"
 }

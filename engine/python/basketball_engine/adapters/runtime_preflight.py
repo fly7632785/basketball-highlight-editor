@@ -14,9 +14,9 @@ from ..diagnostics import log_diagnostic
 from ..protocol import ProtocolError
 
 RESULT_PREFIX = "BHE_PREFLIGHT_RESULT="
-WINDOWS_MESSAGE = "分析引擎在这台电脑上无法启动（运行库初始化失败）。请先安装最新的 VC++ 运行库后重启电脑，仍然不行请把 CPU 型号和诊断信息发给我们。"
-GENERIC_MESSAGE = "分析引擎在这台电脑上无法启动（运行库初始化失败）。请检查或重新安装应用，仍然不行请把系统版本、CPU 型号和诊断信息发给我们。"
-DEPENDENCY_MESSAGE = "分析引擎缺少模型加载依赖，请安装最新版本的应用，仍然不行请发送诊断信息。"
+WINDOWS_MESSAGE = "分析服务无法启动。请先安装微软 VC++ 运行库并重启电脑；仍不行请点「反馈」把诊断信息发给我们。"
+GENERIC_MESSAGE = "分析服务无法启动。请重装最新版 BHE；仍不行请点「反馈」把诊断信息发给我们。"
+DEPENDENCY_MESSAGE = "分析组件不完整，请重装最新版 BHE；仍不行请点「反馈」发给我们。"
 
 
 def runtime_error(details, missing_module=None):

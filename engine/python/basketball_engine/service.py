@@ -116,7 +116,7 @@ def _check_project_delete_path(path: Path) -> None:
         pass  # If the original path cannot be verified, deletion must stay disabled.
     raise ProtocolError(
         "PROJECT_PATH_REDIRECTED",
-        "此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。",
+        "项目位置经过快捷方式，无法直接删除。请到原文件夹打开后再删。",
     )
 
 
@@ -303,7 +303,8 @@ class EngineService:
         try:
             context = store.context()
         except (OSError, sqlite3.Error, ValueError) as exc:
-            raise ProtocolError("PROJECT_INVALID", f"项目数据库无效: {root}") from exc
+            log_diagnostic(f"invalid project database at {root}: {exc}")
+            raise ProtocolError("PROJECT_INVALID", "项目文件已损坏，无法打开") from exc
         with self._store_lock:
             self.stores[str(store.root)] = store
         return store, context
@@ -436,7 +437,8 @@ class EngineService:
         project = context.get("project")
         project_id = project.get("id") if isinstance(project, dict) else None
         if not isinstance(project_id, str) or not project_id:
-            raise ProtocolError("PROJECT_INVALID", f"项目数据库无效: {root}")
+            log_diagnostic(f"invalid project database (missing id) at {root}")
+            raise ProtocolError("PROJECT_INVALID", "项目文件已损坏，无法打开")
 
         for raw_source_path in store.video_source_paths():
             source_path = Path(raw_source_path).expanduser()
@@ -694,11 +696,13 @@ class EngineService:
             detail = f"ffprobe={ffprobe}, exit={exc.returncode}"
             if stderr:
                 detail += f": {stderr[-500:]}"
-            raise ProtocolError("VIDEO_OPEN_FAILED", f"无法读取视频元数据（{detail}）") from exc
+            log_diagnostic(f"video probe failed ({detail})")
+            raise ProtocolError("VIDEO_OPEN_FAILED", "无法读取这个视频，请确认文件没损坏") from exc
         except (OSError, subprocess.TimeoutExpired, json.JSONDecodeError) as exc:
+            log_diagnostic(f"video probe failed (ffprobe={ffprobe}): {exc}")
             raise ProtocolError(
                 "VIDEO_OPEN_FAILED",
-                f"无法读取视频元数据（ffprobe={ffprobe}）: {exc}",
+                "无法读取这个视频，请确认文件没损坏",
             ) from exc
         if not isinstance(probe, dict):
             raise ProtocolError("VIDEO_OPEN_FAILED", "视频元数据格式无效")
@@ -1543,7 +1547,7 @@ class EngineService:
         if not isinstance(video_id, str) or not store.video(video_id):
             raise ProtocolError("VIDEO_NOT_FOUND", "分析任务缺少有效视频")
         if not store.active_roi(video_id):
-            raise ProtocolError("ROI_INVALID", "分析前必须保存篮筐 ROI")
+            raise ProtocolError("ROI_INVALID", "请先框好篮筐再开始分析")
         mode = payload.get("mode") or store.analysis_mode()
         if mode not in {"fast", "standard"}:
             raise ProtocolError("ANALYSIS_MODE_INVALID", "分析模式必须是 fast 或 standard")
@@ -1593,7 +1597,7 @@ class EngineService:
 
     def _require_idle_heavy_worker(self):
         if self._prepare_threads or any(t.is_alive() for t in self._job_threads.values()):
-            raise ProtocolError("JOB_ALREADY_RUNNING", "已有重型任务正在运行")
+            raise ProtocolError("JOB_ALREADY_RUNNING", "有其他分析或导出正在跑，请等它结束再试")
 
     def _unfinished_heavy_jobs(
         self,
@@ -1778,7 +1782,7 @@ class EngineService:
             # The picker submits an exclusions list even when every clip was kept.
             if "exclude_candidate_ids" in checkpoint:
                 if not checkpoint.get("candidate_snapshot"):
-                    raise ProtocolError("EXPORT_SNAPSHOT_MISSING", "导出任务缺少候选快照")
+                    raise ProtocolError("EXPORT_SNAPSHOT_MISSING", "上次导出记录已过期，请重新导出")
                 self._check_export_available(store, job["project_id"], replacing_job_id=job_id)
                 if "recovery" in checkpoint:
                     checkpoint["recovery"] = self._initial_export_recovery(checkpoint)
@@ -2290,7 +2294,7 @@ class EngineService:
             if not rows and detection_counts.get("ball", 0) == 0:
                 raise ProtocolError(
                     "NO_BALL_DETECTIONS",
-                    "分析完成但未检测到篮球，请扩大 ROI 或检查视频画面",
+                    "分析完了但没检测到篮球，请把橙框拉大些或检查画面",
                     {"detection_counts": detection_counts},
                 )
             store.update_job(
@@ -3035,7 +3039,7 @@ class EngineService:
             raise ProtocolError("VIDEO_NOT_FOUND", "导出任务缺少有效视频")
         raw_snapshot = payload.get("candidate_snapshot")
         if not isinstance(raw_snapshot, list):
-            raise ProtocolError("EXPORT_SNAPSHOT_MISSING", "导出任务缺少候选快照")
+            raise ProtocolError("EXPORT_SNAPSHOT_MISSING", "上次导出记录已过期，请重新导出")
         candidates = [
             {"video_id": video_id, **candidate}
             for candidate in raw_snapshot
@@ -3647,7 +3651,7 @@ class EngineService:
         if not project or (video_id is not None and not (isinstance(video_id, str) and store.video(video_id))):
             raise ProtocolError("VIDEO_NOT_FOUND", "导出任务缺少有效视频")
         if payload.get("tier_rule_version", project["tier_rule_version"]) != project["tier_rule_version"]:
-            raise ProtocolError("TIER_RULE_VERSION_CHANGED", "分档规则已变化，请刷新导出范围")
+            raise ProtocolError("TIER_RULE_VERSION_CHANGED", "片段列表已更新，请重新确认导出范围")
         with self._job_lock:
             self._check_export_available(store, project["id"])
             requested_player_ids, include_unassigned, candidate_snapshot = (

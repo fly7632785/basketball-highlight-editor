@@ -437,7 +437,7 @@ void main() {
       expect(find.text('疑似 1'), findsOneWidget);
       expect(find.text('未进 1'), findsOneWidget);
       expect(find.text('快攻  1'), findsOneWidget);
-      expect(find.textContaining('已自动排除非投篮片段'), findsOneWidget);
+      expect(find.textContaining('已自动跳过非投篮片段'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

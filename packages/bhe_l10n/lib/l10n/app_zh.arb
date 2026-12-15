@@ -2,7 +2,13 @@
   "@@locale": "zh",
   "reviewInvalidClipRange": "请输入有效时间：范围须在视频内，且时长至少为 1 秒。",
   "reviewRangeOpenFailed": "无法暂停预览并打开范围编辑：{error}",
-  "@reviewRangeOpenFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@reviewRangeOpenFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "appName": "BHE",
   "navProject": "项目",
   "navImport": "导入",
@@ -12,38 +18,83 @@
   "prepareShooter": "投篮人分组",
   "preparePortraitDescription": "分析完顺便生成 9:16 竖屏预览，会增加分析时间",
   "prepareShooterDescription": "自动把进球和疑似片段按投篮人分组，会增加分析时间",
-  "prepareExportLocked": "等分析和预处理完成后即可导出",
-  "prepareBackground": "正在后台准备",
+  "prepareExportLocked": "等分析与后台处理完即可导出",
+  "prepareBackground": "后台处理中",
   "prepareDetails": "准备明细",
   "prepareKeepReviewing": "仍可审核",
   "prepareAnalysisProgress": "视频分析 · 已完成 {done} / {total} 段",
-  "@prepareAnalysisProgress": {"placeholders":{"done":{"type":"int"},"total":{"type":"int"}}},
+  "@prepareAnalysisProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "prepareClipProgress": "已处理 {done} / {total} 段",
-  "@prepareClipProgress": {"placeholders":{"done":{"type":"int"},"total":{"type":"int"}}},
+  "@prepareClipProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "prepareEstimate": "剩余约 {seconds} 秒",
-  "@prepareEstimate": {"placeholders":{"seconds":{"type":"int"}}},
+  "@prepareEstimate": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "prepareEstimateSecondsShort": "剩余约 {seconds} 秒",
-  "@prepareEstimateSecondsShort": {"placeholders":{"seconds":{"type":"int"}}},
+  "@prepareEstimateSecondsShort": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "prepareEstimateMinutes": "剩余约 {minutes} 分钟",
-  "@prepareEstimateMinutes": {"placeholders":{"minutes":{"type":"int"}}},
+  "@prepareEstimateMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "prepareEstimateHours": "剩余约 {hours} 小时{minutes, plural, =0{} other{ {minutes} 分钟}}",
-  "@prepareEstimateHours": {"placeholders":{"hours":{"type":"int"},"minutes":{"type":"int"}}},
+  "@prepareEstimateHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "prepareQueued": "排队中",
   "prepareWorking": "正在处理",
   "prepareCompleted": "已完成",
   "prepareSkipped": "无需处理",
   "prepareFailed": "失败",
   "prepareCancelled": "已取消",
-  "preparePaused": "分析准备已暂停",
+  "preparePaused": "后台处理已暂停",
   "preparePausing": "当前视频分析结束后暂停",
   "prepareCancelling": "正在停止准备",
-  "prepareCancel": "取消准备",
-  "prepareExitDescription": "退出会暂停准备。重新打开项目后，可以从已保存的位置继续。",
+  "prepareCancel": "取消后台处理",
+  "prepareExitDescription": "退出会暂停后台处理，重新打开项目后可以继续。",
   "prepareExit": "退出并保留进度",
   "preparePause": "分析完本段后暂停",
-  "prepareContinue": "继续准备",
+  "prepareContinue": "继续处理",
   "prepareRetry": "重试此项",
-  "prepareFailureTitle": "部分预处理失败",
+  "prepareFailureTitle": "部分后台处理失败",
   "prepareSourceFailed": "原视频无法读取或已变化。",
   "prepareDiskFailed": "项目磁盘空间不足。",
   "prepareRoiFailed": "请确认篮筐区域。",
@@ -59,21 +110,27 @@
   "projectNameHint": "例如：10 月 24 日 训练赛",
   "projectNameEmpty": "项目名称不能为空",
   "projectNameTooLong": "项目名称最多 {max} 个字符",
-  "@projectNameTooLong": {"placeholders": {"max": {"type": "int"}}},
+  "@projectNameTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "projectNameSaveFailed": "项目名称保存失败，请重试",
   "projectNameScopeHint": "只修改显示名称，项目文件夹和已导出的视频不受影响。",
   "save": "保存",
   "cancel": "取消",
   "close": "关闭",
-  "workDirectory": "工作目录",
+  "workDirectory": "文件存放位置",
   "workDirectoryChoose": "选择文件夹",
   "workDirectoryAutomatic": "恢复自动",
   "workDirectoryCurrent": "当前生效位置",
   "workDirectorySelected": "已选择的文件夹",
-  "workDirectoryProjects": "项目和分析缓存",
-  "workDirectoryTemp": "导出临时文件",
+  "workDirectoryProjects": "项目与分析数据",
+  "workDirectoryTemp": "导出临时文件夹",
   "workDirectoryTiming": "新项目和后续导出会使用这里的目录；已有项目位置不变，导出成片仍按导出时选择的位置保存。",
-  "workDirectoryLocked": "当前工作目录已由启动参数固定，无法在此修改",
+  "workDirectoryLocked": "当前目录由系统配置锁定，无法在此修改",
   "workDirectoryUnavailable": "工作目录无法访问或写入，请在偏好设置中重新选择文件夹。",
   "workDirectoryInsideProject": "工作目录位于已有项目内，请重新选择项目之外的文件夹。",
   "workDirectorySaveFailed": "无法保存工作目录设置，请重新选择文件夹。",
@@ -88,12 +145,9 @@
   "projectStorageLocation": "存储位置",
   "more": "更多",
   "feedback": "反馈",
-  "feedbackMailClientMissing": "未找到可用的邮件客户端，请手动联系反馈邮箱。",
   "about": "关于 BHE",
   "backToProject": "返回项目",
   "localProcessing": "本地处理",
-  "switchTheme": "切换主题",
-  "switchLanguage": "切换语言",
   "languageChinese": "简体中文",
   "languageEnglish": "English",
   "taskInProgress": "任务仍在进行",
@@ -102,76 +156,81 @@
   "exitApp": "退出软件",
   "returnAction": "返回",
   "confirmCloseProject": "关闭当前项目？",
-  "closeProjectBusyDescription": "关闭项目会先取消当前任务，项目数据和原始视频不会被删除。",
-  "closeProjectDescription": "项目数据和原始视频会保留，下次可以从项目列表重新打开。",
+  "closeProjectBusyDescription": "关闭前会先取消当前任务，项目和原视频都不会删。",
+  "closeProjectDescription": "项目和原视频都会保留，下次可从列表重新打开。",
   "cancelTaskAndClose": "取消任务并关闭",
   "closeProject": "关闭项目",
-  "engineReady": "Engine 就绪",
-  "engineNotStarted": "Engine 未启动",
-  "waitingEngine": "等待 Engine",
-  "engineError": "Engine 错误",
-  "collapseSidebar": "收缩侧栏",
-  "expandSidebar": "展开侧栏",
+  "engineReady": "分析就绪",
+  "engineNotStarted": "分析未启动",
+  "waitingEngine": "正在启动",
+  "engineError": "分析异常",
+  "collapseSidebar": "收起侧边栏",
+  "expandSidebar": "展开侧边栏",
   "exitBusyDescription": "当前任务还在进行，退出前需要先取消任务。",
-  "exitDescription": "确认关闭软件吗？本地项目数据不会被删除。",
+  "exitDescription": "确认退出 BHE？已保存的项目不会丢失。",
   "pressBackAgainToExit": "再按一次返回键退出 BHE",
   "homeHeadline": "把整场比赛，变成你的高光。",
-  "homeSubtitle": "导入固定机位视频，本地分析候选进球，剔除误检后导出集锦。所有处理在本机完成，原始视频不会被复制或上传。",
+  "homeSubtitle": "导入固定机位录像，自动找出进球，挑完直接导出集锦。全程本机处理，不上传、不改原视频。",
   "openProject": "打开项目",
-  "startFromVideoDescription": "选择固定机位录像，同一场比赛的多段视频可以一起选。系统会自动定位篮筐，按顺序生成候选进球片段供你审核与导出。",
+  "startFromVideoDescription": "选择固定机位录像（同场多段可一起选），自动找篮筐并切出进球片段供审核导出。",
   "videoDuration": "视频时长",
   "recentProjects": "最近项目",
   "refreshRecentProjects": "刷新最近项目",
   "deleteProjectQuestion": "删除项目？",
-  "deleteProjectDescription": "将删除“{name}”的项目数据库、分析缓存和导出文件，原始视频不会被删除。",
-  "deleteProjectRedirected": "项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除",
+  "deleteProjectDescription": "将删除「{name}」的分析记录和导出文件，原视频不会被删除。",
+  "deleteProjectRedirected": "项目位置经过快捷方式，无法直接删除。请到原文件夹打开后再删。",
   "noProjects": "还没有项目",
   "recentProjectsLoadFailed": "加载最近项目失败",
   "noProjectsDescription": "新建一个项目后，分析记录和导出历史会显示在这里。",
   "exportHighlights": "导出集锦",
-  "exportDescription": "分析出的进球默认保留，导出时只跳过未进和未选中的片段。",
-  "totalDuration": "合计时长",
-  "outputCodec": "输出编码",
-  "processingMethod": "处理方式",
-  "exportScope": "导出范围",
-  "allPlayers": "全部球员",
+  "outputCodec": "视频格式",
+  "processingMethod": "导出方式",
   "unassigned": "未标记",
   "reviewFilterPlayerTags": "筛选标签",
   "reviewAllTags": "全部标签",
   "reviewTagged": "已标记",
   "reviewUntagged": "未标记",
-  "reviewBatchRangeScope": "应用范围：当前列表的 {count} 个候选（随状态和标签筛选变化）",
-  "@reviewBatchRangeScope": {"placeholders": {"count": {"type": "int"}}},
+  "reviewBatchRangeScope": "将作用于当前列表的 {count} 个片段",
+  "@reviewBatchRangeScope": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reviewFilterCount": "显示 {count} / {total}",
   "@reviewFilterCount": {
     "placeholders": {
-      "count": {"type": "int"},
-      "total": {"type": "int"}
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "currentFilter": "当前筛选",
   "cancelExport": "取消导出",
-  "analysisStillRunning": "视频仍在分析，分析完成后才能导出新的候选结果。",
+  "analysisStillRunning": "视频还在分析中，完成后就能导出。",
   "fastAnalysisRisk": "当前结果来自快速分析，可能漏检；如需更完整结果，建议先用标准模式重新分析。",
   "dismissHint": "关闭提示",
   "exportInterrupted": "上次导出已中断，可以从原设置重新导出。",
   "projectWorkspace": "项目工作台",
   "startVideoProject": "开始一个视频项目",
   "selectVideo": "选择视频",
-  "localCompleteDescription": "本地完成分析、审核和导出。",
   "configureAnalysisDescription": "配置好分析区域后即可开始识别。",
   "prepareVideo": "正在准备视频",
   "selectMatchVideo": "选择一段比赛视频",
-  "mobileCandidateDescription": "BHE 会在本机生成候选片段，之后由你快速审核。",
+  "mobileCandidateDescription": "BHE 会在本机找出进球片段，之后由你快速审核。",
   "analysisConfig": "分析配置",
   "autoSave": "自动保存",
   "analysisQuality": "分析质量",
   "clipDuration": "片段时长",
-  "roiZones": "投篮分析区与篮网区",
+  "roiZones": "篮筐区域",
   "notSet": "尚未设置",
-  "roiConfigured": "已设置，篮筐标定独立保存",
+  "roiConfigured": "已设置",
   "analysisRange": "分析范围",
-  "noCandidatesAdvice": "没有找到候选片段。建议检查检测区域或分析范围后重新分析。",
+  "noCandidatesAdvice": "没有找到片段。建议检查篮筐区域或分析范围后重新分析。",
   "analysisInterrupted": "上次分析未完成，可以重新开始。",
   "startAnalysis": "开始分析",
   "redoAnalysis": "重新分析",
@@ -180,9 +239,9 @@
   "startAnalysisTitle": "开始分析",
   "foregroundAnalysisWarning": "分析期间请保持 BHE 在前台并保持屏幕亮起。锁屏或切到后台可能导致分析变慢或暂停。",
   "start": "开始",
-  "processingValue": "硬件编码优先，软件回退",
-  "standardQuality": "标准 · {size} 输入 / {fps}fps",
-  "highQuality": "高质量 · {size} 输入 / {fps}fps",
+  "processingValue": "自动硬件加速",
+  "standardQuality": "标准（推荐）",
+  "highQuality": "高质量",
   "analysisInProgress": "正在分析视频",
   "checkingVideo": "检查视频",
   "showTrajectory": "显示轨迹",
@@ -191,7 +250,7 @@
   "moreReviewActions": "更多审核操作",
   "editClipRange": "调整片段范围",
   "viewEvidence": "查看判断依据",
-  "exportIncluded": "导出保留片段",
+  "exportIncluded": "导出选中片段",
   "replay": "重播",
   "openAutoReplay": "打开自动重播",
   "closeAutoReplay": "关闭自动重播",
@@ -203,49 +262,35 @@
   "fullVideoTime": "全片 {duration}",
   "include": "选中",
   "exclude": "不选",
-  "statusConfirmed": "已确认",
-  "statusPending": "待审核",
-  "candidateCount": "候选 {count}",
-  "addManualCandidate": "补漏",
+  "candidateCount": "片段 {count}",
   "reviewComplete": "审核完成",
-  "reviewCompleteDescription": "已处理 {count} 个候选片段，可以进入导出。",
+  "reviewCompleteDescription": "已看完 {count} 个片段，可以去导出了。",
   "laterExport": "稍后导出",
   "goExport": "去导出",
-  "productDescription": "从固定机位视频中识别投篮候选，审核后快速导出个人或全场高光。",
+  "productDescription": "从固定机位录像中自动找进球，快速挑完导出个人或全场集锦。",
   "feedbackEmail": "反馈邮箱",
   "githubComingSoon": "即将开放",
   "sendFeedback": "发送反馈",
-  "projectStats": "{included} 保留 · {candidates} 候选 · {duration}",
-  "filterStats": "{count} 个 · {duration}",
+  "projectStats": "{included} 进球 · 共 {candidates} 段 · {duration}",
   "analysisLocalSaved": "分析在本机运行，完成后会自动保存结果。",
   "elapsed": "已用 {duration}",
   "remaining": "还需 {duration}",
-  "prepareLocalAnalysis": "准备本地分析",
+  "prepareLocalAnalysis": "准备分析",
   "processedFrames": "{processed} / {total} 帧",
-  "exportPageSubtitle": "按审核结果导出保留片段，可分别导出或合并为一条视频。",
-  "keptClips": "保留片段",
   "output": "输出",
-  "playerExport": "按球员导出",
   "optional": "可选",
   "outputMode": "输出方式",
-  "mobileExportDescription": "当前移动端使用原视频分别导出，保留原始音频。",
-  "exportAllSeparately": "分别导出全部",
-  "mergeAllIncluded": "合并导出全部保留片段",
-  "mergePlayerClips": "合并导出 {player} 的片段",
-  "exportedClips": "已导出 {count} 个片段",
   "configureProject": "配置分析项目",
-  "confirmProjectSteps": "按步骤确认视频、分析范围和篮筐检测区域，最后再开始分析。",
-  "chooseVideoLastStep": "先选择一段固定机位视频，系统会在最后一步统一应用配置。",
+  "confirmProjectSteps": "按步骤确认视频、分析范围和篮筐区域，最后再开始分析。",
+  "chooseVideoLastStep": "先选一段固定机位比赛录像，配好范围和篮筐就能开始分析。",
   "relinkVideo": "重新定位视频",
   "replaceVideo": "更换视频",
   "nextStep": "下一步",
   "confirmAndStartAnalysis": "确认配置并开始分析",
-  "detectRegionStep": "检测区域",
+  "detectRegionStep": "篮筐区域",
   "confirm": "确认",
-  "cancel": "取消",
-  "close": "关闭",
   "rangeEditorHint": "播放片段会在范围内循环；拖动两端、拖到边缘可继续延长，或用 I / O 把当前位置设为开始 / 结束。原视频不会被修改。",
-  "rangeManualHint": "已定位到原视频当前时间。用 I / O 设定开始和结束后加入候选。",
+  "rangeManualHint": "已定位到当前画面，用 I / O 定好起止时间后添加。",
   "rangePlayClip": "播放片段（Space）",
   "rangePause": "暂停（Space）",
   "rangePreviewEnding": "预览结尾",
@@ -253,9 +298,27 @@
   "rangeStatusBefore": "范围前",
   "rangeStatusAfter": "范围后",
   "rangePosition": "当前位置 {time}",
-  "@rangePosition": {"placeholders": {"time": {"type": "String"}}},
+  "@rangePosition": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "rangeSummary": "片段 {start} – {end} · {duration}",
-  "@rangeSummary": {"placeholders": {"start": {"type": "String"}, "end": {"type": "String"}, "duration": {"type": "String"}}},
+  "@rangeSummary": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
   "rangeSetStart": "设为开始（I）",
   "rangeSetEnd": "设为结束（O）",
   "rangeExtendStart": "开头 −2 秒",
@@ -264,17 +327,9 @@
   "rangeLegendEvent": "进球时刻",
   "rangeLegendOriginal": "原范围",
   "rangeTimelineLabel": "片段时间轴",
-  "reviewStatusAll": "全部",
-  "reviewStatusKept": "保留",
-  "reviewStatusExcluded": "排除",
-  "reviewStatusFilter": "按保留／排除筛选",
   "reviewClearFilters": "清除筛选",
   "reviewMoreActions": "更多操作",
   "reviewAddMissed": "补漏片段",
-  "reviewKeepAction": "保留",
-  "reviewExcludeAction": "排除",
-  "reviewWillExport": "会导出",
-  "reviewWillNotExport": "不会导出",
   "reviewNeverNearRim": "系统判非投篮：球没到篮筐",
   "reviewUndoLast": "撤销上一步",
   "reviewAdjustRange": "调整范围",
@@ -289,10 +344,13 @@
   "exportSeparateTitle": "每个片段单独导出",
   "exportSeparateDescription": "每段一个文件，放进同一个文件夹，适合二次剪辑。",
   "exportStartButton": "导出 {count} 个片段",
-  "@exportStartButton": {"placeholders": {"count": {"type": "int"}}},
-  "exportStartHint": "下一步选择保存位置，未选中的片段不会导出。",
-  "exportClipCount": "片段",
-  "exportScopeHint": "可多选标签",
+  "@exportStartButton": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "exportRecent": "最近导出",
   "exportRunningTitle": "正在导出",
   "homeContinueTitle": "继续上次",
@@ -300,46 +358,127 @@
   "homeContinueSetup": "继续配置",
   "homeNoCurrentProject": "还没有打开的项目",
   "homeNoCurrentProjectDescription": "新建项目，或从下方最近项目中打开一个继续。",
-  "homeSupportedFormats": "MP4 · MOV · M4V · AVI · MKV · 原始视频不会被修改",
-  "homeCandidates": "候选",
-  "homeKept": "保留",
-  "homeExcluded": "排除",
+  "homeSupportedFormats": "MP4 · MOV · M4V · AVI · MKV · 不改原视频",
+  "homeCandidates": "片段",
+  "homeKept": "进球",
+  "homeExcluded": "未进",
   "homeStatusPending": "待审核",
   "homeStatusExported": "已导出",
-  "homeStatusEmpty": "暂无候选",
+  "homeStatusEmpty": "暂无片段",
   "homeStatusMissingVideo": "视频缺失",
   "homeStatusAnalyzing": "分析中",
   "homeProjectActions": "项目操作",
   "importNextTo": "下一步：{step}",
-  "@importNextTo": {"placeholders": {"step": {"type": "String"}}},
+  "@importNextTo": {
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "importConfirmStep": "确认并分析",
-  "importReplacesCandidates": "已有候选会被本次结果替换",
+  "importReplacesCandidates": "重新分析后会替换现有片段",
   "importRangeAnalyzed": "分析时长",
-  "importRangeExcluded": "已排除",
+  "importRangeExcluded": "跳过时长",
   "importRangeCoverage": "全片 {total} · 分析其中 {percent}%",
-  "@importRangeCoverage": {"placeholders": {"total": {"type": "String"}, "percent": {"type": "int"}}},
+  "@importRangeCoverage": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueAnalyzeReady": "分析已就绪的 {count} 段",
-  "@importQueueAnalyzeReady": {"placeholders": {"count": {"type": "int"}}},
+  "@importQueueAnalyzeReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueReadyCount": "{count} 段已就绪",
-  "@importQueueReadyCount": {"placeholders": {"count": {"type": "int"}}},
+  "@importQueueReadyCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueNoneReady": "暂时没有可分析的段",
   "importQueueAllCompleted": "所有视频段都已分析完成",
   "importQueueNeedsHoop": "第 {segments} 段待确认篮筐，本次暂不分析",
-  "@importQueueNeedsHoop": {"placeholders": {"count": {"type": "int"}, "segments": {"type": "String"}}},
+  "@importQueueNeedsHoop": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "segments": {
+        "type": "String"
+      }
+    }
+  },
   "importQueueSourceMissing": "第 {segments} 段原视频找不到，本次暂不分析",
-  "@importQueueSourceMissing": {"placeholders": {"count": {"type": "int"}, "segments": {"type": "String"}}},
+  "@importQueueSourceMissing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "segments": {
+        "type": "String"
+      }
+    }
+  },
   "importQueueConfirmHoop": "确认第 {segment} 段篮筐",
-  "@importQueueConfirmHoop": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueConfirmHoop": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueRelink": "重新定位第 {segment} 段",
-  "@importQueueRelink": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueRelink": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueConfirmAfterAnalysis": "本轮分析结束后可确认第 {segment} 段",
-  "@importQueueConfirmAfterAnalysis": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueConfirmAfterAnalysis": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueRelinkAfterAnalysis": "本轮分析结束后可重新定位第 {segment} 段",
-  "@importQueueRelinkAfterAnalysis": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueRelinkAfterAnalysis": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueConfirmAfterExport": "导出结束后可确认第 {segment} 段",
-  "@importQueueConfirmAfterExport": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueConfirmAfterExport": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importQueueRelinkAfterExport": "导出结束后可重新定位第 {segment} 段",
-  "@importQueueRelinkAfterExport": {"placeholders": {"segment": {"type": "int"}}},
+  "@importQueueRelinkAfterExport": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      }
+    }
+  },
   "importSegmentSeparator": "、",
   "importSetStart": "设为起点",
   "importSetEnd": "设为终点",
@@ -347,16 +486,36 @@
   "importEdit": "修改",
   "importAnalysisMode": "分析模式",
   "importStandardDescription": "完整检测，漏检更少。",
-  "importFastDescription": "使用低规格代理，更快，但可能漏检少量片段。",
+  "importFastDescription": "降低画质快速扫描，耗时更短，但可能漏掉少量进球。",
   "importRecommended": "推荐",
   "importClipLengthHint": "审核时仍可单独调整每个片段",
   "importClipTotal": "每段 {seconds} 秒",
-  "@importClipTotal": {"placeholders": {"seconds": {"type": "int"}}},
-  "importEstimate": "预计耗时 {estimate} · 实际受视频编码、磁盘和设备负载影响",
-  "@importEstimate": {"placeholders": {"estimate": {"type": "String"}}},
+  "@importClipTotal": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "importEstimate": "预计耗时 {estimate}（实际受视频清晰度和电脑性能影响）",
+  "@importEstimate": {
+    "placeholders": {
+      "estimate": {
+        "type": "String"
+      }
+    }
+  },
   "reviewProgress": "已审核 {done} / {total}",
-  "@reviewProgress": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
-  "reviewUnreviewed": "未审核",
+  "@reviewProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "homeDropHint": "也可以把一段或多段视频拖到这里",
   "homeDropActive": "松开即可新建项目",
   "homeDropUnsupported": "不支持这个文件，请拖入 MP4、MOV、M4V、AVI 或 MKV 视频",
@@ -479,15 +638,19 @@
   "mobileExportStopWaiting": "取消等待",
   "mobileExportStopUnconfirmed": "还没确认停下",
   "mobileExportCanQueue": "上一次还没确认停下。新导出会等它结束。",
-  "mobileExportRestartHistory": "重启后可查看已记录的文件，并继续支持恢复的导出任务。",
+  "mobileExportRestartHistory": "重启后可在导出历史里查看已有文件，或接着导未完成的任务。",
   "exportContinue": "继续导出",
   "exportStartNew": "开始新的导出",
   "exportSkip": "跳过此项并继续",
-  "exportCompletedWithSkips": "导出结束，有项目已跳过",
-  "exportRecoveryUnavailable": "这次导出目前无法继续。请刷新导出历史后重试。",
-  "exportRecoveryFailedItem": "第 {number} 项导出失败",
+  "exportCompletedWithSkips": "导出完成，有几段被跳过",
+  "exportRecoveryUnavailable": "这次导出没法接着跑了，请刷新记录或重新导出。",
+  "exportRecoveryFailedItem": "第 {number} 段导出失败",
   "@exportRecoveryFailedItem": {
-    "placeholders": {"number": {"type": "int"}}
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
   },
   "exportRecoveryCounts": "成功 {succeeded} · 失败 {failed} · 跳过 {skipped}",
   "portraitStandaloneTitle": "横屏转竖屏",
@@ -507,7 +670,7 @@
   "portraitPrepareFailed": "生成竖屏视频失败，请重新选择视频后重试。",
   "portraitSaveFailed": "保存竖屏视频失败，请更换目录后重试。",
   "portraitPreviewFailed": "无法播放预览。",
-  "portraitNoTracking": "未找到可靠的篮球轨迹，请通过预览确认自动取景效果。",
+  "portraitNoTracking": "这段没跟稳篮球，请先预览看看画面切得准不准。",
   "portraitPreview": "9:16 预览",
   "portraitPlay": "播放",
   "portraitPause": "暂停",
@@ -515,9 +678,15 @@
   "portraitExported": "竖屏视频已保存",
   "@exportRecoveryCounts": {
     "placeholders": {
-      "succeeded": {"type": "int"},
-      "failed": {"type": "int"},
-      "skipped": {"type": "int"}
+      "succeeded": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
     }
   },
   "mobileExportCancelling": "正在取消导出…",
@@ -567,8 +736,6 @@
       }
     }
   },
-  "mobileFrameFast": "不裁切 · 更快",
-  "mobileFrameBattery": "更慢 · 更费电",
   "shooterStart": "识别投篮人",
   "shooterCount": "{count, plural, =0{暂无可识别的片段} other{{count} 段可识别}}",
   "@shooterCount": {
@@ -587,17 +754,15 @@
   "shooterTitle": "投篮人",
   "shooterSearch": "搜索姓名或号码",
   "shooterSearchRoster": "搜索名单、姓名或号码",
-  "shooterNew": "新建标签",
-  "shooterName": "标签名称",
+  "shooterNew": "新建投篮人",
+  "shooterName": "投篮人姓名",
   "shooterRename": "改名字",
-  "shooterMove": "移动所选片段",
   "shooterMerge": "整组换人或合并",
   "shooterSaveRef": "留作参考图",
-  "shooterReferenceHint": "认对本人再留图，供以后在本机匹配名字。",
-  "shooterNoRef": "没有可用的出手图",
+  "shooterReferenceHint": "确认是本人再保存，方便下次自动认出他。",
   "shooterRerun": "重新分析投篮人",
   "shooterRerunTitle": "重新分析投篮人？",
-  "shooterRerunImpact": "成功后会更新自动分组。候选片段和已手动指定的投篮人会保留。",
+  "shooterRerunImpact": "会重新自动分组，你手动分好的人和片段都会保留。",
   "shooterRetry": "重试",
   "shooterCancel": "取消",
   "shooterClose": "关闭",
@@ -632,8 +797,12 @@
   "exportScopeFilterValue": "{label}：{value}",
   "@exportScopeFilterValue": {
     "placeholders": {
-      "label": {"type": "String"},
-      "value": {"type": "String"}
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
     }
   },
   "exportScopeAnyTag": "不限标签",
@@ -641,17 +810,23 @@
   "exportScopeOwners": "已分好投篮人 {assigned} 段，待辨认 {unknown} 段（都会导出）",
   "@exportScopeOwners": {
     "placeholders": {
-      "assigned": {"type": "int"},
-      "unknown": {"type": "int"}
+      "assigned": {
+        "type": "int"
+      },
+      "unknown": {
+        "type": "int"
+      }
     }
   },
-  "exportScopeShooterFiles": "输出 {count} 个 MP4 · 每位命中的投篮人一个文件",
+  "exportScopeShooterFiles": "共导出 {count} 个 MP4，每人一个视频",
   "@exportScopeShooterFiles": {
     "placeholders": {
-      "count": {"type": "int"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-  "exportScopeFilename": "文件名使用「投篮人姓名.mp4」格式。特殊字符会调整，重名从 _2 起编号。",
+  "exportScopeFilename": "以投篮人姓名命名（重名自动加 _2 区分）。",
   "shooterClips": "{count} 段",
   "@shooterClips": {
     "placeholders": {
@@ -670,15 +845,13 @@
       }
     }
   },
-  "shooterEmptyGroups": "暂无分组",
   "shooterReviewRef": "核对出手图",
   "shooterRosterPerson": "这是名单里的人",
   "shooterBusy": "其他分析或导出任务正在运行",
   "shooterWaitExport": "识别完成后可开始导出",
-  "shooterWatch": "查看原片",
+  "shooterWatch": "看原视频",
   "shooterSourceMissing": "部分视频无法读取",
-  "shooterSourceChanged": "候选片段已更改",
-  "shooterTaskError": "任务未完成",
+  "shooterSourceChanged": "片段有变动",
   "shooterRecheck": "待复核 · 原投篮人 {name}",
   "@shooterRecheck": {
     "placeholders": {
@@ -689,7 +862,7 @@
   },
   "shooterKeepPrevious": "沿用原人",
   "shooterKeepPending": "保持待辨认",
-  "shooterOrphans": "找回旧归属 · {count}",
+  "shooterOrphans": "恢复之前分好的人 · {count}",
   "@shooterOrphans": {
     "placeholders": {
       "count": {
@@ -697,7 +870,7 @@
       }
     }
   },
-  "shooterOldDecision": "原投篮人 {name}",
+  "shooterOldDecision": "之前归给 {name}",
   "@shooterOldDecision": {
     "placeholders": {
       "name": {
@@ -706,7 +879,7 @@
     }
   },
   "shooterChooseTarget": "请选择同一视频中对应的新片段",
-  "shooterNoTarget": "这段视频暂无可找回归属的待辨认片段。",
+  "shooterNoTarget": "这段视频里没有可对应上的待辨认片段。",
   "shooterOldClip": "旧片段 {clip}",
   "@shooterOldClip": {
     "placeholders": {
@@ -717,7 +890,7 @@
   },
   "shooterHelp": "怎么用",
   "shooterHelpBody": "按投篮人分组时可能认错人。看不准的片段会放到待辨认。",
-  "shooterHelpDetails": "球员被挡住、穿同款球衣或拍摄角度变了，都可能分错。可查看原片，认出投篮人后再换人。",
+  "shooterHelpDetails": "人被挡住、穿同款球衣或拍摄角度变了，都可能分错。可看原视频，认出投篮人后再换人。",
   "shooterShowDetails": "展开分组说明",
   "shooterHideDetails": "收起分组说明",
   "shooterGotIt": "知道了",
@@ -725,35 +898,64 @@
   "shooterViewImage": "查看大图",
   "shooterImageMissing": "未生成出手图",
   "shooterImageFileMissing": "找不到出手图",
-  "shooterImageUnreadable": "出手图无法解码",
+  "shooterImageUnreadable": "出手图打不开",
   "shooterZoomIn": "放大",
   "shooterZoomOut": "缩小",
   "shooterFit": "适合窗口",
   "shooterHelpResults": "分组可能有误，可以打开核对。看不准的片段会放到待辨认。",
   "shooterHelpRunning": "可以继续审核片段。",
-  "shooterHelpRetry": "点「重试」就能重新按人分组。",
   "shooterReadFailed": "暂时读不到投篮人分组",
   "shooterWaitForGroups": "正在等待投篮人分组",
   "shooterWaitForRefresh": "任务结束后自动更新。",
   "shooterErrorDetails": "查看完整原因",
   "shooterWorkspaceTitle": "整理投篮人分组",
   "shooterBatchTitle": "建议投篮人 · {name}",
-  "@shooterBatchTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@shooterBatchTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "shooterBatchConfirm": "确认这一批",
   "shooterIndividual": "逐段辨认",
   "shooterBack": "返回",
   "shooterBackToGroups": "返回分组",
   "shooterLeaveSelection": "要放弃这次选择并返回吗？",
   "shooterKeepEditing": "继续整理",
-  "shooterHelpPreview": "鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原片。",
-  "shooterHelpMove": "单击选中并勾选片段，Shift 可连选，⌘/Ctrl 点击可多选。把片段拖到左侧人名，或按 1–9、Q–P 归入第 1–19 组。有勾选时移动已选片段，否则移动当前片段，然后自动跳到下一段待辨认片段。",
-  "shooterHelpBatch": "用方向键切换当前片段，按 Enter 确认当前片段的推荐分组（↩），也可以直接按建议整批确认。Esc 清空勾选，⌘/Ctrl+A 全选当前分组，⌘/Ctrl+Z 撤销上一次分组。",
+  "shooterHelpPreview": "鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原视频。",
+  "shooterHelpMove": "点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 1–9、Q–P 归组，分完自动跳下一段。",
+  "shooterHelpBatch": "方向键切段，Enter 确认推荐人选（也可整批确认）；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。",
   "shooterWorkspaceHintSelected": "已选 {count} 段 · 拖到左侧分组，或按 1–9/Q–P 分组 · {nonShotKey} 非投篮",
-  "@shooterWorkspaceHintSelected": {"placeholders": {"count": {"type": "int"}, "nonShotKey": {"type": "String"}}},
-  "shooterWorkspaceHintShort": "拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · {nonShotKey} 非投篮",
-  "@shooterWorkspaceHintShort": {"placeholders": {"nonShotKey": {"type": "String"}}},
-  "shooterWorkspaceHint": "拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原片 · {nonShotKey} 非投篮 · {undoKey} 撤销",
-  "@shooterWorkspaceHint": {"placeholders": {"undoKey": {"type": "String"}, "nonShotKey": {"type": "String"}}},
+  "@shooterWorkspaceHintSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "nonShotKey": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterWorkspaceHintShort": "拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮",
+  "@shooterWorkspaceHintShort": {
+    "placeholders": {
+      "nonShotKey": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterWorkspaceHint": "拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销",
+  "@shooterWorkspaceHint": {
+    "placeholders": {
+      "undoKey": {
+        "type": "String"
+      },
+      "nonShotKey": {
+        "type": "String"
+      }
+    }
+  },
   "shooterSelectAll": "全选",
   "shooterInvertSelection": "反选",
   "shooterClearSelection": "全不选",
@@ -809,7 +1011,7 @@
   },
   "shooterRemoveFromGame": "从本场移除",
   "shooterRemoveTitle": "从本场移除“{name}”？",
-  "shooterRemoveImpact": "此人的片段将回到待辨认。共享名单及其他比赛会保留此人。",
+  "shooterRemoveImpact": "他的片段会回到「待辨认」，名单和其他比赛里仍会保留。",
   "shooterRemovedFromGame": "已从本场移除“{name}”",
   "shooterWorkspaceUndone": "已撤销更改",
   "shooterWorkspaceExportGroup": "导出当前分组",
@@ -821,7 +1023,7 @@
       }
     }
   },
-  "shooterWorkspaceUnavailable": "原片无法播放",
+  "shooterWorkspaceUnavailable": "原视频无法播放",
   "shooterWorkspacePause": "暂停片段",
   "shooterWorkspacePlay": "播放片段",
   "shooterConfirmPerson": "确认投篮人",
@@ -830,54 +1032,72 @@
   "shooterSuggestionEnter": "{name} · 按 Enter 确认",
   "@shooterSuggestionEnter": {
     "placeholders": {
-      "name": {"type": "String"}
+      "name": {
+        "type": "String"
+      }
     }
   },
   "exportPreviewChoose": "预览并挑选片段",
-  "exportPreviewShortcuts": "↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 保留并继续 · X 不导出并继续",
+  "exportPreviewShortcuts": "↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 选中并继续 · X 不导出并继续",
   "exportPreviewDone": "完成",
   "exportPreviewUndo": "撤销移除",
   "exportPreviewRemove": "从本次导出移除",
   "exportPreviewIncluded": "已选 {included} / {total} 段",
-  "exportPreviewReady": "9:16 导出取景",
-  "exportPreviewLoading": "正在准备这段的导出取景…",
+  "exportPreviewReady": "9:16 竖屏预览",
+  "exportPreviewLoading": "正在生成竖屏预览…",
   "exportPreviewFailed": "无法播放这段的导出预览。",
   "exportPreviewRetry": "重试",
   "exportPreviewEmpty": "请勾选片段后预览",
   "exportPreviewSegment": "视频 {number}",
   "exportPreviewFileCount": "{count} 个 MP4",
   "exportPreviewUntagged": "未标记",
-  "exportPreviewOverlapping": "合集时间 {range}",
+  "exportPreviewOverlapping": "合并后时间 {range}",
   "exportPreviewPrepareAll": "提前准备全部",
   "exportPreviewChecking": "正在核对预览…",
   "exportPreviewRemaining": "准备剩余片段",
   "exportPreviewPreparing": "已就绪 {done}/{total}",
-  "exportPreviewPreloading": "正在预加载 · 已就绪 {done}/{total}",
+  "exportPreviewPreloading": "正在生成预览 · {done}/{total}",
   "exportPreviewPrepared": "已全部就绪 {done}/{total}",
   "exportPreviewPrepareRetry": "重试未就绪的 {retry} / {total} 段",
   "exportPreviewPrepareCancel": "取消准备",
   "@exportPreviewPreparing": {
     "placeholders": {
-      "done": {"type": "int"},
-      "total": {"type": "int"}
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "@exportPreviewPrepared": {
     "placeholders": {
-      "done": {"type": "int"},
-      "total": {"type": "int"}
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "@exportPreviewPreloading": {
     "placeholders": {
-      "done": {"type": "int"},
-      "total": {"type": "int"}
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "@exportPreviewPrepareRetry": {
     "placeholders": {
-      "retry": {"type": "int"},
-      "total": {"type": "int"}
+      "retry": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
     }
   },
   "@exportPreviewIncluded": {
@@ -915,41 +1135,77 @@
   "reviewStatusNonShot": "非投篮",
   "reviewMarkNonShot": "非投篮",
   "reviewMarkNonShotShort": "非投篮 ({keys})",
-  "@reviewMarkNonShotShort": {"placeholders": {"keys": {"type": "String"}}},
+  "@reviewMarkNonShotShort": {
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      }
+    }
+  },
   "reviewMarkNonShotTooltip": "标为非投篮（不算投篮、不删原视频，随时可找回）",
   "reviewRestoreClip": "恢复",
   "reviewRestoreClipTooltip": "放回原列表并保留分数",
   "reviewRestoreHint": "恢复后会放回原列表并保留分数",
   "reviewNonShotBanner": "非投篮 · {count} 段（不算投篮，不删原视频）",
-  "@reviewNonShotBanner": {"placeholders": {"count": {"type": "int"}}},
+  "@reviewNonShotBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reviewBackToReview": "返回审核",
-  "reviewMoreFilterNonShotSection": "非投篮（可恢复）",
-  "reviewMoreFilterNonShotChip": "非投篮 ({count})",
-  "@reviewMoreFilterNonShotChip": {"placeholders": {"count": {"type": "int"}}},
   "reviewPointsLabel": "分值",
   "reviewPointsOne": "1分 (罚球)",
   "reviewPointsThree": "3分",
   "reviewPointsOneBadge": "1分",
   "reviewPointsThreeBadge": "3分",
   "reviewPointsTooltipOne": "标 1 分（罚球），再按或按 {mod}0 回默认 2 分",
-  "@reviewPointsTooltipOne": {"placeholders": {"mod": {"type": "String"}}},
+  "@reviewPointsTooltipOne": {
+    "placeholders": {
+      "mod": {
+        "type": "String"
+      }
+    }
+  },
   "reviewPointsTooltipThree": "标 3 分，再按或按 {mod}0 回默认 2 分",
-  "@reviewPointsTooltipThree": {"placeholders": {"mod": {"type": "String"}}},
+  "@reviewPointsTooltipThree": {
+    "placeholders": {
+      "mod": {
+        "type": "String"
+      }
+    }
+  },
   "reviewTagsLabel": "标签",
   "reviewAddTag": "+ 标签",
   "reviewNeverNearRimGroup": "没到篮筐 {count} 段（不算命中率）",
-  "@reviewNeverNearRimGroup": {"placeholders": {"count": {"type": "int"}}},
+  "@reviewNeverNearRimGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reviewNeverNearRimHelp": "这些片段球没靠近篮筐，不算投篮；展开可改回。",
-  "reviewNonShotFirstHint": "「未进」算投丢、计命中率；「非投篮」({keys}) 不算投篮、不删原视频，随时可在顶栏「非投篮」找回。",
-  "@reviewNonShotFirstHint": {"placeholders": {"keys": {"type": "String"}}},
+  "reviewNonShotFirstHint": "「未进」会算入命中率；不是投篮可按 {keys} 标为「非投篮」，不删原视频，随时可在顶栏找回。",
+  "@reviewNonShotFirstHint": {
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      }
+    }
+  },
   "reviewInspectorNavHint": "空格 播放 · ↑↓ 切段",
-  "reviewDecisionKeep": "保留 · 进",
+  "reviewDecisionKeep": "进球",
   "reviewDecisionMissed": "未进",
-  "reviewNoticeMarkedNonShot": "已标为非投篮",
-  "reviewNoticeRestored": "已恢复片段",
-  "reviewNoticeMarkedMissed": "已判未进",
   "shooterWorkspaceMarkedNonShot": "已将 {count} 段标为非投篮",
-  "@shooterWorkspaceMarkedNonShot": {"placeholders": {"count": {"type": "int"}}},
+  "@shooterWorkspaceMarkedNonShot": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shortcutsModalSubtitle": "按当前所在页面分组查看常用操作",
   "shortcutsTabReview": "审核工作台",
   "shortcutsTabShooters": "投篮人整理",
@@ -962,10 +1218,10 @@
   "shortcutsFilterTipBody": "未标分的球默认算 2 分。标为「非投篮」的片段放在右侧顶栏「非投篮」里，随时可找回。",
   "shortcutsPlatformNote": "Windows 端 ⌘ 对应 Ctrl，⌥ 对应 Alt",
   "shortcutsCloseEsc": "关闭 (Esc)",
-  "shortcutsReviewKeep": "保留 · 判定为进球",
+  "shortcutsReviewKeep": "判为进球",
   "shortcutsReviewMissed": "判定为未进（计入命中率）",
   "shortcutsReviewNonShot": "标为非投篮（不算投篮，不删原视频）",
-  "shortcutsReviewSkip": "跳过当前候选",
+  "shortcutsReviewSkip": "跳过当前片段",
   "shortcutsReviewUndo": "撤销上一步操作",
   "shortcutsReviewPointOne": "标 1 分（罚球），再按回默认 2 分",
   "shortcutsReviewPointThree": "标 3 分，再按回默认 2 分",
@@ -973,21 +1229,21 @@
   "shortcutsReviewTags": "打标签（0 清除）",
   "shortcutsReviewShooters": "快速归属投篮人（支持未进片段）",
   "shortcutsReviewPlay": "播放 / 暂停当前片段",
-  "shortcutsReviewPrevNext": "切换上一段 / 下一段候选",
+  "shortcutsReviewPrevNext": "切换上一段 / 下一段",
   "shortcutsReviewSeek": "后退 / 前进 2 秒（加 Shift 微调 0.1 秒）",
-  "shortcutsReviewAnnotations": "开关画面标注显示",
+  "shortcutsReviewAnnotations": "显示 / 隐藏球路标注",
   "shortcutsReviewLoop": "开关片段循环播放",
   "shortcutsReviewAudio": "静音 / 音量 -10% / +10%",
   "shortcutsShooterMove": "切换片段",
   "shortcutsShooterPlay": "播放 / 暂停当前片段",
-  "shortcutsShooterOriginal": "查看原片",
+  "shortcutsShooterOriginal": "看原视频",
   "shortcutsShooterConfirm": "按推荐归组",
   "shortcutsShooterAssign": "快速归入第 1–19 个投篮人分组",
   "shortcutsShooterNonShot": "标为非投篮（不算投篮，不删原视频）",
   "shortcutsShooterSelectAll": "全选当前分组卡片",
   "shortcutsShooterUndo": "撤销上一步操作",
   "shortcutsShooterClear": "清除选择",
-  "shortcutsPortraitPrevNext": "切换上一段 / 下一段候选",
+  "shortcutsPortraitPrevNext": "切换上一段 / 下一段",
   "shortcutsPortraitPlay": "播放 / 暂停竖屏预览",
   "shortcutsPortraitKeep": "导出这个片段",
   "shortcutsPortraitExclude": "不导出这个片段",
@@ -998,29 +1254,71 @@
   "statsCsvTypeLabel": "CSV 表格",
   "statsCsvExported": "比赛数据已导出",
   "statsCsvExportFailed": "导出表格失败：{error}",
-  "@statsCsvExportFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@statsCsvExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "statsTotalPoints": "总得分",
   "statsPointsUnit": "分",
   "statsDefaultTwoHint": "未标分的球默认算 2 分",
   "statsOverallHitRate": "总命中率",
   "statsEffectiveAttempts": "进 {made} / 共 {attempts} 投",
-  "@statsEffectiveAttempts": {"placeholders": {"made": {"type": "int"}, "attempts": {"type": "int"}}},
+  "@statsEffectiveAttempts": {
+    "placeholders": {
+      "made": {
+        "type": "int"
+      },
+      "attempts": {
+        "type": "int"
+      }
+    }
+  },
   "statsFieldGoalRate": "两分+三分 {rate}",
-  "@statsFieldGoalRate": {"placeholders": {"rate": {"type": "String"}}},
+  "@statsFieldGoalRate": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
   "statsShotBreakdown": "投篮分布",
   "statsMadeCount": "{count} 进球",
-  "@statsMadeCount": {"placeholders": {"count": {"type": "int"}}},
+  "@statsMadeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statsMissedCount": "{count} 未进",
-  "@statsMissedCount": {"placeholders": {"count": {"type": "int"}}},
+  "@statsMissedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statsMissedSplit": "手动判没进 {manual} · 系统判没进 {auto}",
-  "@statsMissedSplit": {"placeholders": {"manual": {"type": "int"}, "auto": {"type": "int"}}},
+  "@statsMissedSplit": {
+    "placeholders": {
+      "manual": {
+        "type": "int"
+      },
+      "auto": {
+        "type": "int"
+      }
+    }
+  },
   "statsFreeThrowLabel": "罚球 (1分)",
   "statsTwoPointLabel": "两分 (默认)",
   "statsThreePointLabel": "三分 (3分)",
   "statsTableShooterTitle": "按投篮人统计",
   "statsTableTagTitle": "按标签统计",
   "statsTableTagNote": "多标签片段分别计入各标签，各行不相加汇总",
-  "statsColShooter": "球员",
+  "statsColShooter": "投篮人",
   "statsColTag": "标签",
   "statsColPoints": "得分",
   "statsColMadeAttempts": "命中/出手",
@@ -1032,34 +1330,109 @@
   "statsUntagged": "未标记",
   "statsTimeBucketsTitle": "每 10 分钟进球分布",
   "statsBucketLabel": "{start}–{end} 分",
-  "@statsBucketLabel": {"placeholders": {"start": {"type": "int"}, "end": {"type": "int"}}},
+  "@statsBucketLabel": {
+    "placeholders": {
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  },
   "statsBucketSegmentLabel": "第 {segment} 段 {start}–{end} 分",
-  "@statsBucketSegmentLabel": {"placeholders": {"segment": {"type": "int"}, "start": {"type": "int"}, "end": {"type": "int"}}},
+  "@statsBucketSegmentLabel": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      },
+      "start": {
+        "type": "int"
+      },
+      "end": {
+        "type": "int"
+      }
+    }
+  },
   "statsBucketCount": "{count} 球",
-  "@statsBucketCount": {"placeholders": {"count": {"type": "int"}}},
+  "@statsBucketCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statsFootnoteWithUnreviewed": "{count} 段疑似还没看，暂不算命中率 · 未标分的球默认算 2 分",
-  "@statsFootnoteWithUnreviewed": {"placeholders": {"count": {"type": "int"}}},
+  "@statsFootnoteWithUnreviewed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statsFootnoteDefaultTwo": "未标分的球默认算 2 分",
-  "statsFootnoteNonShots": "已排除 {total} 段非投篮（手动 {manual} · 球没到筐 {auto}）",
-  "@statsFootnoteNonShots": {"placeholders": {"total": {"type": "int"}, "manual": {"type": "int"}, "auto": {"type": "int"}}},
+  "statsFootnoteNonShots": "未计入 {total} 段非投篮（手动 {manual} · 球没到筐 {auto}）",
+  "@statsFootnoteNonShots": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "manual": {
+        "type": "int"
+      },
+      "auto": {
+        "type": "int"
+      }
+    }
+  },
   "mobileReviewHintNonShot": "「未进」算投丢、计命中率；不是投篮的片段可在「···」标为「非投篮」，不删原视频、随时能找回。",
   "mobileReviewPointsHint": "默认 2 分",
   "mobileReviewMoreTitle": "片段 #{index} · 更多操作",
-  "@mobileReviewMoreTitle": {"placeholders": {"index": {"type": "int"}}},
+  "@mobileReviewMoreTitle": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "mobileReviewEditNote": "添加或编辑备注",
   "mobileReviewMarkNonShotTitle": "标为非投篮",
   "mobileReviewMarkNonShotDesc": "不算入命中率，不删原视频，随时能找回",
   "mobileReviewViewNonShots": "查看非投篮片段 ({count})",
-  "@mobileReviewViewNonShots": {"placeholders": {"count": {"type": "int"}}},
+  "@mobileReviewViewNonShots": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mobileReviewGoRestore": "去恢复",
   "mobileReviewRestoreSheetTitle": "非投篮片段 ({count})",
-  "@mobileReviewRestoreSheetTitle": {"placeholders": {"count": {"type": "int"}}},
+  "@mobileReviewRestoreSheetTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mobileReviewRestoreSheetDesc": "不删原视频，点恢复放回原列表并保留分数",
   "mobileReviewRestoreWasStatus": "原：{status}",
-  "@mobileReviewRestoreWasStatus": {"placeholders": {"status": {"type": "String"}}},
+  "@mobileReviewRestoreWasStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
   "mobileReviewAllNonShotEmpty": "当前没有可审核片段",
   "mobileReviewAllNonShotDetail": "已有 {count} 段标为非投篮，随时可找回。",
-  "@mobileReviewAllNonShotDetail": {"placeholders": {"count": {"type": "int"}}},
+  "@mobileReviewAllNonShotDetail": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mobileReviewRestoredAll": "已全部恢复",
   "mobileReviewGoalButton": "进球",
   "mobileReviewMarkGoalButton": "改判进球",
@@ -1070,49 +1443,170 @@
   "mobileStatsShareCsv": "分享 CSV",
   "mobileStatsEntryAction": "查看 / 分享 CSV",
   "mobileStatsEntrySummary": "{points} 分 · 命中率 {rate} ({made}/{attempts})",
-  "@mobileStatsEntrySummary": {"placeholders": {"points": {"type": "int"}, "rate": {"type": "String"}, "made": {"type": "int"}, "attempts": {"type": "int"}}},
+  "@mobileStatsEntrySummary": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "made": {
+        "type": "int"
+      },
+      "attempts": {
+        "type": "int"
+      }
+    }
+  },
   "mobileStatsEntryEmpty": "0 分 · 命中率 —",
   "mobileStatsSortedByPoints": "按得分排序",
   "mobileStatsMissedSplit": "手动判没进 {manual} · 系统判没进 {auto}",
-  "@mobileStatsMissedSplit": {"placeholders": {"manual": {"type": "int"}, "auto": {"type": "int"}}},
+  "@mobileStatsMissedSplit": {
+    "placeholders": {
+      "manual": {
+        "type": "int"
+      },
+      "auto": {
+        "type": "int"
+      }
+    }
+  },
   "mobileStatsUnreviewedLine": "{count} 段疑似还没看，暂不算命中率",
-  "@mobileStatsUnreviewedLine": {"placeholders": {"count": {"type": "int"}}},
+  "@mobileStatsUnreviewedLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mobileStatsCsvShareFailed": "分享 CSV 失败：{error}",
-  "@mobileStatsCsvShareFailed": {"placeholders": {"error": {"type": "String"}}},
+  "@mobileStatsCsvShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "mobileStatsTimeBucketsCustom": "每 {minutes} 分钟进球分布",
-  "@mobileStatsTimeBucketsCustom": {"placeholders": {"minutes": {"type": "int"}}},
-  "mobileExportNonShotExcluded": "已自动排除非投篮片段",
-  "reviewInspectorEmptyHint": "当前筛选下暂无候选片段，可切换上方页签查看",
+  "@mobileStatsTimeBucketsCustom": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileExportNonShotExcluded": "已自动跳过非投篮片段",
+  "reviewInspectorEmptyHint": "当前筛选下暂无片段，可切换上方页签查看",
   "exportTabClips": "导出集锦",
   "exportTabStats": "比赛数据",
   "exportViewFullStats": "查看完整统计",
   "exportStatsEmptyTitle": "暂无比赛数据",
-  "exportStatsEmptyBody": "完成分析并产出候选片段后，这里会汇总得分、命中率与分项统计。",
+  "exportStatsEmptyBody": "分析出片段后，这里会自动统计得分和命中率。",
   "statsShooterUnassignedMissNotice": "自动分组默认只认进球，未进暂未归人，所以先不显示个人命中率。",
   "statsHitRateHelpBody": "为什么个人命中率显示 — ？\n自动投篮人分组默认只识别进球，投丢的球还在「未归属」里；只按进球算会满屏 100%，没有参考价值。\n\n想看某位球员的真实命中率，只需两步：\n1. 去审核页「未进」里，把他的投丢片段归到他名下（可用键盘 A–L 快速归人）；\n2. 顺手把不是投篮的片段按删除键标为「非投篮」，算出来的命中率就会更准。",
   "statsHitRateHelpTooltip": "为什么显示 — ？",
   "statsMadeWithShare": "{made} 球 · {share}",
-  "@statsMadeWithShare": {"placeholders": {"made": {"type": "int"}, "share": {"type": "String"}}},
+  "@statsMadeWithShare": {
+    "placeholders": {
+      "made": {
+        "type": "int"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
   "statsMadeOnlyZero": "0 球",
   "statsHighlightsTitle": "本场亮点",
   "statsHighlightScoringLeader": "得分王",
   "statsHighlightScoringLeaderDetail": "{points} 分（{made} 球，占全场 {share}）",
-  "@statsHighlightScoringLeaderDetail": {"placeholders": {"points": {"type": "int"}, "made": {"type": "int"}, "share": {"type": "String"}}},
+  "@statsHighlightScoringLeaderDetail": {
+    "placeholders": {
+      "points": {
+        "type": "int"
+      },
+      "made": {
+        "type": "int"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
+  },
   "statsHighlightLongestStreak": "全场最长连进",
   "statsHighlightStreakValue": "最高连进 {count} 球",
-  "@statsHighlightStreakValue": {"placeholders": {"count": {"type": "int"}}},
+  "@statsHighlightStreakValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statsHighlightStreakSegment": "第 {segment} 段 {range}",
-  "@statsHighlightStreakSegment": {"placeholders": {"segment": {"type": "int"}, "range": {"type": "String"}}},
+  "@statsHighlightStreakSegment": {
+    "placeholders": {
+      "segment": {
+        "type": "int"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "statsHighlightHottestPeriod": "火力最旺时段",
   "statsHighlightPeriodValue": "{period} · {count} 球",
-  "@statsHighlightPeriodValue": {"placeholders": {"period": {"type": "String"}, "count": {"type": "int"}}},
+  "@statsHighlightPeriodValue": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "statsHighlightThreePointLeader": "三分王",
   "statsHighlightThreePointValue": "{name} · {made} 记三分",
-  "@statsHighlightThreePointValue": {"placeholders": {"name": {"type": "String"}, "made": {"type": "int"}}},
+  "@statsHighlightThreePointValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "made": {
+        "type": "int"
+      }
+    }
+  },
   "statsHighlightFreeThrowLeader": "罚球王",
   "statsHighlightFreeThrowValue": "{name} · {made} 记罚球",
-  "@statsHighlightFreeThrowValue": {"placeholders": {"name": {"type": "String"}, "made": {"type": "int"}}},
+  "@statsHighlightFreeThrowValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "made": {
+        "type": "int"
+      }
+    }
+  },
   "statsHighlightScoringMix": "得分构成",
   "statsHighlightScoringMixValue": "两分 {twoShare} · 三分 {threeShare} · 罚球 {ftShare}",
-  "@statsHighlightScoringMixValue": {"placeholders": {"twoShare": {"type": "String"}, "threeShare": {"type": "String"}, "ftShare": {"type": "String"}}}
+  "@statsHighlightScoringMixValue": {
+    "placeholders": {
+      "twoShare": {
+        "type": "String"
+      },
+      "threeShare": {
+        "type": "String"
+      },
+      "ftShare": {
+        "type": "String"
+      }
+    }
+  },
+  "projectTotalClips": "全部片段",
+  "projectExportReadyClips": "待导出片段",
+  "homeStatusUncounted": "未统计",
+  "privacyNote": "隐私说明"
 }

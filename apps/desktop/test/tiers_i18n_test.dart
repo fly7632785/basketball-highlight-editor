@@ -77,7 +77,7 @@ void main() {
     expectTab('all', 'All', '9');
     // 可能没进折叠组
     expect(
-      find.text('Maybe missed 1 · ball not seen going through the rim'),
+      find.text('Maybe missed 1 clips · not seen going in'),
       findsOneWidget,
     );
     // 悬停说明（Tooltip.message 不经过 Text，检查内容）
@@ -85,11 +85,11 @@ void main() {
         .widgetList<Tooltip>(find.byType(Tooltip))
         .map((t) => t.message ?? '');
     expect(
-      tierTooltips.any((m) => m.startsWith('Goals the app is confident')),
+      tierTooltips.any((m) => m.startsWith('Confirmed goals plus clips')),
       isTrue,
     );
     expect(
-      tierTooltips.any((m) => m.startsWith('The ball was not seen going through the rim')),
+      tierTooltips.any((m) => m.startsWith('Ball was not seen going in')),
       isTrue,
     );
 
@@ -183,7 +183,7 @@ void main() {
         .widgetList<Tooltip>(find.byType(Tooltip))
         .map((t) => t.message ?? '');
     expect(
-      tooltips.any((m) => m.startsWith('Goals the app is confident')),
+      tooltips.any((m) => m.startsWith('Confirmed goals plus clips')),
       isTrue,
     );
 
@@ -216,7 +216,7 @@ void main() {
     expectZhTab('excluded', '未进', '3');
     expectZhTab('non_shot', '非投篮', '0');
     expectZhTab('all', '全部', '9');
-    expect(find.text('可能没进 1 · 没看到球穿过篮筐'), findsOneWidget);
+    expect(find.text('可能没进 1 段 · 没看到进筐'), findsOneWidget);
     expect(find.text('更多筛选'), findsOneWidget);
     await tester.tap(
       find.byKey(const Key('candidate-evidence-details-toggle')),
@@ -298,7 +298,7 @@ void main() {
     }
     expectEnglish();
     expect(find.text('Tier'), findsOneWidget);
-    await tester.tap(find.text('Checked, allow another export'));
+    await tester.tap(find.text('Yes, export again'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expectEnglish();

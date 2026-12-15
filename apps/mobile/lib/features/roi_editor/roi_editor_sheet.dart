@@ -158,7 +158,7 @@ class _RoiEditorSheetState extends State<_RoiEditorSheet> {
               Row(
                 children: [
                   Text(
-                    context.bheText('设置检测区域'),
+                    context.bheText('设置篮筐区域'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(width: 8),
@@ -183,12 +183,12 @@ class _RoiEditorSheetState extends State<_RoiEditorSheet> {
                 segments: [
                   ButtonSegment(
                     value: 'hoop',
-                    label: Text(context.bheText('投篮分析区')),
+                    label: Text(context.bheText('投篮区（橙色）')),
                     icon: Icon(LucideIcons.scan),
                   ),
                   ButtonSegment(
                     value: 'net',
-                    label: Text(context.bheText('篮网区域')),
+                    label: Text(context.bheText('篮网区（白色）')),
                     icon: Icon(LucideIcons.network),
                   ),
                 ],
@@ -414,13 +414,6 @@ class _RoiEditorSheetState extends State<_RoiEditorSheet> {
                 _redrawMode
                     ? context.bheText('拖动出一个新矩形来重新设置当前区域。')
                     : context.bheText('拖动框角调整大小，拖动画面移动区域；双指捏合放大画面。'),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                context.bheText(
-                  '当前区域 ${(current.right - current.left).toStringAsFixed(2)} × ${(current.bottom - current.top).toStringAsFixed(2)}',
-                ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],

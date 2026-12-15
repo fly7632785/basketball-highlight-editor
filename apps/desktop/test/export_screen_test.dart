@@ -183,7 +183,7 @@ void main() {
     expect(find.byType(MenuItemButton), findsNothing);
     expect(tester.getTopLeft(start).dy, actionTop);
     await _openExportSetting(tester, 'codec');
-    expect(find.textContaining('Processing'), findsOneWidget);
+    expect(find.textContaining('Export mode'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -249,7 +249,7 @@ void main() {
       await tester.tap(open);
       await _drainPreviews(tester);
       await harness.screenshot(tester, 'preload-$lang');
-      expect(find.text(english ? 'Preloading · 6/10 ready' : '正在预加载 · 已就绪 6/10'), findsOneWidget);
+      expect(find.text(english ? 'Generating previews · 6/10' : '正在生成预览 · 6/10'), findsOneWidget);
       warm.complete();
       await _drainPreviews(tester);
       await harness.screenshot(tester, 'partial-$lang');
@@ -444,7 +444,7 @@ void main() {
     // The control sits on its own row: standard spacing above, not glued to
     // the shortcut hint.
     final hint = find.text(
-      '↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 保留并继续 · X 不导出并继续',
+      '↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 选中并继续 · X 不导出并继续',
     );
     expect(hint, findsOneWidget);
     final hintBottom = tester.getRect(hint).bottom;
@@ -1029,7 +1029,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('export-source-unverified')), findsOneWidget);
-      expect(find.text(locale == 'en' ? 'This project has no video fingerprint; the source content cannot be compared.' : '原项目没有视频指纹，无法比对原视频内容。'), findsOneWidget);
+      expect(find.text(locale == 'en' ? 'This older project lacks verification info, so BHE cannot confirm if the original video changed.' : '旧版项目缺少校验信息，无法确认原视频是否被改动。'), findsOneWidget);
     });
   }
 
@@ -1078,7 +1078,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(tester.widget<CsButton>(find.byKey(const Key('export-start'))).onPressed, isNull);
-    expect(find.text('上一次导出启动结果未确认，请先查看导出任务'), findsOneWidget);
+    expect(find.text('上次导出状态没确认，请先检查是否还在跑'), findsOneWidget);
     await tester.tap(find.byKey(const Key('export-check-unknown')));
     await tester.pumpAndSettle();
     expect(tester.widget<CsButton>(find.byKey(const Key('export-start'))).onPressed, isNotNull);
@@ -1504,7 +1504,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('export-color-warning')), findsOneWidget);
       expect(find.text(locale == 'en'
-          ? 'HDR tone mapping is unavailable; the video may look too bright.'
+          ? 'Could not convert HDR color automatically; the exported video may look bright or washed out.'
           : 'HDR 色调映射不可用，画面可能偏亮'), findsOneWidget);
     });
   }

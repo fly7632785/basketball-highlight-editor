@@ -66,7 +66,7 @@ def test_saved_or_guessed_clock_does_not_set_merge_rate(tmp_path, monkeypatch, s
     assert len(_packet_pts(outcome['files'][0])) == 120
 
 
-def test_broken_clock_is_rejected_before_encoding_any_clip(tmp_path, monkeypatch):
+def test_broken_clock_is_rejected_before_encoding_any_clip(tmp_path, monkeypatch, capsys):
     ffmpeg, _ = _ffmpeg_or_skip()
     good = _source(tmp_path, 'good.mp4', '30')
     bad = tmp_path / 'broken-camera.mp4'
@@ -80,9 +80,12 @@ def test_broken_clock_is_rejected_before_encoding_any_clip(tmp_path, monkeypatch
             candidate(good, 0, 1000, fps=30, has_audio=False),
             candidate(bad, 0, 20, fps=90000, has_audio=False),
         ], tmp_path / 'out', 'merge')
-    assert 'broken-camera.mp4' in error.value.message
-    assert '0.000' in error.value.message and '0.020' in error.value.message
-    assert '重新导出' in error.value.message
+    assert error.value.code == 'EXPORT_FAILED'
+    assert '该时间段画面异常，无法合并' in error.value.message
+    assert '重导原视频' in error.value.message
+    captured = capsys.readouterr().err
+    assert 'broken-camera.mp4' in captured
+    assert '[0, 20]' in captured
     assert commands == []
 
 

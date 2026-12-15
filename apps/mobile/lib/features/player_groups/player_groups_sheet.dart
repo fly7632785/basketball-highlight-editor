@@ -140,7 +140,7 @@ class _PlayerGroupsSheetState extends State<_PlayerGroupsSheet> {
                       ),
               ),
             if (widget.state.playerGroups.isEmpty)
-              Text(context.bheText('还没有分组。把当前项目的球员存为分组后，其他项目可以一键导入。')),
+              Text(context.bheText('还没有分组。把当前标签存成一组，以后新项目可一键导入。')),
             if (widget.state.playerGroups.isNotEmpty)
               Material(
                 color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -232,7 +232,7 @@ class _PlayerGroupsSheetState extends State<_PlayerGroupsSheet> {
                   : _saveCurrent,
               style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
               icon: const Icon(LucideIcons.save, size: 17),
-              label: Text(context.bheText('把当前球员存为分组')),
+              label: Text(context.bheText('把当前标签存为分组')),
             ),
           ],
         ),

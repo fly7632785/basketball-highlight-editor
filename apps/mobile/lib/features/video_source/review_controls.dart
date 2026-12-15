@@ -384,8 +384,8 @@ class _ReviewActionBar extends StatelessWidget {
                     onPressed: onPlayer,
                     tooltip: context.bheText(
                       candidate.player == null
-                          ? '球员标签'
-                          : '球员：${candidate.effectivePlayers.join(', ')}',
+                          ? '标签'
+                          : '标签：${candidate.effectivePlayers.join(', ')}',
                     ),
                     icon: Icon(
                       LucideIcons.tag,

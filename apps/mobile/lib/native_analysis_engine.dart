@@ -314,7 +314,7 @@ class NativeAnalysisEngine implements MobileAnalysisEngine {
         candidates: candidates,
       );
     } on MissingPluginException {
-      throw const MobileAnalysisException('当前设备未注册移动端分析模块。');
+      throw const MobileAnalysisException('当前设备暂不支持本地分析，请升级或重装应用。');
     } on PlatformException catch (error, stack) {
       MobileDiagnostics.instance.error(error, stack, operation: 'analysis');
       throw MobileDiagnosticException(error, 'analysis');

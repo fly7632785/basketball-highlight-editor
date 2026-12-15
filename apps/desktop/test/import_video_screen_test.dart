@@ -81,7 +81,7 @@ void main() {
     await tester.tap(find.byKey(const Key('onboarding-next')));
     await tester.pump();
     await tester.pump();
-    expect(find.text('先选原始视频'), findsOneWidget);
+    expect(find.text('先选原视频'), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboarding-next')));
     await tester.pump();
     expect(find.byKey(const Key('onboarding-overlay')), findsNothing);
@@ -130,13 +130,13 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.pump();
-      expect(find.text(language == 'zh' ? '先框投篮分析区（橙色）' : 'First: shot analysis area (orange)'), findsOneWidget);
+      expect(find.text(language == 'zh' ? '先框投篮区（橙色）' : 'Frame the shot area (Orange)'), findsOneWidget);
       expect(find.text('框出篮筐'), findsNothing);
       final canvas = find.byWidgetPredicate((widget) =>
           widget.key is GlobalKey && widget.key.toString().contains('import-guide-roi'));
       expect(tester.getRect(find.byKey(const Key('onboarding-title'))).left,
           greaterThan(tester.getRect(canvas).right));
-      expect(find.textContaining(language == 'zh' ? '橙色框覆盖球靠近篮圈上方' : 'The orange box covers the ball path'), findsOneWidget);
+      expect(find.textContaining(language == 'zh' ? '橙框包住篮筐及球飞进' : 'Cover the hoop and the path'), findsOneWidget);
       // 示例默认显示，不用点「看示例」。
       for (final example in shotExamples) {
         expect(find.byKey(ValueKey('hoop-example-${example.name}')), findsOneWidget);
@@ -158,8 +158,8 @@ void main() {
       await tester.tap(find.byKey(const Key('onboarding-next')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text(language == 'zh' ? '再框篮网检测区（白色）' : 'Next: net detection area (white)'), findsOneWidget);
-      expect(find.textContaining(language == 'zh' ? '点「篮网检测区」切换到白色框' : 'Click Net detection area to switch to the white box'), findsOneWidget);
+      expect(find.text(language == 'zh' ? '再框篮网区（白色）' : 'Frame the net area (White)'), findsOneWidget);
+      expect(find.textContaining(language == 'zh' ? '点「篮网区（白色）」切换到白色框' : 'Switch to “Net area (White)”'), findsOneWidget);
       for (final example in netExamples) {
         expect(find.byKey(ValueKey('hoop-example-${example.name}')), findsOneWidget);
       }
@@ -284,7 +284,7 @@ void main() {
     for (final id in ['v1', 'v2', 'v3']) {
       expect(find.byKey(ValueKey('video-segment-$id')), findsOneWidget);
     }
-    expect(find.text('已完成 · 12 个候选'), findsOneWidget);
+    expect(find.text('已完成 · 12 个片段'), findsOneWidget);
     expect(find.text('沿用上一段的篮筐'), findsOneWidget);
     expect(find.text('需要设置篮筐'), findsOneWidget);
     expect(find.text('分析已就绪的 1 段'), findsOneWidget);

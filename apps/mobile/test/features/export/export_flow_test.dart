@@ -286,12 +286,12 @@ void main() {
       await tester.runAsync(() => tester.tap(find.text('Start export')));
       await _until(tester, find.text('1 succeeded · 1 failed · 0 skipped'));
       final task = state.project.exportHistory.single;
-      expect(find.text('Item 2 failed to export · Bob'), findsOneWidget);
+      expect(find.text('Clip 2 failed to export · Bob'), findsOneWidget);
       final skip = find.byKey(const ValueKey('export-skip'));
       await tester.ensureVisible(skip);
       await tester.runAsync(() => tester.tap(skip));
       await _until(tester, find.text('2 succeeded · 0 failed · 1 skipped'));
-      expect(find.text('Export finished with skipped items'), findsOneWidget);
+      expect(find.text('Export finished with some clips skipped'), findsOneWidget);
       final entry = state.project.exportHistory.single;
       expect(entry.id, task.id);
       expect(entry.files.map((file) => file.name), ['Alice', 'Cara']);
@@ -554,7 +554,7 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await _frame(tester);
       await openExportControl(tester, 'export-history');
-      expect(find.textContaining('继续支持恢复的导出任务'), findsOneWidget);
+      expect(find.textContaining('接着导未完成的任务'), findsOneWidget);
       await _capture(tester, app.root, '05-导出历史-中文竖屏');
       final id = app.fixture.state.project.exportHistory.single.id;
       await tester.tap(find.byKey(ValueKey('history-entry-$id')));

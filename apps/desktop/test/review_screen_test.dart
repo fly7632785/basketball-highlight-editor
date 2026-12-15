@@ -58,7 +58,7 @@ void main() {
     await tester.tap(find.byKey(const Key('preparation-details')));
     await tester.pumpAndSettle();
     expect(find.text('Queued'), findsOneWidget);
-    expect(find.text('Cancel preparation'), findsOneWidget);
+    expect(find.text('Cancel background tasks'), findsOneWidget);
     final labels = tester.widgetList<Text>(find.descendant(of: status, matching: find.byType(Text)));
     expect(labels.map((label) => label.data).join(' '), isNot(matches(RegExp(r'[\u4e00-\u9fff]'))));
     await _saveFilterPositionEvidence(tester, 'preparing-en');
@@ -85,10 +85,10 @@ void main() {
     ]);
     await _pumpReview(tester, state);
     expect(find.byKey(const Key('candidate-evidence-summary')), findsOneWidget);
-    expect(find.text('疑似：网动偏弱'), findsOneWidget);
+    expect(find.text('疑似：篮网晃动不明显'), findsOneWidget);
     expect(find.text('评分'), findsNothing);
     expect(find.text('信号'), findsNothing);
-    expect(find.text('系统说明'), findsNothing);
+    expect(find.text('判断说明'), findsNothing);
     final toggle = find.byKey(const Key('candidate-evidence-details-toggle'));
     await tester.tap(toggle);
     await tester.pumpAndSettle();
@@ -107,7 +107,7 @@ void main() {
     await _pumpReview(tester, state);
     await tester.pumpAndSettle();
     expect(find.text('评分'), findsNothing);
-    expect(find.text('疑似：网动偏弱'), findsOneWidget);
+    expect(find.text('疑似：篮网晃动不明显'), findsOneWidget);
   });
 
   for (final language in ['zh', 'en']) {
@@ -131,9 +131,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       for (final stage in [
-        ('engine_preflight', 0.01, '检查分析引擎', 'Checking analysis engine'),
-        ('prepare_proxy', 0.01, '生成预览视频', 'Generate preview video'),
-        ('coarse_scan', 0.35, '快速扫描候选', 'Scan for candidates'),
+        ('engine_preflight', 0.01, '检查环境', 'Check environment'),
+        ('prepare_proxy', 0.01, '准备分析画面', 'Preparing frames'),
+        ('coarse_scan', 0.35, '快速扫描', 'Quick scan'),
       ]) {
         notifier.replaceState(
           notifier.current.copyWith(
@@ -306,7 +306,7 @@ void main() {
       expect(find.text('#2 00:12'), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
-      expect(find.text('候选 00:12'), findsOneWidget);
+      expect(find.text('片段 00:12'), findsOneWidget);
     },
   );
 
@@ -320,7 +320,7 @@ void main() {
       expect(find.text('显示 1 / 4'), findsOneWidget);
       await notifier.setCandidatePlayer('c2', 'p1');
       await tester.pumpAndSettle();
-      expect(find.text('没有匹配的候选'), findsOneWidget);
+      expect(find.text('当前筛选下没有片段'), findsOneWidget);
       expect(find.text('显示 0 / 4'), findsOneWidget);
       await tester.tap(find.text('显示全部'));
       await tester.pumpAndSettle();
@@ -354,7 +354,7 @@ void main() {
       await tester.tap(find.text('小夏'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('player-chip-c2')), findsNothing);
-      expect(find.text('候选 00:12'), findsOneWidget);
+      expect(find.text('片段 00:12'), findsOneWidget);
       expect(find.text('显示 2 / 4'), findsOneWidget);
     },
   );
@@ -367,7 +367,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('review-status-excluded')));
     await tester.pumpAndSettle();
     await _chooseTagFilter(tester, 'player:p2');
-    expect(find.text('没有匹配的候选'), findsOneWidget);
+    expect(find.text('当前筛选下没有片段'), findsOneWidget);
     await tester.tap(find.text('显示全部'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('review-filter-banner')), findsNothing);
@@ -404,7 +404,7 @@ void main() {
       findsNothing,
     );
     expect(find.byKey(const Key('review-tag-more')), findsOneWidget);
-    expect(find.text('没有匹配的候选'), findsOneWidget);
+    expect(find.text('当前筛选下没有片段'), findsOneWidget);
   });
 
   testWidgets('progress counts reviewed clips and marks the rest', (
@@ -529,7 +529,7 @@ void main() {
       )['player_id'],
       'p2',
     );
-    expect(find.text('没有匹配的候选'), findsOneWidget);
+    expect(find.text('当前筛选下没有片段'), findsOneWidget);
 
     await tester.tap(find.text('显示全部'));
     await tester.pumpAndSettle();
@@ -554,7 +554,7 @@ void main() {
     await _chooseTagFilter(tester, 'player:p1');
     await tester.tap(find.byTooltip('批量设置片段时长'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('当前列表的 2 个候选'), findsOneWidget);
+    expect(find.textContaining('当前列表的 2 个片段'), findsOneWidget);
     await tester.tap(find.text('应用到 2 个片段'));
     await tester.pumpAndSettle();
     expect(notifier.rangeIds, ['c1', 'c3']);
@@ -566,7 +566,7 @@ void main() {
       final notifier = _TagReviewNotifier(_tagReviewState());
       await _pumpReview(tester, notifier.initialState, notifier: notifier);
       await _chooseTagFilter(tester, 'player:p3');
-      expect(find.text('没有匹配的候选'), findsOneWidget);
+      expect(find.text('当前筛选下没有片段'), findsOneWidget);
       notifier.replaceState(
         notifier.current.copyWith(
           players: notifier.current.players.take(2).toList(),
@@ -717,14 +717,14 @@ void main() {
       expect(scroll.position.pixels, offset);
       expect(scroll.position.viewportDimension, viewport);
       expect(tester.getRect(chip), rowBounds);
-      expect(find.text('候选 19:24'), findsOneWidget);
+      expect(find.text('片段 19:24'), findsOneWidget);
       notifier.saved.complete();
       await tester.pumpAndSettle();
       expect(tester.getRect(panel), bounds);
       expect(scroll.position.pixels, offset);
       expect(scroll.position.viewportDimension, viewport);
       expect(tester.getRect(chip).top, rowBounds.top);
-      expect(find.text('候选 19:24'), findsOneWidget);
+      expect(find.text('片段 19:24'), findsOneWidget);
       expect(notifier.current.candidates.last['player_id'], 'p1');
       expect(notifier.current.candidates.last['review_status'], 'pending');
     },
@@ -826,7 +826,7 @@ void main() {
         isA<MediaReadinessTimeout>().having(
           (error) => error.toString(),
           'message',
-          contains('NAS'),
+          contains('共享文件夹'),
         ),
       ),
     );
@@ -844,7 +844,7 @@ void main() {
       );
 
       expect(find.text('正在分析视频'), findsOneWidget);
-      expect(find.text('快速扫描候选 · 35%'), findsOneWidget);
+      expect(find.text('快速扫描 · 35%'), findsOneWidget);
       expect(find.text('分析进行中'), findsOneWidget);
     },
   );
@@ -861,7 +861,7 @@ void main() {
       ),
     );
 
-    expect(find.text('标准分析 · 0 个候选 · 用时 12:30'), findsOneWidget);
+    expect(find.text('标准分析 · 0 个片段 · 用时 12:30'), findsOneWidget);
   });
 
   testWidgets('shows fast-mode risk and persisted analysis details', (
@@ -881,9 +881,9 @@ void main() {
       ),
     );
 
-    expect(find.text('快速分析 · 可能漏检 · 0 个候选 · 用时 00:08'), findsOneWidget);
+    expect(find.text('快速分析 · 可能漏检 · 0 个片段 · 用时 00:08'), findsOneWidget);
     expect(
-      find.byTooltip('分析详情：代理 1.3 秒 · 粗扫 2.3 秒 · 精筛 4.7 秒 · 缓存命中 2'),
+      find.byTooltip('分析详情：预处理 1.3 秒 · 快速扫描 2.3 秒 · 精细分析 4.7 秒'),
       findsOneWidget,
     );
   });
@@ -904,9 +904,9 @@ void main() {
       ),
     );
 
-    expect(find.text('标准分析 · 0 个候选 · 用时 12:30 · GPU'), findsOneWidget);
+    expect(find.text('标准分析 · 0 个片段 · 用时 12:30 · GPU'), findsOneWidget);
     expect(
-      find.byTooltip('分析详情：代理 1.3 秒 · 推理 DirectML'),
+      find.byTooltip('分析详情：预处理 1.3 秒 · 加速 DirectML'),
       findsOneWidget,
     );
   });
@@ -925,9 +925,9 @@ void main() {
       ),
     );
 
-    expect(find.text('标准分析 · 0 个候选 · 用时 12:30 · GPU'), findsOneWidget);
+    expect(find.text('标准分析 · 0 个片段 · 用时 12:30 · GPU'), findsOneWidget);
     expect(
-      find.byTooltip('分析详情：代理 1.3 秒 · 推理 CoreML'),
+      find.byTooltip('分析详情：预处理 1.3 秒 · 加速 CoreML'),
       findsOneWidget,
     );
   });
@@ -946,8 +946,8 @@ void main() {
       ),
     );
 
-    expect(find.text('标准分析 · 0 个候选 · 用时 12:30'), findsOneWidget);
-    expect(find.byTooltip('分析详情：代理 1.3 秒 · 推理 CPU'), findsOneWidget);
+    expect(find.text('标准分析 · 0 个片段 · 用时 12:30'), findsOneWidget);
+    expect(find.byTooltip('分析详情：预处理 1.3 秒 · 加速 CPU'), findsOneWidget);
   });
 
   testWidgets('explains standard reanalysis for an empty fast result', (
@@ -963,7 +963,7 @@ void main() {
       ),
     );
 
-    expect(find.text('快速分析未找到候选 · 可能漏检'), findsOneWidget);
+    expect(find.text('快速分析没找到进球（可能漏检）'), findsOneWidget);
     expect(find.text('用标准模式重新分析', skipOffstage: false), findsOneWidget);
   });
 
@@ -982,7 +982,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Analyze again in standard mode'), findsOneWidget);
     final title = tester.renderObject<RenderParagraph>(
-      find.text('Fast analysis found no candidates · clips may have been missed'),
+      find.text('Fast analysis found no goals (may have missed some)'),
     );
     expect(title.didExceedMaxLines, isFalse, reason: '标题完整显示');
     expect(tester.takeException(), isNull);
@@ -1250,13 +1250,13 @@ void main() {
       ),
     );
 
-    expect(find.text('候选 00:12'), findsOneWidget);
+    expect(find.text('片段 00:12'), findsOneWidget);
     expect(find.text('按时间'), findsNothing);
     expect(find.text('默认保留'), findsNothing);
     expect(find.text('已排除'), findsNothing);
     expect(find.text('进球'), findsWidgets);
     expect(find.text('9 秒'), findsOneWidget);
-    expect(find.byTooltip('保留片段 (C / Enter)'), findsOneWidget);
+    expect(find.byTooltip('判为进球 (C / Enter)'), findsOneWidget);
     expect(find.byTooltip('未进片段 (X / `)'), findsOneWidget);
   });
 
@@ -1510,7 +1510,7 @@ void main() {
       expect(find.text('中'), findsOneWidget);
       expect(find.text('62%'), findsWidgets);
       expect(find.text('快速分析未计算'), findsOneWidget);
-      expect(find.byTooltip('快速分析不会拟合完整轨迹；切换到标准分析后才会计算。'), findsOneWidget);
+      expect(find.byTooltip('快速分析不会计算落点预判；切换到标准分析后才会计算。'), findsOneWidget);
     },
   );
 
@@ -1535,7 +1535,7 @@ void main() {
       ),
     );
 
-    expect(find.text('候选预览'), findsOneWidget);
+    expect(find.text('单段预览'), findsOneWidget);
     expect(find.text('原视频'), findsOneWidget);
     expect(find.byTooltip('切换视频来源'), findsOneWidget);
   });
@@ -1679,21 +1679,21 @@ void main() {
     await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
     await tester.pumpAndSettle();
 
-      expect(find.text('轨迹穿框'), findsOneWidget);
-      expect(find.text('预测评分'), findsOneWidget);
+      expect(find.text('是否进筐'), findsOneWidget);
+      expect(find.text('落点预判'), findsOneWidget);
       expect(find.text('轨迹不足'), findsOneWidget);
       expect(find.text('篮网运动'), findsOneWidget);
       expect(find.text('音频支持'), findsNothing);
       expect(find.text('反弹判断'), findsOneWidget);
-      expect(find.text('系统说明'), findsOneWidget);
-      expect(find.byTooltip('综合轨迹穿框、篮网运动和反弹等信号得出，只用于排序和辅助审核。'), findsOneWidget);
+      expect(find.text('判断说明'), findsOneWidget);
+      expect(find.byTooltip('综合球路、篮网晃动和反弹等信号得出，仅供参考。'), findsOneWidget);
       expect(find.byTooltip('判断篮球轨迹是否从篮筐上方进入，并在篮筐横向范围内向下穿过。'), findsOneWidget);
       expect(
         find.byTooltip('检测白色篮网区域在球经过后的运动强度；光线、球员遮挡会影响该信号。'),
         findsOneWidget,
       );
-      expect(find.byTooltip('检测篮球撞框后向上或向外回弹；出现反弹通常降低进球可能性。'), findsOneWidget);
-      expect(find.text('候选 00:12'), findsOneWidget);
+      expect(find.byTooltip('检测篮球撞筐后向上或向外回弹；出现反弹通常降低进球可能性。'), findsOneWidget);
+      expect(find.text('片段 00:12'), findsOneWidget);
       expect(find.text('00:06–00:15 · 9 秒'), findsOneWidget);
       expect(find.text('补篮后进球'), findsOneWidget);
       expect(find.byTooltip('调整片段范围'), findsOneWidget);
@@ -1731,8 +1731,8 @@ void main() {
     await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
     await tester.pumpAndSettle();
 
-    expect(find.text('推定穿框'), findsOneWidget);
-    expect(find.text('通过'), findsNothing);
+    expect(find.text('疑似进筐'), findsOneWidget);
+    expect(find.text('已进筐'), findsNothing);
   });
 
   testWidgets('marks rim-check exclusions and explains the result', (
@@ -1773,7 +1773,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('inspector-rim-check')), findsOneWidget);
-    expect(find.text('未通过：球从篮筐前方掠过，没有进网'), findsOneWidget);
+    expect(find.text('判没进：球从篮筐前方掠过，没有进网'), findsOneWidget);
   });
 
   testWidgets('asks for manual review when the rim is too small to check', (
@@ -1834,7 +1834,7 @@ void main() {
     await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
     await tester.pumpAndSettle();
 
-    expect(find.text('未确认：没看清球是否从网底落下，请人工确认'), findsOneWidget);
+    expect(find.text('拿不准：没看清球是否从网底落下，请手动确认'), findsOneWidget);
   });
 
   testWidgets('filters the queue by rim check result', (tester) async {
@@ -1969,7 +1969,7 @@ void main() {
 
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
-    expect(find.text('候选 00:12'), findsOneWidget);
+    expect(find.text('片段 00:12'), findsOneWidget);
   });
 
   testWidgets('queued filter scroll is safe after rapid switch to empty', (tester) async {
@@ -1989,7 +1989,7 @@ void main() {
     expect(find.byKey(const ValueKey('candidate-row-empty-0')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('review-status-all')));
     await tester.pumpAndSettle();
-    expect(find.text('候选 00:00'), findsOneWidget);
+    expect(find.text('片段 00:00'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -2020,21 +2020,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tapAt(tester.getTopLeft(last) + const Offset(20, 20));
     await tester.pumpAndSettle();
-    expect(find.text('Candidate 00:40'), findsOneWidget);
+    expect(find.text('Clip 00:40'), findsOneWidget);
     await _saveFilterPositionEvidence(tester, 'before-included-40s');
     await tester.tap(find.byKey(const ValueKey('review-status-excluded')));
     await tester.pumpAndSettle();
-    expect(find.text('Candidate 00:38'), findsOneWidget);
+    expect(find.text('Clip 00:38'), findsOneWidget);
     final nearest = find.byKey(const ValueKey('candidate-row-position-19'));
     expect(nearest.hitTestable(), findsOneWidget);
     await _saveFilterPositionEvidence(tester, 'after-excluded-38s');
     await tester.tap(find.byKey(const ValueKey('review-status-all')));
     await tester.pumpAndSettle();
-    expect(find.text('Candidate 00:38'), findsOneWidget);
+    expect(find.text('Clip 00:38'), findsOneWidget);
     expect(nearest.hitTestable(), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('review-status-must')));
     await tester.pumpAndSettle();
-    expect(find.text('Candidate 00:36'), findsOneWidget);
+    expect(find.text('Clip 00:36'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -2084,7 +2084,7 @@ void main() {
     expect(find.text('#1 00:03'), findsOneWidget);
     expect(find.text('#2 00:15'), findsOneWidget);
     expect(find.text('#1 00:09'), findsNothing);
-    await tester.tap(find.byTooltip('保留片段 (C / Enter)').first);
+    await tester.tap(find.byTooltip('判为进球 (C / Enter)').first);
     await tester.pumpAndSettle();
     expect(find.text('#1 00:03'), findsOneWidget);
     expect(find.text('#2 00:15'), findsOneWidget);
@@ -2138,7 +2138,7 @@ void main() {
     expect(find.byTooltip('调整片段范围'), findsOneWidget);
     expect(find.byTooltip('编辑备注'), findsOneWidget);
     expect(find.text('补漏片段'), findsOneWidget);
-    expect(find.byTooltip('从原视频当前时间补漏候选'), findsOneWidget);
+    expect(find.byTooltip('在当前时间补录一段进球'), findsOneWidget);
     expect(find.byTooltip('撤销上一次审核 (Cmd/Ctrl+Z)'), findsOneWidget);
     expect(find.byTooltip('候选操作'), findsNothing);
   });
@@ -2200,12 +2200,12 @@ void main() {
       ),
     );
 
-    expect(find.text('候选 00:03'), findsOneWidget);
-    await tester.tap(find.byTooltip('保留片段 (C / Enter)').at(1));
+    expect(find.text('片段 00:03'), findsOneWidget);
+    await tester.tap(find.byTooltip('判为进球 (C / Enter)').at(1));
     await tester.pump();
 
-    expect(find.text('候选 00:12'), findsOneWidget);
-    expect(find.text('候选 00:03'), findsNothing);
+    expect(find.text('片段 00:12'), findsOneWidget);
+    expect(find.text('片段 00:03'), findsNothing);
   });
 
   testWidgets('excluding a candidate advances to the next unreviewed preview', (
@@ -2234,12 +2234,12 @@ void main() {
       ),
     );
 
-    expect(find.text('候选 00:03'), findsOneWidget);
+    expect(find.text('片段 00:03'), findsOneWidget);
     await tester.tap(find.byTooltip('未进片段 (X / `)').first);
     await tester.pump();
 
-    expect(find.text('候选 00:12'), findsOneWidget);
-    expect(find.text('候选 00:03'), findsNothing);
+    expect(find.text('片段 00:12'), findsOneWidget);
+    expect(find.text('片段 00:03'), findsNothing);
   });
 
   testWidgets('throttles candidate cover extraction', (tester) async {

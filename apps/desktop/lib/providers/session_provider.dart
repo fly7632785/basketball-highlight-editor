@@ -95,8 +95,13 @@ String findPython(String runtimeRoot, {required Map<String, String> env}) {
   if (env['BHE_ALLOW_SYSTEM_PYTHON'] == '1') {
     return windows ? 'python' : 'python3';
   }
-  throw const SessionStateException(
+  appLog(
+    'warn',
+    'engine',
     '未找到 Python 运行时。请设置 BHE_PYTHON，或把 Python 放入应用运行时目录。',
+  );
+  throw const SessionStateException(
+    '缺少内置分析组件，请重新安装 BHE；仍不行请点「反馈」发给我们。',
   );
 }
 
@@ -170,8 +175,13 @@ class EngineBootstrapNotifier extends Notifier<AsyncValue<bool>> {
             currentDir: Directory.current.path,
           );
       if (runtimeRoot == null) {
-        throw const SessionStateException(
+        appLog(
+          'warn',
+          'engine',
           '未找到本地 Engine 运行目录。开发环境请从项目根目录启动，正式版本请先完成运行时打包。',
+        );
+        throw const SessionStateException(
+          '缺少内置分析组件，请重新安装 BHE；仍不行请点「反馈」发给我们。',
         );
       }
       final pythonPath = pythonExecutableOverride ??

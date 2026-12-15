@@ -17,7 +17,8 @@ extension BheLocalizedText on BheLocalizations {
       return deleteProjectNested;
     }
     if (source == '此路径经过目录链接或无法验证。请从项目的原始位置打开后再删除。' ||
-        source == '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除') {
+        source == '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除' ||
+        source == '项目位置经过快捷方式，无法直接删除。请到原文件夹打开后再删。') {
       return deleteProjectRedirected;
     }
     final direct = _englishText[source];
@@ -110,8 +111,13 @@ final _mobileCountCopy = <(RegExp, String Function(String))>[
   ),
   (RegExp(r'^第 (\d+) 段没导出成功，已停下$'), (n) => 'Clip $n failed. Export stopped.'),
   (RegExp(r'^很可能没进 (\d+)$'), (n) => 'Likely missed $n'),
+  (RegExp(r'^可能没进 (\d+) 段$'), (n) => 'Maybe missed $n clips'),
   (RegExp(r'^看折叠的 (\d+)$'), (n) => 'View $n folded'),
   (RegExp(r'^把 (\d+) 段标为没进？$'), (n) => 'Mark $n clips as missed?'),
+  (
+    RegExp(r'^把这 (\d+) 段还没审的片段都标为未进？可随时撤销。$'),
+    (n) => 'Mark these $n unreviewed clips as missed? You can undo this anytime.',
+  ),
   (
     RegExp(r'^(\d+) 段已标为没进，点左下角可撤销$'),
     (n) => '$n clips marked as missed. Undo at bottom left',
@@ -121,6 +127,7 @@ final _mobileCountCopy = <(RegExp, String Function(String))>[
   (RegExp(r'^看 (\d+) 段$'), (n) => 'View $n clips'),
   (RegExp(r'^将导出 (\d+) 段$'), (n) => 'Will export $n clips'),
   (RegExp(r'^其中很可能没进 (\d+)$'), (n) => '$n of them likely missed'),
+  (RegExp(r'^其中可能没进 (\d+) 段$'), (n) => '$n of them maybe missed'),
   (RegExp(r'^没标签的 (\d+) 段不导出$'), (n) => '$n untagged clips skipped'),
   (RegExp(r'^进球 (\d+)$'), (n) => '$n goals'),
   (RegExp(r'^疑似 (\d+)$'), (n) => '$n uncertain'),
@@ -164,11 +171,21 @@ String? _translateDynamic(String source) {
   if (likelyMissCount != null) {
     return 'Maybe missed ${likelyMissCount.group(1)} · ball not seen going through the rim';
   }
+  final likelyMissCountNew = RegExp(r'^可能没进 (\d+) 段 · 没看到进筐$').firstMatch(source);
+  if (likelyMissCountNew != null) {
+    return 'Maybe missed ${likelyMissCountNew.group(1)} clips · not seen going in';
+  }
   final suspectProgress = RegExp(
     r'^疑似 (\d+) 段 · 已审 (\d+)（判进 (\d+) · 判没进 (\d+)） · 剩 (\d+)$',
   ).firstMatch(source);
   if (suspectProgress != null) {
     return 'Uncertain ${suspectProgress.group(1)} · reviewed ${suspectProgress.group(2)} (goals ${suspectProgress.group(3)} · missed ${suspectProgress.group(4)}) · left ${suspectProgress.group(5)}';
+  }
+  final suspectProgressCompact = RegExp(
+    r'^疑似 (\d+) 段 · 已审 (\d+)（进 (\d+) / 没进 (\d+)）· 剩 (\d+)$',
+  ).firstMatch(source);
+  if (suspectProgressCompact != null) {
+    return 'Uncertain ${suspectProgressCompact.group(1)} · reviewed ${suspectProgressCompact.group(2)} (goals ${suspectProgressCompact.group(3)} / missed ${suspectProgressCompact.group(4)}) · left ${suspectProgressCompact.group(5)}';
   }
   final exportFilterBanner = RegExp(
     r'^导出筛选中：(.+)（(\d+) 段）$',
@@ -207,6 +224,12 @@ String? _translateDynamic(String source) {
   if (labelProgress != null) return 'Merging label ${labelProgress.group(1)}/${labelProgress.group(2)}: ${labelProgress.group(3) == '未标记' ? 'Unlabelled' : labelProgress.group(3)}';
   final mobileFormat = RegExp(r'^这个视频的格式（(.+)）手机无法处理。$').firstMatch(source);
   if (mobileFormat != null) return 'This phone cannot process this video format (${mobileFormat.group(1)}).';
+  final mobileFormatNew = RegExp(r'^手机不支持这个视频格式（(.+)），建议先转成普通 MP4 再导入。$').firstMatch(source);
+  if (mobileFormatNew != null) return 'This phone does not support this video format (${mobileFormatNew.group(1)}). Convert it to a standard MP4 and try again.';
+  final mediaReadinessTimeout = RegExp(r'^视频读取超时（已等 (\d+) 秒）。如果视频在网盘或共享文件夹里，请检查网络后点「重新加载视频」。$').firstMatch(source);
+  if (mediaReadinessTimeout != null) {
+    return 'Timed out reading the video (waited ${mediaReadinessTimeout.group(1)}s). If the file is on cloud storage or a shared folder, check your network and tap “Reload video”.';
+  }
 
   final gameStatsSummary = RegExp(r'^保留 (\d+) 个(?: · 命中率估算 (\d+)%)?$').firstMatch(source);
   if (gameStatsSummary != null) {
@@ -261,6 +284,14 @@ String? _translateDynamic(String source) {
   if (httpFailure != null) {
     return '${httpFailure.group(1) == '下载失败' ? 'Download failed' : 'Could not get update information'} (HTTP ${httpFailure.group(2)})';
   }
+  final updateServiceFailure = RegExp(r'^连不上更新服务（状态码 (\d+)），请稍后再试$').firstMatch(source);
+  if (updateServiceFailure != null) {
+    return 'Could not connect to the update service (status ${updateServiceFailure.group(1)}). Please try again later.';
+  }
+  final downloadStatusFailure = RegExp(r'^下载失败（状态码 (\d+)），请稍后再试$').firstMatch(source);
+  if (downloadStatusFailure != null) {
+    return 'Download failed (status ${downloadStatusFailure.group(1)}). Please try again later.';
+  }
   final portraitStep = RegExp(r'^第 (\d+) / (\d+) 段$').firstMatch(source);
   if (portraitStep != null) {
     return 'Clip ${portraitStep.group(1)} of ${portraitStep.group(2)}';
@@ -279,9 +310,10 @@ String? _translateDynamic(String source) {
   }
   final added = RegExp(r'^已添加 (\d+) 段视频$').firstMatch(source);
   if (added != null) return 'Added ${added.group(1)} videos';
-  final allCandidates = RegExp(r'^全部 (\d+) 个候选片段$').firstMatch(source);
-  if (allCandidates != null)
-    return 'All ${allCandidates.group(1)} candidate clips';
+  final allCandidates = RegExp(r'^全部 (\d+) 个(?:候选)?片段$').firstMatch(source);
+  if (allCandidates != null) {
+    return 'All ${allCandidates.group(1)} ${source.contains('候选') ? 'candidate clips' : 'clips'}';
+  }
   final reviewProgress = RegExp(r'^已审核 (\d+) / (\d+)$').firstMatch(source);
   if (reviewProgress != null) {
     return 'Reviewed ${reviewProgress.group(1)} / ${reviewProgress.group(2)}';
@@ -290,9 +322,9 @@ String? _translateDynamic(String source) {
   if (shownCandidates != null) {
     return 'Showing ${shownCandidates.group(1)} / ${shownCandidates.group(2)}';
   }
-  final filteredCandidates = RegExp(r'^当前筛选的 (\d+) 个候选片段$').firstMatch(source);
+  final filteredCandidates = RegExp(r'^当前筛选的 (\d+) 个(?:候选)?片段$').firstMatch(source);
   if (filteredCandidates != null) {
-    return '${filteredCandidates.group(1)} filtered candidate clips';
+    return '${filteredCandidates.group(1)} filtered ${source.contains('候选') ? 'candidate clips' : 'clips'}';
   }
   final overwriteFiltered = RegExp(
     r'^将覆盖筛选出的 (\d+) 个片段，其中 (\d+) 个曾手动调整。$',
@@ -343,12 +375,18 @@ String? _translateDynamic(String source) {
   if (deletePlayer != null) {
     return 'Deleting “${deletePlayer.group(1)}” only removes that tag; clips keep their other tags.';
   }
+  final deleteTagNew = RegExp(r'^删除「(.+)」只会从片段上移除该标签，其他标签不变。$').firstMatch(source);
+  if (deleteTagNew != null) {
+    return 'Deleting “${deleteTagNew.group(1)}” only removes that tag from clips; other tags stay.';
+  }
   final exportPlayer = RegExp(r'^导出 (.+) 的片段$').firstMatch(source);
   if (exportPlayer != null) return 'Export ${exportPlayer.group(1)} clips';
   final mergePlayer = RegExp(r'^合并导出 (.+) 的片段$').firstMatch(source);
   if (mergePlayer != null) return 'Merge ${mergePlayer.group(1)} clips';
   final currentPlayer = RegExp(r'^球员：(.+)$').firstMatch(source);
   if (currentPlayer != null) return 'Player: ${currentPlayer.group(1)}';
+  final currentTags = RegExp(r'^标签：(.+)$').firstMatch(source);
+  if (currentTags != null) return 'Tags: ${currentTags.group(1)}';
   final pointCount = RegExp(r'^轨迹点 (\d+) 个$').firstMatch(source);
   if (pointCount != null) return 'Trajectory points: ${pointCount.group(1)}';
   final seconds = RegExp(r'^(\d+(?:\.\d+)?) 秒$').firstMatch(source);
@@ -380,14 +418,29 @@ String? _translateDynamic(String source) {
   if (heavyImport != null) {
     return '${_localizeVideoLabel(heavyImport.group(1)!)}. To reduce waiting, compress it to a 1080p MP4 before importing; keep the app open during analysis.';
   }
+  final heavyImportNew = RegExp(
+    r'^(.+)。想更快可先转成 1080p MP4 再导入；分析期间不要关闭应用。$',
+  ).firstMatch(source);
+  if (heavyImportNew != null) {
+    return '${_localizeVideoLabel(heavyImportNew.group(1)!)}. Convert it to a 1080p MP4 first for faster processing; keep the app open during analysis.';
+  }
   final elevatedImport = RegExp(
     r'^(.+)。建议保持电源和磁盘空间充足，想加快速度可先压缩后导入。$',
   ).firstMatch(source);
   if (elevatedImport != null) {
     return '${_localizeVideoLabel(elevatedImport.group(1)!)}. Keep the device powered and ensure enough disk space; compress the video first to speed things up.';
   }
+  final elevatedImportNew = RegExp(
+    r'^(.+)。建议保持电源和磁盘空间充足，想更快可先转成 1080p 再导入。$',
+  ).firstMatch(source);
+  if (elevatedImportNew != null) {
+    return '${_localizeVideoLabel(elevatedImportNew.group(1)!)}. Keep your device plugged in with enough free space, or convert to 1080p first for faster processing.';
+  }
   if (source == '分析会在本地进行，耗时主要取决于视频时长、分辨率和文件码率。') {
     return 'Analysis runs locally. Time depends mainly on video length, resolution, and bitrate.';
+  }
+  if (source == '全程本机分析，耗时取决于视频时长和清晰度。') {
+    return 'All analysis runs locally. Time depends on video length and resolution.';
   }
   final exportSummary = RegExp(
     r'^(合并导出|分别导出|按标签导出) · (\d+) 个片段$',
@@ -412,6 +465,12 @@ String? _translateDynamic(String source) {
   if (applyConfig != null) {
     return 'There are ${applyConfig.group(1)} existing candidate clips. Applying the new setup will regenerate them; the source video will not be deleted.';
   }
+  final applyConfigNew = RegExp(
+    r'^当前已有 (\d+) 个片段。重新分析后会替换现有结果，原视频不变。$',
+  ).firstMatch(source);
+  if (applyConfigNew != null) {
+    return 'There are ${applyConfigNew.group(1)} existing clips. Re-analyzing will replace them; the original video stays untouched.';
+  }
   final clipRange = RegExp(r'^片段 (.+) - (.+) · 时长 (.+)$').firstMatch(source);
   if (clipRange != null) {
     return 'Clip ${clipRange.group(1)} - ${clipRange.group(2)} · Duration ${_englishDuration(clipRange.group(3)!)}';
@@ -427,8 +486,21 @@ String? _translateDynamic(String source) {
     };
     return 'Candidate ${candidateAria.group(1)}, ${candidateAria.group(2)}, $status';
   }
+  final clipAria = RegExp(
+    r'^片段 (\d+)，(.+)，(系统判未进|已判未进|已判进球)$',
+  ).firstMatch(source);
+  if (clipAria != null) {
+    final status = switch (clipAria.group(3)) {
+      '系统判未进' => 'missed by system',
+      '已判未进' => 'marked missed',
+      _ => 'marked goal',
+    };
+    return 'Clip ${clipAria.group(1)}, ${clipAria.group(2)}, $status';
+  }
   final candidateAt = RegExp(r'^候选 (.+)$').firstMatch(source);
   if (candidateAt != null) return 'Candidate ${candidateAt.group(1)}';
+  final clipAt = RegExp(r'^片段 (\d+:\d+(?::\d+)?)$').firstMatch(source);
+  if (clipAt != null) return 'Clip ${clipAt.group(1)}';
   final duration = RegExp(r'^时长 (.+)$').firstMatch(source);
   if (duration != null) return 'Duration ${_englishDuration(duration.group(1)!)}';
   final selectedCount = RegExp(r'^已选 (\d+) / (\d+)$').firstMatch(source);
@@ -447,6 +519,15 @@ String? _translateDynamic(String source) {
   if (analysisDetail != null) {
     var detail = analysisDetail.group(1)!;
     const stageLabels = <String, String>{
+      '环境检查': 'Environment check',
+      '预处理': 'Prep',
+      '快速扫描': 'Quick scan',
+      '筛选片段': 'Clip filtering',
+      '精细分析': 'Detailed analysis',
+      '篮筐确认': 'Rim check',
+      '生成封面': 'Covers',
+      '保存结果': 'Save results',
+      '加速': 'Accel',
       '代理': 'Proxy',
       '粗扫': 'Coarse scan',
       '候选': 'Candidates',
@@ -472,14 +553,15 @@ String? _translateDynamic(String source) {
     return 'Processing ${_englishDuration(processingDuration.group(1)!)}';
   }
   final completed = RegExp(
-    r'^(快速分析 · 可能漏检|标准分析) · (\d+) 个候选(?: · 用时 (.+))?$',
+    r'^(快速分析 · 可能漏检|标准分析) · (\d+) 个(?:候选|片段)(?: · 用时 (.+))?$',
   ).firstMatch(source);
   if (completed != null) {
     final mode = completed.group(1) == '标准分析'
         ? 'Standard analysis'
         : 'Fast analysis · may miss clips';
+    final unit = source.contains('个候选') ? 'candidates' : 'clips';
     final elapsed = completed.group(3);
-    return '$mode · ${completed.group(2)} candidates${elapsed == null ? '' : ' · Elapsed ${_englishDuration(elapsed)}'}';
+    return '$mode · ${completed.group(2)} $unit${elapsed == null ? '' : ' · Elapsed ${_englishDuration(elapsed)}'}';
   }
   final rangeHint = RegExp(r'^仅扫描 (.+) - (.+)。$').firstMatch(source);
   if (rangeHint != null) {
@@ -501,6 +583,12 @@ String? _translateDynamic(String source) {
   if (compactEvidence != null) {
     return 'Confidence ${compactEvidence.group(1)}  ·  Trajectory ${compactEvidence.group(2)}  ·  Crossing ${compactEvidence.group(3)}  ·  Net ${compactEvidence.group(4)}';
   }
+  final compactEvidenceNew = RegExp(
+    r'^把握度 (.+)  ·  进筐 (.+)  ·  篮网 (.+)$',
+  ).firstMatch(source);
+  if (compactEvidenceNew != null) {
+    return 'Confidence ${compactEvidenceNew.group(1)}  ·  Rim ${compactEvidenceNew.group(2)}  ·  Net ${compactEvidenceNew.group(3)}';
+  }
   final stageTiming = RegExp(r'^(代理|粗扫|候选|精筛|封面|落库) (.+)$').firstMatch(source);
   if (stageTiming != null) {
     const labels = <String, String>{
@@ -519,6 +607,8 @@ String? _translateDynamic(String source) {
   }
   final autoFrame = RegExp(r'^系统已自动选择 (.+) 作为标记画面$').firstMatch(source);
   if (autoFrame != null) return 'Automatically selected ${autoFrame.group(1)} as the marked frame';
+  final autoFrameNew = RegExp(r'^已自动挑好 (.+) 的画面用来框篮筐$').firstMatch(source);
+  if (autoFrameNew != null) return 'Automatically picked the frame at ${autoFrameNew.group(1)} for marking the hoop';
   final videoWithoutAudio = RegExp(r'^(.+ / )无音频$').firstMatch(source);
   if (videoWithoutAudio != null) {
     return '${videoWithoutAudio.group(1)}No audio';
@@ -1960,4 +2050,292 @@ const _englishText = <String, String>{
   '最近的报错': 'Recent errors',
   '日志目录': 'Log folder',
   '复制': 'Copy',
+
+  // ---- Full-app plain-language copy rewrite (M1 ~ M8) ----
+  '本场标签': 'Game tags',
+  '标签未完整导入': 'Tags did not import completely',
+  '上次配置读取失败': 'Could not load previous setup',
+  '配置保存失败': 'Could not save setup',
+  '发现上次未完成的配置。': 'Found an unfinished setup from last time.',
+  '放弃上次配置': 'Discard previous setup',
+  '选择原视频': 'Choose original video',
+  '先选原视频': 'Choose original video first',
+  '支持 MP4、MOV、M4V、AVI、MKV。同一场比赛的多段视频可以一起选，会建成一个项目。原视频不会被修改或上传。':
+      'Supports MP4, MOV, M4V, AVI, and MKV. Select multiple parts of the same game to create one project. Your original video is never modified or uploaded.',
+  '视频较大，分析会久一些': 'Large video—analysis will take longer',
+  '视频偏大，分析时间会比普通视频长一些': 'Fairly large video—analysis will take a bit longer',
+  '默认分析全片。拖动范围手柄跳过热身、暂停或比赛结束部分，修改会自动保存。':
+      'Analyzes the full video by default. Drag the handles to skip warm-ups, timeouts, or post-game footage; changes save automatically.',
+  '篮筐区域': 'Hoop region',
+  '设置篮筐区域': 'Set hoop region',
+  '投篮区（橙色）': 'Shot area (Orange)',
+  '篮网区（白色）': 'Net area (White)',
+  '篮网区': 'Net area',
+  '先框投篮区（橙色）': 'Frame the shot area (Orange)',
+  '再框篮网区（白色）': 'Frame the net area (White)',
+  '橙框包住篮筐及球飞进、落网的上下范围（比篮圈大一圈，别框进球员和地面）。自动识别不准可直接拖动，篮筐被挡就换一帧。':
+      'Cover the hoop and the path above and below the rim (slightly wider than the rim, without players or the floor). Drag to adjust if auto-detection is off, or pick another frame if blocked.',
+  '点「篮网区（白色）」切换到白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动会自动保存。':
+      'Switch to “Net area (White)” to frame just the net below the rim for net motion detection. Avoid the backboard, players, and floor; changes save automatically.',
+  '选视频 → 定分析范围 → 设篮筐区域 → 开始分析。上面的步骤条可以点回已经完成的步骤，设置会自动保存。':
+      'Choose video → Set range → Set hoop region → Start analysis. Click any completed step above to jump back; settings save automatically.',
+  '点右下角的按钮开始（多段视频先保存这一段的设置，再在列表里「分析全部」）。分析在后台进行，结束后到「审核」页逐个确认片段。':
+      'Click the button at the bottom right to start (for multi-part games, save this part first, then click “Analyze all”). Analysis runs in the background; review clips on the Review page when done.',
+  '当前编辑白色篮网区：覆盖篮圈下方到网底，尽量不要包含篮板、球员或地面。':
+      'Editing the white net area: cover from the rim down to the bottom of the net; avoid the backboard, players, and floor.',
+  '当前编辑橙色投篮区：覆盖来球路线、篮圈和篮网下方的落球范围。':
+      'Editing the orange shot area: cover the incoming path, the rim, and the drop zone below the net.',
+  '当前能看清篮筐；如果被挡住，拖进度条换一帧就行。':
+      'The hoop is clearly visible here. If blocked, drag the timeline to pick another frame.',
+  '正在切换框选画面…': 'Switching frame…',
+  '系统会先自动识别篮筐。橙色框住投篮区，白色框住篮网摆动范围；拖动或缩放后会自动保存。':
+      'BHE detects the hoop automatically. Orange marks the shot area and white marks the net area; changes save automatically.',
+  '框选画面': 'Frame',
+  '选择原视频后即可框选篮筐区域。': 'Choose an original video to set the hoop region.',
+  '画面暂不可用': 'Frame unavailable',
+  '视频信息已读取，点重新生成画面后即可框选篮筐。':
+      'Video info loaded. Regenerate the frame to mark the hoop.',
+  '重新生成画面': 'Regenerate frame',
+  '设好篮筐的段会按顺序分析，先完的可以直接去审核。':
+      'Parts with a hoop region are analyzed in order; you can start reviewing finished parts right away.',
+  '个片段': 'clips',
+  '环境检查': 'Environment check',
+  '预处理': 'Prep',
+  '快速扫描': 'Quick scan',
+  '筛选片段': 'Clip filtering',
+  '精细分析': 'Detailed analysis',
+  '篮筐确认': 'Rim check',
+  '生成封面': 'Covers',
+  '加速': 'Accel',
+  '检查环境': 'Check environment',
+  '准备分析画面': 'Preparing frames',
+  '筛选进球片段': 'Finding shot clips',
+  '篮筐逐帧确认': 'Checking hoop frame by frame',
+  '整理片段': 'Organizing clips',
+  '准备分析': 'Preparing analysis',
+  '按每球的进球瞬间，统一设定前后各留几秒。':
+      'Set how many seconds to keep before and after each shot.',
+  '加入列表': 'Add to list',
+  '片段备注': 'Clip note',
+  '例如：补篮、擦筐、镜头遮挡': 'e.g. putback, rim bounce, blocked view',
+  '点一条就播对应片段，前后都会多留几秒。':
+      'Click any clip to play it, with a few extra seconds before and after the shot.',
+  '找到的投篮片段': 'Detected shot clips',
+  '每一行是系统认为可能进球的一段。逐个看一遍，进了点 ✓，没进点 ✕，不是投篮标「非投篮」。':
+      'Each row is a possible shot. Mark goals with ✓, misses with ✕, and non-shots as Non-Shot.',
+  '默认先审「疑似」：进了点 ✓，没进点 ✕，不是投篮标「非投篮」（不删原视频）。导出默认只导进球。':
+      'Starts on Uncertain: ✓ for goals, ✕ for misses, or mark Non-Shot (never deletes the original video). Exports include Goals by default.',
+  '想把所有片段统一加长或缩短，点这个按钮，设置每个进球「前」「后」各留几秒。只作用于当前列表里的片段（随上方筛选变化），默认不覆盖你手动调整过的片段。':
+      'Adjust seconds before and after every shot in the current list (respecting filters). Manually trimmed clips are kept by default.',
+  '单段预览 / 完整原视频': 'Clip preview / Full video',
+  '单段预览': 'Clip preview',
+  '先切到「原视频」，播放到漏掉的进球附近，再点「补漏片段」：会以当前位置作为进球时刻新建一段，在弹出的窗口里用 I / O 或拖动定好开始和结束，点「加入列表」即可。':
+      'Switch to “Original video”, scrub to the missed goal, and click “Add missed shot”. Use I / O or drag handles to set start and end, then click “Add to list”.',
+  '上一段': 'Previous clip',
+  '下一段': 'Next clip',
+  '疑似：篮网晃动不明显': 'Uncertain: subtle net motion',
+  '疑似：参考画面不够，请确认': 'Uncertain: not enough reference frames, please check',
+  '疑似：没看清篮网，请确认': 'Uncertain: net unclear, please check',
+  '疑似：快速模式，建议看一眼': 'Uncertain: fast mode, worth a quick look',
+  '疑似：画面细节不够，请确认': 'Uncertain: limited detail, please check',
+  '疑似：没看清是否进筐': 'Uncertain: unclear if it went in',
+  '疑似：像是进了，请确认': 'Uncertain: looks like a goal, please check',
+  '疑似：系统拿不准，请确认': 'Uncertain: system is unsure, please check',
+  '系统把握': 'Confidence',
+  '综合球路、篮网晃动和反弹等信号得出，仅供参考。':
+      'Combined from ball path, net motion, and rebound signals. For reference only.',
+  '球路评分': 'Ball path score',
+  '落点预判': 'Landing estimate',
+  '是否进筐': 'Rim crossing',
+  '初筛通过': 'Passed quick scan',
+  '疑似进筐': 'Likely went in',
+  '已进筐': 'Went in',
+  '未进筐': 'Missed rim',
+  '判断说明': 'Reasoning',
+  '系统给出当前判断的主要原因。': 'Main reason for the system decision.',
+  '以上指标仅供参考，以你的判断为准。': 'These indicators are for reference only—your judgment comes first.',
+  '根据球路预判是否落向篮筐中心，仅供参考。':
+      'Estimates whether the ball path heads toward the center of the rim. For reference only.',
+  '快速分析不会计算落点预判；切换到标准分析后才会计算。':
+      'Fast analysis skips landing estimates; switch to Standard analysis to compute them.',
+  '球路点太少，无法预判落点。': 'Too few ball path points to estimate landing.',
+  '可能擦筐/弹出': 'Possible rim-out',
+  '检测篮球撞筐后向上或向外回弹；出现反弹通常降低进球可能性。':
+      'Detects upward or outward rebounds off the rim, which usually indicates a miss.',
+  '在当前时间补录一段进球': 'Add a missed shot at the current time',
+  '判进': 'Made',
+  '拿不准': 'Unsure',
+  '判进：球穿过篮网落下': 'Made: ball dropped through the net',
+  '判没进：没有看到球穿过篮筐': 'Missed: ball not seen crossing the rim',
+  '判没进：球不是从篮筐上方落下': 'Missed: ball did not enter from above the rim',
+  '判没进：球偏离篮筐口': 'Missed: ball missed the rim opening',
+  '判没进：没有看到球从网底落下': 'Missed: ball not seen leaving the net',
+  '判没进：球从篮网侧面出来': 'Missed: ball exited the side of the net',
+  '判没进：球在篮筐附近弹起': 'Missed: ball bounced near the rim',
+  '判没进：球从篮筐前方掠过，没有进网': 'Missed: ball passed in front of the rim',
+  '判没进：球落下时篮网没有动': 'Missed: net did not move as the ball dropped',
+  '没看清球是否进筐，请手动确认': 'Could not clearly see if it went in—please check',
+  '拿不准：没看清球是否从篮筐上方落下，请手动确认': 'Unsure: unclear if ball entered from above—please check',
+  '拿不准：没看清球是否从网底落下，请手动确认': 'Unsure: unclear if ball exited the net—please check',
+  '篮网可能没挡住球，请手动确认': 'Net may not have obscured the ball—please check',
+  '拿不准：请手动确认': 'Unsure: please check manually',
+  '正在加载片段和审核记录。': 'Loading clips and review history.',
+  '片段读取失败，点重试即可，不用重新分析。': 'Could not load clips. Tap Retry—no need to re-analyze.',
+  '等待分析出片段': 'Waiting for clips',
+  '分析完成后会显示片段。': 'Clips will appear here once analysis finishes.',
+  '当前筛选下没有片段': 'No clips match this filter',
+  '没找到进球片段': 'No shot clips found',
+  '快速分析没找到进球（可能漏检）': 'Fast analysis found no goals (may have missed some)',
+  '判为进球 (C / Enter)': 'Mark as goal (C / Enter)',
+  '判为进球': 'Mark as goal',
+  '显示 / 隐藏球路标注': 'Show / hide ball path overlay',
+  '归属投篮人（按住 {modifier} 选第 10–18 位）':
+      'Assign shooter (hold {modifier} for shooters 10–18)',
+  '打/取消第 N 个标签（Shift+数字单选）': 'Toggle tag N (Shift+number for single tag)',
+  '系统确认进了的球，加上你点过 ✓ 的。导出默认选这一档。':
+      'Confirmed goals plus clips you marked ✓. Selected for export by default.',
+  '系统拿不准、需要你看一眼的球。点 ✓ 算进球，点 ✕ 算未进。':
+      'Clips that need a quick look. Tap ✓ for Goal or ✕ for Missed.',
+  '系统看到没进的，加上你点过 ✕ 的。默认不导出，随时可改判。':
+      'Missed shots plus clips you marked ✕. Not exported by default; changeable anytime.',
+  '没看到球进筐，大多没进；怕漏掉真进球先收在底部，想看可展开。':
+      'Ball was not seen going in (mostly misses). Folded at the bottom so real goals aren\'t lost—expand to review.',
+  '确认重新导出？': 'Start another export?',
+  '上次导出可能还在进行或已完成，请先看看输出文件夹。':
+      'The previous export may still be running or already finished. Check the output folder first.',
+  '确认，重新导出': 'Yes, export again',
+  '上次导出状态没确认，请先检查是否还在跑':
+      'Previous export status is unconfirmed—check if it is still running.',
+  '导出状态读取异常，请自行确认输出文件':
+      'Could not read export status—please check the output folder.',
+  '导出状态保存失败，本次未开始，请重试。':
+      'Could not save export status. Export did not start—please try again.',
+  '导出在后台进行，你可以回审核页继续看。':
+      'Export runs in the background; you can go back to Review anytime.',
+  '本次按开始导出时的勾选来导出，之后的修改会在下次导出生效。':
+      'This export uses the clips selected when it started. Later changes apply to the next export.',
+  '勾好分类和标签就能导出；想逐段调整可去审核页。':
+      'Pick categories and tags to export, or visit Review to adjust individual clips.',
+  '先选导出哪些球，也可按标签筛选': 'Pick shots to export, or filter by tag',
+  '旧版项目缺少校验信息，无法确认原视频是否被改动。':
+      'This older project lacks verification info, so BHE cannot confirm if the original video changed.',
+  '无法自动转换 HDR 色彩，导出画面可能偏亮或发灰':
+      'Could not convert HDR color automatically; exported video may look bright or washed out.',
+  '原视频色彩信息不完整，HDR 画面可能偏亮':
+      'Original video color info is incomplete; HDR footage may look too bright.',
+  '进球前 1 秒半速慢放，进筐后恢复原速（每球多约 1.3 秒）。':
+      'Slows to half speed 1s before the shot, then normal after it goes in (+~1.3s per goal).',
+  '片段后重播进筐瞬间 · 每球多约 1.6 秒': 'Replays the make in close-up · +~1.6s per goal',
+  '片段播完后，半速特写回放进筐瞬间（每球多约 1.6 秒）。':
+      'After the clip, replays the make at half speed in close-up (+~1.6s per goal).',
+  '分析服务意外退出了，请重试或重启 BHE':
+      'Analysis service exited unexpectedly. Please retry or restart BHE.',
+  '分析服务还没启动好，请稍等几秒再试':
+      'Analysis service is still starting up. Wait a few seconds and try again.',
+  '分析服务连接中断，请重试或重启 BHE':
+      'Lost connection to the analysis service. Please retry or restart BHE.',
+  '操作超时，请稍后重试': 'Operation timed out. Please try again.',
+  '服务返回异常，请重试': 'Unexpected service response. Please try again.',
+  '分析服务已关闭': 'Analysis service has stopped.',
+  '当前项目还没选视频，请先去导入页选择':
+      'No video selected for this project yet. Choose one on the Import page.',
+  '缺少内置分析组件，请重新安装 BHE；仍不行请点「反馈」发给我们。':
+      'Built-in analysis components are missing. Reinstall BHE, or click “Feedback” to report this.',
+  '缺少投篮人识别组件，请重新安装完整版 BHE 后再试。':
+      'Shooter identification components are missing. Reinstall the full version of BHE and try again.',
+  '分析组件不完整，请重装最新版 BHE；仍不行请点「反馈」发给我们。':
+      'Analysis components are incomplete. Reinstall the latest BHE, or click “Feedback” to report this.',
+  '分析服务无法启动。请先安装微软 VC++ 运行库并重启电脑；仍不行请点「反馈」把诊断信息发给我们。':
+      'Analysis service could not start. Install Microsoft VC++ Redistributable and restart your PC, or send diagnostics via “Feedback”.',
+  '分析服务无法启动。请重装最新版 BHE；仍不行请点「反馈」把诊断信息发给我们。':
+      'Analysis service could not start. Reinstall the latest BHE, or send diagnostics via “Feedback”.',
+  '有其他分析或导出正在跑，请等它结束再试':
+      'Another analysis or export is running. Wait for it to finish and try again.',
+  '请先框好篮筐再开始分析': 'Mark the hoop region before starting analysis.',
+  '分析完了但没检测到篮球，请把橙框拉大些或检查画面':
+      'Analysis finished, but no basketball was detected. Try expanding the orange box or checking the video.',
+  '无法读取这个视频，请确认文件没损坏':
+      'Could not read this video. Check that the file is not corrupted.',
+  '项目文件已损坏，无法打开': 'This project file is damaged and cannot be opened.',
+  '保存路径太长（超过 Windows 限制），请选更靠外层的文件夹或改短文件名':
+      'Save path is too long for Windows. Choose a shallower folder or shorten the file name.',
+  '该时间段画面异常，无法合并，请微调起止时间或重导原视频':
+      'Video timing in this range cannot be merged. Adjust the clip range slightly or re-export the original video.',
+  '合并后的视频校验失败，请重试或改用单独导出':
+      'Merged video check failed. Retry or export clips separately.',
+  '上次导出记录已过期，请重新导出': 'Previous export record expired. Please export again.',
+  '片段列表已更新，请重新确认导出范围': 'Clip list updated. Confirm your export selection again.',
+  '选中的视频和之前不是同一段，已清空旧片段和篮筐框选，请重新设置后再分析。':
+      'The selected video does not match the previous one. Old clips and hoop regions were cleared—set up and analyze again.',
+  '无法打开文件夹，请复制路径手动打开':
+      'Could not open folder. Copy the path and open it manually.',
+  '自动更新失败，请打开所在文件夹手动安装':
+      'Automatic update failed. Open the folder and install manually.',
+  '全程本机处理，原视频不会上传': 'Runs locally—your original video is never uploaded',
+  '更新文件校验未通过，请稍后重试': 'Update verification failed. Please try again later.',
+  '安装包下载不完整，请重新下载': 'Installer download is incomplete. Please download it again.',
+  '上一个文件窗口还没关，请先关掉再试。':
+      'The previous file dialog is still open. Close it first and try again.',
+  '已下载好。退出 BHE 后打开安装包，把 BHE 拖进「应用程序」覆盖安装即可，已有项目不会丢。':
+      'Downloaded. Quit BHE, open the installer, and drag BHE into Applications to replace it. Your projects will stay safe.',
+  '标准（推荐）': 'Standard (Recommended)',
+  '速度与准确度均衡，适合大多数比赛': 'Balanced speed and accuracy for most games',
+  '画面细节更清楚，耗时更长更费电': 'Sharper detail, takes longer and uses more battery',
+  '拖动可调整顺序': 'Drag to reorder',
+  '分组内不能有重名标签': 'Duplicate tag names are not allowed in a group',
+  '还没有分组。把当前标签存成一组，以后新项目可一键导入。':
+      'No groups yet. Save your current tags as a group to reuse in future projects.',
+  '只勾选本次用到的标签，不会改动原分组。':
+      'Check only the tags needed for this game. The original group stays unchanged.',
+  '这组还没有标签': 'This group has no tags yet',
+  '已有标签会保留，选择分组只会追加。':
+      'Existing tags are kept; choosing a group only adds new ones.',
+  '还没有标签': 'No tags yet',
+  '已有同名标签': 'A tag with this name already exists',
+  '已按标签和篮筐复核筛选': 'Filtered by tags and rim check',
+  '已按标签筛选': 'Filtered by tags',
+  '选择标签': 'Choose tags',
+  '系统判断依据': 'System reasoning',
+  '进筐评分': 'Rim crossing score',
+  '系统判断': 'System verdict',
+  '球路点数': 'Ball path points',
+  '绿色：进筐位置': 'Green: rim crossing point',
+  '橙色：球路与位置': 'Orange: ball path and position',
+  '系统判断仅供参考，是否算进球由你决定。':
+      'System verdicts are for reference only—you decide what counts as a goal.',
+  '片段数': 'Clips',
+  '上一次导出可能还没完全结束，请先点「检查状态」确认。':
+      'The previous export may still be finishing. Tap “Check status” to confirm.',
+  '上次分析还没完全停下，请先点「检查状态」确认。':
+      'The previous analysis may still be stopping. Tap “Check status” to confirm.',
+  '上次任务还没完全停下，请先点「检查状态」确认。':
+      'The previous task may still be stopping. Tap “Check status” to confirm.',
+  '上次分析已中断，可以重新开始。': 'Previous analysis was interrupted. You can start again.',
+  '上次分析还没完全停下，请先确认停止后再导出。':
+      'Previous analysis has not fully stopped yet. Confirm it has stopped before exporting.',
+  '当前设备暂不支持本地分析，请升级或重装应用。':
+      'Local analysis is not supported on this device. Update or reinstall the app.',
+  '当前设备暂不支持导出，请重装应用后重试。':
+      'Export is not supported on this device. Reinstall the app and try again.',
+  '当前设备暂不支持保存到相册，请重装应用后重试。':
+      'Saving to Photos is not supported on this device. Reinstall the app and try again.',
+  '项目包已损坏或不完整，无法导入。': 'Project package is damaged or incomplete and cannot be imported.',
+  '每个标签各导一个视频（不选标签则按全部标签分别导出）':
+      'One video per tag (exports all tags separately if none are selected)',
+  '橙框内是要留下的竖屏画面（输出 1080×1920）。':
+      'Everything inside the orange frame is kept for portrait output (1080×1920).',
+  '竖屏需重新生成画面，耗时费电，建议插电并保持亮屏；1080p 原视频裁切后会略微变糊。':
+      'Portrait export re-renders frames and uses more battery. Plug in and keep the screen on; cropped 1080p footage may look slightly softer.',
+  '将转为普通色彩导出，颜色会比原视频略淡':
+      'Exported in standard color; tones may look slightly flatter than the original.',
+  '切换上一段 / 下一段': 'Switch to previous / next clip',
+  '判定后自动跳到下一段': 'Automatically move to next clip after review',
+  '还没有片段': 'No clips yet',
+  '分析没有找到片段，也可以手动补一个片段。': 'No clips were found. You can still add one manually.',
+  '文件选择器还没关掉，请稍等几秒或重启 App 再试。':
+      'The file picker is still open. Wait a few seconds or restart the app and try again.',
+  '手机不支持这个视频格式，建议先转成普通 MP4 再导入。':
+      'This phone does not support this video format. Convert it to a standard MP4 and try again.',
+  '会删除这个项目和里面的导出文件，不会删相册里的原视频。':
+      'Deletes this project and its exported files. The original video in your library will not be deleted.',
 };

@@ -71,13 +71,13 @@ const List<ReviewShortcut> reviewShortcuts = [
     [LogicalKeyboardKey.arrowRight],
     note: '加 Shift 前进 0.1 秒',
   ),
-  ReviewShortcut(ReviewShortcutAction.previousCandidate, '上一个候选', [
+  ReviewShortcut(ReviewShortcutAction.previousCandidate, '上一段', [
     LogicalKeyboardKey.arrowUp,
   ]),
-  ReviewShortcut(ReviewShortcutAction.nextCandidate, '下一个候选', [
+  ReviewShortcut(ReviewShortcutAction.nextCandidate, '下一段', [
     LogicalKeyboardKey.arrowDown,
   ]),
-  ReviewShortcut(ReviewShortcutAction.include, '保留这个候选', [
+  ReviewShortcut(ReviewShortcutAction.include, '判为进球', [
     LogicalKeyboardKey.keyC,
     LogicalKeyboardKey.enter,
   ]),
@@ -107,7 +107,7 @@ const List<ReviewShortcut> reviewShortcuts = [
   ReviewShortcut(ReviewShortcutAction.loop, '循环播放当前片段', [
     LogicalKeyboardKey.keyL,
   ]),
-  ReviewShortcut(ReviewShortcutAction.annotations, '显示 / 隐藏识别标注', [
+  ReviewShortcut(ReviewShortcutAction.annotations, '显示 / 隐藏球路标注', [
     LogicalKeyboardKey.keyA,
   ]),
   ReviewShortcut(ReviewShortcutAction.toggleMute, '静音 / 取消静音', [
@@ -276,10 +276,10 @@ List<(String, String)> reviewShortcutRows(BuildContext context, {bool? isMac}) {
     (
       'A S D F G H J K L',
       context
-          .bheText('指定投篮人，按住 {modifier} 使用第二组键位')
+          .bheText('归属投篮人（按住 {modifier} 选第 10–18 位）')
           .replaceAll('{modifier}', mac ? 'Option' : 'Alt'),
     ),
-    (playerShortcutKeysText(), context.bheText('切换第 N 个标签；Shift+数字只留一个')),
+    (playerShortcutKeysText(), context.bheText('打/取消第 N 个标签（Shift+数字单选）')),
     (keyCapLabel(reviewPlayerKeys.first.$1), context.bheText('清除标签')),
   ];
 }

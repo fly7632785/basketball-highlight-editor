@@ -32,13 +32,13 @@ class _ExportFramingGuide extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          context.bheText('橙框内为保留画面，框外会裁掉。输出 1080 × 1920。'),
+          context.bheText('橙框内是要留下的竖屏画面（输出 1080×1920）。'),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 8),
         _InlineNotice(
           message: context.bheText(
-            '逐帧重新生成，慢且费电。建议插电并保持本页打开。1080p 原片裁切放大后会变糊一些。',
+            '竖屏需重新生成画面，耗时费电，建议插电并保持亮屏；1080p 原视频裁切后会略微变糊。',
           ),
         ),
         _PortraitHdrHint(isHdr: isHdr, probe: hdrProbe),
@@ -118,7 +118,7 @@ class _PortraitHdrHint extends StatelessWidget {
         ? Padding(
             padding: const EdgeInsets.only(top: 8),
             child: _InlineNotice(
-              message: context.bheText('将转为普通画质导出，颜色会比原片略平'),
+              message: context.bheText('将转为普通色彩导出，颜色会比原视频略淡'),
             ),
           )
         : const SizedBox.shrink(),

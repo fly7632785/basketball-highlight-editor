@@ -381,14 +381,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(context.bheText('进球前后时间会以每个候选的进球时刻为中心计算。')),
+                Text(context.bheText('按每球的进球瞬间，统一设定前后各留几秒。')),
                 const SizedBox(height: 16),
                 Text(
                   Localizations.of<BheLocalizations>(
                         context,
                         BheLocalizations,
                       )?.reviewBatchRangeScope(candidates.length) ??
-                      '应用范围：当前列表的 ${candidates.length} 个候选（随状态和标签筛选变化）',
+                      '将作用于当前列表的 ${candidates.length} 个片段',
                   key: const Key('batch-range-scope'),
                 ),
                 const SizedBox(height: 8),
@@ -480,7 +480,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       builder: (dialogContext) => AlertDialog(
         title: Text(context.bheText('删除标签？')),
         content: Text(
-          context.bheText('删除“$playerName”后，用到这个标签的候选只去掉这个标签，其他标签不变。'),
+          context.bheText('删除「$playerName」只会从片段上移除该标签，其他标签不变。'),
         ),
         actions: [
           TextButton(
@@ -816,8 +816,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
               context,
               BheLocalizations,
             )?.rangeManualHint ??
-            '已定位到原视频当前时间。用 I / O 设定开始和结束后加入候选。',
-        confirmLabel: context.bheText('加入候选'),
+            '已定位到当前画面，用 I / O 定好起止时间后添加。',
+        confirmLabel: context.bheText('加入列表'),
       ),
     );
     if (!mounted || result == null) return;
@@ -837,9 +837,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final note = await showDialog<String>(
       context: context,
       builder: (_) => _TextEntryDialog(
-        title: context.bheText('候选备注'),
+        title: context.bheText('片段备注'),
         initialText: candidate['note']?.toString() ?? '',
-        hintText: context.bheText('例如：补篮、擦框、镜头遮挡'),
+        hintText: context.bheText('例如：补篮、擦筐、镜头遮挡'),
         maxLines: 4,
         confirmLabel: context.bheText('保存'),
       ),
@@ -1014,7 +1014,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         title: Text(_bulkMissLabel(dialogContext)),
         content: Text(_bulkMissText(
           dialogContext,
-          '将这 ${ids.length} 段未判定片段标为没进。可在撤销里恢复。',
+          '把这 ${ids.length} 段还没审的片段都标为未进？可随时撤销。',
           'Mark ${ids.length} unreviewed ${ids.length == 1 ? 'clip' : 'clips'} as missed? '
           'You can undo this action.',
         )),
@@ -1644,26 +1644,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         OnboardingStep(
           id: 'review.video',
           title: '这里看视频',
-          body: '选中一个候选就会播放对应的片段，每个候选前后会多留一点画面。',
+          body: '点一条就播对应片段，前后都会多留几秒。',
           target: _guideVideoKey,
         ),
         OnboardingStep(
           id: 'review.queue',
-          title: '这里是找到的候选',
-          body: '每一行是系统认为可能进球的一段。逐个看一遍，是进球就保留，没进就判未进，不是投篮可标为非投篮。',
+          title: '找到的投篮片段',
+          body: '每一行是系统认为可能进球的一段。逐个看一遍，进了点 ✓，没进点 ✕，不是投篮标「非投篮」。',
           target: _guideQueueKey,
         ),
         OnboardingStep(
           id: 'review.filter',
           title: '进球 / 疑似 / 未进 / 全部',
-          body: '打开默认审疑似；判进的片段进入进球，判没进进入未进，非投篮移出统计不删原片。打标签不改变档位。导出页默认只勾进球，其他档位可以自己勾选。',
+          body: '默认先审「疑似」：进了点 ✓，没进点 ✕，不是投篮标「非投篮」（不删原视频）。导出默认只导进球。',
           target: _reviewGuideFilterKey,
         ),
         OnboardingStep(
           id: 'review.batch',
           title: '批量设置片段时长',
           body:
-              '想把所有片段统一加长或缩短，点这个按钮，设置每个进球「前」「后」各留几秒。只作用于当前列表里的候选（会随上面的筛选变化），默认不覆盖你手动调整过的片段。',
+              '想把所有片段统一加长或缩短，点这个按钮，设置每个进球「前」「后」各留几秒。只作用于当前列表里的片段（随上方筛选变化），默认不覆盖你手动调整过的片段。',
           target: _reviewGuideBatchKey,
         ),
         OnboardingStep(
@@ -1687,7 +1687,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ),
         OnboardingStep(
           id: 'review.source',
-          title: '候选预览 / 原视频',
+          title: '单段预览 / 完整原视频',
           body: '切到「原视频」可以看整段录像、补上系统没找到的进球。',
           target: _reviewGuideSourceKey,
         ),
@@ -1695,7 +1695,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           id: 'review.missed',
           title: '补漏：系统漏掉的进球',
           body:
-              '先切到「原视频」，播放到漏掉的进球附近，再点「补漏片段」：会以当前位置作为进球时刻新建一个候选，在弹出的窗口里用 I / O 或拖动定好开始和结束，点「加入候选」即可。',
+              '先切到「原视频」，播放到漏掉的进球附近，再点「补漏片段」：会以当前位置作为进球时刻新建一段，在弹出的窗口里用 I / O 或拖动定好开始和结束，点「加入列表」即可。',
           target: _reviewGuideMissedKey,
         ),
       ],
@@ -2043,7 +2043,7 @@ class _CompletedLine extends StatelessWidget {
     final modeLabel = mode == 'fast' ? '快速分析 · 可能漏检' : '标准分析';
     final detail = _analysisDetailLabel(checkpoint, l10n);
     final status = context.bheText(
-      '$modeLabel · $candidateCount 个候选${duration.isEmpty ? '' : ' · 用时 $duration'}',
+      '$modeLabel · $candidateCount 个片段${duration.isEmpty ? '' : ' · 用时 $duration'}',
     );
     // GPU 标记拼在 bheText 外面：整串翻译依赖固定文案，后缀不能进正则。
     final badge = _inferenceAccelerated(checkpoint) ? ' · GPU' : '';
@@ -3365,7 +3365,7 @@ class _VideoSourceToggle extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 _VideoSourceOption(
-                  label: context.bheText('候选预览'),
+                  label: context.bheText('单段预览'),
                   icon: Icons.video_library_outlined,
                   selected: !showingOriginal,
                   onPressed: showingOriginal ? onPressed : null,
@@ -3836,7 +3836,7 @@ class _VideoControlsState extends State<_VideoControls> {
           );
           final playback = <Widget>[
             IconButton(
-              tooltip: '${context.bheText('上一个候选')} (↑)',
+              tooltip: '${context.bheText('上一段')} (↑)',
               onPressed: widget.enabled && widget.hasPrevious
                   ? widget.onPrevious
                   : null,
@@ -3872,7 +3872,7 @@ class _VideoControlsState extends State<_VideoControls> {
               ),
             ),
             IconButton(
-              tooltip: '${context.bheText('下一个候选')} (↓)',
+              tooltip: '${context.bheText('下一段')} (↓)',
               onPressed: widget.enabled && widget.hasNext
                   ? widget.onNext
                   : null,
@@ -4113,16 +4113,16 @@ String _primaryTierReason(
     'user_goal': '人工确认：进',
     'user_excluded': '人工确认：未进',
     'r2_net_motion': '篮筐复核：进 · 篮网明显',
-    'weak_net_motion': '疑似：网动偏弱',
-    'missing_calibration': '疑似：校准样本不足',
-    'missing_net_motion': '疑似：缺少篮网证据',
-    'fast_analysis': '疑似：快速分析待确认',
-    'missing_refined_evidence': '疑似：缺少精筛证据',
-    'conflicting_evidence': '疑似：证据冲突',
-    'contrary_evidence': '疑似：存在反证',
-    'missing_made_evidence': '疑似：未确认穿筐',
+    'weak_net_motion': '疑似：篮网晃动不明显',
+    'missing_calibration': '疑似：参考画面不够，请确认',
+    'missing_net_motion': '疑似：没看清篮网，请确认',
+    'fast_analysis': '疑似：快速模式，建议看一眼',
+    'missing_refined_evidence': '疑似：画面细节不够，请确认',
+    'conflicting_evidence': '疑似：系统拿不准，请确认',
+    'contrary_evidence': '疑似：系统拿不准，请确认',
+    'missing_made_evidence': '疑似：没看清是否进筐',
     'seen_miss': '篮筐复核：没进',
-    'unsupported_rule_version': '疑似：规则版本待确认',
+    'unsupported_rule_version': '疑似：系统拿不准，请确认',
   };
   String tr(String source) => translate(source);
   final check = _candidateEvidence(candidate)['rim_check'];
@@ -4170,9 +4170,9 @@ String _primaryTierReason(
         : tr('人工确认：未进');
   }
   return switch (check is Map ? check['status'] : null) {
-    'made' => tr('篮筐复核：进 · 待确认分档'),
+    'made' => tr('疑似：像是进了，请确认'),
     'rejected' => tr('篮筐复核：未通过'),
-    _ => tr('疑似：证据不足，待确认'),
+    _ => tr('疑似：系统拿不准，请确认'),
   };
 }
 
@@ -4251,15 +4251,15 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
               label: l10n.reviewScores,
               cells: [
                 _InspectorMetric(
-                  label: context.bheText('候选置信度'),
+                  label: context.bheText('系统把握'),
                   value: context.bheText(
                     _candidateConfidence(candidate, evidence) ?? '—',
                   ),
                   color: c.textPrimary,
-                  tooltip: context.bheText('综合轨迹穿框、篮网运动和反弹等信号得出，只用于排序和辅助审核。'),
+                  tooltip: context.bheText('综合球路、篮网晃动和反弹等信号得出，仅供参考。'),
                 ),
                 _InspectorMetric(
-                  label: context.bheText('轨迹评分'),
+                  label: context.bheText('球路评分'),
                   value: _formatScore(trajectoryScore),
                   color: c.textPrimary,
                   ratio: trajectoryScore is num
@@ -4267,7 +4267,7 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
                       : null,
                 ),
                 _InspectorMetric(
-                  label: context.bheText('预测评分'),
+                  label: context.bheText('落点预判'),
                   value: context.bheText(
                     _formatPredictionScore(
                       prediction,
@@ -4301,9 +4301,9 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
                   label: l10n.reviewSignals,
                   cells: [
                     _InspectorMetric(
-                      label: context.bheText('轨迹穿框'),
+                      label: context.bheText('是否进筐'),
                       value: crossingUnknown
-                          ? context.bheText('粗扫通过')
+                          ? context.bheText('初筛通过')
                           : context.bheText(_formatCrossing(crossingState)),
                       color: crossingUnknown
                           ? c.warning
@@ -4335,7 +4335,7 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
                           ? c.textTertiary
                           : _reboundColor(c, rebound),
                       dot: true,
-                      tooltip: context.bheText('检测篮球撞框后向上或向外回弹；出现反弹通常降低进球可能性。'),
+                      tooltip: context.bheText('检测篮球撞筐后向上或向外回弹；出现反弹通常降低进球可能性。'),
                     ),
                   ],
                 ),
@@ -4360,13 +4360,13 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
           Expanded(
             flex: 9,
             child: Tooltip(
-              message: context.bheText('当前候选被纳入审核列表的主要原因。'),
+              message: context.bheText('系统给出当前判断的主要原因。'),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    context.bheText('系统说明'),
+                    context.bheText('判断说明'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: c.textTertiary,
                     ),
@@ -4378,7 +4378,7 @@ class _CandidateEvidenceMetrics extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    context.bheText('各项信号只用于排序和辅助审核。'),
+                    context.bheText('以上指标仅供参考，以你的判断为准。'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: c.textTertiary,
                     ),
@@ -4476,7 +4476,7 @@ class _CandidateInspector extends StatelessWidget {
         : c.warning;
     final titleText = _candidateSegment(candidate) > 0
         ? '${context.bheText('第 ${_candidateSegment(candidate)} 段')} · ${_formatMs(_candidateTime(candidate))}'
-        : context.bheText('候选 ${_formatMs(_candidateTime(candidate))}');
+        : context.bheText('片段 ${_formatMs(_candidateTime(candidate))}');
 
     Widget pointPill(int points, String label, String tooltip) {
       final active = explicitPoints == points;
@@ -6427,7 +6427,7 @@ class _CandidatePanel extends StatelessWidget {
                   child: Semantics(
                     liveRegion: busy && busyMessage != null,
                     child: Text(
-                      context.bheText(busyMessage ?? '候选片段'),
+                      context.bheText(busyMessage ?? '片段'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -6531,7 +6531,7 @@ class _CandidatePanel extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               context.bheText(
-                '疑似 ${suspectCandidates.length} 段 · 已审 ${suspectCandidates.where((c) => c['tier_source'] == 'user').length}（判进 ${suspectCandidates.where((c) => c['tier_source'] == 'user' && candidateTier(c) == 'must').length} · 判没进 ${suspectCandidates.where((c) => c['tier_source'] == 'user' && candidateTier(c) == 'excluded').length}） · 剩 ${suspectCandidates.where((c) => candidateTier(c) == 'suspect').length}',
+                '疑似 ${suspectCandidates.length} 段 · 已审 ${suspectCandidates.where((c) => c['tier_source'] == 'user').length}（进 ${suspectCandidates.where((c) => c['tier_source'] == 'user' && candidateTier(c) == 'must').length} / 没进 ${suspectCandidates.where((c) => c['tier_source'] == 'user' && candidateTier(c) == 'excluded').length}）· 剩 ${suspectCandidates.where((c) => candidateTier(c) == 'suspect').length}',
               ),
               style: TextStyle(fontSize: 11, color: c.textSecondary),
             ),
@@ -6973,7 +6973,7 @@ class _CandidatePanel extends StatelessWidget {
                                         Expanded(
                                           child: Text(
                                             context.bheText(
-                                              '可能没进 ${likelyMissCandidates.length} · 没看到球穿过篮筐',
+                                              '可能没进 ${likelyMissCandidates.length} 段 · 没看到进筐',
                                             ),
                                             style: const TextStyle(
                                               fontSize: 12,
@@ -7111,7 +7111,7 @@ class _CandidatePanel extends StatelessWidget {
                     child: KeyedSubtree(
                       key: _reviewGuideMissedKey,
                       child: Tooltip(
-                        message: context.bheText('从原视频当前时间补漏候选'),
+                        message: context.bheText('在当前时间补录一段进球'),
                         child: OutlinedButton.icon(
                           key: const Key('create-manual-candidate'),
                           onPressed: onCreateManualCandidate,
@@ -7495,9 +7495,9 @@ class _RimCheckChips extends StatelessWidget {
     }
     final options = <(String, String, Color?)>[
       ('all', '全部', null),
-      ('made', '通过', c.success),
-      ('unsure', '未确认', c.warning),
-      if ((counts['rejected'] ?? 0) > 0) ('rejected', '未通过', c.error),
+      ('made', '判进', c.success),
+      ('unsure', '拿不准', c.warning),
+      if ((counts['rejected'] ?? 0) > 0) ('rejected', '判没进', c.error),
     ];
     return Semantics(
       container: true,
@@ -7989,14 +7989,14 @@ class _EmptyCandidates extends StatelessWidget {
       return CsEmptyState(
         icon: Icons.sync,
         title: context.bheText('正在恢复项目'),
-        description: context.bheText('正在加载候选片段和审核记录。'),
+        description: context.bheText('正在加载片段和审核记录。'),
       );
     }
     if (hydrateError != null) {
       return CsEmptyState(
         icon: Icons.sync_problem_outlined,
         title: context.bheText('项目数据加载失败'),
-        description: context.bheText('候选片段没有成功恢复，请重试加载，不需要重新分析视频。'),
+        description: context.bheText('片段读取失败，点重试即可，不用重新分析。'),
         action: CsButton(
           label: Text(context.bheText('重试加载')),
           icon: Icons.refresh,
@@ -8007,14 +8007,14 @@ class _EmptyCandidates extends StatelessWidget {
     if (analyzing) {
       return CsEmptyState(
         icon: Icons.hourglass_top,
-        title: context.bheText('正在等待候选片段'),
-        description: context.bheText('分析完成后会显示候选片段。'),
+        title: context.bheText('等待分析出片段'),
+        description: context.bheText('分析完成后会显示片段。'),
       );
     }
     if (filterEmpty) {
       return CsEmptyState(
         icon: Icons.filter_alt_off_outlined,
-        title: context.bheText('没有匹配的候选'),
+        title: context.bheText('当前筛选下没有片段'),
         description: context.bheText('当前筛选条件下没有片段。'),
         action: onClearFilter == null
             ? null
@@ -8029,9 +8029,9 @@ class _EmptyCandidates extends StatelessWidget {
     return CsEmptyState(
       icon: Icons.inbox_outlined,
       title: fastEmpty
-          ? context.bheText('快速分析未找到候选 · 可能漏检')
+          ? context.bheText('快速分析没找到进球（可能漏检）')
           : hasVideo
-          ? context.bheText('暂未找到候选片段')
+          ? context.bheText('没找到进球片段')
           : context.bheText('还没有分析结果'),
       description: hasVideo
           ? fastEmpty
@@ -8163,7 +8163,7 @@ class _CandidateRowState extends State<_CandidateRow> {
         button: true,
         selected: selected,
         label: context.bheText(
-          '候选 ${index + 1}，${_formatMs(_candidateTime(candidate))}，${excluded ? (_isAutoExcluded(candidate) ? '自动排除' : '已排除') : '已保留'}',
+          '片段 ${index + 1}，${_formatMs(_candidateTime(candidate))}，${excluded ? (_isAutoExcluded(candidate) ? '系统判未进' : '已判未进') : '已判进球'}',
         ),
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
@@ -8413,7 +8413,7 @@ class _CandidateRowState extends State<_CandidateRow> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _DecisionButton(
-                          tooltip: context.bheText('保留片段 (C / Enter)'),
+                          tooltip: context.bheText('判为进球 (C / Enter)'),
                           icon: Icons.check_rounded,
                           active: !excluded,
                           color: c.goal,
@@ -9242,32 +9242,32 @@ String? _rimCheckStatus(Map<String, dynamic> candidate) {
   if (value is! Map) return null;
   final reason = value['reason']?.toString();
   return switch (value['status']?.toString()) {
-    'made' => (label: '通过：球穿过篮网落下', color: c.success),
+    'made' => (label: '判进：球穿过篮网落下', color: c.success),
     'rejected' => (
       label:
           const <String, String>{
-            'no_crossing': '未通过：没有看到球穿过篮筐',
-            'no_entry': '未通过：球不是从篮筐上方落下',
-            'off_center': '未通过：球偏离篮筐口',
-            'no_exit': '未通过：没有看到球从网底落下',
-            'exit_off_center': '未通过：球从篮网侧面出来',
-            'rebound': '未通过：球在篮筐附近弹起',
-            'not_occluded': '未通过：球从篮筐前方掠过，没有进网',
-            'net_still': '未通过：球落下时篮网没有动',
+            'no_crossing': '判没进：没有看到球穿过篮筐',
+            'no_entry': '判没进：球不是从篮筐上方落下',
+            'off_center': '判没进：球偏离篮筐口',
+            'no_exit': '判没进：没有看到球从网底落下',
+            'exit_off_center': '判没进：球从篮网侧面出来',
+            'rebound': '判没进：球在篮筐附近弹起',
+            'not_occluded': '判没进：球从篮筐前方掠过，没有进网',
+            'net_still': '判没进：球落下时篮网没有动',
           }[reason] ??
-          '未通过',
+          '判没进',
       color: c.error,
     ),
     'unsure' => (
       label:
           const <String, String>{
-            'no_crossing': '未确认：没看清球是否穿过篮筐，请人工确认',
-            'no_entry': '未确认：没看清球是否从篮筐上方落下，请人工确认',
-            'no_exit': '未确认：没看清球是否从网底落下，请人工确认',
-            'off_center': '未确认：球像是偏离篮筐口，但轨迹不像一颗下落的球，请人工确认',
-            'not_occluded': '未确认：球全程可见，这个视频的篮网不一定挡得住球，请人工确认',
+            'no_crossing': '没看清球是否进筐，请手动确认',
+            'no_entry': '拿不准：没看清球是否从篮筐上方落下，请手动确认',
+            'no_exit': '拿不准：没看清球是否从网底落下，请手动确认',
+            'off_center': '没看清球是否进筐，请手动确认',
+            'not_occluded': '篮网可能没挡住球，请手动确认',
           }[reason] ??
-          '未确认：请人工确认',
+          '拿不准：请手动确认',
       color: c.warning,
     ),
     'skipped' => (
@@ -9461,9 +9461,9 @@ _CrossingDisplay _crossingDisplayState({
 }
 
 String _formatCrossing(_CrossingDisplay state) => switch (state) {
-  _CrossingDisplay.confirmed => '通过',
-  _CrossingDisplay.inferred => '推定穿框',
-  _CrossingDisplay.rejected => '未通过',
+  _CrossingDisplay.confirmed => '已进筐',
+  _CrossingDisplay.inferred => '疑似进筐',
+  _CrossingDisplay.rejected => '未进筐',
   _CrossingDisplay.unknown => '—',
 };
 
@@ -9489,11 +9489,11 @@ String _predictionScoreTooltip(
   required bool isManual,
 }) {
   if (value is num) {
-    return '预测篮球继续下落后的落点是否接近篮筐中心，不是进球概率。';
+    return '根据球路预判是否落向篮筐中心，仅供参考。';
   }
   if (isManual) return '补漏片段没有模型预测评分。';
-  if (isCoarse) return '快速分析不会拟合完整轨迹；切换到标准分析后才会计算。';
-  return '标准分析未获得足够的有效轨迹点，无法可靠预测落点。';
+  if (isCoarse) return '快速分析不会计算落点预判；切换到标准分析后才会计算。';
+  return '球路点太少，无法预判落点。';
 }
 
 String _formatSignal(dynamic value) {
@@ -9515,7 +9515,7 @@ String _reviewReasonLabel(dynamic value) =>
     const <String, String>{
       'pass_ball': '可能传球',
       'no_shot': '可能未形成投篮',
-      'rim_out': '可能擦框/弹出',
+      'rim_out': '可能擦筐/弹出',
       'rebound': '可能反弹',
       'net_no_motion': '篮网信号较弱',
       'uncertain': '证据不确定',
@@ -9716,14 +9716,14 @@ String _analysisDetailLabel(
       : const <String, dynamic>{};
   final parts = <String>[];
   for (final entry in const <String, String>{
-    'engine_preflight': '引擎自检',
-    'prepare_proxy': '代理',
-    'coarse_scan': '粗扫',
-    'generate_candidates': '候选',
-    'refine_candidates': '精筛',
-    'verify_rim_crossing': '篮筐复核',
-    'prepare_review_previews': '封面',
-    'persist_candidates': '落库',
+    'engine_preflight': '环境检查',
+    'prepare_proxy': '预处理',
+    'coarse_scan': '快速扫描',
+    'generate_candidates': '筛选片段',
+    'refine_candidates': '精细分析',
+    'verify_rim_crossing': '篮筐确认',
+    'prepare_review_previews': '生成封面',
+    'persist_candidates': '保存结果',
   }.entries) {
     final value = timings[entry.key];
     if (value is num) {
@@ -9734,11 +9734,7 @@ String _analysisDetailLabel(
   }
   final deviceName = _inferenceDeviceName(checkpoint);
   if (deviceName != null) {
-    parts.add('${l10n?.text('推理') ?? '推理'} $deviceName');
-  }
-  final cacheHits = checkpoint['cache_hits'];
-  if (cacheHits is num) {
-    parts.add('缓存命中 ${cacheHits.toInt()}');
+    parts.add('${l10n?.text('加速') ?? '加速'} $deviceName');
   }
   final result = parts.isEmpty ? '' : '分析详情：${parts.join(' · ')}';
   return l10n?.text(result) ?? result;
@@ -9753,15 +9749,15 @@ String _formatSeconds(double value) {
 
 String _stageLabel(String stage) =>
     const <String, String>{
-      'validate_input': '检查视频输入',
-      'engine_preflight': '检查分析引擎',
-      'prepare_proxy': '生成预览视频',
-      'coarse_scan': '快速扫描候选',
-      'generate_candidates': '生成候选',
-      'refine_candidates': '精细分析候选',
-      'verify_rim_crossing': '篮筐逐帧复核',
-      'persist_candidates': '整理审核片段',
-      'prepare_review_previews': '准备候选封面',
+      'validate_input': '检查视频',
+      'engine_preflight': '检查环境',
+      'prepare_proxy': '准备分析画面',
+      'coarse_scan': '快速扫描',
+      'generate_candidates': '筛选进球片段',
+      'refine_candidates': '精细分析',
+      'verify_rim_crossing': '篮筐逐帧确认',
+      'persist_candidates': '整理片段',
+      'prepare_review_previews': '生成封面',
     }[stage] ??
     stage;
 

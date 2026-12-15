@@ -79,7 +79,7 @@ class _CourtsideAboutDialog extends StatelessWidget {
               ),
               const SizedBox(height: Spacing.lg),
               Text(
-                l10n?.productDescription ?? '从固定机位视频中识别投篮候选，审核后快速导出个人或全场高光。',
+                l10n?.productDescription ?? '从固定机位录像中自动找进球，快速挑完导出个人或全场集锦。',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: c.textSecondary,
                   height: 1.5,
@@ -88,9 +88,8 @@ class _CourtsideAboutDialog extends StatelessWidget {
               const SizedBox(height: Spacing.lg),
               _InfoRow(label: context.bheText('版本'), value: 'v$appVersion'),
               _InfoRow(
-                label: l10n?.processingMethod ?? '处理方式',
-                value: l10n?.text('本地处理，原始视频不会自动上传') ??
-                    '本地处理，原始视频不会自动上传',
+                label: l10n?.privacyNote ?? '隐私说明',
+                value: l10n?.text('全程本机处理，原视频不会上传') ?? '全程本机处理，原视频不会上传',
               ),
               _InfoRow(
                 label: l10n?.feedbackEmail ?? '反馈邮箱',

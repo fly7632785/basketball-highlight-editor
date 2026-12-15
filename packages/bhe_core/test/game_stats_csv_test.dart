@@ -76,14 +76,14 @@ void main() {
     expect(byName['总命中'], '8');
     expect(byName['总未进'], '8');
     expect(byName['其中手动判未进'], '5');
-    expect(byName['其中算法判未进'], '3');
+    expect(byName['其中系统判未进'], '3');
     expect(byName['总命中率'], '50.0%');
     expect(byName['运动战命中率'], '50.0%');
     expect(byName['1分命中率'], '50.0%');
     expect(byName['3分命中率'], '50.0%');
-    expect(byName['未审疑似(未计入)'], '2');
-    expect(byName['手动标非投篮(未计入)'], '4');
-    expect(byName['未近筐自动过滤(未计入)'], '3');
+    expect(byName['待审疑似(未计入)'], '2');
+    expect(byName['非投篮(未计入)'], '4');
+    expect(byName['球没到筐(未计入)'], '3');
   });
 
   test('no attempts leave rates empty instead of 0% or 100%', () {
@@ -175,9 +175,9 @@ void main() {
     );
     final rows = lines(csv);
     final start = rows.indexOf('[逐段投篮明细]');
-    expect(rows[start + 1], '序号,视频段,事件时间,片段开始,片段结束,结果,判定来源,分值,投篮人,标签,备注');
-    expect(rows[start + 2], '1,1,00:42.5,00:39.5,00:43.5,进球,人工,3,张三,张三;快攻,底角三分');
-    expect(rows[start + 3], '2,,01:18.2,01:15.2,01:19.2,未进,算法,2,,,');
+    expect(rows[start + 1], '序号,视频段,事件时间,片段开始,片段结束,结果,判断方式,分值,投篮人,标签,备注');
+    expect(rows[start + 2], '1,1,00:42.5,00:39.5,00:43.5,进球,手动,3,张三,张三;快攻,底角三分');
+    expect(rows[start + 3], '2,,01:18.2,01:15.2,01:19.2,未进,系统,2,,,');
   });
 
   test('English locale writes English headers only', () {
@@ -203,7 +203,7 @@ void main() {
     expect(csv, contains('[Shooter Breakdown]'));
     expect(csv, contains('[Tag Breakdown]'));
     expect(csv, contains('[Shot Log]'));
-    expect(csv, contains(',Made,User,2,'));
+    expect(csv, contains(',Made,Manual,2,'));
   });
 
   group('escapeCsvCell', () {

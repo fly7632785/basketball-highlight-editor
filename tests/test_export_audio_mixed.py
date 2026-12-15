@@ -70,7 +70,7 @@ def test_bad_merged_packets_do_not_replace_existing_target(tmp_path, monkeypatch
         output_path.write_bytes(b'video')
     monkeypatch.setattr(export, 'run_atomic_ffmpeg', fake)
     candidates = [{'source_path': str(source), 'event_time_ms': 500, 'review_start_ms': 0, 'review_end_ms': 1000}]
-    with pytest.raises(OSError, match='时长校验失败'):
+    with pytest.raises(OSError, match='合并后的视频校验失败'):
         export.export_goal_clips(candidates, tmp_path / 'out', 'merge', destination)
     assert destination.read_bytes() == b'previous'
 

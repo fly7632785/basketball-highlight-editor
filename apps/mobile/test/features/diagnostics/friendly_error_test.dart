@@ -68,13 +68,13 @@ void main() {
             details: {'mime': 'audio/apac'},
           ),
         ).message,
-        '这个视频的格式（APAC）手机无法处理。',
+        '手机不支持这个视频格式（APAC），建议先转成普通 MP4 再导入。',
       );
       expect(
         friendlyMobileError(
           PlatformException(code: 'VideoError', message: 'decoder failed'),
         ).message,
-        '这个视频的格式手机无法处理。',
+        '手机不支持这个视频格式，建议先转成普通 MP4 再导入。',
       );
       expect(
         friendlyMobileError(

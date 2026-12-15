@@ -113,7 +113,7 @@ void main() {
             await f.state.exportClips();
             expect(starts, 1);
             expect(exports, 0);
-            expect(f.state.exportStartBlockReason, '上次任务尚未确认结束，请先确认停止。');
+            expect(f.state.exportStartBlockReason, '上次分析还没完全停下，请先确认停止后再导出。');
             if (!progressFirst) {
               expect(f.state.project.candidates.single.note, isNull);
             }

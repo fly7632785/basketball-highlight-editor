@@ -883,16 +883,8 @@ class _ProjectSetup extends StatelessWidget {
                 icon: LucideIcons.scanLine,
                 title: l10n?.analysisQuality ?? '分析质量',
                 value: settings.mode == AnalysisMode.standard
-                    ? (l10n?.standardQuality(
-                            settings.modelInputSize,
-                            settings.analysisFpsLabel,
-                          ) ??
-                          '标准 · ${settings.modelInputSize} 输入 / ${settings.analysisFpsLabel}fps')
-                    : (l10n?.highQuality(
-                            settings.modelInputSize,
-                            settings.analysisFpsLabel,
-                          ) ??
-                          '高质量 · ${settings.modelInputSize} 输入 / ${settings.analysisFpsLabel}fps'),
+                    ? (l10n?.standardQuality ?? '标准（推荐）')
+                    : (l10n?.highQuality ?? '高质量'),
                 onTap: () => _showQualitySheet(context, state),
               ),
               const Divider(height: 1),
@@ -906,10 +898,10 @@ class _ProjectSetup extends StatelessWidget {
               const Divider(height: 1),
               _SettingRow(
                 icon: LucideIcons.crosshair,
-                title: l10n?.roiZones ?? '投篮分析区与篮网区',
+                title: l10n?.roiZones ?? '篮筐区域',
                 value: state.project.hoopRoi == null
                     ? (l10n?.notSet ?? '尚未设置')
-                    : (l10n?.roiConfigured ?? '已设置，篮筐标定独立保存'),
+                    : (l10n?.roiConfigured ?? '已设置'),
                 onTap: () => _showRoiEditor(context, state),
                 accent: state.project.hoopRoi == null
                     ? BhePalette.warning
@@ -930,7 +922,7 @@ class _ProjectSetup extends StatelessWidget {
             state.project.candidates.isEmpty) ...[
           const SizedBox(height: 12),
           _InlineNotice(
-            message: l10n?.noCandidatesAdvice ?? '没有找到候选片段。建议检查检测区域或分析范围后重新分析。',
+            message: l10n?.noCandidatesAdvice ?? '没有找到片段。建议检查篮筐区域或分析范围后重新分析。',
           ),
         ],
         if (state.project.lastAnalysisStatus == 'interrupted') ...[
@@ -1232,11 +1224,11 @@ class _AnalysisViewState extends State<_AnalysisView> {
     final percent = (state.progress * 100).round();
     final steps = <(AnalysisStage, String)>[
       (AnalysisStage.validateInput, l10n?.checkingVideo ?? '检查视频'),
-      (AnalysisStage.prepareProxy, l10n?.prepareLocalAnalysis ?? '准备本地模型'),
+      (AnalysisStage.prepareProxy, l10n?.prepareLocalAnalysis ?? '准备分析'),
       (AnalysisStage.coarseScan, context.bheText('扫描视频')),
-      (AnalysisStage.generateCandidates, context.bheText('生成候选')),
-      (AnalysisStage.refineCandidates, context.bheText('精筛候选')),
-      (AnalysisStage.rimCheck, context.bheText('篮筐复核')),
+      (AnalysisStage.generateCandidates, context.bheText('筛选片段')),
+      (AnalysisStage.refineCandidates, context.bheText('精细分析')),
+      (AnalysisStage.rimCheck, context.bheText('篮筐确认')),
       (AnalysisStage.persistCandidates, context.bheText('保存结果')),
     ];
     final current = steps.indexWhere((item) => item.$1 == state.stage);
@@ -1882,8 +1874,8 @@ class _ReviewViewState extends State<_ReviewView> {
               Text(
                 context.bheText(
                   scoped
-                      ? '当前筛选的 ${candidates.length} 个候选片段'
-                      : '全部 ${candidates.length} 个候选片段',
+                      ? '当前筛选的 ${candidates.length} 个片段'
+                      : '全部 ${candidates.length} 个片段',
                 ),
               ),
               const SizedBox(height: 8),
@@ -2222,7 +2214,7 @@ class _ReviewViewState extends State<_ReviewView> {
               _ShortcutRow(
                 icon: LucideIcons.arrowUp,
                 title: l10n?.text('上滑 / 下滑') ?? '上滑 / 下滑',
-                detail: l10n?.text('切换上一个 / 下一个候选片段') ?? '切换上一个 / 下一个候选片段',
+                detail: l10n?.text('切换上一段 / 下一段') ?? '切换上一段 / 下一段',
               ),
               _ShortcutRow(
                 icon: LucideIcons.moveHorizontal,
@@ -2237,7 +2229,7 @@ class _ReviewViewState extends State<_ReviewView> {
               _ShortcutRow(
                 icon: LucideIcons.check,
                 title: l10n?.text('进球 / 未进') ?? '进球 / 未进',
-                detail: l10n?.text('完成当前候选后自动进入下一个') ?? '完成当前候选后自动进入下一个',
+                detail: l10n?.text('判定后自动跳到下一段') ?? '判定后自动跳到下一段',
               ),
             ],
           ),
@@ -2278,7 +2270,7 @@ class _ReviewViewState extends State<_ReviewView> {
       durationMs: video.durationMs,
       startMs: start.round(),
       endMs: end.round(),
-      title: context.bheText('补漏候选'),
+      title: context.bheText('补漏片段'),
       description: '用视频控制确认时间，再拖动两端确定要审核的片段。',
       confirmLabel: context.bheText('加入审核列表'),
       confirmIcon: LucideIcons.plus,
@@ -2387,7 +2379,7 @@ class _ReviewViewState extends State<_ReviewView> {
         title: Text(l10n?.reviewComplete ?? '审核完成'),
         content: Text(
           l10n?.reviewCompleteDescription(candidates.length) ??
-              '已处理 ${candidates.length} 个候选片段，可以进入导出。',
+              '已看完 ${candidates.length} 个片段，可以去导出了。',
         ),
         actions: [
           TextButton(
@@ -3398,7 +3390,7 @@ class _FullscreenReviewPageState extends State<_FullscreenReviewPage> {
           ],
           _LandscapeIconButton(
             icon: LucideIcons.tag,
-            tooltip: context.bheText('选择球员标签'),
+            tooltip: context.bheText('选择标签'),
             onPressed: candidate == null
                 ? null
                 : () => _editPlayerTags(candidate),
@@ -3586,7 +3578,7 @@ class _CompactEvidence extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       child: Text(
         context.bheText(
-          '置信度 ${_score(candidate.confidence)}  ·  轨迹 ${_score(candidate.trajectoryScore)}  ·  穿框 ${_score(candidate.crossingScore)}  ·  篮网 ${_score(candidate.netMotionScore)}',
+          '把握度 ${_score(candidate.confidence)}  ·  进筐 ${_score(candidate.crossingScore)}  ·  篮网 ${_score(candidate.netMotionScore)}',
         ),
         style: const TextStyle(color: Colors.white, fontSize: 10),
       ),
@@ -4136,7 +4128,7 @@ class _ReviewEmpty extends StatelessWidget {
             Text(
               hasNonShots
                   ? l10n.mobileReviewAllNonShotEmpty
-                  : context.bheText('还没有候选片段'),
+                  : context.bheText('还没有片段'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 6),
@@ -4145,7 +4137,7 @@ class _ReviewEmpty extends StatelessWidget {
                   ? l10n.mobileReviewAllNonShotDetail(nonShotCount)
                   : onAddManual == null
                   ? context.bheText('先完成视频分析，结果会自动出现在这里。')
-                  : context.bheText('分析没有找到候选，也可以手动补一个片段。'),
+                  : context.bheText('分析没有找到片段，也可以手动补一个片段。'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -4188,7 +4180,7 @@ class _EvidenceSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _SheetFrame(
-    title: context.bheText('候选判断依据'),
+    title: context.bheText('系统判断依据'),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -4198,15 +4190,15 @@ class _EvidenceSheet extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         _EvidenceRow(
-          label: context.bheText('综合置信度'),
+          label: context.bheText('系统把握'),
           value: '${(candidate.confidence * 100).toStringAsFixed(0)}%',
         ),
         _EvidenceRow(
-          label: context.bheText('轨迹分数'),
+          label: context.bheText('球路评分'),
           value: _score(candidate.trajectoryScore),
         ),
         _EvidenceRow(
-          label: context.bheText('穿框分数'),
+          label: context.bheText('进筐评分'),
           value: _score(candidate.crossingScore),
         ),
         _EvidenceRow(
@@ -4215,7 +4207,7 @@ class _EvidenceSheet extends StatelessWidget {
         ),
         if (candidate.verdict != null)
           _EvidenceRow(
-            label: context.bheText('算法结论'),
+            label: context.bheText('系统判断'),
             value: _verdictLabel(candidate.verdict!),
           ),
         if (isNeverNearRimExcluded(candidate))
@@ -4230,7 +4222,7 @@ class _EvidenceSheet extends StatelessWidget {
           ),
         if (candidate.trajectory.isNotEmpty)
           _EvidenceRow(
-            label: context.bheText('轨迹点'),
+            label: context.bheText('球路点数'),
             value: '${candidate.trajectory.length}',
           ),
         const Divider(height: 24),
@@ -4239,15 +4231,15 @@ class _EvidenceSheet extends StatelessWidget {
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
-        _LegendDot(color: BhePalette.green, text: context.bheText('绿色：确认穿框点')),
+        _LegendDot(color: BhePalette.green, text: context.bheText('绿色：进筐位置')),
         const SizedBox(height: 6),
         _LegendDot(
           color: BhePalette.orange,
-          text: context.bheText('橙色：篮球轨迹、当前位置或推定穿框点'),
+          text: context.bheText('橙色：球路与位置'),
         ),
         const SizedBox(height: 12),
         Text(
-          context.bheText('最终是否保留由你审核决定，算法结果只是候选建议。'),
+          context.bheText('系统判断仅供参考，是否算进球由你决定。'),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 10),
@@ -4272,7 +4264,7 @@ class _EvidenceSheet extends StatelessWidget {
         OutlinedButton.icon(
           onPressed: () => _showPlayerEditor(context),
           icon: const Icon(LucideIcons.tag, size: 17),
-          label: Text(context.bheText('选择球员标签')),
+          label: Text(context.bheText('选择标签')),
         ),
       ],
     ),
@@ -4606,14 +4598,14 @@ Future<void> _showQualitySheet(
       child: Column(
         children: [
           _ChoiceRow(
-            title: context.bheText('标准'),
-            subtitle: context.bheText('640 输入 / 10fps，候选窗口精筛'),
+            title: context.bheText('标准（推荐）'),
+            subtitle: context.bheText('速度与准确度均衡，适合大多数比赛'),
             selected: current.mode == AnalysisMode.standard,
             onTap: () => Navigator.pop(context, AnalysisMode.standard),
           ),
           _ChoiceRow(
             title: context.bheText('高质量'),
-            subtitle: context.bheText('640 输入 / 10fps，更高质量代理'),
+            subtitle: context.bheText('画面细节更清楚，耗时更长更费电'),
             selected: current.mode == AnalysisMode.highQuality,
             onTap: () => Navigator.pop(context, AnalysisMode.highQuality),
           ),

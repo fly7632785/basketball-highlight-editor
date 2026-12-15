@@ -145,8 +145,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(context.bheText('允许再次导出？')),
-        content: Text(context.bheText('请先检查导出任务和已生成的文件。上一次导出可能仍在运行或已经完成。')),
+        title: Text(context.bheText('确认重新导出？')),
+        content: Text(context.bheText('上次导出可能还在进行或已完成，请先看看输出文件夹。')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -154,7 +154,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(context.bheText('已检查，允许再次导出')),
+            child: Text(context.bheText('确认，重新导出')),
           ),
         ],
       ),
@@ -288,7 +288,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     } else if (state.preparationActive) {
       actionHint = l10n?.prepareExportLocked;
     } else if (exportRunning) {
-      actionHint = context.bheText('导出任务在后台运行，返回审核后仍可继续修改候选。');
+      actionHint = context.bheText('导出在后台进行，你可以回审核页继续看。');
     } else if (grouping.running) {
       actionHint = strings.shooterWaitExport;
     } else {
@@ -319,8 +319,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final replayNotice = _framing == 'portrait_916' && _effect == 'replay'
         ? context.bheText('竖屏下回放沿用跟球画面，不再单独放大篮筐。')
         : null;
-    final codec = l10n?.outputCodec ?? '输出编码';
-    final processing = l10n?.processingValue ?? '硬件编码优先，软件回退';
+    final codec = l10n?.outputCodec ?? '视频格式';
+    final processing = l10n?.processingValue ?? '自动硬件加速';
 
     final settings = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,7 +328,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         SizedBox(
           height: 22,
           child: Text(
-            context.bheText('勾选档位和标签决定导哪些；想细调，就去审核页看着视频改。'),
+            context.bheText('勾好分类和标签就能导出；想逐段调整可去审核页。'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -481,7 +481,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           const SizedBox(height: Spacing.sm),
           CsBanner(
             tone: NoticeSeverity.warning,
-            text: context.bheText('上一次导出启动结果未确认，请先查看导出任务'),
+            text: context.bheText('上次导出状态没确认，请先检查是否还在跑'),
           ),
           Wrap(
             spacing: Spacing.sm,
@@ -495,7 +495,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 onPressed: state.busy
                     ? null
                     : () => _confirmUncertainExport(notifier),
-                child: Text(context.bheText('已检查，允许再次导出')),
+                child: Text(context.bheText('确认，重新导出')),
               ),
             ],
           ),
@@ -559,7 +559,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             Padding(
               padding: const EdgeInsets.all(Spacing.sm),
               child: Text(
-                '$codec · H.264 / AAC\n${l10n?.processingMethod ?? '处理方式'} · $processing',
+                '$codec · MP4 (H.264)\n${l10n?.processingMethod ?? '导出方式'} · $processing',
                 style: theme.textTheme.bodySmall,
               ),
             ),
@@ -577,7 +577,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                   const SizedBox(width: Spacing.xs),
                   Flexible(
                     child: Text(
-                      '$codec H.264 / AAC · $processing',
+                      '$codec · MP4 (H.264) · $processing',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: c.textSecondary,
                       ),
@@ -2645,8 +2645,8 @@ class _RunningExportCardState extends State<_RunningExportCard> {
             ),
           const SizedBox(height: Spacing.sm),
           Text(
-            l10n?.text('本次输出使用启动导出时的片段列表，之后的审核修改用于下一次导出。') ??
-                '本次输出使用启动导出时的片段列表，之后的审核修改用于下一次导出。',
+            l10n?.text('本次按开始导出时的勾选来导出，之后的修改会在下次导出生效。') ??
+                '本次按开始导出时的勾选来导出，之后的修改会在下次导出生效。',
             style: theme.textTheme.labelSmall?.copyWith(color: c.textSecondary),
           ),
         ],
@@ -2782,7 +2782,7 @@ class _ExportHistoryCard extends StatelessWidget {
                   Text(
                     [
                       l10n?.exportRecoveryFailedItem(failedNumber) ??
-                          '第 $failedNumber 项导出失败',
+                          '第 $failedNumber 段导出失败',
                       if (failedLabel != null && failedLabel.isNotEmpty)
                         failedLabel,
                     ].join(' · '),
@@ -2817,7 +2817,7 @@ class _ExportHistoryCard extends StatelessWidget {
                   ),
                 if (((item['metadata'] as Map?)?['source_unverified']) == true)
                   Text(
-                    context.bheText('原项目没有视频指纹，无法比对原视频内容。'),
+                    context.bheText('旧版项目缺少校验信息，无法确认原视频是否被改动。'),
                     key: const Key('export-source-unverified'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: c.warning,
@@ -2826,9 +2826,10 @@ class _ExportHistoryCard extends StatelessWidget {
                 for (final warning in colorWarnings)
                   Text(
                     l10n?.localeName.startsWith('en') == true
-                        ? (warning == 'HDR 色调映射不可用，画面可能偏亮'
-                              ? 'HDR tone mapping is unavailable; the video may look too bright.'
-                              : 'Video color information is incomplete; HDR tone mapping was not applied.')
+                        ? (warning == '无法自动转换 HDR 色彩，导出画面可能偏亮或发灰' ||
+                                  warning == 'HDR 色调映射不可用，画面可能偏亮'
+                              ? 'Could not convert HDR color automatically; the exported video may look bright or washed out.'
+                              : 'Video color information is incomplete; HDR video may look too bright.')
                         : warning,
                     key: const Key('export-color-warning'),
                     style: theme.textTheme.labelSmall?.copyWith(
@@ -2939,15 +2940,15 @@ List<_ExportChoice> _effectOptions(BuildContext context) => [
     context.bheText('临门慢动作'),
     context.bheText('进球前 1 秒半速 · 每球多约 1.3 秒'),
     details: context.bheText(
-      '进球前 1 秒放慢到一半速度，球进框后正常速度。人和球都在原画面里，像电影里的慢镜头。每个进球多约 1.3 秒。',
+      '进球前 1 秒半速慢放，进筐后恢复原速（每球多约 1.3 秒）。',
     ),
   ),
   _ExportChoice(
     'replay',
     context.bheText('慢放特写回放'),
-    context.bheText('片段后重播进框瞬间 · 每球多约 1.6 秒'),
+    context.bheText('片段后重播进筐瞬间 · 每球多约 1.6 秒'),
     details: context.bheText(
-      '片段播完后，重播入框前后约 0.8 秒的画面：放慢一倍，取景框住篮筐和球的飞行路线，方便看清球进没进。每个进球多约 1.6 秒。',
+      '片段播完后，半速特写回放进筐瞬间（每球多约 1.6 秒）。',
     ),
   ),
 ];

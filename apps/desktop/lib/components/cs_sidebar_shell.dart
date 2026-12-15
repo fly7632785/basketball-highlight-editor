@@ -160,7 +160,7 @@ class _SidebarBrand extends StatelessWidget {
               width: 26,
               height: 30,
               child: IconButton(
-                tooltip: l10n?.collapseSidebar ?? '收缩侧栏',
+                tooltip: l10n?.collapseSidebar ?? '收起侧边栏',
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
                 onPressed: onToggle,
@@ -189,7 +189,7 @@ class _SidebarBrand extends StatelessWidget {
         child: extended
             ? brand
             : Tooltip(
-                message: l10n?.expandSidebar ?? '展开侧栏',
+                message: l10n?.expandSidebar ?? '展开侧边栏',
                 child: CsActionInk(onTap: onToggle, child: brand),
               ),
       ),

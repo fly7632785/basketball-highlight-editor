@@ -1078,17 +1078,17 @@ void main() {
       await _tap(t, key('export-tier-suspect'));
       await _tap(t, find.widgetWithText(FilterChip, '科比'));
       await _tap(t, key('export-person-a'));
-      expect(find.textContaining('输出 1 个 MP4'), findsOneWidget);
-      expect(find.textContaining('投篮人姓名.mp4'), findsOneWidget);
+      expect(find.textContaining('共导出 1 个 MP4'), findsOneWidget);
+      expect(find.textContaining('以投篮人姓名命名'), findsOneWidget);
       await checkReview([for (var i = 0; i < count; i += 4) 'shot$i']);
       await _tap(t, key('export-person-b'));
-      expect(find.textContaining('输出 2 个 MP4'), findsOneWidget);
+      expect(find.textContaining('共导出 2 个 MP4'), findsOneWidget);
       await checkReview([
         for (var i = 0; i < count; i++)
           if (i % 4 < 2) 'shot$i',
       ]);
       await _tap(t, key('export-tier-must'));
-      expect(find.textContaining('输出 0 个 MP4'), findsOneWidget);
+      expect(find.textContaining('共导出 0 个 MP4'), findsOneWidget);
       await checkReview([]);
     });
   }
@@ -1341,7 +1341,7 @@ void main() {
       expect(key('shooter-workspace-group-a'), findsOneWidget);
       await _tap(t, key('shooter-workspace-group-a'));
       await _tap(t, key('shooter-open-c3'));
-      expect(find.text('原片无法播放'), findsOneWidget);
+      expect(find.text('原视频无法播放'), findsOneWidget);
       expect(key('shooter-image-watch'), findsNothing);
       expect(key('shooter-image-close'), findsNothing);
       await _tap(t, key('shooter-preview-close'));
@@ -2710,7 +2710,7 @@ void main() {
       final lastRect = t.getRect(last);
       final bottom = gridScroll.pixels;
       await _tap(t, key('shooter-open-clip-3-15'));
-      expect(find.text('Source video unavailable'), findsOneWidget);
+      expect(find.text('Original video unavailable'), findsOneWidget);
       await _tap(t, key('shooter-preview-close'));
       expect(t.getRect(last), lastRect);
       expect(gridScroll.pixels, bottom);
@@ -3173,7 +3173,7 @@ void main() {
       await t.enterText(key('shooter-search'), '#22');
       await t.pumpAndSettle();
       final refBox = find.byType(CheckboxListTile).last;
-      final referenceHint = find.textContaining('match their name');
+      final referenceHint = find.textContaining('recognize them automatically');
       expect(referenceHint, findsOneWidget);
       expect(t.widget<CheckboxListTile>(refBox).value, isFalse);
       await _tap(t, refBox);

@@ -392,7 +392,7 @@ void main() {
       await _pump(tester, _RosterProject(), english: true);
       final roster = find.byType(PlayerRosterPicker);
       expect(
-        find.descendant(of: roster, matching: find.text('Player roster')),
+        find.descendant(of: roster, matching: find.text('Game tags')),
         findsOneWidget,
       );
       final texts = tester.widgetList<Text>(

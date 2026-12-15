@@ -129,7 +129,7 @@ class CsTopBar extends ConsumerWidget {
           ),
           if (shell.currentIndex != 0)
             IconButton(
-              tooltip: l10n?.confirmCloseProject ?? '关闭当前项目',
+              tooltip: l10n?.closeProject ?? '关闭项目',
               visualDensity: VisualDensity.compact,
               icon: Icon(LucideIcons.folderX, size: 16, color: c.textSecondary),
               onPressed: () => _confirmCloseProject(context, ref, shell),
@@ -649,8 +649,8 @@ Future<void> _confirmCloseProject(
       content: Text(
         busy
             ? (l10n?.closeProjectBusyDescription ??
-                  '关闭项目会先取消当前任务，项目数据和原始视频不会被删除。')
-            : (l10n?.closeProjectDescription ?? '项目数据和原始视频会保留，下次可以从项目列表重新打开。'),
+                  '关闭前会先取消当前任务，项目和原视频都不会删。')
+            : (l10n?.closeProjectDescription ?? '项目和原视频都会保留，下次可从列表重新打开。'),
       ),
       actions: [
         TextButton(
@@ -691,19 +691,19 @@ class _EngineStatusChip extends StatelessWidget {
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final (label, color, icon) = async.when(
       data: (v) => v
-          ? (l10n?.engineReady ?? 'Engine 就绪', c.goal, LucideIcons.circleCheck)
+          ? (l10n?.engineReady ?? '分析就绪', c.goal, LucideIcons.circleCheck)
           : (
-              l10n?.engineNotStarted ?? 'Engine 未启动',
+              l10n?.engineNotStarted ?? '分析未启动',
               c.excluded,
               LucideIcons.ban,
             ),
       loading: () => (
-        l10n?.waitingEngine ?? '等待 Engine',
+        l10n?.waitingEngine ?? '正在启动',
         c.pending,
         LucideIcons.hourglass,
       ),
       error: (_, _) =>
-          (l10n?.engineError ?? 'Engine 错误', c.error, LucideIcons.circleAlert),
+          (l10n?.engineError ?? '分析异常', c.error, LucideIcons.circleAlert),
     );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Spacing.sm, vertical: 3),

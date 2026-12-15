@@ -151,7 +151,7 @@ class _ExportScope extends StatelessWidget {
             Text(
               byShooter
                   ? strings.shooterExportHint
-                  : context.bheText('先勾档位，再按标签缩小（可不选）'),
+                  : context.bheText('先选导出哪些球，也可按标签筛选'),
               style: text.bodySmall?.copyWith(color: c.textSecondary),
             ),
             if (grouping.root != null) ...[

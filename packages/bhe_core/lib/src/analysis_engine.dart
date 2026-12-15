@@ -77,7 +77,7 @@ class MobileAnalysisEngineUnavailable implements MobileAnalysisEngine {
     required Roi netRoi,
     required AnalysisSettings settings,
   }) => Stream<AnalysisProgress>.error(
-    const MobileAnalysisException('移动端本地分析引擎尚未接入，请先完成 ONNX/Rust 运行时集成。'),
+    const MobileAnalysisException('当前设备暂不支持本地分析，请升级或重装应用。'),
   );
 
   @override

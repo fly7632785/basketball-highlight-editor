@@ -122,7 +122,7 @@ void main() {
         expect(p.state.playing, isFalse);
         n.hydration!.complete();
         await tester.pumpAndSettle();
-        expect(find.text('候选 00:36'), findsOneWidget);
+        expect(find.text('片段 00:36'), findsOneWidget);
         expect(p.state.position, const Duration(seconds: 27));
         expect(
           p.state.playing,
@@ -167,7 +167,7 @@ void main() {
       n.hydration!.complete();
       // No intermediate pump: Riverpod's empty and hydrated updates share one frame.
       await tester.pumpAndSettle();
-      expect(find.text('候选 00:36'), findsOneWidget);
+      expect(find.text('片段 00:36'), findsOneWidget);
       expect(p.state.position, const Duration(seconds: 27));
       expect(p.state.playing, isFalse);
     },

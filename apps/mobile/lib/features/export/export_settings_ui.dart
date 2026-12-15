@@ -155,7 +155,7 @@ class _ExportViewState extends State<_ExportView> {
                   subtitle: context.bheText(switch (mode) {
                     MobileOutputMode.clips => '分别保存每个片段',
                     MobileOutputMode.merged => '按时间拼成一条集锦',
-                    MobileOutputMode.labels => '只为选中的标签生成视频，不限时按全部标签分组',
+                    MobileOutputMode.labels => '每个标签各导一个视频（不选标签则按全部标签分别导出）',
                   }),
                   selected: selected == mode,
                   onTap: () => change(() => selected = mode),
@@ -232,7 +232,7 @@ class _ExportViewState extends State<_ExportView> {
             _UncertainExportNotice(state: state, forExport: true),
           if (state.hasUncertainAnalysis) ...[
             _UncertainAnalysisNotice(state: state),
-            const _InlineNotice(message: '上次分析尚未确认停止，暂时不能导出。'),
+            const _InlineNotice(message: '上次分析还没完全停下，请先确认停止后再导出。'),
           ],
           if (state.exportStartBlockReason case final reason?
               when !running &&
@@ -659,7 +659,7 @@ class _ExportScopeSheetState extends State<_ExportScopeSheet> {
         '${context.bheText('不导出')}  ${[for (final entry in omitted.entries)
           if (entry.value > 0) context.bheText('${entry.key.label} ${entry.value}')].join(' · ')}',
       if (nonShotCount > 0) l10n.mobileExportNonShotExcluded,
-      if (folded > 0) context.bheText('其中很可能没进 $folded'),
+      if (folded > 0) context.bheText('其中可能没进 $folded 段'),
       if (perTag && untagged > 0) context.bheText('没标签的 $untagged 段不导出'),
     ];
     return _SheetFrame(
