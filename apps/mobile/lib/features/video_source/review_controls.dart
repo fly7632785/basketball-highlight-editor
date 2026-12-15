@@ -7,58 +7,49 @@ class _ReviewActionBar extends StatelessWidget {
     required this.highlightUndo,
     required this.onUndo,
     required this.controller,
-    required this.annotations,
-    required this.autoReplay,
     required this.clipOnly,
     required this.speed,
     required this.onToggle,
-    required this.onReplay,
-    required this.onSeekBack,
-    required this.onSeekForward,
     required this.onSeekTo,
-    required this.onToggleAnnotations,
-    required this.onToggleAutoReplay,
     required this.onToggleSource,
     required this.onSpeed,
     required this.onInclude,
     required this.onExclude,
     required this.onShotPoints,
     required this.onMore,
-    required this.nonShotCount,
     required this.onPlayer,
-    required this.onShortcuts,
+    required this.onPrevious,
+    required this.onNext,
+    required this.players,
+    required this.onTogglePlayer,
   });
   final Candidate candidate;
-  final bool canUndo;
-  final bool highlightUndo;
-  final VoidCallback onUndo;
-  final VideoPlayerController? controller;
-  final bool annotations;
-  final bool autoReplay;
-  final bool clipOnly;
-  final double speed;
-  final VoidCallback onToggle;
-  final VoidCallback onReplay;
-  final VoidCallback onSeekBack;
-  final VoidCallback onSeekForward;
-  final ValueChanged<int> onSeekTo;
-  final VoidCallback onToggleAnnotations;
-  final VoidCallback onToggleAutoReplay;
-  final VoidCallback onToggleSource;
-  final ValueChanged<double> onSpeed;
-  final VoidCallback onInclude;
+  final bool canUndo, highlightUndo, clipOnly;
+  final VoidCallback onUndo,
+      onToggle,
+      onToggleSource,
+      onInclude,
+      onMore,
+      onPlayer;
   final VoidCallback? onExclude;
+  final VoidCallback onPrevious, onNext;
+  final VideoPlayerController? controller;
+  final double speed;
+  final ValueChanged<int> onSeekTo;
+  final ValueChanged<double> onSpeed;
   final ValueChanged<int?> onShotPoints;
-  final VoidCallback onMore;
-  final int nonShotCount;
-  final VoidCallback onPlayer;
-  final VoidCallback onShortcuts;
+  final List<String> players;
+  final ValueChanged<String> onTogglePlayer;
 
   @override
   Widget build(BuildContext context) {
     final l10n = BheLocalizations.of(context);
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final accent = theme.colorScheme.primary;
+    final chipBg = dark ? BhePalette.surface2 : const Color(0xFFF4F5F7);
+    final chipBorder = dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2);
+    final chipSelectedBg = accent.withValues(alpha: dark ? 0.14 : 0.12);
     final value = controller?.value;
     final fullDuration = value?.duration.inMilliseconds.toDouble() ?? 1;
     final minPosition = clipOnly ? candidate.startMs.toDouble() : 0.0;
@@ -66,23 +57,24 @@ class _ReviewActionBar extends StatelessWidget {
     final position = (value?.position.inMilliseconds.toDouble() ?? minPosition)
         .clamp(minPosition, duration)
         .toDouble();
-    final goalBg = dark ? const Color(0xFF2EA043) : const Color(0xFF15803D);
+    final current = candidate.effectivePlayers.toSet();
     return Material(
       color: theme.cardTheme.color,
       child: SafeArea(
         top: false,
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              height: 26,
+              height: 24,
               child: SliderTheme(
                 data: SliderTheme.of(context).copyWith(
                   trackHeight: 3,
                   thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 7,
+                    enabledThumbRadius: 6,
                   ),
                   overlayShape: const RoundSliderOverlayShape(
-                    overlayRadius: 13,
+                    overlayRadius: 10,
                   ),
                 ),
                 child: Slider(
@@ -91,311 +83,268 @@ class _ReviewActionBar extends StatelessWidget {
                   max: duration,
                   onChanged: controller == null
                       ? null
-                      : (value) => onSeekTo(value.round()),
+                      : (v) => onSeekTo(v.round()),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  Text(
-                    l10n.currentTime(_formatMs(position.round())),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  Builder(
-                    builder: (context) {
-                      // 旧版本项目数据可能遗留 startMs > endMs，显示时统一按先小后大。
-                      final startMs = candidate.startMs < candidate.endMs
-                          ? candidate.startMs
-                          : candidate.endMs;
-                      final endMs = candidate.startMs < candidate.endMs
-                          ? candidate.endMs
-                          : candidate.startMs;
-                      return Text(
-                        clipOnly
-                            ? l10n.clipTime(
-                                _formatMs(endMs),
-                                _formatMs(startMs),
-                              )
-                            : l10n.fullVideoTime(
-                                _formatMs(fullDuration.round()),
-                              ),
-                        style: theme.textTheme.bodySmall,
-                      );
-                    },
-                  ),
-                ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    IntrinsicWidth(
-                      child: SegmentedButton<bool>(
+                    SegmentedButton<bool>(
                       segments: [
                         ButtonSegment(
                           value: true,
-                          label: Text(l10n.reviewMode),
+                          label: Text(
+                            l10n.reviewMode,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
                         ),
                         ButtonSegment(
                           value: false,
-                          label: Text(l10n.originalVideo),
+                          label: Text(
+                            l10n.originalVideo,
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
                         ),
                       ],
                       selected: {clipOnly},
-                      onSelectionChanged: (selection) {
-                        if (selection.single != clipOnly) onToggleSource();
+                      onSelectionChanged: (v) {
+                        if (v.single != clipOnly) onToggleSource();
                       },
                       showSelectedIcon: false,
                       style: ButtonStyle(
-                        side: const WidgetStatePropertyAll(BorderSide.none),
-                        shape: WidgetStatePropertyAll(
-                          RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                        ),
-                        backgroundColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.selected)
-                              ? theme.colorScheme.primary.withValues(alpha: .12)
-                              : theme.colorScheme.onSurface.withValues(
-                                  alpha: .04,
-                                ),
-                        ),
-                        foregroundColor: WidgetStateProperty.resolveWith(
-                          (states) => states.contains(WidgetState.selected)
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.onSurfaceVariant,
-                        ),
-                        textStyle: WidgetStatePropertyAll(
-                          theme.textTheme.labelMedium?.copyWith(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                        padding: const WidgetStatePropertyAll(
-                          EdgeInsets.symmetric(horizontal: 8),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    onPressed: onToggleAnnotations,
-                    isSelected: annotations,
-                    icon: const Icon(LucideIcons.scanLine, size: 19),
-                    tooltip: annotations
-                        ? l10n.hideTrajectory
-                        : l10n.showTrajectory,
-                    style: IconButton.styleFrom(
-                      foregroundColor: annotations
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                      backgroundColor: annotations
-                          ? theme.colorScheme.primary.withValues(alpha: .10)
-                          : Colors.transparent,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      minimumSize: const Size(40, 36),
-                      padding: EdgeInsets.zero,
-                      side: BorderSide(
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: annotations ? .35 : .18,
-                        ),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    onPressed: onShortcuts,
-                    icon: const Icon(LucideIcons.info, size: 19),
-                    tooltip: l10n.shortcuts,
-                    style: IconButton.styleFrom(
-                      foregroundColor: theme.colorScheme.onSurfaceVariant,
-                      backgroundColor: theme.colorScheme.onSurface.withValues(
-                        alpha: .04,
-                      ),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      minimumSize: const Size(40, 36),
-                      padding: EdgeInsets.zero,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(7),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Badge(
-                    isLabelVisible: nonShotCount > 0,
-                    smallSize: 7,
-                    backgroundColor: theme.colorScheme.primary,
-                    child: IconButton(
-                      key: const ValueKey('review-more-actions'),
-                      onPressed: onMore,
-                      tooltip: l10n.moreReviewActions,
-                      icon: const Icon(LucideIcons.ellipsis, size: 19),
-                      style: IconButton.styleFrom(
-                        foregroundColor: theme.colorScheme.onSurfaceVariant,
-                        backgroundColor: theme.colorScheme.onSurface.withValues(
-                          alpha: .04,
-                        ),
+                        visualDensity: VisualDensity.compact,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        minimumSize: const Size(40, 36),
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(7),
+                        padding: const WidgetStatePropertyAll(
+                          EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                         ),
+                        backgroundColor: WidgetStateProperty.resolveWith((
+                          states,
+                        ) {
+                          if (states.contains(WidgetState.selected)) {
+                            return chipSelectedBg;
+                          }
+                          return dark ? BhePalette.surface : Colors.white;
+                        }),
+                        foregroundColor: WidgetStateProperty.resolveWith((
+                          states,
+                        ) {
+                          if (states.contains(WidgetState.selected)) {
+                            return accent;
+                          }
+                          return theme.colorScheme.onSurfaceVariant;
+                        }),
+                        side: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return BorderSide(
+                              color: accent.withValues(alpha: dark ? 0.72 : 0.8),
+                            );
+                          }
+                          return BorderSide(color: chipBorder);
+                        }),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                  IconButton(
-                    onPressed: onReplay,
-                    icon: const Icon(LucideIcons.refreshCw, size: 18),
-                    tooltip: l10n.replay,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  const SizedBox(width: 2),
-                  IconButton(
-                    onPressed: onToggleAutoReplay,
-                    icon: Icon(
-                      autoReplay ? LucideIcons.repeat2 : LucideIcons.repeatOff,
-                      size: 18,
-                      color: autoReplay ? theme.colorScheme.primary : null,
-                    ),
-                    tooltip: autoReplay
-                        ? l10n.closeAutoReplay
-                        : l10n.openAutoReplay,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  PopupMenuButton<double>(
-                    tooltip: l10n.playbackSpeed,
-                    initialValue: speed,
-                    onSelected: onSpeed,
-                    itemBuilder: (_) => [
-                      for (final rate in [.5, .75, 1.0, 1.5, 2.0])
-                        CheckedPopupMenuItem(
-                          value: rate,
-                          checked: rate == speed,
-                          child: Text(_formatSpeed(rate)),
-                        ),
-                    ],
-                    child: SizedBox(
-                      width: 52,
-                      height: 38,
-                      child: Center(child: Text(_formatSpeed(speed))),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    onPressed: onSeekBack,
-                    icon: const Icon(LucideIcons.rotateCcw, size: 18),
-                    tooltip:
-                        '${context.bheText('后退')} 1.5 ${context.bheText('秒')}',
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  const SizedBox(width: 2),
-                  IconButton.filled(
-                    onPressed: onToggle,
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      value?.isPlaying == true
-                          ? LucideIcons.pause
-                          : LucideIcons.play,
-                      size: 18,
-                    ),
-                    tooltip: context.bheText(
-                      value?.isPlaying == true ? '暂停' : '播放',
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  IconButton(
-                    onPressed: onSeekForward,
-                    icon: const Icon(LucideIcons.rotateCw, size: 18),
-                    tooltip:
-                        '${context.bheText('前进')} 1.5 ${context.bheText('秒')}',
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      candidate.shotPoints == 1 || candidate.shotPoints == 3
-                          ? l10n.reviewPointsLabel
-                          : '${l10n.reviewPointsLabel} · ${l10n.mobileReviewPointsHint}',
+                    const SizedBox(width: 8),
+                    Text(
+                      l10n.clipTime(
+                        _formatMs(candidate.endMs),
+                        _formatMs(candidate.startMs),
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall,
                     ),
+                    PopupMenuButton<double>(
+                      tooltip: l10n.playbackSpeed,
+                      initialValue: speed,
+                      onSelected: onSpeed,
+                      itemBuilder: (_) => [
+                        for (final rate in [.5, .75, 1.0, 1.5, 2.0])
+                          CheckedPopupMenuItem(
+                            value: rate,
+                            checked: rate == speed,
+                            child: Text(_formatSpeed(rate)),
+                          ),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(_formatSpeed(speed)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+              child: Row(
+                children: [
+                  Text(
+                    l10n.reviewPointsLabel,
+                    style: theme.textTheme.labelSmall,
                   ),
                   const SizedBox(width: 8),
                   _ShotPointCapsule(
                     key: const ValueKey('review-points-1'),
                     label: l10n.reviewPointsOne,
                     selected: candidate.shotPoints == 1,
+                    compact: true,
                     onTap: () =>
                         onShotPoints(candidate.shotPoints == 1 ? null : 1),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   _ShotPointCapsule(
                     key: const ValueKey('review-points-3'),
                     label: l10n.reviewPointsThree,
                     selected: candidate.shotPoints == 3,
+                    compact: true,
                     onTap: () =>
                         onShotPoints(candidate.shotPoints == 3 ? null : 3),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Text(
+                        candidate.shotPoints == 1 || candidate.shotPoints == 3
+                            ? ''
+                            : l10n.mobileReviewPointsHint,
+                        style: theme.textTheme.labelSmall,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 38,
+              child: Row(
+                children: [
+                  const SizedBox(width: 12),
+                  Text(
+                    l10n.reviewFrequentTags,
+                    style: theme.textTheme.labelSmall,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final player in players.take(5))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: Builder(
+                              builder: (_) {
+                                final isSelected = current.contains(player);
+                                return FilterChip(
+                                  visualDensity: VisualDensity.compact,
+                                  backgroundColor: chipBg,
+                                  selectedColor: chipSelectedBg,
+                                  checkmarkColor: accent,
+                                  side: BorderSide(
+                                    color: isSelected ? accent : chipBorder,
+                                  ),
+                                  labelStyle: theme.textTheme.labelMedium
+                                      ?.copyWith(
+                                        color: isSelected
+                                            ? accent
+                                            : theme.colorScheme.onSurface,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.w500,
+                                      ),
+                                  label: Text(
+                                    player,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  selected: isSelected,
+                                  onSelected: (_) => onTogglePlayer(player),
+                                );
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Tooltip(
+                      message: context.bheText(
+                        candidate.effectivePlayers.isEmpty
+                            ? '标签'
+                            : '标签：${candidate.effectivePlayers.join(', ')}',
+                      ),
+                      child: ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        backgroundColor: chipBg,
+                        side: BorderSide(color: chipBorder),
+                        label: Text(l10n.reviewAddTag),
+                        onPressed: onPlayer,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   _ReviewUndoButton(
                     onPressed: canUndo ? onUndo : null,
                     highlighted: highlightUndo,
                   ),
                   IconButton(
-                    onPressed: onPlayer,
+                    onPressed: onPrevious,
+                    tooltip: context.bheText('上一段'),
+                    icon: const Icon(LucideIcons.skipBack, size: 20),
+                  ),
+                  IconButton.filled(
+                    onPressed: onToggle,
+                    style: IconButton.styleFrom(
+                      backgroundColor: theme.colorScheme.primary.withValues(
+                        alpha: .16,
+                      ),
+                      foregroundColor: theme.colorScheme.primary,
+                    ),
                     tooltip: context.bheText(
-                      candidate.player == null
-                          ? '标签'
-                          : '标签：${candidate.effectivePlayers.join(', ')}',
+                      value?.isPlaying == true ? '暂停' : '播放',
                     ),
                     icon: Icon(
-                      LucideIcons.tag,
-                      color: candidate.player == null
-                          ? BhePalette.textSecondary
-                          : _playerTagColor(candidate.player!),
-                      size: 18,
+                      value?.isPlaying == true
+                          ? LucideIcons.pause
+                          : LucideIcons.play,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  IconButton(
+                    onPressed: onNext,
+                    tooltip: context.bheText('下一段'),
+                    icon: const Icon(LucideIcons.skipForward, size: 20),
+                  ),
+                  IconButton(
+                    key: const ValueKey('review-more-actions'),
+                    onPressed: onMore,
+                    tooltip: l10n.moreReviewActions,
+                    icon: const Icon(LucideIcons.ellipsis, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+              child: Row(
+                children: [
                   Expanded(
                     child: OutlinedButton.icon(
                       key: const ValueKey('review-decision-missed'),
@@ -418,7 +367,7 @@ class _ReviewActionBar extends StatelessWidget {
                       key: const ValueKey('review-decision-goal'),
                       onPressed: onInclude,
                       style: FilledButton.styleFrom(
-                        backgroundColor: goalBg,
+                        backgroundColor: theme.colorScheme.primary,
                         foregroundColor: Colors.white,
                       ),
                       icon: const Icon(LucideIcons.check, size: 18),
@@ -525,10 +474,12 @@ class _ReviewUndoButton extends StatelessWidget {
     key: const ValueKey('review-undo-bottom'),
     onPressed: onPressed,
     tooltip: context.bheText('撤销上一步'),
-    style: highlighted ? IconButton.styleFrom(
-      foregroundColor: BhePalette.orange,
-      backgroundColor: BhePalette.orange.withValues(alpha: .15),
-    ) : null,
+    style: highlighted
+        ? IconButton.styleFrom(
+            foregroundColor: BhePalette.orange,
+            backgroundColor: BhePalette.orange.withValues(alpha: .15),
+          )
+        : null,
     icon: const Icon(LucideIcons.undo2, size: 19),
     visualDensity: VisualDensity.compact,
     padding: EdgeInsets.zero,

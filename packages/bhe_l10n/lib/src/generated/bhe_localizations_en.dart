@@ -1993,6 +1993,9 @@ class BheLocalizationsEn extends BheLocalizations {
   String get reviewTagsLabel => 'Tags';
 
   @override
+  String get reviewFrequentTags => 'Quick tags';
+
+  @override
   String get reviewAddTag => '+ Tag';
 
   @override
@@ -2573,4 +2576,41 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get privacyNote => 'Privacy';
+
+  @override
+  String mobileStatsShowOtherRows(int count) {
+    return 'Show $count more rows';
+  }
+
+  @override
+  String get mobileStatsCollapseRows => 'Show fewer';
+
+  @override
+  String get mobileReviewPlaybackAssist => 'Playback tools';
+
+  @override
+  String get mobileReviewAutoReplay => 'Auto replay';
+
+  @override
+  String get mobileReviewShowTrajectory => 'Show trajectory';
+
+  @override
+  String get mobileExportClipsDetail => 'Save each clip separately';
+
+  @override
+  String get mobileExportMergedDetail => 'Join clips in time order';
+
+  @override
+  String get mobileExportLabelsDetail => 'Create a video for each selected tag';
+
+  @override
+  String mobileExportOmittedClips(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips not exported',
+      one: '1 clip not exported',
+    );
+    return '$_temp0';
+  }
 }

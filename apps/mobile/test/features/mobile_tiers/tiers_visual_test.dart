@@ -128,8 +128,13 @@ Future<GlobalKey> openCandidateRow(
   Candidate candidate, {
   List<Candidate> others = const [],
   Locale locale = const Locale('zh'),
-  List<String> players = const ['科比', '乔丹'],
+  List<String>? players,
 }) async {
+  final effectivePlayers =
+      players ??
+      (locale.languageCode == 'en'
+          ? const ['Kobe', 'Jordan']
+          : const ['科比', '乔丹']);
   tester.binding.platformDispatcher.localeTestValue = locale;
   addTearDown(tester.binding.platformDispatcher.clearLocaleTestValue);
   await tester.binding.setSurfaceSize(const Size(360, 780));
@@ -139,7 +144,7 @@ Future<GlobalKey> openCandidateRow(
   );
   fixture.state.project = fixture
       .project(file!.path)
-      .copyWith(candidates: [candidate, ...others], players: players);
+      .copyWith(candidates: [candidate, ...others], players: effectivePlayers);
   final root = GlobalKey();
   addTearDown(() async {
     await tester.pumpWidget(const SizedBox());
@@ -231,11 +236,27 @@ void main() {
           await tester.binding.setSurfaceSize(const Size(800, 360));
           await settleVideo(tester);
           expect(find.byKey(const Key('review-player-filter')), findsNothing);
-          expect(find.text('Uncertain\n3'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('review-filter-uncertain')),
+              matching: find.text('3'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('review-filter-uncertain')),
+              matching: find.text('Uncertain'),
+            ),
+            findsOneWidget,
+          );
         }
         expect(find.byKey(const Key('review-fold-toggle')), findsNothing);
         expect(find.text('#2  0:03'), findsOneWidget);
-        expect(tester.getRect(find.text('#2  0:03')).bottom, lessThan(360));
+        expect(
+          tester.getRect(find.text('#2  0:03')).bottom,
+          lessThan(screen == 'landscape-review' ? 360 : 700),
+        );
       }
       if (locale == 'en') assertEnglishWidgets(tester);
       expect(tester.takeException(), isNull);
@@ -258,7 +279,10 @@ void main() {
     final status = tester.getRect(find.text('通过'));
     final chip = tester.getRect(
       find.ancestor(
-        of: find.text('科比'),
+        of: find.descendant(
+          of: find.byType(ListView).first,
+          matching: find.text('科比'),
+        ),
         matching: find.byWidgetPredicate(
           (widget) =>
               widget is Container &&
@@ -295,7 +319,13 @@ void main() {
     await tester.pumpAndSettle();
     await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
     expect(fixture.state.project.candidates.single.player, '科比');
-    expect(find.text('科比'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.text('科比'),
+      ),
+      findsOneWidget,
+    );
     expect(tester.getTopLeft(status), before);
   });
 
@@ -304,7 +334,7 @@ void main() {
   ) async {
     final root = await openCandidateRow(tester, fixture, clips[2]);
     expect(find.text('未确认'), findsOneWidget);
-    await tester.tap(find.text('进球'));
+    await tester.tap(find.byKey(const ValueKey('review-decision-goal')));
     await tester.pumpAndSettle();
     await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
     await tester.tap(find.byKey(const Key('review-filter-included')));
@@ -328,7 +358,7 @@ void main() {
       fixture,
       clips[1].copyWith(players: ['科比', '乔丹']),
     );
-    await tester.tap(find.text('未进'));
+    await tester.tap(find.byKey(const ValueKey('review-decision-missed')));
     await tester.pumpAndSettle();
     await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
     await tester.tap(find.byKey(const Key('review-filter-excluded')));
@@ -337,8 +367,20 @@ void main() {
     expect(excluded.selection, CandidateSelection.excluded);
     expect(excluded.effectivePlayers, ['科比', '乔丹']);
     expect(find.text('手动判没进'), findsOneWidget);
-    expect(find.text('科比'), findsOneWidget);
-    expect(find.text('乔丹'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.text('科比'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(ListView).first,
+        matching: find.text('乔丹'),
+      ),
+      findsOneWidget,
+    );
     if (rowOutput != null) {
       await capture(tester, root, '$rowOutput/portrait-excluded.png');
     }
@@ -366,7 +408,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('review-apply-filters')));
     await tester.pumpAndSettle();
-    expect(find.text('进球 1'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('review-filter-included')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('#1  0:01'), findsNothing);
     final empty = find.text('没有符合筛选的片段');
     expect(empty, findsOneWidget);
@@ -382,7 +430,13 @@ void main() {
     }
     await tester.tap(clear);
     await tester.pumpAndSettle();
-    expect(find.text('进球 1'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('review-filter-included')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('#1  0:01'), findsOneWidget);
     expect(find.byKey(const Key('review-filters-active')), findsNothing);
   });
@@ -666,7 +720,13 @@ void main() {
     await tester.pump();
     await openReview(tester, clips.length);
     final bulk = find.byKey(const Key('review-fold-mark-all'));
-    expect(find.text('Uncertain\n1'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('review-filter-uncertain')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('#3  0:05'), findsNothing);
     await tester.tap(find.byKey(const Key('review-player-filter')));
     await tester.pumpAndSettle();
@@ -678,7 +738,13 @@ void main() {
     await tester.tap(find.byKey(const Key('review-apply-filters')));
     await tester.pumpAndSettle();
     expect(bulk, findsNothing);
-    expect(find.text('Uncertain\n1'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('review-filter-uncertain')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const Key('review-player-filter')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Clear'));

@@ -826,6 +826,7 @@
   "reviewPointsTooltipOne": "Mark 1PT (FT); press again or {mod}0 for default 2PT",
   "reviewPointsTooltipThree": "Mark 3PT; press again or {mod}0 for default 2PT",
   "reviewTagsLabel": "Tags",
+  "reviewFrequentTags": "Quick tags",
   "reviewAddTag": "+ Tag",
   "reviewNeverNearRimGroup": "{count, plural, one{1 clip didn't reach the rim (not in hit rate)} other{{count} clips didn't reach the rim (not in hit rate)}}",
   "reviewNeverNearRimHelp": "The ball never came near the rim in these clips, so they don't count as shots. Expand to change them back.",
@@ -973,5 +974,28 @@
   "projectTotalClips": "All clips",
   "projectExportReadyClips": "Ready to export",
   "homeStatusUncounted": "Uncounted",
-  "privacyNote": "Privacy"
+  "privacyNote": "Privacy",
+  "mobileStatsShowOtherRows": "Show {count} more rows",
+  "@mobileStatsShowOtherRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileStatsCollapseRows": "Show fewer",
+  "mobileReviewPlaybackAssist": "Playback tools",
+  "mobileReviewAutoReplay": "Auto replay",
+  "mobileReviewShowTrajectory": "Show trajectory",
+  "mobileExportClipsDetail": "Save each clip separately",
+  "mobileExportMergedDetail": "Join clips in time order",
+  "mobileExportLabelsDetail": "Create a video for each selected tag",
+  "mobileExportOmittedClips": "{count, plural, one{1 clip not exported} other{{count} clips not exported}}",
+  "@mobileExportOmittedClips": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

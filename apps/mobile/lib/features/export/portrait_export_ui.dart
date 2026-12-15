@@ -58,15 +58,15 @@ class _PortraitFramingDiagram extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF12272D);
+    final paint = Paint()..color = const Color(0xFF20242B);
     canvas.drawRect(Offset.zero & size, paint);
     final floor = size.height * .62;
-    paint.color = const Color(0xFF285F4E);
+    paint.color = const Color(0xFF30353E);
     canvas.drawRect(
       Rect.fromLTWH(0, floor, size.width, size.height - floor),
       paint,
     );
-    paint.color = const Color(0xFF7DAB9C);
+    paint.color = const Color(0xFF626A76);
     paint.style = PaintingStyle.stroke;
     paint.strokeWidth = 1;
     final court = Path()

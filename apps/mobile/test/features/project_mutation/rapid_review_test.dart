@@ -58,7 +58,7 @@ void main() {
                 return f.root.path;
               },
             );
-        await tester.tap(find.text(l10n.reviewStatusMissed));
+        await tester.tap(find.byKey(const ValueKey('review-decision-missed')));
         await tester.pump();
         for (var i = 0; i < 100 && !entered.isCompleted; i++) {
         await tester.pump();
@@ -66,7 +66,7 @@ void main() {
       }
       expect(entered.isCompleted, isTrue);
         final clock = Stopwatch()..start();
-        await tester.tap(find.text(l10n.mobileReviewGoalButton));
+        await tester.tap(find.byKey(const ValueKey('review-decision-goal')));
         await tester.pump();
         clock.stop();
         expect(release.isCompleted, isFalse);

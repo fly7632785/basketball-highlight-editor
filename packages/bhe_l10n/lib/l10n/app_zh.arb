@@ -1177,6 +1177,7 @@
     }
   },
   "reviewTagsLabel": "标签",
+  "reviewFrequentTags": "常用标签",
   "reviewAddTag": "+ 标签",
   "reviewNeverNearRimGroup": "没到篮筐 {count} 段（不算命中率）",
   "@reviewNeverNearRimGroup": {
@@ -1608,5 +1609,28 @@
   "projectTotalClips": "全部片段",
   "projectExportReadyClips": "待导出片段",
   "homeStatusUncounted": "未统计",
-  "privacyNote": "隐私说明"
+  "privacyNote": "隐私说明",
+  "mobileStatsShowOtherRows": "展开其余 {count} 行",
+  "@mobileStatsShowOtherRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileStatsCollapseRows": "收起",
+  "mobileReviewPlaybackAssist": "播放辅助",
+  "mobileReviewAutoReplay": "自动重播",
+  "mobileReviewShowTrajectory": "显示轨迹",
+  "mobileExportClipsDetail": "每个片段分别保存",
+  "mobileExportMergedDetail": "按时间拼成一条集锦",
+  "mobileExportLabelsDetail": "每个标签分别生成视频",
+  "mobileExportOmittedClips": "不导出 {count} 段",
+  "@mobileExportOmittedClips": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

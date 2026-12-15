@@ -26,7 +26,8 @@ import 'features/review_tiers/mobile_tiers.dart';
 import 'features/diagnostics/mobile_diagnostics.dart';
 import 'features/diagnostics/diagnostic_report.dart';
 import 'mobile_theme.dart';
-import 'features/diagnostics/friendly_error.dart' show portraitSourceAlreadyVertical;
+import 'features/diagnostics/friendly_error.dart'
+    show portraitSourceAlreadyVertical;
 import 'media_bridge.dart' show PortraitExportProgress, PortraitExportStep;
 import 'features/game_stats/game_stats.dart';
 
@@ -137,10 +138,12 @@ class _BheMobileAppState extends State<BheMobileApp> {
       if (saved != null && mounted) {
         setState(() => _locale = BheLocale.fromName(saved));
       }
-      unawaited(MobileDiagnostics.instance.initialize(
-        version: mobileAppVersion,
-        language: _locale.toLanguageTag(),
-      ));
+      unawaited(
+        MobileDiagnostics.instance.initialize(
+          version: mobileAppVersion,
+          language: _locale.toLanguageTag(),
+        ),
+      );
     } catch (_) {
       // 读取失败时保留系统语言，不影响应用启动。
     }
@@ -149,10 +152,12 @@ class _BheMobileAppState extends State<BheMobileApp> {
   Future<void> _setLocale(Locale locale) async {
     final normalized = BheLocale.fromName(locale.toLanguageTag());
     setState(() => _locale = normalized);
-    unawaited(MobileDiagnostics.instance.initialize(
-      version: mobileAppVersion,
-      language: normalized.toLanguageTag(),
-    ));
+    unawaited(
+      MobileDiagnostics.instance.initialize(
+        version: mobileAppVersion,
+        language: normalized.toLanguageTag(),
+      ),
+    );
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('bhe.locale', normalized.toLanguageTag());
@@ -194,15 +199,21 @@ class _BheMobileAppState extends State<BheMobileApp> {
           if (!mounted || state.exportHistoryWarning != warning) return;
           final context = _navigatorKey.currentContext;
           if (context == null || !context.mounted) return;
-          _messengerKey.currentState?.showSnackBar(SnackBar(
-            behavior: SnackBarBehavior.floating,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
+          _messengerKey.currentState?.showSnackBar(
+            SnackBar(
+              behavior: SnackBarBehavior.floating,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(12)),
+              ),
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              content: Text(context.bheText(warning)),
+              action: SnackBarAction(
+                label: context.bheText('反馈'),
+                onPressed: () =>
+                    showMobileDiagnostics(context, error: diagnostic),
+              ),
             ),
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            content: Text(context.bheText(warning)),
-            action: SnackBarAction(label: context.bheText('反馈'), onPressed: () => showMobileDiagnostics(context, error: diagnostic)),
-          ));
+          );
         });
       }
     }
@@ -248,7 +259,10 @@ class _BheMobileAppState extends State<BheMobileApp> {
   Future<void> _showStarPrompt() async {
     final dialogRoot = _navigatorKey.currentContext;
     if (dialogRoot == null || !dialogRoot.mounted) return;
-    final l10n = Localizations.of<BheLocalizations>(dialogRoot, BheLocalizations);
+    final l10n = Localizations.of<BheLocalizations>(
+      dialogRoot,
+      BheLocalizations,
+    );
     await showDialog<void>(
       context: dialogRoot,
       builder: (dialogContext) => AlertDialog(
@@ -303,7 +317,9 @@ class _BheMobileAppState extends State<BheMobileApp> {
     _closeNoticeTimer?.cancel();
     updater.dispose();
     state.removeListener(_handleStateChange);
-    if (widget.appState == null) { state.dispose(); }
+    if (widget.appState == null) {
+      state.dispose();
+    }
     super.dispose();
   }
 
@@ -348,23 +364,37 @@ class _BheMobileAppState extends State<BheMobileApp> {
     builder: (context, child) => AnimatedBuilder(
       animation: state,
       child: child,
-      builder: (context, child) => Stack(children: [
-        AbsorbPointer(
-          absorbing: state.projectTransitioning,
-          child: Opacity(opacity: state.projectTransitioning ? .55 : 1, child: child),
-        ),
-        if (state.projectTransitioning && (!state.closingProject || _showCloseNotice))
-          Positioned(top: 0, left: 0, right: 0, child: SafeArea(
-            child: Material(
-              key: const ValueKey('project-transition-notice'),
-              color: Theme.of(context).colorScheme.surface,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Text(context.bheText('正在切换项目，请稍候'), textAlign: TextAlign.center),
+      builder: (context, child) => Stack(
+        children: [
+          AbsorbPointer(
+            absorbing: state.projectTransitioning,
+            child: Opacity(
+              opacity: state.projectTransitioning ? .55 : 1,
+              child: child,
+            ),
+          ),
+          if (state.projectTransitioning &&
+              (!state.closingProject || _showCloseNotice))
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                child: Material(
+                  key: const ValueKey('project-transition-notice'),
+                  color: Theme.of(context).colorScheme.surface,
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      context.bheText('正在切换项目，请稍候'),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
               ),
             ),
-          )),
-      ]),
+        ],
+      ),
     ),
     home: Builder(
       builder: (context) => PopScope<void>(
@@ -500,11 +530,14 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
-    final exportSettings = section == _WorkspaceSection.export || section == _WorkspaceSection.exportGoals;
+    final exportSettings =
+        section == _WorkspaceSection.export ||
+        section == _WorkspaceSection.exportGoals;
     final title = switch (section) {
       _WorkspaceSection.project => l10n?.appName ?? 'BHE',
       _WorkspaceSection.review => l10n?.navReview ?? '审核',
-      _WorkspaceSection.export || _WorkspaceSection.exportGoals => l10n?.navExport ?? '导出',
+      _WorkspaceSection.export ||
+      _WorkspaceSection.exportGoals => l10n?.navExport ?? '导出',
     };
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 10, 8),
@@ -524,19 +557,20 @@ class _TopBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: Row(
                   children: [
-                    if (!exportSettings) Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: BhePalette.orange,
-                        borderRadius: BorderRadius.circular(7),
+                    if (!exportSettings)
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: BhePalette.orange,
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: const Icon(
+                          LucideIcons.play,
+                          color: Colors.white,
+                          size: 15,
+                        ),
                       ),
-                      child: const Icon(
-                        LucideIcons.play,
-                        color: Colors.white,
-                        size: 15,
-                      ),
-                    ),
                     if (!exportSettings) const SizedBox(width: 10),
                     Flexible(
                       child: Text(
@@ -553,18 +587,31 @@ class _TopBar extends StatelessWidget {
           Flexible(
             child: InkWell(
               key: const ValueKey('project-name-rename'),
-              onTap: () => _showProjectActions(context, state),
+              onTap: () => _showProjectActions(
+                context,
+                state,
+                onCreateProject: onCreateProject,
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Flexible(child: Text(
-                    state.project.video != null || state.recentProjects.any((p) => p.id == state.project.id)
-                        ? state.project.name : context.bheText('项目列表'),
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  )),
-                  const Icon(LucideIcons.chevronDown, size: 16),
-                ]),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        state.project.video != null ||
+                                state.recentProjects.any(
+                                  (p) => p.id == state.project.id,
+                                )
+                            ? state.project.name
+                            : context.bheText('项目列表'),
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    const Icon(LucideIcons.chevronDown, size: 16),
+                  ],
+                ),
               ),
             ),
           ),
@@ -574,11 +621,6 @@ class _TopBar extends StatelessWidget {
               tooltip: l10n?.navExport ?? '导出',
               icon: const Icon(LucideIcons.download, size: 19),
             ),
-          if (!exportSettings) IconButton(
-            onPressed: state.pickerBusy ? null : onCreateProject,
-            tooltip: l10n?.newProject ?? '新建项目',
-            icon: const Icon(LucideIcons.plus, size: 20),
-          ),
           PopupMenuButton<String>(
             tooltip: l10n?.more ?? '更多操作',
             icon: const Icon(LucideIcons.ellipsis, size: 20),
@@ -593,8 +635,14 @@ class _TopBar extends StatelessWidget {
                     builder: (dialog) => SimpleDialog(
                       title: Text(context.bheText('语言')),
                       children: [
-                        SimpleDialogOption(onPressed: () => Navigator.pop(dialog, BheLocale.zh), child: const Text('简体中文')),
-                        SimpleDialogOption(onPressed: () => Navigator.pop(dialog, BheLocale.en), child: const Text('English')),
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(dialog, BheLocale.zh),
+                          child: const Text('简体中文'),
+                        ),
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(dialog, BheLocale.en),
+                          child: const Text('English'),
+                        ),
                       ],
                     ),
                   );
@@ -605,7 +653,8 @@ class _TopBar extends StatelessWidget {
                   break;
                 case 'diagnostics':
                   await showMobileDiagnostics(
-                    context, error: state.diagnosticError,
+                    context,
+                    error: state.diagnosticError,
                   );
                   break;
                 case 'about':
@@ -616,13 +665,19 @@ class _TopBar extends StatelessWidget {
             itemBuilder: (context) => [
               PopupMenuItem(
                 value: 'theme',
-                child: Text(Localizations.localeOf(context).languageCode == 'zh'
-                    ? '主题 · ${dark ? '深色' : '浅色'}'
-                    : 'Theme · ${dark ? 'Dark' : 'Light'}'),
+                child: Text(
+                  Localizations.localeOf(context).languageCode == 'zh'
+                      ? '主题 · ${dark ? '深色' : '浅色'}'
+                      : 'Theme · ${dark ? 'Dark' : 'Light'}',
+                ),
               ),
               PopupMenuItem(
                 value: 'language',
-                child: Text(Localizations.localeOf(context).languageCode == 'zh' ? '语言 · 简体中文' : 'Language · English'),
+                child: Text(
+                  Localizations.localeOf(context).languageCode == 'zh'
+                      ? '语言 · 简体中文'
+                      : 'Language · English',
+                ),
               ),
               PopupMenuItem(
                 value: 'update',
@@ -632,10 +687,7 @@ class _TopBar extends StatelessWidget {
                 value: 'diagnostics',
                 child: Text(context.bheText('反馈与诊断')),
               ),
-              PopupMenuItem(
-                value: 'about',
-                child: Text(context.bheText('关于')),
-              ),
+              PopupMenuItem(value: 'about', child: Text(context.bheText('关于'))),
             ],
           ),
         ],
@@ -644,61 +696,119 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-Future<void> _showProjectActions(BuildContext context, MobileAppState state) async {
-  final hasProject = state.project.video != null || state.recentProjects.any((p) => p.id == state.project.id);
+Future<void> _showProjectActions(
+  BuildContext context,
+  MobileAppState state, {
+  VoidCallback? onCreateProject,
+}) async {
+  final hasProject =
+      state.project.video != null ||
+      state.recentProjects.any((p) => p.id == state.project.id);
   final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
   final action = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (sheet) {
-      Widget row(String id, String label, {bool enabled = true, bool danger = false}) => InkWell(
+      Widget row(
+        String id,
+        String label, {
+        bool enabled = true,
+        bool danger = false,
+      }) => InkWell(
         key: ValueKey('project-action-$id'),
         onTap: enabled ? () => Navigator.pop(sheet, id) : null,
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
           padding: const EdgeInsets.fromLTRB(16, 0, 4, 0),
           alignment: Alignment.centerLeft,
-          child: Text(label, style: TextStyle(color: danger ? Theme.of(context).colorScheme.error : enabled ? null : Theme.of(context).disabledColor)),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: danger
+                  ? Theme.of(context).colorScheme.error
+                  : enabled
+                  ? null
+                  : Theme.of(context).disabledColor,
+            ),
+          ),
         ),
       );
       Widget group(List<Widget> rows) => Material(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
-        child: Column(children: [for (final (i, item) in rows.indexed) ...[
-          if (i > 0) const Padding(padding: EdgeInsets.only(left: 16), child: Divider(height: 1)), item,
-        ]]),
+        child: Column(
+          children: [
+            for (final (i, item) in rows.indexed) ...[
+              if (i > 0)
+                const Padding(
+                  padding: EdgeInsets.only(left: 16),
+                  child: Divider(height: 1),
+                ),
+              item,
+            ],
+          ],
+        ),
       );
-      return _SheetFrame(title: context.bheText('项目列表'), child: Column(children: [
-        group([
-          row('projects', context.bheText('项目列表')),
-          if (hasProject) row('renameProject', context.bheText('重命名项目')),
-          if (hasProject) row('projectInfo', context.bheText('项目信息')),
-          row('import', l10n?.openPackage ?? '打开项目包', enabled: !state.pickerBusy),
-          if (hasProject) row('closeProject', context.bheText('关闭项目')),
-        ]),
-        if (hasProject) ...[
-          const SizedBox(height: 12),
-          group([row('delete', l10n?.deleteProject ?? '删除项目', danger: true)]),
-        ],
-      ]));
+      return _SheetFrame(
+        title: context.bheText('项目列表'),
+        child: Column(
+          children: [
+            group([
+              row('projects', context.bheText('项目列表')),
+              row(
+                'newProject',
+                l10n?.newProject ?? '新建项目',
+                enabled: !state.pickerBusy,
+              ),
+              if (hasProject) row('renameProject', context.bheText('重命名项目')),
+              if (hasProject) row('projectInfo', context.bheText('项目信息')),
+              row(
+                'import',
+                l10n?.openPackage ?? '打开项目包',
+                enabled: !state.pickerBusy,
+              ),
+              if (hasProject) row('closeProject', context.bheText('关闭项目')),
+            ]),
+            if (hasProject) ...[
+              const SizedBox(height: 12),
+              group([
+                row('delete', l10n?.deleteProject ?? '删除项目', danger: true),
+              ]),
+            ],
+          ],
+        ),
+      );
     },
   );
   if (!context.mounted) return;
   switch (action) {
-    case 'projects': await _showProjectList(context, state);
-    case 'projectInfo': await _showProjectInfo(context, state, state.project);
-    case 'renameProject': await _showProjectRename(context, state);
+    case 'projects':
+      await _showProjectList(context, state);
+    case 'newProject':
+      onCreateProject?.call();
+    case 'projectInfo':
+      await _showProjectInfo(context, state, state.project);
+    case 'renameProject':
+      await _showProjectRename(context, state);
     case 'import':
       if (_canManageProjects(context, state)) {
         await state.importProject(requireIdle: true);
-        if (context.mounted && state.projectManagementBlockReason != null) _canManageProjects(context, state);
+        if (context.mounted && state.projectManagementBlockReason != null) {
+          _canManageProjects(context, state);
+        }
       }
     case 'closeProject':
-      if (_canManageProjects(context, state) && !await state.closeManagedProject() && context.mounted) _projectActionFailed(context, state);
+      if (_canManageProjects(context, state) &&
+          !await state.closeManagedProject() &&
+          context.mounted) {
+        _projectActionFailed(context, state);
+      }
     case 'delete':
-      if (_canManageProjects(context, state)) await _confirmManagedDelete(context, state, state.project);
+      if (_canManageProjects(context, state)) {
+        await _confirmManagedDelete(context, state, state.project);
+      }
   }
 }
 
@@ -736,11 +846,16 @@ class _ProjectView extends StatelessWidget {
             if (state.hasUncertainAnalysis && state.project.video == null)
               _UncertainAnalysisNotice(state: state),
             if (state.preparingVideo)
-              _VideoPreparationCard(message: state.preparingVideoMessage, onCancel: state.cancelVideoPreparation)
+              _VideoPreparationCard(
+                message: state.preparingVideoMessage,
+                onCancel: state.cancelVideoPreparation,
+              )
             else if (state.project.video == null)
               _EmptyProject(
                 enabled: !state.pickerBusy,
-                onPick: () { unawaited(_createManagedProject(context, state)); },
+                onPick: () {
+                  unawaited(_createManagedProject(context, state));
+                },
               )
             else
               _ProjectSetup(state: state, onOpenReview: onOpenReview),
@@ -759,7 +874,11 @@ class _ProjectView extends StatelessWidget {
                 _RecentProjectRow(
                   project: project,
                   coverPath: state.coverPaths[project.id],
-                  onTap: () { if (_canManageProjects(context, state)) state.openProject(project.id, requireIdle: true); },
+                  onTap: () {
+                    if (_canManageProjects(context, state)) {
+                      state.openProject(project.id, requireIdle: true);
+                    }
+                  },
                 ),
             ],
           ],
@@ -905,7 +1024,7 @@ class _ProjectSetup extends StatelessWidget {
                 onTap: () => _showRoiEditor(context, state),
                 accent: state.project.hoopRoi == null
                     ? BhePalette.warning
-                    : BhePalette.green,
+                    : BhePalette.orange,
               ),
               const Divider(height: 1),
               _SettingRow(
@@ -994,7 +1113,9 @@ Future<void> _confirmAndStartAnalysis(
   final session = state.projectSession;
   final videoGeneration = state.videoPreparationGeneration;
   if (!state.groupsLoaded) await state.groupsReady;
-  if (!context.mounted || state.project.id != projectId || state.projectSession != session ||
+  if (!context.mounted ||
+      state.project.id != projectId ||
+      state.projectSession != session ||
       state.videoPreparationGeneration != videoGeneration) {
     return;
   }
@@ -1006,8 +1127,11 @@ Future<void> _confirmAndStartAnalysis(
     isDismissible: false,
     builder: (_) => _RosterConfirmation(state: state),
   );
-  if (confirmed != true || !context.mounted || state.project.id != projectId ||
-      state.projectSession != session || state.videoPreparationGeneration != videoGeneration) {
+  if (confirmed != true ||
+      !context.mounted ||
+      state.project.id != projectId ||
+      state.projectSession != session ||
+      state.videoPreparationGeneration != videoGeneration) {
     return;
   }
   final selection = state.rosterSelection;
@@ -1172,9 +1296,7 @@ class _RecentProjectRow extends StatelessWidget {
                 ),
               ),
             const SizedBox(width: 12),
-            Expanded(
-              child: _ProjectNameText(project.name),
-            ),
+            Expanded(child: _ProjectNameText(project.name)),
             Text(
               context.bheText('候选 ${project.candidates.length}'),
               style: Theme.of(context).textTheme.bodySmall,
@@ -1494,6 +1616,18 @@ class _ReviewViewState extends State<_ReviewView> {
     return items[index >= 0 ? index : selectedIndex.clamp(0, items.length - 1)];
   }
 
+  List<String> get _frequentPlayers {
+    final counts = <String, int>{};
+    for (final candidate in state.project.candidates) {
+      for (final player in candidate.effectivePlayers) {
+        counts.update(player, (count) => count + 1, ifAbsent: () => 1);
+      }
+    }
+    final configured = state.project.players;
+    return [...configured]
+      ..sort((a, b) => (counts[b] ?? 0).compareTo(counts[a] ?? 0));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1550,10 +1684,16 @@ class _ReviewViewState extends State<_ReviewView> {
     if (_playerMutationRevision != state.playerMutationRevision) {
       _playerMutationRevision = state.playerMutationRevision;
       if (playerFilter == 'player:${state.lastPlayerOldName}') {
-        setState(() => playerFilter = state.lastPlayerNewName == null ? 'all' : 'player:${state.lastPlayerNewName}');
+        setState(
+          () => playerFilter = state.lastPlayerNewName == null
+              ? 'all'
+              : 'player:${state.lastPlayerNewName}',
+        );
       }
     }
-    final visibleIndex = candidates.indexWhere((item) => item.id == _selectedId);
+    final visibleIndex = candidates.indexWhere(
+      (item) => item.id == _selectedId,
+    );
     if (visibleIndex >= 0 && visibleIndex != selectedIndex) {
       setState(() => selectedIndex = visibleIndex);
     }
@@ -1597,7 +1737,8 @@ class _ReviewViewState extends State<_ReviewView> {
   @override
   void didUpdateWidget(covariant _ReviewView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_openedVideoPath != state.project.video?.path || _openedSourceRevision != state.videoSourceRevision) {
+    if (_openedVideoPath != state.project.video?.path ||
+        _openedSourceRevision != state.videoSourceRevision) {
       unawaited(_openVideo());
     }
   }
@@ -1668,7 +1809,10 @@ class _ReviewViewState extends State<_ReviewView> {
     if (index < 0 || index >= candidates.length) return;
     _stoppingAtCandidateEnd = false;
     final candidate = candidates[index];
-    setState(() { selectedIndex = index; _selectedId = candidate.id; });
+    setState(() {
+      selectedIndex = index;
+      _selectedId = candidate.id;
+    });
     unawaited(_scrollToSelected());
     await _replay(candidate);
   }
@@ -1805,11 +1949,17 @@ class _ReviewViewState extends State<_ReviewView> {
         await action(player);
       } catch (error, stack) {
         final record = MobileDiagnostics.instance.error(
-          error, stack, operation: 'playback',
+          error,
+          stack,
+          operation: 'playback',
         );
-        if (mounted && !_disposed && controller == player && state.project.id == projectId) {
+        if (mounted &&
+            !_disposed &&
+            controller == player &&
+            state.project.id == projectId) {
           state.markVideoFailure(
-            VideoSourceFailure.unplayable, diagnostic: record,
+            VideoSourceFailure.unplayable,
+            diagnostic: record,
           );
         }
       }
@@ -2027,17 +2177,10 @@ class _ReviewViewState extends State<_ReviewView> {
           highlightUndo: highlightUndo,
           onUndo: () => unawaited(state.undoReview()),
           controller: controller,
-          annotations: annotations,
-          autoReplay: autoReplay,
           clipOnly: clipOnly,
           speed: speed,
           onToggle: _togglePlay,
-          onReplay: () => _replay(candidate),
-          onSeekBack: () => _seek(-1500),
-          onSeekForward: () => _seek(1500),
           onSeekTo: _seekTo,
-          onToggleAnnotations: () => setState(() => annotations = !annotations),
-          onToggleAutoReplay: () => setState(() => autoReplay = !autoReplay),
           onToggleSource: _toggleSource,
           onSpeed: (value) async {
             setState(() => speed = value);
@@ -2049,9 +2192,11 @@ class _ReviewViewState extends State<_ReviewView> {
               : () => _review(CandidateSelection.excluded),
           onShotPoints: (points) => _setShotPoints(candidate, points),
           onMore: () => _showReviewMoreSheet(context, candidate),
-          nonShotCount: nonShots.length,
           onPlayer: () => _showPlayerPicker(context, state, candidate),
-          onShortcuts: () => _showShortcuts(context),
+          onPrevious: () => _select(selectedIndex - 1),
+          onNext: () => _select(selectedIndex + 1),
+          players: _frequentPlayers,
+          onTogglePlayer: (player) => _toggleCandidatePlayer(candidate, player),
         );
         if (constraints.maxHeight < 320) {
           return SingleChildScrollView(child: actionBar);
@@ -2427,6 +2572,19 @@ class _ReviewViewState extends State<_ReviewView> {
     }
   }
 
+  Future<void> _toggleCandidatePlayer(
+    Candidate candidate,
+    String player,
+  ) async {
+    if (state.projectTransitioning) return;
+    final labels = [...candidate.effectivePlayers];
+    if (!labels.remove(player)) labels.add(player);
+    final session = state.projectSession;
+    final saved = await state.setCandidatePlayers(candidate.id, labels);
+    if (!mounted || session != state.projectSession) return;
+    if (!saved) _showReviewSaveFailure(context, state.reviewDiagnosticError);
+  }
+
   void _setShotPoints(Candidate candidate, int? points) {
     if (state.projectTransitioning) {
       showBheToast(context, context.bheText('正在切换项目，请稍候'));
@@ -2578,6 +2736,124 @@ class _ReviewViewState extends State<_ReviewView> {
                       : null,
                   onTap: () => Navigator.pop(sheetContext, 'note'),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                  child: Text(
+                    l10n.mobileReviewPlaybackAssist,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: mutedColor,
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: StatefulBuilder(
+                    builder: (_, setSheetState) {
+                      final accent = theme.colorScheme.primary;
+                      final idleBg = dark
+                          ? BhePalette.surface2
+                          : const Color(0xFFF4F5F7);
+                      final idleBorder = dark
+                          ? BhePalette.borderStrong
+                          : const Color(0xFFD9DCE2);
+                      final activeBg = accent.withValues(
+                        alpha: dark ? 0.14 : 0.10,
+                      );
+                      final items = <(IconData, String, bool, VoidCallback)>[
+                        (
+                          LucideIcons.refreshCw,
+                          l10n.replay,
+                          false,
+                          () => _replay(candidate),
+                        ),
+                        (
+                          LucideIcons.repeat2,
+                          l10n.mobileReviewAutoReplay,
+                          autoReplay,
+                          () {
+                            setState(() => autoReplay = !autoReplay);
+                            setSheetState(() {});
+                          },
+                        ),
+                        (
+                          LucideIcons.scanLine,
+                          l10n.mobileReviewShowTrajectory,
+                          annotations,
+                          () {
+                            setState(() => annotations = !annotations);
+                            setSheetState(() {});
+                          },
+                        ),
+                        (
+                          LucideIcons.circleHelp,
+                          l10n.shortcuts,
+                          false,
+                          () => _showShortcuts(context),
+                        ),
+                      ];
+                      return Row(
+                        spacing: 6,
+                        children: [
+                          for (final item in items)
+                            Expanded(
+                              child: Material(
+                                color: item.$3 ? activeBg : idleBg,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  side: BorderSide(
+                                    color: item.$3 ? accent : idleBorder,
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: item.$4,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 10,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          item.$1,
+                                          size: 18,
+                                          color: item.$3
+                                              ? accent
+                                              : theme.colorScheme.onSurface,
+                                        ),
+                                        const SizedBox(height: 5),
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Text(
+                                            item.$2,
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            textAlign: TextAlign.center,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color: item.$3
+                                                      ? accent
+                                                      : theme
+                                                            .colorScheme
+                                                            .onSurface,
+                                                  fontWeight: item.$3
+                                                      ? FontWeight.w600
+                                                      : FontWeight.w500,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
                 Divider(height: 1, color: dividerColor),
                 _MoreActionTile(
                   icon: LucideIcons.download,
@@ -2600,9 +2876,9 @@ class _ReviewViewState extends State<_ReviewView> {
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
                           child: Icon(
-                            LucideIcons.trash2,
+                            LucideIcons.archive,
                             size: 19,
-                            color: theme.colorScheme.error,
+                            color: mutedColor,
                           ),
                         ),
                         const SizedBox(width: 14),
@@ -2901,6 +3177,17 @@ class _ReviewVideoStageState extends State<_ReviewVideoStage> {
                 else
                   const Center(child: CircularProgressIndicator()),
                 Positioned(
+                  left: 10,
+                  right: 10,
+                  bottom: 10,
+                  child: IgnorePointer(
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: _CompactEvidence(candidate: widget.candidate),
+                    ),
+                  ),
+                ),
+                Positioned(
                   top: 12,
                   right: 12,
                   child: Row(
@@ -2930,11 +3217,6 @@ class _ReviewVideoStageState extends State<_ReviewVideoStage> {
                       ),
                     ],
                   ),
-                ),
-                Positioned(
-                  left: 10,
-                  bottom: 22,
-                  child: _CompactEvidence(candidate: widget.candidate),
                 ),
                 if (_scrubbing)
                   Positioned(
@@ -3436,7 +3718,7 @@ class _FullscreenReviewPageState extends State<_FullscreenReviewPage> {
                 ),
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF2EA043),
+                backgroundColor: BhePalette.orange,
                 foregroundColor: Colors.white,
                 minimumSize: const Size(78, 38),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -3693,15 +3975,7 @@ class _CandidateOverlayPainter extends CustomPainter {
       final crossingColor = candidate.verdict == 'made'
           ? BhePalette.green
           : BhePalette.orange;
-      canvas.drawCircle(
-        crossingOffset,
-        6,
-        Paint()
-          ..color = crossingColor.withValues(alpha: .35)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
-      );
-      canvas.drawCircle(crossingOffset, 3, Paint()..color = crossingColor);
+      canvas.drawCircle(crossingOffset, 5, Paint()..color = crossingColor);
     }
   }
 
@@ -3782,11 +4056,7 @@ class _ReviewNonShotHintBanner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         child: Row(
           children: [
-            Icon(
-              LucideIcons.info,
-              size: 14,
-              color: theme.colorScheme.primary,
-            ),
+            Icon(LucideIcons.info, size: 14, color: theme.colorScheme.primary),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -4233,10 +4503,7 @@ class _EvidenceSheet extends StatelessWidget {
         const SizedBox(height: 8),
         _LegendDot(color: BhePalette.green, text: context.bheText('绿色：进筐位置')),
         const SizedBox(height: 6),
-        _LegendDot(
-          color: BhePalette.orange,
-          text: context.bheText('橙色：球路与位置'),
-        ),
+        _LegendDot(color: BhePalette.orange, text: context.bheText('橙色：球路与位置')),
         const SizedBox(height: 12),
         Text(
           context.bheText('系统判断仅供参考，是否算进球由你决定。'),
@@ -4363,7 +4630,7 @@ Color _playerTagColor(String player) {
   const colors = [
     BhePalette.orange,
     BhePalette.gold,
-    BhePalette.green,
+    Color(0xFF697586),
     Color(0xFF62A9FF),
     Color(0xFFC084FC),
   ];
@@ -4464,14 +4731,15 @@ Future<void> _showPlayerPicker(
       initialPlayers: candidate.effectivePlayers,
     ),
   );
-  if (labels == null || !context.mounted || session != state.projectSession) return;
+  if (labels == null || !context.mounted || session != state.projectSession) {
+    return;
+  }
   final saved = await state.setCandidatePlayers(candidate.id, labels);
   if (!context.mounted || session != state.projectSession) return;
   if (!saved) {
     _showReviewSaveFailure(context, state.reviewDiagnosticError);
   }
 }
-
 
 String _verdictLabel(String value) => switch (value) {
   'made' => '疑似进球',
@@ -4614,7 +4882,10 @@ Future<void> _showQualitySheet(
     ),
   );
   if (value != null) {
-    state.updateSettings(current.copyWith(mode: value, sampleFps: 10), fields: {'mode', 'sampleFps'});
+    state.updateSettings(
+      current.copyWith(mode: value, sampleFps: 10),
+      fields: {'mode', 'sampleFps'},
+    );
   }
 }
 
@@ -4842,13 +5113,19 @@ Future<void> _showRoiEditor(BuildContext context, MobileAppState state) async {
       net: state.project.netRoi,
       initialPositionMs: state.project.settings.startMs,
       onVideoFailure: state.markVideoFailure,
-      onRelink: () { Navigator.pop(context); unawaited(state.relinkVideo()); },
+      onRelink: () {
+        Navigator.pop(context);
+        unawaited(state.relinkVideo());
+      },
     ),
   );
   if (result != null) state.updateRois(hoop: result.hoop, net: result.net);
 }
 
-Future<void> _showAboutDialog(BuildContext context, MobileAppState state) async {
+Future<void> _showAboutDialog(
+  BuildContext context,
+  MobileAppState state,
+) async {
   final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
   String? engineVersion;
   try {
@@ -4863,65 +5140,70 @@ Future<void> _showAboutDialog(BuildContext context, MobileAppState state) async 
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: Text(dialogContext.bheText('关于')),
-      content: SingleChildScrollView(child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${dialogContext.bheText('版本')}：'
-            '${mobileAppVersion == 'dev' ? dialogContext.bheText('开发版') : mobileAppVersion}',
-          ),
-          const SizedBox(height: 8),
-          if (engineVersion != null)
-            Text('${dialogContext.bheText('分析引擎版本')}：$engineVersion'),
-          const Divider(height: 28),
-          const SizedBox(height: 8),
-          Material(
-            color: Theme.of(dialogContext).brightness == Brightness.dark
-                ? BhePalette.surface2
-                : Theme.of(dialogContext).colorScheme.surface,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: Theme.of(dialogContext).brightness == Brightness.dark
-                    ? const Color(0xFF31343F)
-                    : const Color(0xFFE5E7EB),
-              ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${dialogContext.bheText('版本')}：'
+              '${mobileAppVersion == 'dev' ? dialogContext.bheText('开发版') : mobileAppVersion}',
             ),
-            child: InkWell(
-              key: const ValueKey('about-third-party-notices'),
-              onTap: () => showLicensePage(
-                context: dialogContext,
-                applicationName: 'BHE',
-                applicationVersion: 'v$mobileAppVersion',
+            const SizedBox(height: 8),
+            if (engineVersion != null)
+              Text('${dialogContext.bheText('分析引擎版本')}：$engineVersion'),
+            const Divider(height: 28),
+            const SizedBox(height: 8),
+            Material(
+              color: Theme.of(dialogContext).brightness == Brightness.dark
+                  ? BhePalette.surface2
+                  : Theme.of(dialogContext).colorScheme.surface,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: Theme.of(dialogContext).brightness == Brightness.dark
+                      ? const Color(0xFF31343F)
+                      : const Color(0xFFE5E7EB),
+                ),
               ),
-              child: SizedBox(
-                height: 52,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          Localizations.localeOf(dialogContext).languageCode == 'zh'
-                              ? '第三方许可'
-                              : 'Third-party notices',
+              child: InkWell(
+                key: const ValueKey('about-third-party-notices'),
+                onTap: () => showLicensePage(
+                  context: dialogContext,
+                  applicationName: 'BHE',
+                  applicationVersion: 'v$mobileAppVersion',
+                ),
+                child: SizedBox(
+                  height: 52,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            Localizations.localeOf(
+                                      dialogContext,
+                                    ).languageCode ==
+                                    'zh'
+                                ? '第三方许可'
+                                : 'Third-party notices',
+                          ),
                         ),
-                      ),
-                      Icon(
-                        LucideIcons.chevronRight,
-                        size: 18,
-                        color: Theme.of(dialogContext).colorScheme.onSurface,
-                      ),
-                    ],
+                        Icon(
+                          LucideIcons.chevronRight,
+                          size: 18,
+                          color: Theme.of(dialogContext).colorScheme.onSurface,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
-      )),
+          ],
+        ),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
@@ -4958,7 +5240,6 @@ ButtonStyle _aboutOutlinedStyle(BuildContext context, Size minimumSize) {
   );
 }
 
-
 class _UpdateSheet extends StatelessWidget {
   const _UpdateSheet({required this.updater, required this.state});
 
@@ -4973,7 +5254,8 @@ class _UpdateSheet extends StatelessWidget {
     final manifest = updater.manifest;
     final package = updater.package;
     final status = updater.status;
-    final hasUpdate = manifest != null &&
+    final hasUpdate =
+        manifest != null &&
         package != null &&
         status != UpdateStatus.checking &&
         status != UpdateStatus.upToDate;
@@ -5025,11 +5307,12 @@ class _UpdateSheet extends StatelessWidget {
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
-        for (final line in updater
-            .notesFor(english: english)
-            .split(RegExp('[；;]'))
-            .map((line) => line.trim())
-            .where((line) => line.isNotEmpty))
+        for (final line
+            in updater
+                .notesFor(english: english)
+                .split(RegExp('[；;]'))
+                .map((line) => line.trim())
+                .where((line) => line.isNotEmpty))
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: Text('· $line', style: theme.textTheme.bodySmall),
@@ -5072,7 +5355,9 @@ class _UpdateSheet extends StatelessWidget {
           children.addAll([
             Text(
               context.bheText(updater.error ?? ''),
-              style: theme.textTheme.bodySmall?.copyWith(color: BhePalette.error),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: BhePalette.error,
+              ),
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -5103,11 +5388,14 @@ class _UpdateSheet extends StatelessWidget {
     }
 
     if (status == UpdateStatus.failed) {
-      children.add(TextButton(
-        onPressed: () => showMobileDiagnostics(context, error: updater.diagnosticError),
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-        child: Text(context.bheText('反馈')),
-      ));
+      children.add(
+        TextButton(
+          onPressed: () =>
+              showMobileDiagnostics(context, error: updater.diagnosticError),
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+          child: Text(context.bheText('反馈')),
+        ),
+      );
     }
     return _SheetFrame(
       title: context.bheText('检查更新'),

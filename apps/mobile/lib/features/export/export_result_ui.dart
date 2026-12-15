@@ -402,7 +402,7 @@ class _ExportResultPageState extends State<_ExportResultPage> {
             ? l10n.mobileHighlightsReady
             : l10n.mobileExportReady(count),
         LucideIcons.circleCheck,
-        BhePalette.green,
+        BhePalette.orange,
       ),
     };
     final failedStep = live?.portraitProgress;

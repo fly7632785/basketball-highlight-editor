@@ -1831,6 +1831,9 @@ class BheLocalizationsZh extends BheLocalizations {
   String get reviewTagsLabel => '标签';
 
   @override
+  String get reviewFrequentTags => '常用标签';
+
+  @override
   String get reviewAddTag => '+ 标签';
 
   @override
@@ -2350,4 +2353,35 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get privacyNote => '隐私说明';
+
+  @override
+  String mobileStatsShowOtherRows(int count) {
+    return '展开其余 $count 行';
+  }
+
+  @override
+  String get mobileStatsCollapseRows => '收起';
+
+  @override
+  String get mobileReviewPlaybackAssist => '播放辅助';
+
+  @override
+  String get mobileReviewAutoReplay => '自动重播';
+
+  @override
+  String get mobileReviewShowTrajectory => '显示轨迹';
+
+  @override
+  String get mobileExportClipsDetail => '每个片段分别保存';
+
+  @override
+  String get mobileExportMergedDetail => '按时间拼成一条集锦';
+
+  @override
+  String get mobileExportLabelsDetail => '每个标签分别生成视频';
+
+  @override
+  String mobileExportOmittedClips(int count) {
+    return '不导出 $count 段';
+  }
 }

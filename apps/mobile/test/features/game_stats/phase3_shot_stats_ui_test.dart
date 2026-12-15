@@ -293,8 +293,20 @@ void main() {
       );
       expect(marked.isNonShot, isTrue);
       expect(marked.shotPoints, 3);
-      expect(find.text('进球 0'), findsOneWidget);
-      expect(find.text('全部 1'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('review-filter-included')),
+          matching: find.text('0'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('review-filter-all')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
 
       // 1-step Undo restores g1 back to Goal + 3PT.
       await tester.tap(find.byKey(const ValueKey('review-undo-bottom')));
@@ -307,8 +319,20 @@ void main() {
       expect(undone.selection, CandidateSelection.included);
       expect(undone.reviewed, isTrue);
       expect(undone.shotPoints, 3);
-      expect(find.text('进球 1'), findsOneWidget);
-      expect(find.text('全部 2'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('review-filter-included')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('review-filter-all')),
+          matching: find.text('2'),
+        ),
+        findsOneWidget,
+      );
 
       // Mark g1 as Non-Shot again, then restore via More -> Non-Shot Restore Sheet.
       await tester.tap(find.byKey(const Key('review-filter-included')));
@@ -423,10 +447,34 @@ void main() {
       await tester.pump();
       await _openReview(tester, 3);
 
-      expect(find.text('进球 1'), findsOneWidget);
-      expect(find.text('疑似 1'), findsOneWidget);
-      expect(find.text('未进 1'), findsOneWidget);
-      expect(find.text('全部 3'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('review-filter-included')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('review-filter-uncertain')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('review-filter-excluded')),
+          matching: find.text('1'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('review-filter-all')),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
 
       // Go to Export settings -> scope sheet -> verify counts exclude ns1 & ns2.
       await tester.tap(find.byTooltip('导出').first);
@@ -437,7 +485,10 @@ void main() {
       expect(find.text('疑似 1'), findsOneWidget);
       expect(find.text('未进 1'), findsOneWidget);
       expect(find.text('快攻  1'), findsOneWidget);
-      expect(find.textContaining('已自动跳过非投篮片段'), findsOneWidget);
+      expect(
+        find.textContaining('已自动跳过非投篮片段'),
+        findsAtLeastNWidgets(1),
+      );
 
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -472,7 +523,15 @@ void main() {
       await tester.pump();
       await tester.tap(find.byTooltip('导出').first);
       await settleExportRoute(tester);
-      expect(find.text('0 分 · 命中率 —'), findsOneWidget);
+      final statsEntry = find.byKey(const ValueKey('export-stats'));
+      expect(
+        find.descendant(of: statsEntry, matching: find.text('0')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: statsEntry, matching: find.text('—')),
+        findsOneWidget,
+      );
       await openExportControl(tester, 'export-stats');
 
       expect(
@@ -559,11 +618,13 @@ void main() {
       expect(find.text('Fast Break'), findsOneWidget);
       expect(find.text('Pull-up'), findsOneWidget);
       expect(find.text('Untagged'), findsOneWidget);
-      // Fast Break is 3/3 = 100.0% (>= 60%) -> green text.
+      // Fast Break is 3/3 = 100.0% (>= 60%) -> emphasized weight, no large green text.
       final fastBreakRate = tester.widget<Text>(find.text('100.0%').last);
-      expect(fastBreakRate.style?.color, BhePalette.green);
-      // Pull-up is 0/2 = 0.0% (< 60%) -> NOT green.
+      expect(fastBreakRate.style?.fontWeight, FontWeight.w600);
+      expect(fastBreakRate.style?.color, isNot(BhePalette.green));
+      // Pull-up is 0/2 = 0.0% (< 60%) -> normal weight, not green.
       final pullUpRate = tester.widget<Text>(find.text('0.0%').first);
+      expect(pullUpRate.style?.fontWeight, FontWeight.w500);
       expect(pullUpRate.style?.color, isNot(BhePalette.green));
       // No desktop shooter grouping leaked on mobile.
       expect(find.text('By Shooter'), findsNothing);

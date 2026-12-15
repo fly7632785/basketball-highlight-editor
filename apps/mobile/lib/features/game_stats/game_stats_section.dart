@@ -1,8 +1,16 @@
 part of '../../mobile_ui.dart';
 
-class _GameStatsBody extends StatelessWidget {
+class _GameStatsBody extends StatefulWidget {
   const _GameStatsBody({required this.stats});
   final GameStats stats;
+
+  @override
+  State<_GameStatsBody> createState() => _GameStatsBodyState();
+}
+
+class _GameStatsBodyState extends State<_GameStatsBody> {
+  bool _showAllTags = false;
+  GameStats get stats => widget.stats;
 
   static String _rateText(double? rate) =>
       rate == null ? '—' : '${(rate * 100).toStringAsFixed(1)}%';
@@ -22,7 +30,7 @@ class _GameStatsBody extends StatelessWidget {
     final dividerColor = dark ? BhePalette.border : const Color(0xFFE5E7EB);
     final rate = stats.overallHitRate;
     final fgRate = stats.fieldGoalRate;
-    final greenColor = dark ? BhePalette.green : const Color(0xFF15803D);
+    final accentColor = BhePalette.orange;
     final totalNonShots =
         stats.manualNonShotCount + stats.autoFilteredNonShotCount;
 
@@ -158,7 +166,7 @@ class _GameStatsBody extends StatelessWidget {
                   FractionallySizedBox(
                     alignment: AlignmentDirectional.centerStart,
                     widthFactor: rate.clamp(0.0, 1.0),
-                    child: ColoredBox(color: greenColor),
+                    child: ColoredBox(color: accentColor),
                   ),
               ],
             ),
@@ -176,7 +184,7 @@ class _GameStatsBody extends StatelessWidget {
                 Text(
                   l10n.statsMadeCount(stats.madeCount),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: greenColor,
+                    color: accentColor,
                     fontWeight: FontWeight.w600,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -227,6 +235,7 @@ class _GameStatsBody extends StatelessWidget {
                     key: const ValueKey('stats-card-ft'),
                     label: l10n.statsFreeThrowLabel,
                     tally: stats.freeThrowStats,
+                    points: stats.freeThrowStats.made,
                     trackColor: trackColor,
                     secondaryColor: secondaryColor,
                   ),
@@ -237,6 +246,7 @@ class _GameStatsBody extends StatelessWidget {
                     key: const ValueKey('stats-card-2pt'),
                     label: l10n.statsTwoPointLabel,
                     tally: stats.twoPointStats,
+                    points: stats.twoPointStats.made * 2,
                     trackColor: trackColor,
                     secondaryColor: secondaryColor,
                   ),
@@ -247,6 +257,7 @@ class _GameStatsBody extends StatelessWidget {
                     key: const ValueKey('stats-card-3pt'),
                     label: l10n.statsThreePointLabel,
                     tally: stats.threePointStats,
+                    points: stats.threePointStats.made * 3,
                     trackColor: trackColor,
                     secondaryColor: secondaryColor,
                   ),
@@ -278,16 +289,37 @@ class _GameStatsBody extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          for (var i = 0; i < tagRows.length; i++) ...[
+          for (
+            var i = 0;
+            i < (_showAllTags ? tagRows.length : math.min(3, tagRows.length));
+            i++
+          ) ...[
             if (i > 0) Divider(height: 1, color: dividerColor),
             _TagStatsRow(
               group: tagRows[i],
               secondaryColor: secondaryColor,
-              greenColor: greenColor,
+              accentColor: accentColor,
               tallySlash: _tallySlash,
               rateText: _rateText,
             ),
           ],
+          if (tagRows.length > 3)
+            Center(
+              child: TextButton.icon(
+                onPressed: () => setState(() => _showAllTags = !_showAllTags),
+                icon: Icon(
+                  _showAllTags
+                      ? LucideIcons.chevronUp
+                      : LucideIcons.chevronDown,
+                  size: 16,
+                ),
+                label: Text(
+                  _showAllTags
+                      ? l10n.mobileStatsCollapseRows
+                      : l10n.mobileStatsShowOtherRows(tagRows.length - 3),
+                ),
+              ),
+            ),
           Divider(height: 1, color: dividerColor),
           const SizedBox(height: 8),
           Text(
@@ -388,12 +420,14 @@ class _PointTierColumn extends StatelessWidget {
     super.key,
     required this.label,
     required this.tally,
+    required this.points,
     required this.trackColor,
     required this.secondaryColor,
   });
 
   final String label;
   final ShotTally tally;
+  final int points;
   final Color trackColor;
   final Color secondaryColor;
 
@@ -401,9 +435,6 @@ class _PointTierColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final rate = tally.rate;
-    final barFill = theme.brightness == Brightness.dark
-        ? Colors.white.withValues(alpha: .88)
-        : theme.colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       child: Column(
@@ -434,7 +465,7 @@ class _PointTierColumn extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 3),
           Text(
             '${tally.made} / ${tally.attempts}',
             style: theme.textTheme.bodySmall?.copyWith(
@@ -442,7 +473,13 @@ class _PointTierColumn extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 10),
+          Text(
+            '$points ${BheLocalizations.of(context).statsPointsUnit}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(color: secondaryColor),
+          ),
+          const SizedBox(height: 7),
           ClipRRect(
             borderRadius: BorderRadius.circular(2),
             child: SizedBox(
@@ -455,7 +492,7 @@ class _PointTierColumn extends StatelessWidget {
                     FractionallySizedBox(
                       alignment: AlignmentDirectional.centerStart,
                       widthFactor: rate.clamp(0.0, 1.0),
-                      child: ColoredBox(color: barFill),
+                      child: const ColoredBox(color: BhePalette.orange),
                     ),
                 ],
               ),
@@ -471,14 +508,14 @@ class _TagStatsRow extends StatelessWidget {
   const _TagStatsRow({
     required this.group,
     required this.secondaryColor,
-    required this.greenColor,
+    required this.accentColor,
     required this.tallySlash,
     required this.rateText,
   });
 
   final GameStatsCsvGroup group;
   final Color secondaryColor;
-  final Color greenColor;
+  final Color accentColor;
   final String Function(ShotTally) tallySlash;
   final String Function(double?) rateText;
 
@@ -532,7 +569,7 @@ class _TagStatsRow extends StatelessWidget {
                     textAlign: TextAlign.end,
                     maxLines: 1,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: highRate ? greenColor : theme.colorScheme.onSurface,
+                      color: theme.colorScheme.onSurface,
                       fontWeight: highRate ? FontWeight.w600 : FontWeight.w500,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),

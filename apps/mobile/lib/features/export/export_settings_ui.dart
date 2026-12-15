@@ -139,6 +139,7 @@ class _ExportViewState extends State<_ExportView> {
   }
 
   Future<void> _chooseOutputMode() async {
+    final l10n = _exportL10n(context);
     var selected = outputMode;
     final updated = await showModalBottomSheet<MobileOutputMode>(
       context: context,
@@ -152,11 +153,11 @@ class _ExportViewState extends State<_ExportView> {
               for (final mode in MobileOutputMode.values)
                 _ChoiceRow(
                   title: _exportModeLabel(_exportL10n(context), mode),
-                  subtitle: context.bheText(switch (mode) {
-                    MobileOutputMode.clips => '分别保存每个片段',
-                    MobileOutputMode.merged => '按时间拼成一条集锦',
-                    MobileOutputMode.labels => '每个标签各导一个视频（不选标签则按全部标签分别导出）',
-                  }),
+                  subtitle: switch (mode) {
+                    MobileOutputMode.clips => l10n.mobileExportClipsDetail,
+                    MobileOutputMode.merged => l10n.mobileExportMergedDetail,
+                    MobileOutputMode.labels => l10n.mobileExportLabelsDetail,
+                  },
                   selected: selected == mode,
                   onTap: () => change(() => selected = mode),
                 ),
@@ -204,6 +205,15 @@ class _ExportViewState extends State<_ExportView> {
             if (scope.includeUntagged) _exportLabel(context, null),
           ].join(' · ')
         : l10n.mobileAllTags;
+    final selectedIds = selected.map((clip) => clip.id).toSet();
+    final omittedCount = candidates
+        .where((clip) => !clip.isNonShot && !selectedIds.contains(clip.id))
+        .length;
+    final nonShotCount = candidates.where((clip) => clip.isNonShot).length;
+    final exportScopeDetails = [
+      if (omittedCount > 0) l10n.mobileExportOmittedClips(omittedCount),
+      if (nonShotCount > 0) l10n.mobileExportNonShotExcluded,
+    ].join(' · ');
     final blocked = state.exportStartBlockReason != null;
     final running = state.exportInProgress;
     final duration = selected.fold<int>(
@@ -268,6 +278,9 @@ class _ExportViewState extends State<_ExportView> {
                     if (state.project.players.isNotEmpty || scope.active)
                       tagSummary,
                   ].join(' · '),
+                  detail: exportScopeDetails.isEmpty
+                      ? null
+                      : exportScopeDetails,
                   onTap: blocked ? null : _chooseScope,
                 ),
                 const Divider(height: 1),
@@ -275,6 +288,11 @@ class _ExportViewState extends State<_ExportView> {
                   key: const ValueKey('export-mode'),
                   title: context.bheText('输出方式'),
                   subtitle: _exportModeLabel(l10n, outputMode),
+                  detail: switch (outputMode) {
+                    MobileOutputMode.clips => l10n.mobileExportClipsDetail,
+                    MobileOutputMode.merged => l10n.mobileExportMergedDetail,
+                    MobileOutputMode.labels => l10n.mobileExportLabelsDetail,
+                  },
                   onTap: blocked ? null : _chooseOutputMode,
                 ),
               ],
@@ -311,6 +329,7 @@ class _ExportViewState extends State<_ExportView> {
                   _ExportFramingCard(
                     value: value,
                     selected: framing == value,
+                    coverPath: state.coverPaths[state.project.id],
                     subtitle: switch (value) {
                       ExportFraming.original => context.bheText('不裁切，比竖屏快'),
                       ExportFraming.portrait916 when _sourceAlreadyPortrait =>
@@ -477,11 +496,13 @@ class _ExportSettingsRow extends StatelessWidget {
     required this.title,
     this.inset = 16,
     this.subtitle,
+    this.detail,
     required this.onTap,
   });
   final double inset;
   final String title;
   final String? subtitle;
+  final String? detail;
   final VoidCallback? onTap;
 
   @override
@@ -495,7 +516,23 @@ class _ExportSettingsRow extends StatelessWidget {
       ),
       subtitle: subtitle == null
           ? null
-          : Text(subtitle!, style: theme.textTheme.titleMedium),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(subtitle!, style: theme.textTheme.titleMedium),
+                if (detail != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      detail!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
       trailing: const Icon(LucideIcons.chevronRight, size: 18),
       enabled: onTap != null,
       onTap: onTap,
@@ -508,12 +545,14 @@ class _ExportFramingCard extends StatelessWidget {
     required this.value,
     required this.selected,
     required this.subtitle,
+    required this.coverPath,
     required this.onTap,
   });
 
   final ExportFraming value;
   final bool selected;
   final String subtitle;
+  final String? coverPath;
   final VoidCallback? onTap;
 
   @override
@@ -540,12 +579,39 @@ class _ExportFramingCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ExcludeSemantics(
-                child: ClipRect(
-                  child: CustomPaint(
-                    size: const Size(0, 56),
-                    painter: _PortraitFramingDiagram(
-                      cropped: value == ExportFraming.portrait916,
-                    ),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (coverPath != null && File(coverPath!).existsSync())
+                        Image.file(
+                          File(coverPath!),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        )
+                      else
+                        CustomPaint(
+                          painter: _PortraitFramingDiagram(
+                            cropped: value == ExportFraming.portrait916,
+                          ),
+                        ),
+                      if (value == ExportFraming.portrait916)
+                        Center(
+                          child: AspectRatio(
+                            aspectRatio: 9 / 16,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: BhePalette.orange,
+                                  width: 2,
+                                ),
+                                color: BhePalette.orange.withValues(alpha: .12),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -752,7 +818,6 @@ class _ExportStatsEntryCard extends StatelessWidget {
     required this.stats,
     required this.onTap,
   });
-
   final GameStats stats;
   final VoidCallback onTap;
 
@@ -761,87 +826,130 @@ class _ExportStatsEntryCard extends StatelessWidget {
     final l10n = _exportL10n(context);
     final theme = Theme.of(context);
     final rate = stats.overallHitRate;
-    final summary = rate == null
-        ? l10n.mobileStatsEntryEmpty
-        : l10n.mobileStatsEntrySummary(
-            stats.totalPoints,
-            '${(rate * 100).toStringAsFixed(1)}%',
-            stats.madeCount,
-            stats.attemptCount,
-          );
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          child: Row(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(
-                LucideIcons.chartColumn,
-                size: 18,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            l10n.statsTitle,
+              Row(
+                children: [
+                  Icon(
+                    LucideIcons.chartColumn,
+                    size: 18,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.statsTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            l10n.mobileStatsEntryAction,
                             maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.primary,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  l10n.mobileStatsEntryAction,
-                                  maxLines: 1,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: theme.colorScheme.primary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                Icon(
-                                  LucideIcons.chevronRight,
-                                  size: 15,
-                                  color: theme.colorScheme.primary,
-                                ),
-                              ],
-                            ),
+                          Icon(
+                            LucideIcons.chevronRight,
+                            size: 16,
+                            color: theme.colorScheme.primary,
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      summary,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _ExportStatValue(
+                      label: l10n.statsTotalPoints,
+                      value: '${stats.totalPoints}',
+                      inlineSuffix: l10n.statsPointsUnit,
+                    ),
+                  ),
+                  Expanded(
+                    child: _ExportStatValue(
+                      label: l10n.statsOverallHitRate,
+                      value: rate == null
+                          ? '—'
+                          : '${(rate * 100).toStringAsFixed(1)}%',
+                      subtitle: '${stats.madeCount}/${stats.attemptCount}',
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _ExportStatValue extends StatelessWidget {
+  const _ExportStatValue({
+    required this.label,
+    required this.value,
+    this.inlineSuffix,
+    this.subtitle,
+  });
+  final String label, value;
+  final String? inlineSuffix, subtitle;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                value,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (inlineSuffix != null) ...[
+                const SizedBox(width: 4),
+                Text(inlineSuffix!, style: theme.textTheme.bodySmall),
+              ],
+            ],
+          ),
+        ),
+        if (subtitle != null) Text(subtitle!, style: theme.textTheme.bodySmall),
+      ],
     );
   }
 }

@@ -5,15 +5,15 @@
 import 'package:flutter/material.dart';
 
 abstract final class BhePalette {
-  static const background = Color(0xFF0B0E14);
-  static const surface = Color(0xFF121620);
-  static const surface2 = Color(0xFF1A1F2B);
-  static const surface3 = Color(0xFF23242F);
+  static const background = Color(0xFF0D0F12);
+  static const surface = Color(0xFF15181E);
+  static const surface2 = Color(0xFF1E222B);
+  static const surface3 = Color(0xFF1E222B);
   static const text = Color(0xFFE6E8EE);
   static const textSecondary = Color(0xFF9AA0AC);
   static const textTertiary = Color(0xFF6B7280);
-  static const border = Color(0xFF23242F);
-  static const borderStrong = Color(0xFF31343F);
+  static const border = Color(0xFF292D35);
+  static const borderStrong = Color(0xFF393E48);
   static const orange = Color(0xFFFF6B2C);
   static const gold = Color(0xFFF0B35A);
   static const green = Color(0xFF3FB950);
@@ -29,9 +29,35 @@ ThemeData bheTheme(Brightness brightness) {
         brightness: brightness,
         surface: dark ? BhePalette.surface : const Color(0xFFFFFFFF),
       ).copyWith(
+        surfaceContainerLowest: dark
+            ? BhePalette.background
+            : const Color(0xFFF6F7F9),
+        surfaceContainerLow: dark
+            ? BhePalette.surface
+            : const Color(0xFFFFFFFF),
+        surfaceContainer: dark ? BhePalette.surface2 : const Color(0xFFECEDF0),
+        surfaceContainerHigh: dark
+            ? BhePalette.surface2
+            : const Color(0xFFECEDF0),
+        surfaceContainerHighest: dark
+            ? BhePalette.surface2
+            : const Color(0xFFECEDF0),
+        outlineVariant: dark ? BhePalette.border : const Color(0xFFD9DCE2),
         primary: dark ? BhePalette.orange : const Color(0xFFF2601D),
         onPrimary: Colors.white,
-        secondary: dark ? BhePalette.gold : const Color(0xFFA86418),
+        primaryContainer: dark
+            ? BhePalette.orange.withValues(alpha: 0.14)
+            : const Color(0xFFFFEDE5),
+        onPrimaryContainer: dark ? BhePalette.orange : const Color(0xFFD94E14),
+        secondary: dark ? BhePalette.orange : const Color(0xFFF2601D),
+        secondaryContainer: dark
+            ? BhePalette.surface2
+            : const Color(0xFFECEDF0),
+        onSecondaryContainer: dark ? BhePalette.text : const Color(0xFF15171C),
+        onSurfaceVariant: dark
+            ? BhePalette.textSecondary
+            : const Color(0xFF5A606B),
+        outline: dark ? BhePalette.borderStrong : const Color(0xFFCBD0D8),
         surface: dark ? BhePalette.surface : const Color(0xFFFFFFFF),
         onSurface: dark ? BhePalette.text : const Color(0xFF15171C),
         error: dark ? BhePalette.error : const Color(0xFFDC2626),
@@ -42,11 +68,11 @@ ThemeData bheTheme(Brightness brightness) {
     colorScheme: scheme,
     scaffoldBackgroundColor: dark
         ? BhePalette.background
-        : const Color(0xFFFAFAFA),
+        : const Color(0xFFF6F7F9),
     fontFamily: 'Inter',
     visualDensity: VisualDensity.standard,
     appBarTheme: AppBarTheme(
-      backgroundColor: dark ? BhePalette.background : const Color(0xFFFAFAFA),
+      backgroundColor: dark ? BhePalette.background : const Color(0xFFF6F7F9),
       foregroundColor: dark ? BhePalette.text : const Color(0xFF15171C),
       elevation: 0,
       surfaceTintColor: Colors.transparent,
@@ -142,6 +168,56 @@ ThemeData bheTheme(Brightness brightness) {
       color: dark ? BhePalette.border : const Color(0xFFE5E7EB),
       thickness: 1,
       space: 1,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: dark ? BhePalette.surface2 : const Color(0xFFF4F5F7),
+      selectedColor: (dark ? BhePalette.orange : const Color(0xFFF2601D))
+          .withValues(alpha: dark ? 0.14 : 0.12),
+      checkmarkColor: dark ? BhePalette.orange : const Color(0xFFF2601D),
+      side: BorderSide(
+        color: dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2),
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      labelStyle: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 12,
+        fontWeight: FontWeight.w500,
+        color: dark ? BhePalette.text : const Color(0xFF15171C),
+      ),
+      secondaryLabelStyle: TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: dark ? BhePalette.orange : const Color(0xFFF2601D),
+      ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return (dark ? BhePalette.orange : const Color(0xFFF2601D))
+                .withValues(alpha: dark ? 0.14 : 0.12);
+          }
+          return dark ? BhePalette.surface : Colors.white;
+        }),
+        foregroundColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return dark ? BhePalette.orange : const Color(0xFFF2601D);
+          }
+          return dark ? BhePalette.textSecondary : const Color(0xFF5A606B);
+        }),
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return BorderSide(
+              color: (dark ? BhePalette.orange : const Color(0xFFF2601D))
+                  .withValues(alpha: dark ? 0.72 : 0.8),
+            );
+          }
+          return BorderSide(
+            color: dark ? BhePalette.borderStrong : const Color(0xFFCBD0D8),
+          );
+        }),
+      ),
     ),
     textTheme: TextTheme(
       headlineMedium: TextStyle(

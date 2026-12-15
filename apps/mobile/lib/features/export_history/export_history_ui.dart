@@ -78,7 +78,7 @@ class _ExportHistoryPage extends StatelessWidget {
                           : LucideIcons.circleCheck,
                       color: entry.isPartial
                           ? BhePalette.gold
-                          : BhePalette.green,
+                          : BhePalette.textSecondary,
                       size: 22,
                     ),
                     title: Text(_exportModeLabel(l10n, mode)),

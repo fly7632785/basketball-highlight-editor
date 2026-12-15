@@ -18,7 +18,7 @@ import '../../support/mobile_video_fixture.dart';
 class _StageVideoPlatform extends FakeVideoPlatform {
   @override
   Widget buildViewWithOptions(VideoViewOptions options) => const ColoredBox(
-    color: Color(0xFF172722),
+    color: Color(0xFF242830),
     child: Center(
       child: Icon(Icons.sports_basketball, color: Color(0xFFFF6B2C), size: 54),
     ),
@@ -283,9 +283,9 @@ Future<void> _loadFonts() async {
         rootBundle.load('packages/lucide_icons_flutter/assets/lucide.ttf'),
       ))
       .load();
-  await (FontLoader('MaterialIcons')
-        ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
-      .load();
+  await (FontLoader(
+    'MaterialIcons',
+  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
 }
 
 void main() {
@@ -297,7 +297,7 @@ void main() {
     await _loadFonts();
   });
 
-  testWidgets('capture Phase 3 mobile 390x844 screenshots when env is set', (
+  testWidgets('capture mobile review and export screens at requested sizes', (
     tester,
   ) async {
     if (captureDir == null || captureDir.isEmpty) return;
@@ -317,10 +317,9 @@ void main() {
         image.dispose();
         final dir = Directory(captureDir);
         await dir.create(recursive: true);
-        await File('${dir.path}/$filename').writeAsBytes(
-          data!.buffer.asUint8List(),
-          flush: true,
-        );
+        await File(
+          '${dir.path}/$filename',
+        ).writeAsBytes(data!.buffer.asUint8List(), flush: true);
       });
     }
 
@@ -377,34 +376,34 @@ void main() {
         await tester.pump();
         await tester.tap(reviewBtn);
         await settle();
-        await saveShot(root, '01-review-dark-zh.png');
+        await saveShot(root, '01-review-dark-zh-390x844.png');
+        await tester.binding.setSurfaceSize(const Size(375, 667));
+        await tester.pumpAndSettle();
+        await saveShot(root, '02-review-dark-zh-375x667.png');
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        await tester.pumpAndSettle();
 
         // Open More Actions bottom sheet
         await tester.tap(find.byKey(const ValueKey('review-more-actions')));
         await tester.pumpAndSettle();
-        await saveShot(root, '03-more-sheet-dark-zh.png');
+        await saveShot(root, '04-more-sheet-dark-zh-390x844.png');
 
         // Open Non-Shot Restore sheet
         await tester.tap(
           find.byKey(const ValueKey('review-more-non-shot-restore')),
         );
         await tester.pumpAndSettle();
-        await saveShot(root, '04-nonshot-restore-dark-zh.png');
 
         // Close restore sheet and open Export Settings
         await tester.tap(find.byTooltip('关闭').last);
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('导出').first);
         await settleExportRoute(tester);
-        await saveShot(root, '05-export-settings-dark-zh.png');
+        await saveShot(root, '05-export-settings-dark-zh-390x844.png');
 
         // Open Game Stats page (dark, ZH)
         await openExportControl(tester, 'export-stats');
-        await saveShot(root, '06-game-stats-dark-zh.png');
-        // Scroll to bottom of Game Stats to verify 10-min buckets & footnotes
-        await tester.drag(find.byType(ListView).last, const Offset(0, -400));
-        await tester.pumpAndSettle();
-        await saveShot(root, '06b-game-stats-bottom-dark-zh.png');
+        await saveShot(root, '06-game-stats-dark-zh-390x844.png');
 
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
@@ -463,13 +462,12 @@ void main() {
         await tester.pump();
         await tester.tap(reviewBtn);
         await settle();
-        await saveShot(root, '02-review-light-en.png');
+        await saveShot(root, '03-review-light-en-390x844.png');
 
         // Open Export Settings -> Game Stats (light, EN)
         await tester.tap(find.byTooltip('Export').first);
         await settleExportRoute(tester);
         await openExportControl(tester, 'export-stats');
-        await saveShot(root, '07-game-stats-light-en.png');
 
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());

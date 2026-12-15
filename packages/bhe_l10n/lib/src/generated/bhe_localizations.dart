@@ -3314,6 +3314,12 @@ abstract class BheLocalizations {
   /// **'标签'**
   String get reviewTagsLabel;
 
+  /// No description provided for @reviewFrequentTags.
+  ///
+  /// In zh, this message translates to:
+  /// **'常用标签'**
+  String get reviewFrequentTags;
+
   /// No description provided for @reviewAddTag.
   ///
   /// In zh, this message translates to:
@@ -4210,6 +4216,60 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'隐私说明'**
   String get privacyNote;
+
+  /// No description provided for @mobileStatsShowOtherRows.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开其余 {count} 行'**
+  String mobileStatsShowOtherRows(int count);
+
+  /// No description provided for @mobileStatsCollapseRows.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get mobileStatsCollapseRows;
+
+  /// No description provided for @mobileReviewPlaybackAssist.
+  ///
+  /// In zh, this message translates to:
+  /// **'播放辅助'**
+  String get mobileReviewPlaybackAssist;
+
+  /// No description provided for @mobileReviewAutoReplay.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动重播'**
+  String get mobileReviewAutoReplay;
+
+  /// No description provided for @mobileReviewShowTrajectory.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示轨迹'**
+  String get mobileReviewShowTrajectory;
+
+  /// No description provided for @mobileExportClipsDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'每个片段分别保存'**
+  String get mobileExportClipsDetail;
+
+  /// No description provided for @mobileExportMergedDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'按时间拼成一条集锦'**
+  String get mobileExportMergedDetail;
+
+  /// No description provided for @mobileExportLabelsDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'每个标签分别生成视频'**
+  String get mobileExportLabelsDetail;
+
+  /// No description provided for @mobileExportOmittedClips.
+  ///
+  /// In zh, this message translates to:
+  /// **'不导出 {count} 段'**
+  String mobileExportOmittedClips(int count);
 }
 
 class _BheLocalizationsDelegate

@@ -58,14 +58,31 @@ class _ReviewSourceBody extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final available = constraints.maxHeight;
-      // Fit two tagged rows under the header, or one on short screens.
-      final minimum =
-          (available >= 380 ? 232.0 : 176.0) + (hasReviewFooter ? 48 : 0);
-      final railHeight = math.min(available, math.max(available * .4, minimum));
+      final textScale = math.max(
+        1.0,
+        MediaQuery.textScalerOf(context).scale(14) / 14,
+      );
+      // The compact horizontal rail contains progress, tier tabs, and one
+      // 72px card row; reserve their combined height instead of forcing the
+      // card list into the old vertical-rail height.
+      final railHeight =
+          180.0 * textScale + (hasReviewFooter ? 56.0 * textScale : 0.0);
+      if (available < railHeight + 48.0) {
+        final videoHeight = math.max(56.0, available - railHeight);
+        return SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(height: videoHeight, child: video),
+              SizedBox(height: railHeight, child: rail),
+            ],
+          ),
+        );
+      }
       return Column(
         children: [
-          SizedBox(height: railHeight, child: rail),
           Expanded(child: video),
+          SizedBox(height: railHeight, child: rail),
         ],
       );
     },
