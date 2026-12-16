@@ -808,4 +808,55 @@ void main() {
       await tester.binding.setSurfaceSize(null);
     },
   );
+
+  testWidgets(
+    'review controls stay flush above bottom bar on 20:9 tall screen even after dismissing hint',
+    (tester) async {
+      final file = await tester.runAsync(
+        () => fixture.file('original.mp4', 'original'),
+      );
+      tester.binding.platformDispatcher.localeTestValue = const Locale('zh');
+      await tester.binding.setSurfaceSize(const Size(406, 885));
+      addTearDown(() async {
+        tester.binding.platformDispatcher.clearLocaleTestValue();
+        await tester.binding.setSurfaceSize(null);
+      });
+      fixture.state.project = fixture.project(file!.path).copyWith(
+        players: const ['快攻', '底角接球'],
+        candidates: [
+          _clip('u1', 10, reviewed: false, shotPoints: 3),
+          _clip('u2', 20, reviewed: false),
+        ],
+      );
+      await tester.pumpWidget(BheMobileApp(appState: fixture.state));
+      await tester.pump();
+      await _openReview(tester, 2);
+
+      final hint = find.byKey(const ValueKey('review-non-shot-hint'));
+      expect(hint, findsOneWidget);
+      final undoTopWithHint = tester
+          .getTopLeft(find.byKey(const ValueKey('review-undo-bottom')))
+          .dy;
+      final hintBottom = tester.getBottomLeft(hint).dy;
+      expect(undoTopWithHint - hintBottom, lessThan(24));
+
+      await tester.tap(
+        find.byKey(const ValueKey('review-non-shot-hint-close')),
+      );
+      await _settleShort(tester);
+      expect(hint, findsNothing);
+
+      final undoTopNoHint = tester
+          .getTopLeft(find.byKey(const ValueKey('review-undo-bottom')))
+          .dy;
+      final tagChipBottom = tester
+          .getBottomLeft(find.widgetWithText(FilterChip, '快攻'))
+          .dy;
+      expect(undoTopNoHint - tagChipBottom, lessThan(28));
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => pumpEventQueue());
+    },
+  );
 }

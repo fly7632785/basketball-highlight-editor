@@ -87,6 +87,10 @@ class _ReviewTierBar extends StatelessWidget {
           Badge(
             key: filtering ? const Key('review-filters-active') : null,
             isLabelVisible: filtering,
+            backgroundColor: dark
+                ? const Color(0xFFE6E8EE)
+                : const Color(0xFF232833),
+            textColor: dark ? const Color(0xFF15171C) : Colors.white,
             label: Text(
               '${(rimFilter == 'all' ? 0 : 1) + (playerFilter == 'all' ? 0 : 1)}',
             ),
@@ -94,10 +98,16 @@ class _ReviewTierBar extends StatelessWidget {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: filterBg,
+                color: filtering
+                    ? (dark ? const Color(0xFF282E3A) : const Color(0xFF232833))
+                    : filterBg,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: filtering ? BhePalette.orange : filterBorder,
+                  color: filtering
+                      ? (dark
+                            ? const Color(0xFF4B5364)
+                            : const Color(0xFF232833))
+                      : filterBorder,
                 ),
               ),
               child: IconButton(
@@ -107,7 +117,7 @@ class _ReviewTierBar extends StatelessWidget {
                 icon: Icon(
                   LucideIcons.listFilter,
                   size: 19,
-                  color: filtering ? BhePalette.orange : null,
+                  color: filtering ? Colors.white : null,
                 ),
                 onPressed: () async {
                   final choice = await _showReviewFilterSheet(
@@ -211,7 +221,9 @@ class _ReviewClipStrip extends StatelessWidget {
                             ? 1
                             : reviewed / (reviewed + uncertain),
                         minHeight: 2.5,
-                        color: BhePalette.orange,
+                        color: dark
+                            ? const Color(0xFF7B8394)
+                            : const Color(0xFF6B7280),
                         backgroundColor: dark
                             ? BhePalette.border
                             : const Color(0xFFD9DCE2),
@@ -561,7 +573,6 @@ class _ReviewTierTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final accent = theme.colorScheme.primary;
     final english = Localizations.localeOf(context).languageCode == 'en';
     final options = [
       ('included', '进球', goals, MobileTier.goal),
@@ -570,10 +581,14 @@ class _ReviewTierTabs extends StatelessWidget {
       ('all', '全部', total, null),
     ];
     final outerBg = dark ? BhePalette.surface : const Color(0xFFECEDF0);
-    final activeBg = dark ? BhePalette.surfaceElevated : Colors.white;
+    final activeBg = dark ? const Color(0xFF282E3A) : Colors.white;
     final activeBorder = dark
-        ? BhePalette.borderStrong
-        : const Color(0xFFD9DCE2);
+        ? const Color(0xFF454C59)
+        : const Color(0xFFCBD0D8);
+    final activeFg = dark ? Colors.white : const Color(0xFF15171C);
+    final inactiveCountFg = dark
+        ? const Color(0xFFC9CDD6)
+        : const Color(0xFF4B525E);
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -611,7 +626,9 @@ class _ReviewTierTabs extends StatelessWidget {
                           Text(
                             '$count',
                             style: theme.textTheme.labelLarge?.copyWith(
-                              color: value == status ? accent : null,
+                              color: value == status
+                                  ? activeFg
+                                  : inactiveCountFg,
                               fontWeight: FontWeight.w700,
                               height: 1.15,
                               fontFeatures: const [
@@ -636,7 +653,7 @@ class _ReviewTierTabs extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: value == status
-                                      ? accent
+                                      ? activeFg
                                       : theme.colorScheme.onSurfaceVariant,
                                   fontWeight: value == status
                                       ? FontWeight.w600
@@ -679,7 +696,6 @@ class _ReviewTierCandidateTile extends StatelessWidget {
     final l10n = BheLocalizations.of(context);
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final accent = theme.colorScheme.primary;
     final tier = mobileTier(candidate);
     final players = candidate.effectivePlayers;
     final explicitPoints =
@@ -718,10 +734,10 @@ class _ReviewTierCandidateTile extends StatelessWidget {
       },
     };
     final cardBg = active
-        ? (dark ? BhePalette.surfaceSelected : Colors.white)
-        : (dark ? BhePalette.surface : Colors.white);
+        ? (dark ? const Color(0xFF222731) : Colors.white)
+        : (dark ? BhePalette.surface : const Color(0xFFFAFAFB));
     final cardBorder = active
-        ? accent
+        ? (dark ? const Color(0xFFDDE2EC) : const Color(0xFF232833))
         : (dark ? BhePalette.border : const Color(0xFFD9DCE2));
     if (compact) {
       return InkWell(
@@ -1241,18 +1257,23 @@ class _ShotPointBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = BheLocalizations.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final isThree = points == 3;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
-        color: BhePalette.orange,
+        color: dark ? const Color(0xFF2E3442) : const Color(0xFFE9ECF1),
         borderRadius: BorderRadius.circular(4),
+        border: Border.all(
+          color: dark ? const Color(0xFF454C59) : const Color(0xFFD5DAE2),
+          width: 0.8,
+        ),
       ),
       child: Text(
         isThree ? l10n.reviewPointsThreeBadge : l10n.reviewPointsOneBadge,
         maxLines: 1,
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: dark ? const Color(0xFFE6E8EE) : const Color(0xFF232833),
           fontSize: 10,
           fontWeight: FontWeight.w700,
           height: 1.2,

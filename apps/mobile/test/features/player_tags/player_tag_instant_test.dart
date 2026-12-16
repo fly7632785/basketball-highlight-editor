@@ -163,4 +163,104 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets(
+    'typing new tag and tapping apply auto-creates it, and inline add supports consecutive tags',
+    (tester) async {
+      final old = VideoPlayerPlatform.instance;
+      VideoPlayerPlatform.instance = FakeVideoPlatform();
+      tester.binding.platformDispatcher.localeTestValue = const Locale('zh');
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() async {
+        VideoPlayerPlatform.instance = old;
+        tester.binding.platformDispatcher.clearLocaleTestValue();
+        await tester.binding.setSurfaceSize(null);
+      });
+      f.state.project = f
+          .project('${f.root.path}/missing.mp4')
+          .copyWith(players: ['Alice']);
+      await tester.pumpWidget(BheMobileApp(appState: f.state));
+      await tester.pump();
+      final context = tester.element(find.byType(Scaffold).first);
+      final l10n = Localizations.of<BheLocalizations>(
+        context,
+        BheLocalizations,
+      )!;
+      await tester.ensureVisible(find.text(l10n.reviewCount(1)));
+      await tester.pump();
+      await tester.tap(find.text(l10n.reviewCount(1)));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('review-filter-included')));
+      await tester.pump();
+
+      // 1. Type a new tag without tapping "添加", tap "应用标签" directly -> auto-created & saved.
+      await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text(l10n.text('新建标签')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.enterText(find.byType(TextField).last, '扣篮');
+      await tester.pump();
+      expect(
+        tester.widget(find.byKey(const ValueKey('add-new-tag-inline'))),
+        isA<FilledButton>(),
+      );
+      await tester.tap(find.byKey(const ValueKey('apply-candidate-tags')));
+      await tester.pump();
+      await waitProjectWrites(tester, f.state.pendingProjectWrites);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('保存失败，请重试'), findsNothing);
+      expect(f.state.project.players, ['Alice', '扣篮']);
+      expect(f.state.project.candidates.single.effectivePlayers, [
+        'Alice',
+        '扣篮',
+      ]);
+
+      // 2. Continuously add two tags via inline "添加" without reopening "新建标签",
+      //    plus type an existing tag and tap "应用标签" directly (silent reuse, zero error).
+      await tester.tap(find.byTooltip(l10n.text('标签：Alice, 扣篮')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text(l10n.text('新建标签')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      await tester.enterText(find.byType(TextField).last, '后仰');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('add-new-tag-inline')));
+      await tester.pump();
+      await waitProjectWrites(tester, f.state.pendingProjectWrites);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Input stays open and cleared for consecutive tag entry.
+      expect(find.byType(TextField), findsOneWidget);
+      await tester.enterText(find.byType(TextField).last, '快攻');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('add-new-tag-inline')));
+      await tester.pump();
+      await waitProjectWrites(tester, f.state.pendingProjectWrites);
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // Type duplicate existing tag name and tap Apply directly -> no error, no duplicate roster item.
+      await tester.enterText(find.byType(TextField).last, 'Alice');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('apply-candidate-tags')));
+      await tester.pump();
+      await waitProjectWrites(tester, f.state.pendingProjectWrites);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('保存失败，请重试'), findsNothing);
+      expect(f.state.project.players, ['Alice', '扣篮', '后仰', '快攻']);
+      expect(f.state.project.candidates.single.effectivePlayers, [
+        'Alice',
+        '扣篮',
+        '后仰',
+        '快攻',
+      ]);
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

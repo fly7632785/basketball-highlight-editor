@@ -90,15 +90,41 @@ class _PlayerTagSheetState extends State<_PlayerTagSheet> {
     return success;
   }
 
-  Future<void> _addLabel(String input) async {
+  Future<bool> _addLabel(String input, {bool keepCreating = true}) async {
     final name = input.trim();
-    if (_saving || name.isEmpty) return;
-    if (!await _saveRosterChange(() => widget.state.addPlayer(name))) return;
+    if (_saving || name.isEmpty) return false;
+    if (widget.state.project.players.contains(name)) {
+      setState(() {
+        _players = [...widget.state.project.players];
+        _selected.add(name);
+        _creating = keepCreating;
+        _saveFailed = false;
+        _input.clear();
+      });
+      return true;
+    }
+    if (!await _saveRosterChange(() => widget.state.addPlayer(name))) {
+      return false;
+    }
     setState(() {
       _selected.add(name);
-      _creating = false;
+      _creating = keepCreating;
       _input.clear();
     });
+    return true;
+  }
+
+  Future<void> _applyTags() async {
+    if (_saving) return;
+    if (_creating) {
+      final pending = _input.text.trim();
+      if (pending.isNotEmpty) {
+        final added = await _addLabel(pending, keepCreating: false);
+        if (!added || !mounted) return;
+      }
+    }
+    if (!mounted || _closeIfStale()) return;
+    Navigator.pop(context, _selected.toList());
   }
 
   Future<void> _managePlayer(String player, String action) async {
@@ -297,15 +323,48 @@ class _PlayerTagSheetState extends State<_PlayerTagSheet> {
                   labelText: context.bheText('新建标签'),
                   hintText: context.bheText('例如 #10 Kobe'),
                   prefixIcon: const Icon(LucideIcons.tag, size: 18),
-                  suffixIcon: TextButton(
-                    onPressed: _saving || _input.text.trim().isEmpty
-                        ? null
-                        : () => _addLabel(_input.text),
-                    child: Text(context.bheText('添加')),
+                  suffixIcon: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: _input.text.trim().isNotEmpty && !_saving
+                        ? FilledButton(
+                            key: const ValueKey('add-new-tag-inline'),
+                            onPressed: () => unawaited(_addLabel(_input.text)),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: BhePalette.orange,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                            ),
+                            child: Text(context.bheText('添加')),
+                          )
+                        : TextButton(
+                            key: const ValueKey('add-new-tag-inline'),
+                            onPressed: null,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(context.bheText('添加')),
+                          ),
+                  ),
+                  suffixIconConstraints: const BoxConstraints(
+                    minHeight: 32,
+                    minWidth: 0,
                   ),
                 ),
                 onChanged: (_) => setState(() {}),
-                onSubmitted: _addLabel,
+                onSubmitted: (value) => unawaited(_addLabel(value)),
               )
             else
               Row(
@@ -342,9 +401,7 @@ class _PlayerTagSheetState extends State<_PlayerTagSheet> {
                 Expanded(
                   child: FilledButton(
                     key: const ValueKey('apply-candidate-tags'),
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.pop(context, _selected.toList()),
+                    onPressed: _saving ? null : () => unawaited(_applyTags()),
                     child: Text(context.bheText('应用标签')),
                   ),
                 ),

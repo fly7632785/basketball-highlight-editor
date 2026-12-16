@@ -441,9 +441,19 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Close restore sheet and open Export Settings
+        // Close restore sheet, then verify 20:9 tall screen (406x885) with hint dismissed -> 0 bottom gap
         await tester.tap(find.byTooltip('关闭').last);
         await tester.pumpAndSettle();
+        await tester.binding.setSurfaceSize(const Size(406, 885));
+        await tester.tap(
+          find.byKey(const ValueKey('review-non-shot-hint-close')),
+        );
+        await settle();
+        await saveShot(root, '07-review-dark-zh-406x885-no-hint.png');
+        await tester.binding.setSurfaceSize(const Size(390, 844));
+        await tester.pumpAndSettle();
+
+        // Open Export Settings
         await tester.tap(find.byTooltip('导出').first);
         await settleExportRoute(tester);
         await settle();

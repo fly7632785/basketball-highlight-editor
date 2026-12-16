@@ -3949,7 +3949,7 @@ class _PlaybackTimeBadge extends StatelessWidget {
             width: 7,
             height: 7,
             decoration: const BoxDecoration(
-              color: BhePalette.orange,
+              color: Colors.white70,
               shape: BoxShape.circle,
             ),
           ),
@@ -4179,7 +4179,11 @@ class _ReviewNonShotHintBanner extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(10, 4, 2, 4),
         child: Row(
           children: [
-            Icon(LucideIcons.info, size: 14, color: theme.colorScheme.primary),
+            Icon(
+              LucideIcons.info,
+              size: 14,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
             const SizedBox(width: 6),
             Expanded(
               child: Text(

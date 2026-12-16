@@ -160,10 +160,13 @@ class _ReviewModePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final accent = theme.colorScheme.primary;
     final outerBg = dark ? BhePalette.surface : const Color(0xFFECEDF0);
     final outerBorder = dark ? BhePalette.border : const Color(0xFFD9DCE2);
-    final activeBg = dark ? BhePalette.surfaceElevated : Colors.white;
+    final activeBg = dark ? const Color(0xFF282E3A) : Colors.white;
+    final activeBorder = dark
+        ? const Color(0xFF454C59)
+        : const Color(0xFFCBD0D8);
+    final activeFg = dark ? Colors.white : const Color(0xFF15171C);
     Widget segment(String label, bool selected, VoidCallback onTap) =>
         Semantics(
           button: true,
@@ -174,11 +177,7 @@ class _ReviewModePill extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(6),
               side: selected
-                  ? BorderSide(
-                      color: dark
-                          ? accent.withValues(alpha: 0.72)
-                          : const Color(0xFFD9DCE2),
-                    )
+                  ? BorderSide(color: activeBorder)
                   : BorderSide.none,
             ),
             clipBehavior: Clip.antiAlias,
@@ -195,7 +194,7 @@ class _ReviewModePill extends StatelessWidget {
                   softWrap: false,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: selected
-                        ? accent
+                        ? activeFg
                         : theme.colorScheme.onSurfaceVariant,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   ),
@@ -247,14 +246,16 @@ class _ReviewPointsAndTagsCard extends StatelessWidget {
     final l10n = BheLocalizations.of(context);
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final accent = theme.colorScheme.primary;
     final cardBg = dark ? BhePalette.surface : Colors.white;
     final cardBorder = dark ? BhePalette.border : const Color(0xFFD9DCE2);
     final chipBg = dark ? BhePalette.surface2 : const Color(0xFFF4F5F7);
     final chipBorder = dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2);
     final chipSelectedBg = dark
-        ? BhePalette.surfaceSelected
-        : const Color(0xFFFFF6F2);
+        ? const Color(0xFF2B313E)
+        : const Color(0xFF232833);
+    final chipSelectedBorder = dark
+        ? const Color(0xFF4B5364)
+        : const Color(0xFF232833);
     final current = candidate.effectivePlayers.toSet();
     final orderedPlayers = <String>[
       for (final p in candidate.effectivePlayers)
@@ -360,15 +361,17 @@ class _ReviewPointsAndTagsCard extends StatelessWidget {
                                       MaterialTapTargetSize.shrinkWrap,
                                   backgroundColor: chipBg,
                                   selectedColor: chipSelectedBg,
-                                  checkmarkColor: accent,
+                                  checkmarkColor: Colors.white,
                                   side: BorderSide(
-                                    color: isSelected ? accent : chipBorder,
-                                    width: isSelected ? 1.2 : 1,
+                                    color: isSelected
+                                        ? chipSelectedBorder
+                                        : chipBorder,
+                                    width: isSelected ? 1.1 : 1,
                                   ),
                                   labelStyle: theme.textTheme.labelMedium
                                       ?.copyWith(
                                         color: isSelected
-                                            ? accent
+                                            ? Colors.white
                                             : theme.colorScheme.onSurface,
                                         fontWeight: isSelected
                                             ? FontWeight.w600
@@ -454,7 +457,9 @@ class _ReviewBottomBar extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     final accent = theme.colorScheme.primary;
     final playing = controller?.value.isPlaying == true;
-    final playBg = dark ? BhePalette.surfaceSelected : const Color(0xFFFFF6F2);
+    final playBg = dark ? const Color(0xFF2B313E) : const Color(0xFF232833);
+    final playBorder = dark ? const Color(0xFF454C59) : Colors.transparent;
+    final badgeDot = dark ? BhePalette.textSecondary : const Color(0xFF5A606B);
     return Material(
       color: dark ? BhePalette.surface : Colors.white,
       child: DecoratedBox(
@@ -489,11 +494,10 @@ class _ReviewBottomBar extends StatelessWidget {
                       onPressed: onToggle,
                       style: IconButton.styleFrom(
                         backgroundColor: playBg,
-                        foregroundColor: accent,
-                        side: BorderSide(
-                          color: accent.withValues(alpha: dark ? 0.72 : 0.65),
-                          width: 1.2,
-                        ),
+                        foregroundColor: Colors.white,
+                        side: dark
+                            ? BorderSide(color: playBorder, width: 1)
+                            : BorderSide.none,
                       ),
                       tooltip: context.bheText(playing ? '暂停' : '播放'),
                       icon: Icon(
@@ -510,7 +514,7 @@ class _ReviewBottomBar extends StatelessWidget {
                     Badge(
                       isLabelVisible: hasNonShots,
                       smallSize: 6,
-                      backgroundColor: accent,
+                      backgroundColor: badgeDot,
                       child: IconButton(
                         key: const ValueKey('review-more-actions'),
                         onPressed: onMore,
@@ -676,15 +680,14 @@ class _ShotPointCapsule extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final accent = theme.colorScheme.primary;
     final borderColor = selected
-        ? accent
+        ? (dark ? const Color(0xFF4B5364) : const Color(0xFF232833))
         : (dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2));
     final fillColor = selected
-        ? (dark ? BhePalette.surfaceSelected : const Color(0xFFFFF6F2))
+        ? (dark ? const Color(0xFF2B313E) : const Color(0xFF232833))
         : (dark ? BhePalette.surface2 : const Color(0xFFF4F5F7));
     final fgColor = selected
-        ? accent
+        ? Colors.white
         : (dark ? BhePalette.text : const Color(0xFF15171C));
     return Semantics(
       button: true,
@@ -742,13 +745,13 @@ class _ReviewUndoButton extends StatelessWidget {
       tooltip: context.bheText('撤销上一步'),
       style: highlighted
           ? IconButton.styleFrom(
-              foregroundColor: BhePalette.orange,
+              foregroundColor: Colors.white,
               backgroundColor: dark
-                  ? BhePalette.surfaceSelected
-                  : const Color(0xFFFFF6F2),
-              side: BorderSide(
-                color: BhePalette.orange.withValues(alpha: 0.72),
-              ),
+                  ? const Color(0xFF2B313E)
+                  : const Color(0xFF232833),
+              side: dark
+                  ? const BorderSide(color: Color(0xFF4B5364))
+                  : BorderSide.none,
             )
           : null,
       icon: const Icon(LucideIcons.undo2, size: 19),

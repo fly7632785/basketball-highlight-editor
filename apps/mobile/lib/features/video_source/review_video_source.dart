@@ -87,22 +87,11 @@ class _ReviewSourceBody extends StatelessWidget {
         return Column(
           children: [
             tierBar,
-            Expanded(
-              child: Column(
-                children: [
-                  Flexible(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxHeight: idealVideoHeight),
-                      child: SizedBox.expand(child: video),
-                    ),
-                  ),
-                  playbackStrip,
-                  clipStrip,
-                  pointsAndTags,
-                  ?nonShotHint,
-                ],
-              ),
-            ),
+            Expanded(child: video),
+            playbackStrip,
+            clipStrip,
+            pointsAndTags,
+            ?nonShotHint,
             bottomBar,
           ],
         );
