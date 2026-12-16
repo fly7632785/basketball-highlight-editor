@@ -15,8 +15,7 @@ import '../../support/export_settings_actions.dart';
 import '../../support/fake_video_platform.dart';
 import '../../support/mobile_video_fixture.dart';
 
-const _courtFramePath =
-    '/Users/macmima1234/.orca/bots/bhe/artifacts/mobile-review-export-ab/assets/court-frame.jpg';
+final _courtFramePath = Platform.environment['BHE_COURT_FRAME_PATH'];
 
 class _StageVideoPlatform extends FakeVideoPlatform {
   _StageVideoPlatform({this.frameBytes});
@@ -338,10 +337,13 @@ void main() {
   ) async {
     if (captureDir == null || captureDir.isEmpty) return;
 
-    final courtFile = File(_courtFramePath);
-    final courtBytes = await tester.runAsync(
-      () async => await courtFile.exists() ? courtFile.readAsBytes() : null,
-    );
+    final courtFramePath = _courtFramePath;
+    final courtBytes = courtFramePath == null || courtFramePath.isEmpty
+        ? null
+        : await tester.runAsync(() async {
+            final courtFile = File(courtFramePath);
+            return await courtFile.exists() ? courtFile.readAsBytes() : null;
+          });
     final previousVideo = VideoPlayerPlatform.instance;
     VideoPlayerPlatform.instance = _StageVideoPlatform(frameBytes: courtBytes);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -400,9 +402,9 @@ void main() {
           players: const ['快攻', '底角接球', '干拔跳投', '关键球'],
           candidates: _sampleCandidates(english: false),
         );
-        if (courtBytes != null) {
+        if (courtBytes != null && courtFramePath != null) {
           zhFixture.state.coverPaths = {
-            zhFixture.state.project.id: _courtFramePath,
+            zhFixture.state.project.id: courtFramePath,
           };
         }
         final root = GlobalKey();
@@ -531,9 +533,9 @@ void main() {
           players: const ['Fast Break', 'Corner 3', 'Pull-up', 'Clutch'],
           candidates: _sampleCandidates(english: true),
         );
-        if (courtBytes != null) {
+        if (courtBytes != null && courtFramePath != null) {
           enFixture.state.coverPaths = {
-            enFixture.state.project.id: _courtFramePath,
+            enFixture.state.project.id: courtFramePath,
           };
         }
         final root = GlobalKey();
