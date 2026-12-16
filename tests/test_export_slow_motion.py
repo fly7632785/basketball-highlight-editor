@@ -29,7 +29,7 @@ def _tools_or_skip() -> tuple[str, str]:
 def _probe(ffprobe: str, path: Path) -> dict:
     out = subprocess.run(
         [ffprobe, "-v", "error", "-show_entries",
-         "format=duration:stream=codec_type,width,height,sample_rate,channels", "-of", "json", str(path)],
+         "format=duration:stream=codec_type,width,height,sample_rate,channels,duration", "-of", "json", str(path)],
         check=True, capture_output=True, text=True,
     ).stdout
     return json.loads(out)
@@ -174,7 +174,7 @@ def test_merge_mixes_effect_and_plain_clips_with_one_audio_format(tmp_path: Path
 
 
 def test_merge_approach_keeps_selected_variable_rate_tail_audio(tmp_path: Path):
-    ffmpeg, _ = _tools_or_skip()
+    ffmpeg, ffprobe = _tools_or_skip()
     variable = tmp_path / "variable.mp4"
     high = tmp_path / "high.mp4"
     subprocess.run([
@@ -193,6 +193,11 @@ def test_merge_approach_keeps_selected_variable_rate_tail_audio(tmp_path: Path):
         {**_clip(high, event_ms=500, start_ms=0, end_ms=1000, manual=True), "width": 160, "height": 96},
     ]
     result = export.export_goal_clips(clips, tmp_path / "out", "merge", effect="approach")
+    first_clip = next((tmp_path / "out").glob("goal_001*.mp4"))
+    video = next(stream for stream in _probe(ffprobe, first_clip)["streams"] if stream["codec_type"] == "video")
+    # The slow 1.1 seconds add 1.1 seconds to the selected 1.4 seconds.
+    # Merge trims audio to this video interval, so its tail must reach the cut.
+    assert float(video["duration"]) == pytest.approx(2.5, abs=1001 / 60000)
     pcm = subprocess.check_output([
         ffmpeg, "-v", "error", "-i", result["files"][0], "-map", "0:a:0", "-ac", "1",
         "-ar", "48000", "-f", "s16le", "-",

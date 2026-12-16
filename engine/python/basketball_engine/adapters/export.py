@@ -392,6 +392,7 @@ def _effect_command(
     spec: Dict[str, Any],
     tonemap: bool = False,
     portrait: str | None = None,
+    frame_rate: str | None = None,
 ) -> list[str]:
     """一条 ffmpeg 命令完成：切段、慢放、拼接、回放。所有段统一到同一个尺寸和音频格式再拼。"""
     width, height = (1080, 1920) if portrait else (frame_size or spec["size"])
@@ -458,8 +459,18 @@ def _effect_command(
             )
         pairs.append(f"[v{index}]" + (f"[a{index}]" if audio else ""))
     concat_audio = 1 if audio else 0
-    outputs = "[vout]" + ("[aout]" if audio else "")
+    pad_tail = bool(spec["slow"] and frame_rate)
+    outputs = ("[vslow]" if pad_tail else "[vout]") + ("[aout]" if audio else "")
     graph.append(f"{''.join(pairs)}concat=n={len(pairs)}:v=1:a={concat_audio}{outputs}")
+    if pad_tail:
+        # A VFR cut may end between frames. FFmpeg 8.0 can shorten the filtered
+        # video below its audio; merge then cuts audible samples at that end.
+        # Hold the last selected frame through the intended slow-motion cut.
+        duration = output_duration_ms({"review_start_ms": start_ms, "review_end_ms": end_ms}, spec) / 1000
+        graph.append(
+            f"[vslow]fps={frame_rate},tpad=stop_mode=clone:stop_duration={duration:.3f},"
+            f"trim=duration={duration:.3f}[vout]"
+        )
     return [
         resolve_media_tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error",
         *command_inputs,
@@ -493,7 +504,7 @@ def build_clip_command(
     codec = video_codec or video_codecs()[0]
     codec_options = video_codec_options(codec)
     if effect:
-        command = _effect_command(source_video, start_ms, end_ms, output_path, codec_options, frame_size, effect, tonemap, portrait)
+        command = _effect_command(source_video, start_ms, end_ms, output_path, codec_options, frame_size, effect, tonemap, portrait, frame_rate)
         return _with_frame_rate(command, frame_rate, merge)
     # Before the first video frame, input seeking can discard audio while
     # locating the first keyframe. Trim on output for that short interval.
