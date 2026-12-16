@@ -435,15 +435,16 @@ void main() {
         await tester.pumpAndSettle();
         await saveShot(root, '04-more-sheet-dark-zh-390x844.png');
 
-        // Open Non-Shot Restore sheet
-        await tester.tap(
-          find.byKey(const ValueKey('review-more-non-shot-restore')),
-        );
-        await tester.pumpAndSettle();
-
-        // Close restore sheet, then verify 20:9 tall screen (406x885) with hint dismissed -> 0 bottom gap
+        // Close More sheet, switch to top Non-Shot tab and capture 08
         await tester.tap(find.byTooltip('关闭').last);
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('review-filter-non_shot')));
+        await settle();
+        await saveShot(root, '08-review-nonshot-tab-dark-zh-390x844.png');
+
+        // Switch back to Uncertain tab, then verify 20:9 tall screen (406x885) with hint dismissed -> 0 bottom gap
+        await tester.tap(find.byKey(const Key('review-filter-uncertain')));
+        await settle();
         await tester.binding.setSurfaceSize(const Size(406, 885));
         await tester.tap(
           find.byKey(const ValueKey('review-non-shot-hint-close')),

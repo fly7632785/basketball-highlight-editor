@@ -1386,7 +1386,7 @@
       }
     }
   },
-  "mobileReviewHintNonShot": "「未进」算投丢、计命中率；不是投篮的片段可在「···」标为「非投篮」，不删原视频、随时能找回。",
+  "mobileReviewHintNonShot": "「未进」算投丢、计命中率；不是投篮的片段可点底部「非投篮」标记，不删原视频，随时可在顶栏「非投篮」找回。",
   "mobileReviewPointsHint": "默认 2 分",
   "mobileReviewMoreTitle": "片段 #{index} · 更多操作",
   "@mobileReviewMoreTitle": {
@@ -1437,6 +1437,10 @@
   "mobileReviewRestoredAll": "已全部恢复",
   "mobileReviewGoalButton": "进球",
   "mobileReviewMarkGoalButton": "改判进球",
+  "mobileReviewMarkMissedButton": "改判未进",
+  "mobileReviewRestoreOriginalButton": "恢复原状态",
+  "mobileReviewNonShotEmptyTitle": "还没有非投篮片段",
+  "mobileReviewNonShotEmptyDetail": "不是投篮的片段可点底部「非投篮」归入这里，不删原视频，随时可恢复。",
   "mobileReviewMissedDone": "已判未进",
   "mobileReviewTileManualMissed": "手动判没进",
   "mobileReviewTileAutoMissed": "系统判没进",

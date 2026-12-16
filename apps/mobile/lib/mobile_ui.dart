@@ -1575,6 +1575,7 @@ class _ReviewViewState extends State<_ReviewView> {
       )
       .toList();
   List<Candidate> get candidatesInTier {
+    if (statusFilter == 'non_shot') return nonShotCandidates;
     final items = allCandidates;
     if (statusFilter != 'uncertain') {
       return items
@@ -1739,10 +1740,9 @@ class _ReviewViewState extends State<_ReviewView> {
     }
     if (state.undoFoldedView == null &&
         undoneCandidate != null &&
-        !undoneCandidate.isNonShot &&
         !candidates.any((item) => item.id == id)) {
       setState(() {
-        statusFilter = 'all';
+        statusFilter = undoneCandidate.isNonShot ? 'non_shot' : 'all';
         foldedExpanded = false;
         rimFilter = 'all';
         playerFilter = 'all';
@@ -2116,7 +2116,7 @@ class _ReviewViewState extends State<_ReviewView> {
     if (_fullscreen) return const SizedBox.shrink();
     final candidate = selected;
     final nonShots = nonShotCandidates;
-    if (candidate == null && allCandidates.isEmpty) {
+    if (candidate == null && allCandidates.isEmpty && nonShots.isEmpty) {
       return Column(
         children: [
           Expanded(
@@ -2125,10 +2125,6 @@ class _ReviewViewState extends State<_ReviewView> {
               onAddManual: state.project.video == null
                   ? null
                   : () => unawaited(_addManualCandidate(context)),
-              nonShotCount: nonShots.length,
-              onOpenNonShotRestore: nonShots.isEmpty
-                  ? null
-                  : () => unawaited(_showNonShotRestoreSheet(context)),
             ),
           ),
           if (state.canUndoReview)
@@ -2155,7 +2151,7 @@ class _ReviewViewState extends State<_ReviewView> {
     }
     final rail = _buildRail(context);
     if (candidate == null) {
-      if (!state.canUndoReview && nonShots.isEmpty) return rail;
+      if (!state.canUndoReview) return rail;
       return Column(
         children: [
           Expanded(child: rail),
@@ -2165,26 +2161,12 @@ class _ReviewViewState extends State<_ReviewView> {
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
               child: Row(
                 children: [
-                  if (state.canUndoReview)
-                    _ReviewUndoButton(
-                      onPressed: () => unawaited(state.undoReview()),
-                      highlighted:
-                          state.reviewBatchNoticeCount > 0 ||
-                          state.reviewNotice == '已标为非投篮',
-                    ),
-                  const Spacer(),
-                  if (nonShots.isNotEmpty)
-                    TextButton.icon(
-                      key: const ValueKey('review-empty-non-shot-restore'),
-                      onPressed: () =>
-                          unawaited(_showNonShotRestoreSheet(context)),
-                      icon: const Icon(LucideIcons.archiveRestore, size: 16),
-                      label: Text(
-                        BheLocalizations.of(
-                          context,
-                        ).mobileReviewViewNonShots(nonShots.length),
-                      ),
-                    ),
+                  _ReviewUndoButton(
+                    onPressed: () => unawaited(state.undoReview()),
+                    highlighted:
+                        state.reviewBatchNoticeCount > 0 ||
+                        state.reviewNotice == '已标为非投篮',
+                  ),
                 ],
               ),
             ),
@@ -2247,11 +2229,12 @@ class _ReviewViewState extends State<_ReviewView> {
         final bottomBar = _ReviewBottomBar(
           canUndo: state.canUndoReview,
           highlightUndo: highlightUndo,
-          hasNonShots: nonShots.isNotEmpty,
+          isNonShot: candidate.isNonShot,
           onUndo: () => unawaited(state.undoReview()),
           controller: controller,
           onToggle: _togglePlay,
           onNonShot: () => _markNonShot(candidate),
+          onRestore: () => _restoreNonShot(candidate),
           onInclude: () => _review(CandidateSelection.included),
           onExclude: statusFilter == 'excluded'
               ? null
@@ -2279,9 +2262,9 @@ class _ReviewViewState extends State<_ReviewView> {
           nonShotCount: nonShots.length,
           onTier: (status) => changeFilter(status: status),
           onFilters: (rim, player) => changeFilter(rim: rim, player: player),
-          onOpenNonShotRestore: nonShots.isEmpty
+          onOpenNonShotRestore: nonShots.isEmpty || statusFilter == 'non_shot'
               ? null
-              : () => unawaited(_showNonShotRestoreSheet(context)),
+              : () => changeFilter(status: 'non_shot'),
         );
         final clipStrip = _ReviewClipStrip(
           controller: _railController,
@@ -2350,7 +2333,9 @@ class _ReviewViewState extends State<_ReviewView> {
               _select(velocity < 0 ? selectedIndex + 1 : selectedIndex - 1),
         );
         final nonShotHint =
-            _showNonShotHint && state.videoSourceFailure == null
+            _showNonShotHint &&
+                statusFilter != 'non_shot' &&
+                state.videoSourceFailure == null
             ? _ReviewNonShotHintBanner(
                 onDismiss: () => unawaited(_dismissNonShotHint()),
               )
@@ -2458,9 +2443,9 @@ class _ReviewViewState extends State<_ReviewView> {
       },
       batchNoticeCount: state.reviewBatchNoticeCount,
       nonShotCount: nonShotCandidates.length,
-      onOpenNonShotRestore: landscape
+      onOpenNonShotRestore: landscape || statusFilter == 'non_shot'
           ? null
-          : () => unawaited(_showNonShotRestoreSheet(context)),
+          : () => change(status: 'non_shot'),
     );
   }
 
@@ -2718,7 +2703,7 @@ class _ReviewViewState extends State<_ReviewView> {
     unawaited(state.setCandidateShotPoints(candidate.id, points));
   }
 
-  void _markNonShot(Candidate candidate) {
+  void _setNonShotFlag(Candidate candidate, bool nonShot) {
     if (state.projectTransitioning) {
       showBheToast(context, context.bheText('正在切换项目，请稍候'));
       return;
@@ -2732,7 +2717,7 @@ class _ReviewViewState extends State<_ReviewView> {
         : null;
     _cancelCompletionPrompt();
     final projectId = state.project.id;
-    final saved = state.setCandidateNonShot(candidate.id, true);
+    final saved = state.setCandidateNonShot(candidate.id, nonShot);
     unawaited(
       saved.then((result) {
         if (!mounted || projectId != state.project.id) return;
@@ -2755,14 +2740,20 @@ class _ReviewViewState extends State<_ReviewView> {
     );
   }
 
+  void _markNonShot(Candidate candidate) => _setNonShotFlag(candidate, true);
+
+  void _restoreNonShot(Candidate candidate) =>
+      _setNonShotFlag(candidate, false);
+
   Future<void> _showReviewMoreSheet(
     BuildContext context,
     Candidate candidate,
   ) async {
     final l10n = BheLocalizations.of(context);
     final all = allCandidates;
-    final number = all.indexWhere((item) => item.id == candidate.id) + 1;
-    final nonShotCount = nonShotCandidates.length;
+    final number = candidate.isNonShot
+        ? nonShotCandidates.indexWhere((item) => item.id == candidate.id) + 1
+        : all.indexWhere((item) => item.id == candidate.id) + 1;
     final startMs = candidate.startMs < candidate.endMs
         ? candidate.startMs
         : candidate.endMs;
@@ -2770,7 +2761,9 @@ class _ReviewViewState extends State<_ReviewView> {
         ? candidate.endMs
         : candidate.startMs;
     final durationSec = math.max(1, ((endMs - startMs) / 1000).round());
-    final tierLabel = context.bheText(mobileTier(candidate).label);
+    final tierLabel = candidate.isNonShot
+        ? l10n.reviewStatusNonShot
+        : context.bheText(mobileTier(candidate).label);
     final rangeLabel = '${_formatMs(startMs)}–${_formatMs(endMs)}';
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -2886,12 +2879,6 @@ class _ReviewViewState extends State<_ReviewView> {
                           : const Color(0xFFFFF6F2);
                       final items = <(IconData, String, bool, VoidCallback)>[
                         (
-                          LucideIcons.refreshCw,
-                          l10n.replay,
-                          false,
-                          () => _replay(candidate),
-                        ),
-                        (
                           LucideIcons.repeat2,
                           l10n.mobileReviewAutoReplay,
                           autoReplay,
@@ -2986,102 +2973,7 @@ class _ReviewViewState extends State<_ReviewView> {
                   title: l10n.exportIncluded,
                   onTap: () => Navigator.pop(sheetContext, 'export'),
                 ),
-                Divider(height: 1, color: dividerColor),
-                InkWell(
-                  key: const ValueKey('review-more-mark-non-shot'),
-                  onTap: () => Navigator.pop(sheetContext, 'non_shot'),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 14,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Icon(
-                            LucideIcons.archive,
-                            size: 19,
-                            color: mutedColor,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.mobileReviewMarkNonShotTitle,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                l10n.mobileReviewMarkNonShotDesc,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: mutedColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Divider(height: 1, color: dividerColor),
-                InkWell(
-                  key: const ValueKey('review-more-non-shot-restore'),
-                  onTap: nonShotCount > 0
-                      ? () => Navigator.pop(sheetContext, 'restore_list')
-                      : null,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 14,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          LucideIcons.archiveRestore,
-                          size: 18,
-                          color: nonShotCount > 0
-                              ? mutedColor
-                              : theme.disabledColor,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            l10n.mobileReviewViewNonShots(nonShotCount),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: nonShotCount > 0
-                                  ? mutedColor
-                                  : theme.disabledColor,
-                            ),
-                          ),
-                        ),
-                        if (nonShotCount > 0) ...[
-                          Text(
-                            l10n.mobileReviewGoRestore,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            LucideIcons.chevronRight,
-                            size: 16,
-                            color: theme.colorScheme.primary,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
+                const SizedBox(height: 6),
               ],
             ),
           ),
@@ -3106,20 +2998,7 @@ class _ReviewViewState extends State<_ReviewView> {
         }
       case 'export':
         widget.onOpenExport();
-      case 'non_shot':
-        _markNonShot(candidate);
-      case 'restore_list':
-        await _showNonShotRestoreSheet(context);
     }
-  }
-
-  Future<void> _showNonShotRestoreSheet(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => _NonShotRestoreSheet(state: state),
-    );
   }
 
   Future<void> _showEvidence(BuildContext context, Candidate candidate) async {
@@ -4268,251 +4147,16 @@ class _MoreActionTile extends StatelessWidget {
   }
 }
 
-class _NonShotRestoreSheet extends StatelessWidget {
-  const _NonShotRestoreSheet({required this.state});
-  final MobileAppState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = BheLocalizations.of(context);
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    final dividerColor = dark ? BhePalette.border : const Color(0xFFE5E7EB);
-    final mutedColor = dark
-        ? BhePalette.textSecondary
-        : const Color(0xFF5A606B);
-    return AnimatedBuilder(
-      animation: state,
-      builder: (context, _) {
-        final items =
-            state.project.candidates.where((c) => c.isNonShot).toList()
-              ..sort((a, b) => a.eventMs.compareTo(b.eventMs));
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.78,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 12, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 34,
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: BhePalette.textTertiary,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  l10n.mobileReviewRestoreSheetTitle(
-                                    items.length,
-                                  ),
-                                  key: const ValueKey(
-                                    'non-shot-restore-sheet-title',
-                                  ),
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  l10n.mobileReviewRestoreSheetDesc,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: mutedColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => Navigator.pop(context),
-                            tooltip: context.bheText('关闭'),
-                            icon: const Icon(LucideIcons.x, size: 19),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                Divider(height: 1, color: dividerColor),
-                if (items.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          l10n.mobileReviewRestoredAll,
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: Text(l10n.reviewBackToReview),
-                        ),
-                      ],
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: items.length,
-                      separatorBuilder: (_, _) =>
-                          Divider(height: 1, color: dividerColor),
-                      itemBuilder: (context, index) {
-                        final clip = items[index];
-                        final restoredPreview = clip.copyWith(
-                          selection: clip.priorSelection ?? clip.selection,
-                          clearNonShotAt: true,
-                          clearPriorSelection: true,
-                        );
-                        final origTier = mobileTier(restoredPreview);
-                        final origLabel = context.bheText(origTier.label);
-                        final explicitPoints =
-                            clip.shotPoints == 1 || clip.shotPoints == 3
-                            ? clip.shotPoints
-                            : null;
-                        final players = clip.effectivePlayers;
-                        final startMs = clip.startMs < clip.endMs
-                            ? clip.startMs
-                            : clip.endMs;
-                        final endMs = clip.startMs < clip.endMs
-                            ? clip.endMs
-                            : clip.startMs;
-                        return Padding(
-                          key: ValueKey('non-shot-restore-item-${clip.id}'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 12,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 4,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        Text(
-                                          clip.displayTime,
-                                          style: theme.textTheme.titleMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
-                                              ),
-                                        ),
-                                        Text(
-                                          '${_formatMs(startMs)}–${_formatMs(endMs)}',
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(color: mutedColor),
-                                        ),
-                                        if (explicitPoints != null)
-                                          _ShotPointBadge(
-                                            points: explicitPoints,
-                                          ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 4,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        Text(
-                                          l10n.mobileReviewRestoreWasStatus(
-                                            origLabel,
-                                          ),
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(color: mutedColor),
-                                        ),
-                                        for (final player in players.take(2))
-                                          _PlayerTagChip(player: player),
-                                        if (players.length > 2)
-                                          Text(
-                                            '+${players.length - 2}',
-                                            style: theme.textTheme.labelSmall,
-                                          ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              OutlinedButton.icon(
-                                key: ValueKey(
-                                  'non-shot-restore-btn-${clip.id}',
-                                ),
-                                onPressed: () => unawaited(
-                                  state.setCandidateNonShot(clip.id, false),
-                                ),
-                                style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size(0, 36),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                ),
-                                icon: const Icon(
-                                  LucideIcons.rotateCcw,
-                                  size: 14,
-                                ),
-                                label: Text(l10n.reviewRestoreClip),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 class _ReviewEmpty extends StatelessWidget {
   const _ReviewEmpty({
     required this.onOpenProject,
     this.onAddManual,
-    this.nonShotCount = 0,
-    this.onOpenNonShotRestore,
   });
   final VoidCallback onOpenProject;
   final VoidCallback? onAddManual;
-  final int nonShotCount;
-  final VoidCallback? onOpenNonShotRestore;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = BheLocalizations.of(context);
-    final hasNonShots = nonShotCount > 0;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -4526,16 +4170,12 @@ class _ReviewEmpty extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              hasNonShots
-                  ? l10n.mobileReviewAllNonShotEmpty
-                  : context.bheText('还没有片段'),
+              context.bheText('还没有片段'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 6),
             Text(
-              hasNonShots
-                  ? l10n.mobileReviewAllNonShotDetail(nonShotCount)
-                  : onAddManual == null
+              onAddManual == null
                   ? context.bheText('先完成视频分析，结果会自动出现在这里。')
                   : context.bheText('分析没有找到片段，也可以手动补一个片段。'),
               textAlign: TextAlign.center,
@@ -4547,18 +4187,11 @@ class _ReviewEmpty extends StatelessWidget {
               spacing: 10,
               runSpacing: 8,
               children: [
-                if (hasNonShots && onOpenNonShotRestore != null)
-                  FilledButton.icon(
-                    key: const ValueKey('review-empty-restore-non-shots'),
-                    onPressed: onOpenNonShotRestore,
-                    icon: const Icon(LucideIcons.archiveRestore, size: 17),
-                    label: Text(l10n.mobileReviewViewNonShots(nonShotCount)),
-                  ),
                 OutlinedButton(
                   onPressed: onOpenProject,
                   child: Text(context.bheText('返回项目')),
                 ),
-                if (!hasNonShots && onAddManual != null)
+                if (onAddManual != null)
                   FilledButton.icon(
                     onPressed: onAddManual,
                     icon: const Icon(LucideIcons.plus, size: 17),

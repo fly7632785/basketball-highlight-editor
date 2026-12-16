@@ -3857,7 +3857,7 @@ abstract class BheLocalizations {
   /// No description provided for @mobileReviewHintNonShot.
   ///
   /// In zh, this message translates to:
-  /// **'「未进」算投丢、计命中率；不是投篮的片段可在「···」标为「非投篮」，不删原视频、随时能找回。'**
+  /// **'「未进」算投丢、计命中率；不是投篮的片段可点底部「非投篮」标记，不删原视频，随时可在顶栏「非投篮」找回。'**
   String get mobileReviewHintNonShot;
 
   /// No description provided for @mobileReviewPointsHint.
@@ -3949,6 +3949,30 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'改判进球'**
   String get mobileReviewMarkGoalButton;
+
+  /// No description provided for @mobileReviewMarkMissedButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'改判未进'**
+  String get mobileReviewMarkMissedButton;
+
+  /// No description provided for @mobileReviewRestoreOriginalButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复原状态'**
+  String get mobileReviewRestoreOriginalButton;
+
+  /// No description provided for @mobileReviewNonShotEmptyTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有非投篮片段'**
+  String get mobileReviewNonShotEmptyTitle;
+
+  /// No description provided for @mobileReviewNonShotEmptyDetail.
+  ///
+  /// In zh, this message translates to:
+  /// **'不是投篮的片段可点底部「非投篮」归入这里，不删原视频，随时可恢复。'**
+  String get mobileReviewNonShotEmptyDetail;
 
   /// No description provided for @mobileReviewMissedDone.
   ///

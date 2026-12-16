@@ -32,6 +32,8 @@ class ReviewFields {
         ReviewChange.selection => ReviewFields(
           selection: c.selection,
           reviewed: c.reviewed,
+          nonShotAt: c.nonShotAt,
+          priorSelection: c.priorSelection,
         ),
         ReviewChange.player => ReviewFields(players: c.effectivePlayers),
         ReviewChange.note => ReviewFields(note: c.note),
@@ -52,6 +54,10 @@ class ReviewFields {
     ReviewChange.selection => current.copyWith(
       selection: selection,
       reviewed: reviewed,
+      nonShotAt: nonShotAt,
+      clearNonShotAt: nonShotAt == null,
+      priorSelection: priorSelection,
+      clearPriorSelection: priorSelection == null,
     ),
     ReviewChange.player => current.copyWith(players: players),
     ReviewChange.note => current.copyWith(note: note, clearNote: note == null),

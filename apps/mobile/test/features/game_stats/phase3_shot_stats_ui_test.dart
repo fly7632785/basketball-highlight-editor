@@ -276,15 +276,26 @@ void main() {
       await tester.tap(find.byKey(const Key('review-filter-included')));
       await _settleShort(tester);
 
-      // Open More sheet and mark g1 as Non-Shot.
+      // More sheet is simplified: 3 playback assist toggles, no Replay or Non-Shot rows.
       await tester.tap(find.byKey(const ValueKey('review-more-actions')));
       await tester.pumpAndSettle();
+      expect(find.text('自动重播'), findsOneWidget);
+      expect(find.text('显示轨迹'), findsOneWidget);
+      expect(find.text('操作提示'), findsOneWidget);
+      expect(find.text('重播'), findsNothing);
       expect(
         find.byKey(const ValueKey('review-more-mark-non-shot')),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.text('查看非投篮片段 (0)'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('review-more-mark-non-shot')));
+      expect(
+        find.byKey(const ValueKey('review-more-non-shot-restore')),
+        findsNothing,
+      );
+      await tester.tap(find.byTooltip('关闭').last);
+      await tester.pumpAndSettle();
+
+      // Mark g1 as Non-Shot via bottom quick button.
+      await tester.tap(find.byKey(const ValueKey('review-decision-non-shot')));
       await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
       await _settleShort(tester);
 
@@ -297,6 +308,13 @@ void main() {
         find.descendant(
           of: find.byKey(const Key('review-filter-included')),
           matching: find.text('0'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('review-filter-non_shot')),
+          matching: find.text('1'),
         ),
         findsOneWidget,
       );
@@ -328,50 +346,39 @@ void main() {
       );
       expect(
         find.descendant(
+          of: find.byKey(const Key('review-filter-non_shot')),
+          matching: find.text('0'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
           of: find.byKey(const Key('review-filter-all')),
           matching: find.text('2'),
         ),
         findsOneWidget,
       );
 
-      // Mark g1 as Non-Shot again, then restore via More -> Non-Shot Restore Sheet.
+      // Mark g1 as Non-Shot again, then switch to the top 5th Non-Shot tab.
       await tester.tap(find.byKey(const Key('review-filter-included')));
       await _settleShort(tester);
-      await tester.tap(find.byKey(const ValueKey('review-more-actions')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('review-more-mark-non-shot')));
+      await tester.tap(find.byKey(const ValueKey('review-decision-non-shot')));
       await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
       await _settleShort(tester);
 
-      // Switch to Uncertain tab (u1 is active) and open More sheet -> Restore list.
-      await tester.tap(find.byKey(const Key('review-filter-uncertain')));
+      await tester.tap(find.byKey(const Key('review-filter-non_shot')));
       await _settleShort(tester);
-      await tester.tap(find.byKey(const ValueKey('review-more-actions')));
-      await tester.pumpAndSettle();
-      expect(find.text('查看非投篮片段 (1)'), findsOneWidget);
-      await tester.tap(
-        find.byKey(const ValueKey('review-more-non-shot-restore')),
-      );
-      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('review-decision-restore')), findsOneWidget);
+      expect(find.byKey(const ValueKey('review-decision-missed')), findsOneWidget);
+      expect(find.byKey(const ValueKey('review-decision-goal')), findsOneWidget);
+      expect(find.text('恢复原状态'), findsOneWidget);
+      expect(find.text('改判未进'), findsOneWidget);
+      expect(find.text('改判进球'), findsOneWidget);
 
-      final restoreItem = find.byKey(const ValueKey('non-shot-restore-item-g1'));
-      expect(restoreItem, findsOneWidget);
-      expect(
-        find.descendant(of: restoreItem, matching: find.text('原：进球')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: restoreItem, matching: find.text('3分')),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(of: restoreItem, matching: find.text('快攻')),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(const ValueKey('non-shot-restore-btn-g1')));
+      // Tap Restore -> puts g1 back to Goal + 3PT + tags, and shows empty Non-Shot state.
+      await tester.tap(find.byKey(const ValueKey('review-decision-restore')));
       await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
-      await tester.pumpAndSettle();
+      await _settleShort(tester);
 
       final restored = fixture.state.project.candidates.firstWhere(
         (c) => c.id == 'g1',
@@ -381,10 +388,30 @@ void main() {
       expect(restored.reviewed, isTrue);
       expect(restored.shotPoints, 3);
       expect(restored.effectivePlayers, ['快攻']);
+      expect(find.text('还没有非投篮片段'), findsOneWidget);
 
-      // Close sheet and confirm Undo can revert the restore in 1 step too.
-      await tester.tap(find.text('返回审核'));
-      await tester.pumpAndSettle();
+      // 1-step Undo reverts Restore back to Non-Shot, then re-judge as Missed directly.
+      await tester.tap(find.byKey(const ValueKey('review-undo-bottom')));
+      await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
+      await _settleShort(tester);
+      expect(
+        fixture.state.project.candidates
+            .firstWhere((c) => c.id == 'g1')
+            .isNonShot,
+        isTrue,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('review-decision-missed')));
+      await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
+      await _settleShort(tester);
+      final rejudged = fixture.state.project.candidates.firstWhere(
+        (c) => c.id == 'g1',
+      );
+      expect(rejudged.isNonShot, isFalse);
+      expect(rejudged.selection, CandidateSelection.excluded);
+      expect(rejudged.reviewed, isTrue);
+
+      // 1-step Undo reverts re-judge right back to Non-Shot.
       await tester.tap(find.byKey(const ValueKey('review-undo-bottom')));
       await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
       await _settleShort(tester);

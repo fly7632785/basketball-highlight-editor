@@ -78,6 +78,7 @@ class _ReviewTierBar extends StatelessWidget {
               goals: stats.counts[MobileTier.goal]!,
               uncertain: uncertain,
               excluded: stats.counts[MobileTier.excluded]!,
+              nonShots: nonShotCount,
               total: allCandidates.length,
               onTier: onTier,
               landscape: false,
@@ -175,12 +176,16 @@ class _ReviewClipStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = BheLocalizations.of(context);
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
+    final isNonShotTab = statusFilter == 'non_shot';
     final stats = _computeTierStats(allCandidates);
     final uncertain = stats.counts[MobileTier.uncertain]! - foldedCount;
     final reviewed = stats.reviewed;
-    final progress = uncertain == 0
+    final progress = isNonShotTab
+        ? l10n.reviewNonShotBanner(candidates.length)
+        : uncertain == 0
         ? context.bheText('疑似审完了')
         : context.bheText('疑似剩 $uncertain · 已审 $reviewed');
     final textScale = math.max(
@@ -191,7 +196,12 @@ class _ReviewClipStrip extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 2, 8, 2),
+          padding: EdgeInsets.fromLTRB(
+            12,
+            isNonShotTab ? 4 : 2,
+            isNonShotTab ? 12 : 8,
+            isNonShotTab ? 4 : 2,
+          ),
           child: Row(
             children: [
               Expanded(
@@ -213,48 +223,52 @@ class _ReviewClipStrip extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: LinearProgressIndicator(
-                        value: uncertain == 0
-                            ? 1
-                            : reviewed / (reviewed + uncertain),
-                        minHeight: 2.5,
-                        color: dark
-                            ? const Color(0xFF7B8394)
-                            : const Color(0xFF6B7280),
-                        backgroundColor: dark
-                            ? BhePalette.border
-                            : const Color(0xFFD9DCE2),
+                    if (!isNonShotTab) ...[
+                      const SizedBox(height: 4),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: LinearProgressIndicator(
+                          value: uncertain == 0
+                              ? 1
+                              : reviewed / (reviewed + uncertain),
+                          minHeight: 2.5,
+                          color: dark
+                              ? const Color(0xFF7B8394)
+                              : const Color(0xFF6B7280),
+                          backgroundColor: dark
+                              ? BhePalette.border
+                              : const Color(0xFFD9DCE2),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _CompactStripAction(
-                        icon: LucideIcons.clock3,
-                        label: context.bheText('时长'),
-                        onPressed: onBatchRange,
-                      ),
-                      _CompactStripAction(
-                        key: const ValueKey('review-add-manual'),
-                        icon: LucideIcons.plus,
-                        label: context.bheText('补漏'),
-                        onPressed: onAdd,
-                      ),
-                    ],
+              if (!isNonShotTab) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _CompactStripAction(
+                          icon: LucideIcons.clock3,
+                          label: context.bheText('时长'),
+                          onPressed: onBatchRange,
+                        ),
+                        _CompactStripAction(
+                          key: const ValueKey('review-add-manual'),
+                          icon: LucideIcons.plus,
+                          label: context.bheText('补漏'),
+                          onPressed: onAdd,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -273,7 +287,7 @@ class _ReviewClipStrip extends StatelessWidget {
                 child: _ReviewTierCandidateTile(
                   key: itemKeys[index],
                   candidate: candidate,
-                  number: stats.numbers[candidate.id]!,
+                  number: stats.numbers[candidate.id] ?? (index + 1),
                   active: index == selectedIndex,
                   compact: false,
                   onTap: () => onSelect(index),
@@ -424,6 +438,7 @@ class _CandidateRail extends StatelessWidget {
                 goals: goals,
                 uncertain: uncertain,
                 excluded: counts[MobileTier.excluded]!,
+                nonShots: nonShotCount,
                 total: allCandidates.length,
                 onTier: onTier,
                 landscape: true,
@@ -451,7 +466,7 @@ class _CandidateRail extends StatelessWidget {
                               ? ValueKey(candidate.id)
                               : itemKeys[index],
                           candidate: candidate,
-                          number: numbers[candidate.id]!,
+                          number: numbers[candidate.id] ?? (index + 1),
                           active: index == selectedIndex,
                           compact: landscape,
                           onTap: () => onSelect(index),
@@ -483,21 +498,45 @@ class _CandidateRail extends StatelessWidget {
     required int uncertain,
     required int goals,
   }) {
+    final l10n = BheLocalizations.of(context);
     final (title, detail) = switch (statusFilter) {
       _ when filtering => (
-        '没有符合筛选的片段',
-        switch ((playerFilter != 'all', rimFilter != 'all')) {
-          (true, true) => '已按标签和篮筐复核筛选',
-          (true, false) => '已按标签筛选',
-          _ => '已按篮筐复核筛选',
-        },
+        context.bheText('没有符合筛选的片段'),
+        context.bheText(
+          switch ((playerFilter != 'all', rimFilter != 'all')) {
+            (true, true) => '已按标签和篮筐复核筛选',
+            (true, false) => '已按标签筛选',
+            _ => '已按篮筐复核筛选',
+          },
+        ),
       ),
-      'included' => ('还没有进球', '这台手机的分析还不能自动确认进球。你在「疑似」里点「进球」的会出现在这里。'),
-      'uncertain' => ('疑似审完了', null),
-      _ => ('没有片段', null),
+      'non_shot' => (
+        l10n.mobileReviewNonShotEmptyTitle,
+        l10n.mobileReviewNonShotEmptyDetail,
+      ),
+      _ when allCandidates.isEmpty && nonShotCount > 0 => (
+        l10n.mobileReviewAllNonShotEmpty,
+        l10n.mobileReviewAllNonShotDetail(nonShotCount),
+      ),
+      'included' => (
+        context.bheText('还没有进球'),
+        context.bheText('这台手机的分析还不能自动确认进球。你在「疑似」里点「进球」的会出现在这里。'),
+      ),
+      'uncertain' => (context.bheText('疑似审完了'), null),
+      _ => (context.bheText('没有片段'), null),
     };
     final actions = <Widget>[
-      if (!filtering && statusFilter == 'uncertain' && goals > 0)
+      if (!filtering &&
+          statusFilter != 'non_shot' &&
+          allCandidates.isEmpty &&
+          nonShotCount > 0)
+        FilledButton.icon(
+          key: const ValueKey('review-empty-non-shot-restore'),
+          onPressed: () => onTier('non_shot'),
+          icon: const Icon(LucideIcons.archiveRestore, size: 16),
+          label: Text(l10n.mobileReviewViewNonShots(nonShotCount)),
+        )
+      else if (!filtering && statusFilter == 'uncertain' && goals > 0)
         FilledButton(
           onPressed: onExportGoals,
           child: Text(context.bheText('导出 $goals 段进球')),
@@ -519,12 +558,12 @@ class _CandidateRail extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 child: Column(
                   children: [
-                    Text(context.bheText(title), textAlign: TextAlign.center),
+                    Text(title, textAlign: TextAlign.center),
                     if (detail != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
-                          context.bheText(detail),
+                          detail,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
@@ -559,26 +598,29 @@ class _ReviewTierTabs extends StatelessWidget {
     required this.goals,
     required this.uncertain,
     required this.excluded,
+    required this.nonShots,
     required this.total,
     required this.onTier,
     required this.landscape,
   });
 
   final String status;
-  final int goals, uncertain, excluded, total;
+  final int goals, uncertain, excluded, nonShots, total;
   final ValueChanged<String> onTier;
   final bool landscape;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = BheLocalizations.of(context);
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
     final english = Localizations.localeOf(context).languageCode == 'en';
-    final options = [
-      ('included', '进球', goals, MobileTier.goal),
-      ('uncertain', '疑似', uncertain, MobileTier.uncertain),
-      ('excluded', '未进', excluded, MobileTier.excluded),
-      ('all', '全部', total, null),
+    final options = <(String, String, int, Color?, int)>[
+      ('included', context.bheText('进球'), goals, BhePalette.green, english ? 11 : 10),
+      ('uncertain', context.bheText('疑似'), uncertain, BhePalette.warning, english ? 16 : 10),
+      ('excluded', context.bheText('未进'), excluded, BhePalette.textTertiary, english ? 12 : 10),
+      ('non_shot', l10n.reviewMarkNonShot, nonShots, BhePalette.textTertiary, english ? 15 : 13),
+      ('all', context.bheText('全部'), total, null, english ? 8 : 10),
     ];
     final outerBg = dark ? BhePalette.surface : const Color(0xFFECEDF0);
     final activeBg = dark ? const Color(0xFF282E3A) : Colors.white;
@@ -589,6 +631,7 @@ class _ReviewTierTabs extends StatelessWidget {
     final inactiveCountFg = dark
         ? const Color(0xFFC9CDD6)
         : const Color(0xFF4B525E);
+
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -598,9 +641,9 @@ class _ReviewTierTabs extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final (value, label, count, tier) in options)
+          for (final (value, label, count, dotColor, flex) in options)
             Expanded(
-              flex: english && value == 'uncertain' ? 12 : 10,
+              flex: flex,
               child: InkWell(
                 key: Key('review-filter-$value'),
                 borderRadius: BorderRadius.circular(7),
@@ -639,18 +682,14 @@ class _ReviewTierTabs extends StatelessWidget {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (tier != null) ...[
-                                Icon(
-                                  Icons.circle,
-                                  size: 5,
-                                  color: _tierColor(tier),
-                                ),
-                                const SizedBox(width: 3),
+                              if (dotColor != null) ...[
+                                Icon(Icons.circle, size: 5, color: dotColor),
+                                const SizedBox(width: 2.5),
                               ],
                               Text(
-                                context.bheText(label),
+                                label,
                                 maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: value == status
                                       ? activeFg
@@ -702,37 +741,47 @@ class _ReviewTierCandidateTile extends StatelessWidget {
         candidate.shotPoints == 1 || candidate.shotPoints == 3
         ? candidate.shotPoints
         : null;
-    final (status, statusDotColor, statusTextColor) = switch (tier) {
-      MobileTier.goal => (
-        context.bheText('已确认'),
-        BhePalette.green,
-        theme.colorScheme.onSurfaceVariant,
-      ),
-      MobileTier.excluded => (
-        candidate.reviewed
-            ? l10n.mobileReviewTileManualMissed
-            : isNeverNearRimExcluded(candidate)
-            ? l10n.mobileReviewTileNotNearRim
-            : candidate.rimCheckStatus == 'rejected'
-            ? l10n.mobileReviewTileAutoMissed
-            : l10n.reviewStatusMissed,
-        BhePalette.textTertiary,
-        theme.colorScheme.onSurfaceVariant,
-      ),
-      MobileTier.uncertain => switch (candidate.rimCheckStatus) {
-        'made' => (
-          context.bheText('通过'),
-          BhePalette.green,
-          theme.colorScheme.onSurfaceVariant,
-        ),
-        'unsure' => (
-          context.bheText('未确认'),
-          BhePalette.warning,
-          BhePalette.warning,
-        ),
-        _ => (null, _tierColor(tier), theme.colorScheme.onSurfaceVariant),
-      },
-    };
+    final (status, statusDotColor, statusTextColor) = candidate.isNonShot
+        ? (
+            l10n.reviewStatusNonShot,
+            BhePalette.textTertiary,
+            theme.colorScheme.onSurfaceVariant,
+          )
+        : switch (tier) {
+            MobileTier.goal => (
+              context.bheText('已确认'),
+              BhePalette.green,
+              theme.colorScheme.onSurfaceVariant,
+            ),
+            MobileTier.excluded => (
+              candidate.reviewed
+                  ? l10n.mobileReviewTileManualMissed
+                  : isNeverNearRimExcluded(candidate)
+                  ? l10n.mobileReviewTileNotNearRim
+                  : candidate.rimCheckStatus == 'rejected'
+                  ? l10n.mobileReviewTileAutoMissed
+                  : l10n.reviewStatusMissed,
+              BhePalette.textTertiary,
+              theme.colorScheme.onSurfaceVariant,
+            ),
+            MobileTier.uncertain => switch (candidate.rimCheckStatus) {
+              'made' => (
+                context.bheText('通过'),
+                BhePalette.green,
+                theme.colorScheme.onSurfaceVariant,
+              ),
+              'unsure' => (
+                context.bheText('未确认'),
+                BhePalette.warning,
+                BhePalette.warning,
+              ),
+              _ => (
+                null,
+                _tierColor(tier),
+                theme.colorScheme.onSurfaceVariant,
+              ),
+            },
+          };
     final cardBg = active
         ? (dark ? const Color(0xFF222731) : Colors.white)
         : (dark ? BhePalette.surface : const Color(0xFFFAFAFB));
@@ -1262,10 +1311,12 @@ class _ShotPointBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF2E3442) : const Color(0xFFE9ECF1),
+        color: dark ? const Color(0xFF252933) : const Color(0xFFFFFBEB),
         borderRadius: BorderRadius.circular(4),
         border: Border.all(
-          color: dark ? const Color(0xFF454C59) : const Color(0xFFD5DAE2),
+          color: dark
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+              : const Color(0xFFD97706).withValues(alpha: 0.40),
           width: 0.8,
         ),
       ),
@@ -1273,7 +1324,7 @@ class _ShotPointBadge extends StatelessWidget {
         isThree ? l10n.reviewPointsThreeBadge : l10n.reviewPointsOneBadge,
         maxLines: 1,
         style: TextStyle(
-          color: dark ? const Color(0xFFE6E8EE) : const Color(0xFF232833),
+          color: dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
           fontSize: 10,
           fontWeight: FontWeight.w700,
           height: 1.2,

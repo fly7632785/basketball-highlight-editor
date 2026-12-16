@@ -2319,7 +2319,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get mobileReviewHintNonShot =>
-      '\"Missed\" counts in hit rate. For clips that aren\'t shots, open More (⋯) to mark as \"Non-Shot\"—keeps the original video and can be restored anytime.';
+      '\"Missed\" counts in hit rate. Tap \"Non-Shot\" below for non-shots—keeps the original video, restorable anytime from the \"Non-Shot\" tab above.';
 
   @override
   String get mobileReviewPointsHint => 'Default 2PT';
@@ -2383,6 +2383,19 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get mobileReviewMarkGoalButton => 'Mark Goal';
+
+  @override
+  String get mobileReviewMarkMissedButton => 'Mark Missed';
+
+  @override
+  String get mobileReviewRestoreOriginalButton => 'Restore';
+
+  @override
+  String get mobileReviewNonShotEmptyTitle => 'No Non-Shot clips';
+
+  @override
+  String get mobileReviewNonShotEmptyDetail =>
+      'Tap \"Non-Shot\" below to move non-shot clips here. Original video is kept and clips can be restored anytime.';
 
   @override
   String get mobileReviewMissedDone => 'Missed';

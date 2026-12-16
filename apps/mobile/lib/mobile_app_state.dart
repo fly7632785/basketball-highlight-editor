@@ -507,7 +507,9 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
         final different = switch (kind) {
           ReviewChange.selection =>
             old.selection != updated.selection ||
-                old.reviewed != updated.reviewed,
+                old.reviewed != updated.reviewed ||
+                old.nonShotAt != updated.nonShotAt ||
+                old.priorSelection != updated.priorSelection,
           ReviewChange.player => !listEquals(
             old.effectivePlayers,
             updated.effectivePlayers,
@@ -2214,7 +2216,12 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
     change: (items) => [
       for (final item in items)
         item.id == id
-            ? item.copyWith(selection: selection, reviewed: true)
+            ? item.copyWith(
+                selection: selection,
+                reviewed: true,
+                clearNonShotAt: true,
+                clearPriorSelection: true,
+              )
             : item,
     ],
   );

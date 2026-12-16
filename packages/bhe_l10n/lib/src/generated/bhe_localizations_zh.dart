@@ -2131,7 +2131,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get mobileReviewHintNonShot =>
-      '「未进」算投丢、计命中率；不是投篮的片段可在「···」标为「非投篮」，不删原视频、随时能找回。';
+      '「未进」算投丢、计命中率；不是投篮的片段可点底部「非投篮」标记，不删原视频，随时可在顶栏「非投篮」找回。';
 
   @override
   String get mobileReviewPointsHint => '默认 2 分';
@@ -2187,6 +2187,19 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get mobileReviewMarkGoalButton => '改判进球';
+
+  @override
+  String get mobileReviewMarkMissedButton => '改判未进';
+
+  @override
+  String get mobileReviewRestoreOriginalButton => '恢复原状态';
+
+  @override
+  String get mobileReviewNonShotEmptyTitle => '还没有非投篮片段';
+
+  @override
+  String get mobileReviewNonShotEmptyDetail =>
+      '不是投篮的片段可点底部「非投篮」归入这里，不删原视频，随时可恢复。';
 
   @override
   String get mobileReviewMissedDone => '已判未进';
