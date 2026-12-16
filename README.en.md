@@ -43,7 +43,7 @@ Current desktop release: [v0.1.18](https://github.com/fly7632785/basketball-high
 |---|---|---|
 | macOS | [Apple silicon](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-macos-arm64-v0.1.18-adhoc.dmg) · [Intel](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-macos-x86_64-v0.1.18-adhoc.dmg) | Intel Macs require macOS 13 or later. On first launch, right-click and select Open. |
 | Windows 10 / 11 | [x64 .zip](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-windows-x64-v0.1.18.zip) | Extract the archive; see [setup notes](docs/GETTING_STARTED.en.md). |
-| Android | [arm64-v8a .apk](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-android-arm64-v8a-v0.1.18-debug-signed.apk) | v0.1.18 test build for sideloading. Allow installation from unknown sources. |
+| Android | [arm64-v8a .apk](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18-android.1/BHE-android-arm64-v8a-v0.1.18-android.1-debug-signed.apk) | v0.1.18-android.1 test build for sideloading. Allow installation from unknown sources. |
 
 Windows ZIPs built with the updated packaging script bundle unmodified Microsoft Visual C++ runtime files. See `THIRD_PARTY_NOTICES_VC_RUNTIME.txt` in the extracted folder for their source and applicable terms.
 
@@ -88,6 +88,7 @@ See [CHANGELOG](CHANGELOG.md) for all changes. Windows one-click updates start w
 
 | Version | Date | Highlights |
 |---|---|---|
+| v0.1.18-android.1 | 2026-12-16 | Android UI update: redesigns the review screen with a three-layer semantic color hierarchy and aligns all 5 status tabs (All, Made, Uncertain, Missed, Non-Shot) with desktop; adds quick Non-Shot toggle and restore, one-step apply for newly created tags, flicker-free tag switching, and a streamlined More sheet; polishes export frame cards and the Game Highlights stats card, and adds a lightweight desktop companion guide. |
 | v0.1.18 | 2026-12-15 | Desktop adds automatic shooter grouping and a grouping workbench with full-page preview, drag-and-drop, and shortcut batch assignment, plus portrait 9:16 ball tracking with pre-export preview picking and saved previews. Desktop and mobile add a Non-Shot status (alongside made, uncertain, and missed) and 1/2/3-point tagging, updated game stats with CSV export, and a Game Highlights card on desktop. Fixes washed-out iPhone HDR previews and clips without a detected hoop not being skipped automatically, and polishes Chinese and English copy across the app. |
 | v0.1.17 | 2026-11-28 | Fixes Windows file-picker crashes, pauses between merged desktop clips, missing frames at Android cuts, and portrait exports following the wrong ball. Desktop merges use the highest source frame-rate tier, and iPhone portrait exports follow the source frame rate up to 60 fps. |
 | v0.1.16 | 2026-11-25 | Adds made, uncertain, and excluded groups to desktop review and portrait exports that follow the ball, brings multiple tags per clip and simpler exporting and sharing to mobile, and fixes large-project review on Windows and large imports and clip joins on Android |
