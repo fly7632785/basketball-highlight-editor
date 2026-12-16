@@ -104,53 +104,87 @@ class _ProjectListPageState extends State<_ProjectListPage> {
   void refresh() => setState(() => catalog = widget.state.listSavedProjects());
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.bheText('项目列表'))),
-    body: FutureBuilder<ProjectCatalog>(
-      future: catalog,
-      builder: (context, snapshot) {
-        if (!snapshot.hasData && !snapshot.hasError) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(context.bheText('加载项目失败')),
-                TextButton(
-                  onPressed: refresh,
-                  child: Text(context.bheText('重试')),
-                ),
-                TextButton(
-                  onPressed: () => showMobileDiagnostics(
-                    context,
-                    error: widget.state.diagnosticError,
+  Widget build(BuildContext context) {
+    final l10n = BheLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.bheText('项目列表')),
+        actions: [
+          PopupMenuButton<String>(
+            key: const ValueKey('project-list-more-menu'),
+            tooltip: l10n.more,
+            icon: const Icon(LucideIcons.ellipsis, size: 20),
+            onSelected: (value) async {
+              if (value == 'desktop') {
+                await showDesktopCompanionSheet(context);
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                key: const ValueKey('project-list-desktop-companion'),
+                value: 'desktop',
+                child: Text(l10n.mobileDesktopMenuEntry),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: FutureBuilder<ProjectCatalog>(
+        future: catalog,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData && !snapshot.hasError) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(context.bheText('加载项目失败')),
+                  TextButton(
+                    onPressed: refresh,
+                    child: Text(context.bheText('重试')),
                   ),
-                  child: Text(context.bheText('反馈')),
+                  TextButton(
+                    onPressed: () => showMobileDiagnostics(
+                      context,
+                      error: widget.state.diagnosticError,
+                    ),
+                    child: Text(context.bheText('反馈')),
+                  ),
+                ],
+              ),
+            );
+          }
+          final value = snapshot.data!;
+          if (value.items.isEmpty && value.errors.isEmpty) {
+            return Column(
+              children: [
+                Expanded(
+                  child: Center(child: Text(context.bheText('还没有项目'))),
+                ),
+                const _ProjectListDesktopTip(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                 ),
               ],
-            ),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (value.errors.isNotEmpty)
+                TextButton(
+                  onPressed: () => showMobileDiagnostics(context),
+                  child: Text(context.bheText('部分项目读取失败，查看反馈')),
+                ),
+              for (final item in value.items) _row(context, item),
+              const _ProjectListDesktopTip(padding: EdgeInsets.only(top: 6)),
+            ],
           );
-        }
-        final value = snapshot.data!;
-        if (value.items.isEmpty && value.errors.isEmpty) {
-          return Center(child: Text(context.bheText('还没有项目')));
-        }
-        return ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (value.errors.isNotEmpty)
-              TextButton(
-                onPressed: () => showMobileDiagnostics(context),
-                child: Text(context.bheText('部分项目读取失败，查看反馈')),
-              ),
-            for (final item in value.items) _row(context, item),
-          ],
-        );
-      },
-    ),
-  );
+        },
+      ),
+    );
+  }
 
   Widget _row(BuildContext context, ProjectCatalogItem item) {
     final state = widget.state, project = item.project;

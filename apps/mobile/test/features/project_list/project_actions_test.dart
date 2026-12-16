@@ -8,7 +8,7 @@ void main() {
   late MobileVideoFixture f;
   setUp(() async { f = MobileVideoFixture(); await f.init(); });
   tearDown(() => f.close());
-  testWidgets('project panel groups actions and more menu has five entries', (tester) async {
+  testWidgets('project panel groups actions and more menu has six entries', (tester) async {
     tester.binding.platformDispatcher.localeTestValue = const Locale('zh');
     addTearDown(tester.binding.platformDispatcher.clearLocaleTestValue);
     await tester.pumpWidget(BheMobileApp(appState: f.state)); await tester.pump();
@@ -40,7 +40,8 @@ void main() {
     expect(materials.any((m) => m.clipBehavior == Clip.antiAlias && m.borderRadius == BorderRadius.circular(12)), isTrue);
     await tester.binding.handlePopRoute(); await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byType(PopupMenuButton<String>).first); await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byType(PopupMenuItem<String>), findsNWidgets(5));
+    expect(find.byType(PopupMenuItem<String>), findsNWidgets(6));
+    expect(find.byKey(const ValueKey('top-bar-desktop-companion')), findsOneWidget);
     await tester.binding.handlePopRoute(); await tester.pump(const Duration(milliseconds: 400));
     final l10n = Localizations.of<BheLocalizations>(tester.element(find.byType(Scaffold).first), BheLocalizations)!;
     await tester.ensureVisible(find.text(l10n.reviewCount(1))); await tester.pump();

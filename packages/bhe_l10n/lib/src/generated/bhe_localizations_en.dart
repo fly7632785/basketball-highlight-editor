@@ -2646,4 +2646,66 @@ class BheLocalizationsEn extends BheLocalizations {
   ) {
     return '$category · $points pts ($share)';
   }
+
+  @override
+  String get mobileExportOriginalShortDesc => 'No crop · faster';
+
+  @override
+  String get mobileExportPortraitShortDesc => 'Re-encodes · slower';
+
+  @override
+  String get mobileExportPortraitDesktopTip =>
+      'For full games, auto shooter grouping & faster portrait export, try BHE Desktop';
+
+  @override
+  String get mobileDesktopLearnMore => 'Desktop app';
+
+  @override
+  String get mobileDesktopMenuEntry => 'Better on Desktop';
+
+  @override
+  String get mobileProjectListDesktopTip =>
+      'Long game or portrait tracking? Review & export faster on BHE Desktop';
+
+  @override
+  String get mobileDesktopSheetTitle => 'BHE Desktop';
+
+  @override
+  String get mobileDesktopSheetSubtitle =>
+      'Phone is great for quick clips; for full games and heavy edits, BHE Desktop saves time on Mac & Windows.';
+
+  @override
+  String get mobileDesktopBenefitReviewTitle => 'Big-screen keyboard review';
+
+  @override
+  String get mobileDesktopBenefitReviewBody =>
+      'Step through clips and mark shots with shortcuts in minutes.';
+
+  @override
+  String get mobileDesktopBenefitShootersTitle => 'Auto shooter grouping';
+
+  @override
+  String get mobileDesktopBenefitShootersBody =>
+      'Group shots by player automatically for per-player highlights and stats.';
+
+  @override
+  String get mobileDesktopBenefitExportTitle =>
+      'Smooth portrait tracking & faster export';
+
+  @override
+  String get mobileDesktopBenefitExportBody =>
+      'Hardware-accelerated 9:16 ball tracking and rapid full-game exports.';
+
+  @override
+  String get mobileDesktopStoreGuide =>
+      'Search \"BHE\" on the Mac App Store or on your computer';
+
+  @override
+  String get mobileDesktopOfficialSiteLabel => 'Official website';
+
+  @override
+  String get mobileDesktopCopyUrl => 'Copy website';
+
+  @override
+  String get mobileDesktopUrlCopied => 'Website copied';
 }

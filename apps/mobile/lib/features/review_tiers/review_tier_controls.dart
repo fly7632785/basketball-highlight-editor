@@ -48,7 +48,6 @@ class _ReviewTierBar extends StatelessWidget {
     required this.onTier,
     required this.onFilters,
     this.nonShotCount = 0,
-    this.onOpenNonShotRestore,
   });
 
   final List<Candidate> allCandidates, tierCandidates;
@@ -57,7 +56,6 @@ class _ReviewTierBar extends StatelessWidget {
   final int foldedCount, nonShotCount;
   final ValueChanged<String> onTier;
   final void Function(String rim, String player) onFilters;
-  final VoidCallback? onOpenNonShotRestore;
 
   bool get filtering => rimFilter != 'all' || playerFilter != 'all';
 
@@ -128,8 +126,6 @@ class _ReviewTierBar extends StatelessWidget {
                     players: players,
                     rim: rimFilter,
                     player: playerFilter,
-                    nonShotCount: nonShotCount,
-                    onOpenNonShotRestore: onOpenNonShotRestore,
                   );
                   if (context.mounted && choice != null) {
                     onFilters(choice.rim, choice.player);
@@ -384,7 +380,6 @@ class _CandidateRail extends StatelessWidget {
     required this.onMarkFolded,
     required this.batchNoticeCount,
     this.nonShotCount = 0,
-    this.onOpenNonShotRestore,
   });
 
   final ScrollController? controller;
@@ -402,7 +397,6 @@ class _CandidateRail extends StatelessWidget {
       onToggleFold,
       onMarkFolded,
       onExportGoals;
-  final VoidCallback? onOpenNonShotRestore;
 
   bool get filtering => rimFilter != 'all' || playerFilter != 'all';
 
@@ -429,7 +423,6 @@ class _CandidateRail extends StatelessWidget {
               nonShotCount: nonShotCount,
               onTier: onTier,
               onFilters: onFilters,
-              onOpenNonShotRestore: onOpenNonShotRestore,
             )
           else
             Padding(
@@ -1151,8 +1144,6 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
   required List<String> players,
   required String rim,
   required String player,
-  int nonShotCount = 0,
-  VoidCallback? onOpenNonShotRestore,
 }) {
   var selectedRim = rim;
   var selectedPlayer = player;
@@ -1305,51 +1296,6 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
                   ),
                 ],
               ),
-              if (nonShotCount > 0 && onOpenNonShotRestore != null) ...[
-                const SizedBox(height: 12),
-                const Divider(height: 1),
-                InkWell(
-                  key: const Key('review-filter-non-shot-restore'),
-                  onTap: () {
-                    Navigator.pop(context);
-                    onOpenNonShotRestore();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Row(
-                      children: [
-                        Icon(
-                          LucideIcons.archiveRestore,
-                          size: 16,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            BheLocalizations.of(
-                              context,
-                            ).mobileReviewViewNonShots(nonShotCount),
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ),
-                        Text(
-                          BheLocalizations.of(context).mobileReviewGoRestore,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          LucideIcons.chevronRight,
-                          size: 15,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
             ],
           ),
         );

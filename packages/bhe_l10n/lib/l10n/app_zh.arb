@@ -1666,5 +1666,23 @@
         "type": "String"
       }
     }
-  }
+  },
+  "mobileExportOriginalShortDesc": "不裁切，比竖屏快",
+  "mobileExportPortraitShortDesc": "逐帧重编，较慢耗电",
+  "mobileExportPortraitDesktopTip": "整场长片、投篮人自动分组与竖屏跟球，推荐用 BHE 电脑版（大屏快捷键审球、导出更快）",
+  "mobileDesktopLearnMore": "了解电脑版",
+  "mobileDesktopMenuEntry": "电脑版更高效",
+  "mobileProjectListDesktopTip": "整场长片或竖屏跟球，用 BHE 电脑版审球导出更快",
+  "mobileDesktopSheetTitle": "BHE 电脑版",
+  "mobileDesktopSheetSubtitle": "手机适合随手剪单场；整场长片和精细整理，用 Mac / Windows 电脑版更省时间。",
+  "mobileDesktopBenefitReviewTitle": "大屏快捷键连审",
+  "mobileDesktopBenefitReviewBody": "左右切段、一键判球，几百段几分钟审完。",
+  "mobileDesktopBenefitShootersTitle": "投篮人自动分组",
+  "mobileDesktopBenefitShootersBody": "自动区分同场球员，按人整理进球与数据。",
+  "mobileDesktopBenefitExportTitle": "竖屏全程跟球与更快导出",
+  "mobileDesktopBenefitExportBody": "电脑算力顺滑裁切 9:16，批量导出不发烫。",
+  "mobileDesktopStoreGuide": "可在 Mac App Store 或电脑端搜索 BHE",
+  "mobileDesktopOfficialSiteLabel": "电脑版官网",
+  "mobileDesktopCopyUrl": "复制官网地址",
+  "mobileDesktopUrlCopied": "已复制官网地址"
 }

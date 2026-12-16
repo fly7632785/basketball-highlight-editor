@@ -1031,5 +1031,23 @@
         "type": "String"
       }
     }
-  }
+  },
+  "mobileExportOriginalShortDesc": "No crop · faster",
+  "mobileExportPortraitShortDesc": "Re-encodes · slower",
+  "mobileExportPortraitDesktopTip": "For full games, auto shooter grouping & faster portrait export, try BHE Desktop",
+  "mobileDesktopLearnMore": "Desktop app",
+  "mobileDesktopMenuEntry": "Better on Desktop",
+  "mobileProjectListDesktopTip": "Long game or portrait tracking? Review & export faster on BHE Desktop",
+  "mobileDesktopSheetTitle": "BHE Desktop",
+  "mobileDesktopSheetSubtitle": "Phone is great for quick clips; for full games and heavy edits, BHE Desktop saves time on Mac & Windows.",
+  "mobileDesktopBenefitReviewTitle": "Big-screen keyboard review",
+  "mobileDesktopBenefitReviewBody": "Step through clips and mark shots with shortcuts in minutes.",
+  "mobileDesktopBenefitShootersTitle": "Auto shooter grouping",
+  "mobileDesktopBenefitShootersBody": "Group shots by player automatically for per-player highlights and stats.",
+  "mobileDesktopBenefitExportTitle": "Smooth portrait tracking & faster export",
+  "mobileDesktopBenefitExportBody": "Hardware-accelerated 9:16 ball tracking and rapid full-game exports.",
+  "mobileDesktopStoreGuide": "Search \"BHE\" on the Mac App Store or on your computer",
+  "mobileDesktopOfficialSiteLabel": "Official website",
+  "mobileDesktopCopyUrl": "Copy website",
+  "mobileDesktopUrlCopied": "Website copied"
 }

@@ -59,6 +59,7 @@ part 'features/export/export_settings_ui.dart';
 part 'features/export/export_result_ui.dart';
 part 'features/export/portrait_export_ui.dart';
 part 'features/export_history/export_history_ui.dart';
+part 'features/desktop_companion/desktop_companion_sheet.dart';
 
 // (Theme extracted to mobile_theme.dart for maintainability.)
 
@@ -683,6 +684,9 @@ class _TopBar extends StatelessWidget {
                     error: state.diagnosticError,
                   );
                   break;
+                case 'desktop':
+                  await showDesktopCompanionSheet(context);
+                  break;
                 case 'about':
                   await _showAboutDialog(context, state);
                   break;
@@ -712,6 +716,11 @@ class _TopBar extends StatelessWidget {
               PopupMenuItem(
                 value: 'diagnostics',
                 child: Text(context.bheText('反馈与诊断')),
+              ),
+              PopupMenuItem(
+                key: const ValueKey('top-bar-desktop-companion'),
+                value: 'desktop',
+                child: Text(l10n?.mobileDesktopMenuEntry ?? '电脑版更高效'),
               ),
               PopupMenuItem(value: 'about', child: Text(context.bheText('关于'))),
             ],
@@ -907,6 +916,7 @@ class _ProjectView extends StatelessWidget {
                   },
                 ),
             ],
+            const _ProjectListDesktopTip(padding: EdgeInsets.only(top: 16)),
           ],
         ),
       ),
@@ -2262,9 +2272,6 @@ class _ReviewViewState extends State<_ReviewView> {
           nonShotCount: nonShots.length,
           onTier: (status) => changeFilter(status: status),
           onFilters: (rim, player) => changeFilter(rim: rim, player: player),
-          onOpenNonShotRestore: nonShots.isEmpty || statusFilter == 'non_shot'
-              ? null
-              : () => changeFilter(status: 'non_shot'),
         );
         final clipStrip = _ReviewClipStrip(
           controller: _railController,
@@ -2443,9 +2450,6 @@ class _ReviewViewState extends State<_ReviewView> {
       },
       batchNoticeCount: state.reviewBatchNoticeCount,
       nonShotCount: nonShotCandidates.length,
-      onOpenNonShotRestore: landscape || statusFilter == 'non_shot'
-          ? null
-          : () => change(status: 'non_shot'),
     );
   }
 

@@ -4322,6 +4322,114 @@ abstract class BheLocalizations {
     int points,
     String share,
   );
+
+  /// No description provided for @mobileExportOriginalShortDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'不裁切，比竖屏快'**
+  String get mobileExportOriginalShortDesc;
+
+  /// No description provided for @mobileExportPortraitShortDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'逐帧重编，较慢耗电'**
+  String get mobileExportPortraitShortDesc;
+
+  /// No description provided for @mobileExportPortraitDesktopTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'整场长片、投篮人自动分组与竖屏跟球，推荐用 BHE 电脑版（大屏快捷键审球、导出更快）'**
+  String get mobileExportPortraitDesktopTip;
+
+  /// No description provided for @mobileDesktopLearnMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'了解电脑版'**
+  String get mobileDesktopLearnMore;
+
+  /// No description provided for @mobileDesktopMenuEntry.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑版更高效'**
+  String get mobileDesktopMenuEntry;
+
+  /// No description provided for @mobileProjectListDesktopTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'整场长片或竖屏跟球，用 BHE 电脑版审球导出更快'**
+  String get mobileProjectListDesktopTip;
+
+  /// No description provided for @mobileDesktopSheetTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'BHE 电脑版'**
+  String get mobileDesktopSheetTitle;
+
+  /// No description provided for @mobileDesktopSheetSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'手机适合随手剪单场；整场长片和精细整理，用 Mac / Windows 电脑版更省时间。'**
+  String get mobileDesktopSheetSubtitle;
+
+  /// No description provided for @mobileDesktopBenefitReviewTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'大屏快捷键连审'**
+  String get mobileDesktopBenefitReviewTitle;
+
+  /// No description provided for @mobileDesktopBenefitReviewBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'左右切段、一键判球，几百段几分钟审完。'**
+  String get mobileDesktopBenefitReviewBody;
+
+  /// No description provided for @mobileDesktopBenefitShootersTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'投篮人自动分组'**
+  String get mobileDesktopBenefitShootersTitle;
+
+  /// No description provided for @mobileDesktopBenefitShootersBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动区分同场球员，按人整理进球与数据。'**
+  String get mobileDesktopBenefitShootersBody;
+
+  /// No description provided for @mobileDesktopBenefitExportTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'竖屏全程跟球与更快导出'**
+  String get mobileDesktopBenefitExportTitle;
+
+  /// No description provided for @mobileDesktopBenefitExportBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑算力顺滑裁切 9:16，批量导出不发烫。'**
+  String get mobileDesktopBenefitExportBody;
+
+  /// No description provided for @mobileDesktopStoreGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'可在 Mac App Store 或电脑端搜索 BHE'**
+  String get mobileDesktopStoreGuide;
+
+  /// No description provided for @mobileDesktopOfficialSiteLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'电脑版官网'**
+  String get mobileDesktopOfficialSiteLabel;
+
+  /// No description provided for @mobileDesktopCopyUrl.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制官网地址'**
+  String get mobileDesktopCopyUrl;
+
+  /// No description provided for @mobileDesktopUrlCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制官网地址'**
+  String get mobileDesktopUrlCopied;
 }
 
 class _BheLocalizationsDelegate

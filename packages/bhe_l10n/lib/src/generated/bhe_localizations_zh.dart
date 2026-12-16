@@ -2417,4 +2417,60 @@ class BheLocalizationsZh extends BheLocalizations {
   ) {
     return '$category · $points 分（占 $share）';
   }
+
+  @override
+  String get mobileExportOriginalShortDesc => '不裁切，比竖屏快';
+
+  @override
+  String get mobileExportPortraitShortDesc => '逐帧重编，较慢耗电';
+
+  @override
+  String get mobileExportPortraitDesktopTip =>
+      '整场长片、投篮人自动分组与竖屏跟球，推荐用 BHE 电脑版（大屏快捷键审球、导出更快）';
+
+  @override
+  String get mobileDesktopLearnMore => '了解电脑版';
+
+  @override
+  String get mobileDesktopMenuEntry => '电脑版更高效';
+
+  @override
+  String get mobileProjectListDesktopTip => '整场长片或竖屏跟球，用 BHE 电脑版审球导出更快';
+
+  @override
+  String get mobileDesktopSheetTitle => 'BHE 电脑版';
+
+  @override
+  String get mobileDesktopSheetSubtitle =>
+      '手机适合随手剪单场；整场长片和精细整理，用 Mac / Windows 电脑版更省时间。';
+
+  @override
+  String get mobileDesktopBenefitReviewTitle => '大屏快捷键连审';
+
+  @override
+  String get mobileDesktopBenefitReviewBody => '左右切段、一键判球，几百段几分钟审完。';
+
+  @override
+  String get mobileDesktopBenefitShootersTitle => '投篮人自动分组';
+
+  @override
+  String get mobileDesktopBenefitShootersBody => '自动区分同场球员，按人整理进球与数据。';
+
+  @override
+  String get mobileDesktopBenefitExportTitle => '竖屏全程跟球与更快导出';
+
+  @override
+  String get mobileDesktopBenefitExportBody => '电脑算力顺滑裁切 9:16，批量导出不发烫。';
+
+  @override
+  String get mobileDesktopStoreGuide => '可在 Mac App Store 或电脑端搜索 BHE';
+
+  @override
+  String get mobileDesktopOfficialSiteLabel => '电脑版官网';
+
+  @override
+  String get mobileDesktopCopyUrl => '复制官网地址';
+
+  @override
+  String get mobileDesktopUrlCopied => '已复制官网地址';
 }

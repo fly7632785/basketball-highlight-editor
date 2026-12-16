@@ -466,11 +466,35 @@ void main() {
         await tester.tap(find.text('清除'));
         await tester.pumpAndSettle();
 
-        // Open Export Settings
+        // Open Export Settings (original framing, equal-height framing cards)
         await tester.tap(find.byTooltip('导出').first);
         await settleExportRoute(tester);
         await settle();
         await saveShot(root, '05-export-settings-dark-zh-390x844.png');
+
+        // Select Portrait 9:16 framing -> capture 10 (compact desktop tip row)
+        final portraitCard = find.byKey(
+          const ValueKey('export-framing-portrait916'),
+        );
+        await tester.ensureVisible(portraitCard);
+        await tester.pump();
+        await tester.tap(portraitCard);
+        await settle();
+        final desktopTip = find.byKey(
+          const ValueKey('export-portrait-desktop-tip'),
+        );
+        await tester.ensureVisible(desktopTip);
+        await settle();
+        await saveShot(root, '10-export-portrait-desktop-tip-dark-zh-390x844.png');
+
+        // Open Desktop Companion sheet -> capture 11
+        await tester.tap(
+          find.byKey(const ValueKey('export-portrait-desktop-tip-action')),
+        );
+        await tester.pumpAndSettle();
+        await saveShot(root, '11-desktop-companion-sheet-dark-zh-390x844.png');
+        await tester.tap(find.text('知道了'));
+        await tester.pumpAndSettle();
 
         // Open Game Stats page (dark, ZH)
         await openExportControl(tester, 'export-stats');

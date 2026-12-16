@@ -327,16 +327,17 @@ class _ExportViewState extends State<_ExportView> {
               final tiles = [
                 for (final value in ExportFraming.values)
                   _ExportFramingCard(
+                    key: ValueKey('export-framing-${value.name}'),
                     value: value,
                     selected: framing == value,
                     coverPath: state.coverPaths[state.project.id],
                     subtitle: switch (value) {
-                      ExportFraming.original => context.bheText('不裁切，比竖屏快'),
+                      ExportFraming.original =>
+                        l10n.mobileExportOriginalShortDesc,
                       ExportFraming.portrait916 when _sourceAlreadyPortrait =>
                         _sourceAlreadyPortraitHint(context),
-                      ExportFraming.portrait916 => context.bheText(
-                        '需逐帧生成，比原比例慢且费电',
-                      ),
+                      ExportFraming.portrait916 =>
+                        l10n.mobileExportPortraitShortDesc,
                     },
                     onTap:
                         blocked ||
@@ -348,13 +349,15 @@ class _ExportViewState extends State<_ExportView> {
               ];
               final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
               return limits.maxWidth >= 325 * math.max(1, textScale)
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: tiles.first),
-                        const SizedBox(width: 8),
-                        Expanded(child: tiles.last),
-                      ],
+                  ? IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: tiles.first),
+                          const SizedBox(width: 8),
+                          Expanded(child: tiles.last),
+                        ],
+                      ),
                     )
                   : Column(
                       children: [
@@ -366,9 +369,9 @@ class _ExportViewState extends State<_ExportView> {
             },
           ),
           if (framing == ExportFraming.portrait916)
-            _PortraitHdrHint(
+            _ExportPortraitDesktopTip(
               isHdr: state.project.video?.isHdr,
-              probe: identical(state.project.video, _probedVideo)
+              hdrProbe: identical(state.project.video, _probedVideo)
                   ? _hdrProbe
                   : null,
             ),
@@ -542,6 +545,7 @@ class _ExportSettingsRow extends StatelessWidget {
 
 class _ExportFramingCard extends StatelessWidget {
   const _ExportFramingCard({
+    super.key,
     required this.value,
     required this.selected,
     required this.subtitle,
