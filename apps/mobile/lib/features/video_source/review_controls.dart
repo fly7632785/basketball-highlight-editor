@@ -116,7 +116,10 @@ class _ReviewPlaybackStrip extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: pillBg,
                               borderRadius: BorderRadius.circular(7),
-                              border: Border.all(color: pillBorder),
+                              border: Border.all(
+                                color: pillBorder,
+                                width: 0.75,
+                              ),
                             ),
                             child: Text(
                               _formatSpeed(speed),
@@ -177,7 +180,7 @@ class _ReviewModePill extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(6),
               side: selected
-                  ? BorderSide(color: activeBorder)
+                  ? BorderSide(color: activeBorder, width: 0.75)
                   : BorderSide.none,
             ),
             clipBehavior: Clip.antiAlias,
@@ -208,7 +211,7 @@ class _ReviewModePill extends StatelessWidget {
       decoration: BoxDecoration(
         color: outerBg,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: outerBorder),
+        border: Border.all(color: outerBorder, width: 0.75),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -251,8 +254,8 @@ class _ReviewPointsAndTagsCard extends StatelessWidget {
     final chipBg = dark ? BhePalette.surface2 : const Color(0xFFF4F5F7);
     final chipBorder = dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2);
     final chipSelectedBg = dark
-        ? const Color(0xFF232732)
-        : const Color(0xFFF0F9FF);
+        ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
+        : const Color(0xFF0284C7).withValues(alpha: 0.08);
     final chipSelectedBorder = dark
         ? const Color(0xFF38BDF8)
         : const Color(0xFF0284C7);
@@ -272,7 +275,7 @@ class _ReviewPointsAndTagsCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: cardBg,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: cardBorder),
+          border: Border.all(color: cardBorder, width: 0.75),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -359,26 +362,26 @@ class _ReviewPointsAndTagsCard extends StatelessWidget {
                               builder: (_) {
                                 final isSelected = current.contains(player);
                                 return FilterChip(
+                                  showCheckmark: false,
                                   visualDensity: VisualDensity.compact,
                                   materialTapTargetSize:
                                       MaterialTapTargetSize.shrinkWrap,
                                   backgroundColor: chipBg,
                                   selectedColor: chipSelectedBg,
-                                  checkmarkColor: chipSelectedFg,
                                   side: BorderSide(
                                     color: isSelected
                                         ? chipSelectedBorder
-                                        : chipBorder,
-                                    width: isSelected ? 1.2 : 1,
+                                        : chipBorder.withValues(
+                                            alpha: dark ? 0.68 : 0.75,
+                                          ),
+                                    width: 1.0,
                                   ),
                                   labelStyle: theme.textTheme.labelMedium
                                       ?.copyWith(
                                         color: isSelected
                                             ? chipSelectedFg
                                             : theme.colorScheme.onSurface,
-                                        fontWeight: isSelected
-                                            ? FontWeight.w600
-                                            : FontWeight.w500,
+                                        fontWeight: FontWeight.w500,
                                       ),
                                   label: Text(
                                     player,
@@ -407,9 +410,10 @@ class _ReviewPointsAndTagsCard extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         backgroundColor: Colors.transparent,
-                        side: BorderSide(color: chipBorder),
+                        side: BorderSide(color: chipBorder, width: 0.75),
                         labelStyle: theme.textTheme.labelMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
                         ),
                         label: Text(l10n.reviewAddTag),
                         onPressed: onPlayer,
@@ -547,6 +551,7 @@ class _ReviewBottomBar extends StatelessWidget {
                                   color: dark
                                       ? BhePalette.borderStrong
                                       : const Color(0xFFCBD0D8),
+                                  width: 0.75,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
@@ -587,6 +592,7 @@ class _ReviewBottomBar extends StatelessWidget {
                                   color: dark
                                       ? BhePalette.borderStrong
                                       : const Color(0xFFCBD0D8),
+                                  width: 0.75,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
@@ -674,6 +680,7 @@ class _ReviewBottomBar extends StatelessWidget {
                                     color: dark
                                         ? BhePalette.border
                                         : const Color(0xFFD9DCE2),
+                                    width: 0.75,
                                   ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(10),
@@ -718,6 +725,7 @@ class _ReviewBottomBar extends StatelessWidget {
                                   color: dark
                                       ? BhePalette.borderStrong
                                       : const Color(0xFFCBD0D8),
+                                  width: 0.75,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
@@ -811,7 +819,9 @@ class _ShotPointCapsule extends StatelessWidget {
         ? (dark ? const Color(0xFFF59E0B) : const Color(0xFFD97706))
         : (dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2));
     final fillColor = selected
-        ? (dark ? const Color(0xFF232732) : const Color(0xFFFFFBEB))
+        ? (dark
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.12)
+              : const Color(0xFFFFFBEB))
         : (dark ? BhePalette.surface2 : const Color(0xFFF4F5F7));
     final fgColor = selected
         ? (dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309))
@@ -824,7 +834,12 @@ class _ShotPointCapsule extends StatelessWidget {
         color: fillColor,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: borderColor, width: selected ? 1.3 : 1),
+          side: BorderSide(
+            color: selected
+                ? borderColor
+                : borderColor.withValues(alpha: dark ? 0.68 : 0.75),
+            width: 1.0,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -845,7 +860,7 @@ class _ShotPointCapsule extends StatelessWidget {
                   maxLines: 1,
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: fgColor,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),

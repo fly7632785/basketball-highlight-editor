@@ -754,17 +754,54 @@ class _ExportScopeSheetState extends State<_ExportScopeSheet> {
           Text(context.bheText('档位')),
           Wrap(
             spacing: 8,
+            runSpacing: 6,
             children: [
               for (final tier in MobileTier.values)
-                FilterChip(
-                  key: ValueKey('export-tier-${tier.name}'),
-                  label: Text('${context.bheText(tier.label)} ${counts[tier]}'),
-                  selected: scope.tiers.contains(tier),
-                  onSelected: (on) => setState(() {
-                    final next = {...scope.tiers};
-                    on ? next.add(tier) : next.remove(tier);
-                    scope = scope.withTiers(next);
-                  }),
+                Builder(
+                  builder: (context) {
+                    final theme = Theme.of(context);
+                    final dark = theme.brightness == Brightness.dark;
+                    final selected = scope.tiers.contains(tier);
+                    final accent = theme.colorScheme.primary;
+                    return FilterChip(
+                      key: ValueKey('export-tier-${tier.name}'),
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: dark
+                          ? BhePalette.surface2
+                          : const Color(0xFFF4F5F7),
+                      selectedColor: accent.withValues(
+                        alpha: dark ? 0.16 : 0.10,
+                      ),
+                      side: BorderSide(
+                        color: selected
+                            ? accent
+                            : (dark
+                                      ? BhePalette.borderStrong
+                                      : const Color(0xFFD9DCE2))
+                                  .withValues(alpha: dark ? 0.68 : 0.75),
+                        width: 1.0,
+                      ),
+                      labelStyle: theme.textTheme.labelMedium?.copyWith(
+                        color: selected
+                            ? accent
+                            : (dark
+                                  ? BhePalette.text
+                                  : const Color(0xFF15171C)),
+                        fontWeight: FontWeight.w500,
+                      ),
+                      label: Text(
+                        '${context.bheText(tier.label)} ${counts[tier]}',
+                      ),
+                      selected: selected,
+                      onSelected: (on) => setState(() {
+                        final next = {...scope.tiers};
+                        on ? next.add(tier) : next.remove(tier);
+                        scope = scope.withTiers(next);
+                      }),
+                    );
+                  },
                 ),
             ],
           ),
@@ -772,6 +809,7 @@ class _ExportScopeSheetState extends State<_ExportScopeSheet> {
           Text(context.bheText('标签')),
           Wrap(
             spacing: 8,
+            runSpacing: 6,
             children: [
               _ScopeChoiceChip(
                 label: l10n.mobileAllTags,

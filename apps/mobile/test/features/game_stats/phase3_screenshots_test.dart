@@ -454,6 +454,18 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(390, 844));
         await tester.pumpAndSettle();
 
+        // Open Review Filter sheet with selected rim & tag chips (zero checkmarks, 1px semantic borders)
+        await tester.tap(find.byKey(const Key('review-player-filter')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('review-rim-filter-made')));
+        await tester.tap(
+          find.byKey(const Key('review-player-option-player:底角接球')),
+        );
+        await tester.pumpAndSettle();
+        await saveShot(root, '09-review-filter-sheet-dark-zh-390x844.png');
+        await tester.tap(find.text('清除'));
+        await tester.pumpAndSettle();
+
         // Open Export Settings
         await tester.tap(find.byTooltip('导出').first);
         await settleExportRoute(tester);

@@ -150,7 +150,7 @@ ThemeData bheTheme(Brightness brightness) {
         borderRadius: BorderRadius.circular(7),
         borderSide: BorderSide(
           color: dark ? BhePalette.orange : const Color(0xFFF2601D),
-          width: 1.5,
+          width: 1.0,
         ),
       ),
     ),
@@ -172,13 +172,16 @@ ThemeData bheTheme(Brightness brightness) {
       space: 1,
     ),
     chipTheme: ChipThemeData(
+      showCheckmark: false,
       backgroundColor: dark ? BhePalette.surface2 : const Color(0xFFF4F5F7),
       selectedColor: dark
           ? BhePalette.surfaceSelected
           : const Color(0xFFFFF6F2),
       checkmarkColor: dark ? BhePalette.orange : const Color(0xFFF2601D),
       side: BorderSide(
-        color: dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2),
+        color: (dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2))
+            .withValues(alpha: dark ? 0.68 : 0.75),
+        width: 1.0,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       labelStyle: TextStyle(
@@ -190,8 +193,8 @@ ThemeData bheTheme(Brightness brightness) {
       secondaryLabelStyle: TextStyle(
         fontFamily: 'Inter',
         fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: dark ? BhePalette.orange : const Color(0xFFF2601D),
+        fontWeight: FontWeight.w500,
+        color: dark ? BhePalette.text : const Color(0xFF15171C),
       ),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(

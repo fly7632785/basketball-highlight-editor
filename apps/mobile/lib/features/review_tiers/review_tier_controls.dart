@@ -109,6 +109,7 @@ class _ReviewTierBar extends StatelessWidget {
                             ? const Color(0xFF4B5364)
                             : const Color(0xFF232833))
                       : filterBorder,
+                  width: filtering ? 1.0 : 0.75,
                 ),
               ),
               child: IconButton(
@@ -637,7 +638,9 @@ class _ReviewTierTabs extends StatelessWidget {
       decoration: BoxDecoration(
         color: outerBg,
         borderRadius: BorderRadius.circular(10),
-        border: dark ? Border.all(color: BhePalette.border) : null,
+        border: dark
+            ? Border.all(color: BhePalette.border, width: 0.75)
+            : null,
       ),
       child: Row(
         children: [
@@ -655,7 +658,7 @@ class _ReviewTierTabs extends StatelessWidget {
                     borderRadius: BorderRadius.circular(7),
                     color: value == status ? activeBg : null,
                     border: value == status
-                        ? Border.all(color: activeBorder)
+                        ? Border.all(color: activeBorder, width: 0.75)
                         : null,
                   ),
                   child: Padding(
@@ -786,7 +789,7 @@ class _ReviewTierCandidateTile extends StatelessWidget {
         ? (dark ? const Color(0xFF222731) : Colors.white)
         : (dark ? BhePalette.surface : const Color(0xFFFAFAFB));
     final cardBorder = active
-        ? (dark ? const Color(0xFFDDE2EC) : const Color(0xFF232833))
+        ? (dark ? const Color(0xFFE6ECF5) : const Color(0xFF232833))
         : (dark ? BhePalette.border : const Color(0xFFD9DCE2));
     if (compact) {
       return InkWell(
@@ -797,7 +800,7 @@ class _ReviewTierCandidateTile extends StatelessWidget {
           decoration: BoxDecoration(
             color: cardBg,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: cardBorder, width: active ? 1.3 : 1),
+            border: Border.all(color: cardBorder, width: active ? 1.0 : 0.75),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -901,7 +904,7 @@ class _ReviewTierCandidateTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: cardBg,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: cardBorder, width: active ? 1.5 : 1),
+          border: Border.all(color: cardBorder, width: active ? 1.0 : 0.75),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1164,6 +1167,29 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
     useSafeArea: true,
     builder: (context) => StatefulBuilder(
       builder: (context, setSheetState) {
+        final theme = Theme.of(context);
+        final dark = theme.brightness == Brightness.dark;
+        final idleBg = dark ? BhePalette.surface2 : const Color(0xFFF4F5F7);
+        final idleBorder = dark
+            ? BhePalette.borderStrong
+            : const Color(0xFFD9DCE2);
+        final idleFg = dark ? BhePalette.text : const Color(0xFF15171C);
+        final rimSelectedBg = dark
+            ? const Color(0xFF2A303D)
+            : const Color(0xFF232833).withValues(alpha: 0.08);
+        final rimSelectedBorder = dark
+            ? const Color(0xFFC8D0DE)
+            : const Color(0xFF232833);
+        final rimSelectedFg = dark ? Colors.white : const Color(0xFF15171C);
+        final tagSelectedBg = dark
+            ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
+            : const Color(0xFF0284C7).withValues(alpha: 0.08);
+        final tagSelectedBorder = dark
+            ? const Color(0xFF38BDF8)
+            : const Color(0xFF0284C7);
+        final tagSelectedFg = dark
+            ? const Color(0xFF38BDF8)
+            : const Color(0xFF0284C7);
         final visible = candidates
             .where(
               (c) => _matchesReviewFilters(
@@ -1180,8 +1206,10 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(context.bheText('篮筐复核')),
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
+                runSpacing: 6,
                 children: [
                   for (final (value, label) in [
                     ('all', '全部'),
@@ -1191,6 +1219,21 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
                   ])
                     ChoiceChip(
                       key: Key('review-rim-filter-$value'),
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: idleBg,
+                      selectedColor: rimSelectedBg,
+                      side: BorderSide(
+                        color: selectedRim == value
+                            ? rimSelectedBorder
+                            : idleBorder.withValues(alpha: dark ? 0.68 : 0.75),
+                        width: 1.0,
+                      ),
+                      labelStyle: theme.textTheme.labelMedium?.copyWith(
+                        color: selectedRim == value ? rimSelectedFg : idleFg,
+                        fontWeight: FontWeight.w500,
+                      ),
                       label: Text(
                         '${context.bheText(label)} ${candidates.where((c) => _matchesReviewFilters(c, rim: value, player: 'all')).length}',
                       ),
@@ -1200,10 +1243,12 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 12),
               Text(context.bheText('标签')),
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
+                runSpacing: 6,
                 children: [
                   for (final (value, label) in [
                     ('all', context.bheText('不限')),
@@ -1213,6 +1258,21 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
                   ])
                     ChoiceChip(
                       key: Key('review-player-option-$value'),
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: idleBg,
+                      selectedColor: tagSelectedBg,
+                      side: BorderSide(
+                        color: selectedPlayer == value
+                            ? tagSelectedBorder
+                            : idleBorder.withValues(alpha: dark ? 0.68 : 0.75),
+                        width: 1.0,
+                      ),
+                      labelStyle: theme.textTheme.labelMedium?.copyWith(
+                        color: selectedPlayer == value ? tagSelectedFg : idleFg,
+                        fontWeight: FontWeight.w500,
+                      ),
                       label: Text(
                         '$label ${candidates.where((c) => _matchesReviewFilters(c, rim: 'all', player: value)).length}',
                       ),
@@ -1222,7 +1282,7 @@ Future<({String rim, String player})?> _showReviewFilterSheet(
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -1311,13 +1371,15 @@ class _ShotPointBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF252933) : const Color(0xFFFFFBEB),
+        color: dark
+            ? const Color(0xFFF59E0B).withValues(alpha: 0.12)
+            : const Color(0xFFFFFBEB),
         borderRadius: BorderRadius.circular(4),
         border: Border.all(
           color: dark
               ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
               : const Color(0xFFD97706).withValues(alpha: 0.40),
-          width: 0.8,
+          width: 0.75,
         ),
       ),
       child: Text(

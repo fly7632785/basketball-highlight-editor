@@ -86,12 +86,18 @@ class _ReviewSourceBody extends StatelessWidget {
       if (height >= fixedHeight + 110.0) {
         return Column(
           children: [
-            tierBar,
-            Expanded(child: video),
-            playbackStrip,
-            clipStrip,
-            pointsAndTags,
-            ?nonShotHint,
+            Expanded(
+              child: Column(
+                children: [
+                  tierBar,
+                  Expanded(child: video),
+                  playbackStrip,
+                  clipStrip,
+                  pointsAndTags,
+                  ?nonShotHint,
+                ],
+              ),
+            ),
             bottomBar,
           ],
         );

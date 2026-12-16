@@ -886,4 +886,128 @@ void main() {
       await tester.runAsync(() => pumpEventQueue());
     },
   );
+
+  testWidgets(
+    'review quick tags and filter sheet chips omit checkmarks and keep stable widths on toggle',
+    (tester) async {
+      final file = await tester.runAsync(
+        () => fixture.file('original.mp4', 'original'),
+      );
+      tester.binding.platformDispatcher.localeTestValue = const Locale('zh');
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() async {
+        tester.binding.platformDispatcher.clearLocaleTestValue();
+        await tester.binding.setSurfaceSize(null);
+      });
+      fixture.state.project = fixture.project(file!.path).copyWith(
+        players: const ['底角接球', '快攻', '干拔跳投'],
+        candidates: [
+          _clip(
+            'u1',
+            10,
+            reviewed: false,
+            shotPoints: 3,
+            players: const ['底角接球'],
+            rimCheck: const {'status': 'made'},
+          ),
+          _clip(
+            'u2',
+            20,
+            reviewed: false,
+            players: const ['快攻'],
+            rimCheck: const {'status': 'unsure'},
+          ),
+        ],
+      );
+      await tester.pumpWidget(BheMobileApp(appState: fixture.state));
+      await tester.pump();
+      await _openReview(tester, 2);
+
+      // 1. Quick tag chips: showCheckmark=false, no check icon, and exact width invariance on toggle.
+      final selectedTagFinder = find.widgetWithText(FilterChip, '底角接球');
+      final toggleTagFinder = find.widgetWithText(FilterChip, '快攻');
+      expect(tester.widget<FilterChip>(selectedTagFinder).showCheckmark, isFalse);
+      expect(tester.widget<FilterChip>(toggleTagFinder).showCheckmark, isFalse);
+      expect(
+        find.descendant(
+          of: selectedTagFinder,
+          matching: find.byIcon(Icons.check),
+        ),
+        findsNothing,
+      );
+      final widthBeforeToggle = tester.getSize(toggleTagFinder).width;
+      await tester.tap(toggleTagFinder);
+      await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
+      await _settleShort(tester);
+      expect(tester.widget<FilterChip>(toggleTagFinder).selected, isTrue);
+      expect(
+        find.descendant(
+          of: toggleTagFinder,
+          matching: find.byIcon(Icons.check),
+        ),
+        findsNothing,
+      );
+      final widthAfterToggle = tester.getSize(toggleTagFinder).width;
+      expect((widthAfterToggle - widthBeforeToggle).abs(), lessThan(0.5));
+
+      // 2. Filter sheet ChoiceChips: showCheckmark=false, zero checkmarks, zero width/position jump.
+      await tester.tap(find.byKey(const Key('review-player-filter')));
+      await tester.pumpAndSettle();
+      final rimMadeFinder = find.byKey(const Key('review-rim-filter-made'));
+      final rimUnsureFinder = find.byKey(const Key('review-rim-filter-unsure'));
+      final tagCornerFinder = find.byKey(
+        const Key('review-player-option-player:底角接球'),
+      );
+      final tagFastFinder = find.byKey(
+        const Key('review-player-option-player:快攻'),
+      );
+      for (final chipFinder in [
+        rimMadeFinder,
+        rimUnsureFinder,
+        tagCornerFinder,
+        tagFastFinder,
+      ]) {
+        expect(tester.widget<ChoiceChip>(chipFinder).showCheckmark, isFalse);
+      }
+      final rimMadeRectBefore = tester.getRect(rimMadeFinder);
+      final rimUnsureRectBefore = tester.getRect(rimUnsureFinder);
+      final tagCornerRectBefore = tester.getRect(tagCornerFinder);
+      final tagFastRectBefore = tester.getRect(tagFastFinder);
+
+      await tester.tap(rimMadeFinder);
+      await tester.tap(tagCornerFinder);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<ChoiceChip>(rimMadeFinder).selected, isTrue);
+      expect(tester.widget<ChoiceChip>(tagCornerFinder).selected, isTrue);
+      expect(
+        find.descendant(
+          of: find.byType(ChoiceChip),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsNothing,
+      );
+      expect(
+        (tester.getRect(rimMadeFinder).width - rimMadeRectBefore.width).abs(),
+        lessThan(0.5),
+      );
+      expect(
+        (tester.getRect(rimUnsureFinder).left - rimUnsureRectBefore.left).abs(),
+        lessThan(0.5),
+      );
+      expect(
+        (tester.getRect(tagCornerFinder).width - tagCornerRectBefore.width)
+            .abs(),
+        lessThan(0.5),
+      );
+      expect(
+        (tester.getRect(tagFastFinder).left - tagFastRectBefore.left).abs(),
+        lessThan(0.5),
+      );
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => pumpEventQueue());
+    },
+  );
 }

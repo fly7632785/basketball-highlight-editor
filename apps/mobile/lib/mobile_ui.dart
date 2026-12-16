@@ -4053,6 +4053,7 @@ class _ReviewNonShotHintBanner extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: dark ? BhePalette.border : const Color(0xFFD9DCE2),
+            width: 0.75,
           ),
         ),
         padding: const EdgeInsets.fromLTRB(10, 4, 2, 4),
@@ -4413,16 +4414,34 @@ class _ScopeChoiceChip extends StatelessWidget {
   final ValueChanged<bool>? onSelected;
 
   @override
-  Widget build(BuildContext context) => FilterChip(
-    label: Text('$label  $count'),
-    selected: selected,
-    onSelected: onSelected,
-    showCheckmark: false,
-    selectedColor: BhePalette.orange.withValues(alpha: .28),
-    side: BorderSide(
-      color: selected ? BhePalette.orange : BhePalette.borderStrong,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final tagColor = dark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+    return FilterChip(
+      label: Text('$label  $count'),
+      selected: selected,
+      onSelected: onSelected,
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: dark ? BhePalette.surface2 : const Color(0xFFF4F5F7),
+      selectedColor: tagColor.withValues(alpha: dark ? 0.12 : 0.08),
+      side: BorderSide(
+        color: selected
+            ? tagColor
+            : (dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2))
+                  .withValues(alpha: dark ? 0.68 : 0.75),
+        width: 1.0,
+      ),
+      labelStyle: theme.textTheme.labelMedium?.copyWith(
+        color: selected
+            ? tagColor
+            : (dark ? BhePalette.text : const Color(0xFF15171C)),
+        fontWeight: FontWeight.w500,
+      ),
+    );
+  }
 }
 
 class _PlayerChoiceChip extends StatelessWidget {
@@ -4439,16 +4458,31 @@ class _PlayerChoiceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _playerTagColor(player);
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final tagColor = dark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
     return InputChip(
       label: Text('$player  $count'),
       selected: selected,
       onSelected: onSelected,
-      side: BorderSide(color: color.withValues(alpha: .65)),
-      backgroundColor: color.withValues(alpha: .10),
-      selectedColor: color.withValues(alpha: .28),
-      labelStyle: TextStyle(color: selected ? Colors.white : color),
-      avatar: Icon(LucideIcons.tag, size: 14, color: color),
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      side: BorderSide(
+        color: selected
+            ? tagColor
+            : (dark ? BhePalette.borderStrong : const Color(0xFFD9DCE2))
+                  .withValues(alpha: dark ? 0.68 : 0.75),
+        width: 1.0,
+      ),
+      backgroundColor: dark ? BhePalette.surface2 : const Color(0xFFF4F5F7),
+      selectedColor: tagColor.withValues(alpha: dark ? 0.12 : 0.08),
+      labelStyle: theme.textTheme.labelMedium?.copyWith(
+        color: selected
+            ? tagColor
+            : (dark ? BhePalette.text : const Color(0xFF15171C)),
+        fontWeight: FontWeight.w500,
+      ),
     );
   }
 }
