@@ -25,6 +25,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       {'id': null};
   String? get _currentId => _current['id'] as String?;
   final _picks = <String>{};
+  final _referencePicks = <String>{};
+  bool _rememberToRoster = false;
+  String? _existingRosterMemberId;
   String? _anchor;
   String? _cursor;
   final _selectionFocus = FocusNode();
@@ -278,24 +281,58 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     });
   }
 
-  Future<void> _rename(ShooterGrouping model, String name) async {
+  Future<void> _rename(
+    ShooterGrouping model,
+    String name,
+    List<_WorkspaceClip> clips,
+  ) async {
     if (!model.editable) return;
-    if (name == _groupName(_current)) {
-      _cancelRename();
-      return;
-    }
     final id = _currentId;
-    await model.edit({'op': 'rename', 'shooter_id': id, 'name': name});
+    if (id == null) return;
+    if (_rememberToRoster) {
+      final rosterMembers = model.members;
+      final duplicate =
+          _existingRosterMemberId == null &&
+          rosterMembers.any(
+            (member) => member['name'] == name && member['id'] != id,
+          );
+      if (duplicate || _referencePicks.isEmpty || _referencePicks.length > 2) {
+        setState(
+          () => _notice = duplicate
+              ? shooterStrings(context).shooterRosterNameConflict
+              : shooterStrings(context).shooterReferencePickHint,
+        );
+        return;
+      }
+      await model.edit({
+        'op': 'remember_group',
+        'shooter_id': id,
+        'name': name,
+        if (_existingRosterMemberId != null)
+          'existing_member_id': _existingRosterMemberId,
+        'reference_candidate_ids': _referencePicks.toList(),
+      });
+    } else if (name != _groupName(_current)) {
+      await model.edit({'op': 'rename', 'shooter_id': id, 'name': name});
+    }
     if (!mounted || model.error != null || _currentId != id) return;
     setState(() {
       _current = {..._current, 'name': name, 'anonymous': false};
       _renaming = false;
       _notice = null;
       _canUndoMove = false;
+      _rememberToRoster = false;
+      _referencePicks.clear();
+      _existingRosterMemberId = null;
     });
   }
 
-  void _cancelRename() => setState(() => _renaming = false);
+  void _cancelRename() => setState(() {
+    _renaming = false;
+    _rememberToRoster = false;
+    _referencePicks.clear();
+    _existingRosterMemberId = null;
+  });
 
   void _beginChoosingTarget() {
     setState(() {
@@ -458,7 +495,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       if (_picks.isEmpty) _selecting = false;
       _choosing = false;
       _target = null;
-      _notice = shooterStrings(context).shooterWorkspaceMarkedNonShot(ids.length);
+      _notice = shooterStrings(
+        context,
+      ).shooterWorkspaceMarkedNonShot(ids.length);
       _canUndoMove = true;
       _lastActionWasNonShot = true;
     });
@@ -831,6 +870,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                   clips.length,
                                   style,
                                   compact,
+                                  clips,
                                 ),
                               ),
                             ),
@@ -1171,27 +1211,109 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     int count,
     ButtonStyle style,
     bool compact,
+    List<_WorkspaceClip> clips,
   ) {
     final s = shooterStrings(context);
     if (_renaming) {
-      return _ShooterNameEditor(
-        initial: _groupName(current),
-        fieldKey: const Key('shooter-workspace-name'),
-        dense: true,
-        enabled: model.editable,
-        onSubmit: (name) => _rename(model, name),
-        builder: (field, submit) => Row(
-          children: [
-            Flexible(child: field),
-            const SizedBox(width: 6),
-            TextButton(style: style, onPressed: submit, child: Text(s.save)),
-            IconButton(
-              tooltip: s.shooterCancel,
-              onPressed: model.busy ? null : _cancelRename,
-              icon: const Icon(Icons.close, size: 18),
+      final available = clips
+          .where((clip) => clip.crop != null && !clip.referenceRejected)
+          .take(16)
+          .toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ShooterNameEditor(
+            initial: _groupName(current),
+            fieldKey: const Key('shooter-workspace-name'),
+            dense: true,
+            enabled: model.editable,
+            onSubmit: (name) => _rename(model, name, clips),
+            builder: (field, submit) => Row(
+              children: [
+                Flexible(child: field),
+                const SizedBox(width: 6),
+                TextButton(
+                  style: style,
+                  onPressed: submit,
+                  child: Text(s.save),
+                ),
+                IconButton(
+                  tooltip: s.shooterCancel,
+                  onPressed: model.busy ? null : _cancelRename,
+                  icon: const Icon(Icons.close, size: 18),
+                ),
+              ],
             ),
+          ),
+          if (model.roster != null && _currentId != null) ...[
+            CheckboxListTile(
+              key: const Key('shooter-remember-roster'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(s.shooterRememberOption),
+              value: _rememberToRoster,
+              onChanged: (value) => setState(() {
+                _rememberToRoster = value == true;
+                _referencePicks.clear();
+              }),
+            ),
+            if (_rememberToRoster) ...[
+              Text(
+                s.shooterReferencePickHint,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (model.members.isNotEmpty)
+                DropdownButton<String?>(
+                  key: const Key('shooter-remember-existing'),
+                  isExpanded: true,
+                  value: _existingRosterMemberId,
+                  hint: Text(s.shooterRename),
+                  items: [
+                    DropdownMenuItem<String?>(
+                      value: null,
+                      child: Text(s.shooterRememberCreateMember),
+                    ),
+                    for (final member in model.members)
+                      DropdownMenuItem<String?>(
+                        value: member['id'] as String,
+                        child: Text('${member['name']}'),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _existingRosterMemberId = value),
+                ),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final clip in available)
+                    FilterChip(
+                      key: Key('shooter-remember-photo-${clip.id}'),
+                      avatar: SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Image.file(File(clip.crop!), fit: BoxFit.cover),
+                      ),
+                      label: Text(
+                        clip.id,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      selected: _referencePicks.contains(clip.id),
+                      onSelected: (selected) => setState(() {
+                        if (selected && _referencePicks.length < 2) {
+                          _referencePicks.add(clip.id);
+                        } else if (!selected) {
+                          _referencePicks.remove(clip.id);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ),
+        ],
       );
     }
     return Row(
@@ -1218,7 +1340,12 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                   tooltip: s.shooterRename,
                   onPressed: !model.editable
                       ? null
-                      : () => setState(() => _renaming = true),
+                      : () => setState(() {
+                          _renaming = true;
+                          _rememberToRoster = false;
+                          _referencePicks.clear();
+                          _existingRosterMemberId = null;
+                        }),
                   icon: const Icon(Icons.edit_outlined, size: 17),
                 ),
             ],

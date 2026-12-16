@@ -27,6 +27,7 @@ import '../../providers/notice_provider.dart';
 import '../../providers/pending_import_provider.dart';
 import '../../providers/player_groups_provider.dart';
 import '../../providers/project_state.dart';
+import '../../providers/shooter_grouping.dart';
 import '../../providers/playback_coordinator.dart';
 import '../../components/cs_banner.dart';
 import '../../components/cs_progress_track.dart';
@@ -536,7 +537,9 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
       final videoId = ref.read(projectProvider).video?['id']?.toString();
       appLog('info', 'import', '保存这一段设置 id=$videoId '
           '范围=$_analysisStartMs-$_analysisEndMs ms ${_roiLogSummary()}');
-      if (videoId != null) await notifier.propagateHoopToFollowingParts(videoId);
+      if (videoId != null) {
+        await notifier.propagateHoopToFollowingParts(videoId);
+      }
       if (mounted) setState(() => _step = 0);
     } finally {
       if (mounted) setState(() => _applying = false);
@@ -1654,12 +1657,20 @@ KeyedSubtree(
     }
   }
 
-  Widget _prepareCard(bool busy) => _ImportCard(
-    child: AnalysisPrepareChoices(
-      options: _prepare,
-      onChanged: busy ? null : (value) => setState(() => _prepare = value),
-    ),
-  );
+  Widget _prepareCard(bool busy) {
+    final members = _prepare.shooterGrouping
+        ? ref.watch(shooterGroupingProvider).members
+        : const <JsonMap>[];
+    return _ImportCard(
+      child: AnalysisPrepareChoices(
+        options: _prepare,
+        rosterNames: [for (final member in members) '${member['name']}'],
+        rosterPhotoCount: members.where((member) =>
+            (member['reference_count'] as int? ?? (member['reference_path'] == null ? 0 : 1)) > 0).length,
+        onChanged: busy ? null : (value) => setState(() => _prepare = value),
+      ),
+    );
+  }
 }
 
 typedef _ImportStep = ({String title, bool completed});

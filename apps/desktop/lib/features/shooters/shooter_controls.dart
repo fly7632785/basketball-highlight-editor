@@ -154,10 +154,12 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     if (m.root == null) return const SizedBox.shrink();
     final s = shooterStrings(context);
     final (blocked, projectTaskRunning) = ref.watch(
-      projectProvider.select((p) => (
-        p.exportRunning || p.analysisRunning || p.preparationActive,
-        shooterProjectTaskRunning(p),
-      )),
+      projectProvider.select(
+        (p) => (
+          p.exportRunning || p.analysisRunning || p.preparationActive,
+          shooterProjectTaskRunning(p),
+        ),
+      ),
     );
     final checkpoint = m.job?['checkpoint'] as Map?;
     final failedSources = (checkpoint?['failed_sources'] as List?)?.length ?? 0;
@@ -183,7 +185,11 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     void start() {
       if (!mounted || !identical(ref.read(shooterGroupingProvider), m)) return;
       final project = ref.read(projectProvider);
-      if (project.analysisRunning || project.exportRunning || project.preparationActive) return;
+      if (project.analysisRunning ||
+          project.exportRunning ||
+          project.preparationActive) {
+        return;
+      }
       unawaited(m.start(ref.read(projectProvider.notifier).flushReviewQueue));
     }
 
@@ -260,7 +266,11 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
       ),
     };
     final canShowHelp =
-        !waiting && !m.needsReload && !m.running && !stopped && m.data.isNotEmpty;
+        !waiting &&
+        !m.needsReload &&
+        !m.running &&
+        !stopped &&
+        m.data.isNotEmpty;
     final showProgress = m.running && !m.needsReload && !waiting;
     final secondary = Theme.of(context).textTheme.bodySmall!.copyWith(
       fontSize: 12,
@@ -571,7 +581,7 @@ Future<void> _rosterPicker(
           title: Text(s.shooterRoster),
           content: SizedBox(
             width: 340,
-            height: 330,
+            height: 430,
             child: Column(
               children: [
                 TextField(
@@ -602,38 +612,99 @@ Future<void> _rosterPicker(
                             },
                           }),
                         ),
-                        if (r['id'] != null &&
-                            r['id'] == m.data['roster_id'] &&
-                            shooterRows(
-                              r['members'],
-                            ).any((p) => p['reference_path'] is String))
-                          SizedBox(
-                            height: 130,
-                            child: ListView(
-                              scrollDirection: Axis.horizontal,
-                              children: [
-                                for (final person in shooterRows(r['members']))
-                                  if (person['reference_path'] is String)
-                                    Padding(
-                                      padding: const EdgeInsets.only(right: 8),
-                                      child: Column(
+                        if (r['id'] != null && r['id'] == m.data['roster_id'])
+                          for (final person in shooterRows(r['members']))
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(shooterName(ctx, person)),
+                                      ),
+                                      Flexible(
+                                        child: Text(
+                                          (person['reference_count'] as int? ??
+                                                      (person['reference_path'] ==
+                                                              null
+                                                          ? 0
+                                                          : 1)) >
+                                                  0
+                                              ? s.shooterReferenceCount(
+                                                  person['reference_count']
+                                                          as int? ??
+                                                      1,
+                                                )
+                                              : s.shooterNoReference,
+                                          maxLines: 2,
+                                          textAlign: TextAlign.end,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (shooterRows(
+                                    person['references'],
+                                  ).isNotEmpty)
+                                    SizedBox(
+                                      height: 104,
+                                      child: ListView(
+                                        scrollDirection: Axis.horizontal,
                                         children: [
-                                          ShooterPhoto(
-                                            key: Key(
-                                              "shooter-roster-photo-${person['id']}",
+                                          for (final photo in shooterRows(
+                                            person['references'],
+                                          ))
+                                            Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                ShooterPhoto(
+                                                  key: Key(
+                                                    "shooter-roster-photo-${person['id']}${photo == shooterRows(person['references']).first ? '' : '-${photo['candidate_id']}'}",
+                                                  ),
+                                                  path: photo['path'],
+                                                  label: shooterName(
+                                                    ctx,
+                                                    person,
+                                                  ),
+                                                  strings: s,
+                                                  height: 92,
+                                                ),
+                                                IconButton(
+                                                  key: Key(
+                                                    'shooter-delete-reference-${person['id']}-${photo['candidate_id']}',
+                                                  ),
+                                                  tooltip:
+                                                      s.shooterDeleteReference,
+                                                  icon: const Icon(
+                                                    Icons.delete_outline,
+                                                    size: 17,
+                                                  ),
+                                                  onPressed: () async {
+                                                    await m.edit({
+                                                      'op': 'delete_reference',
+                                                      'shooter_id':
+                                                          person['id'],
+                                                      'project_id':
+                                                          photo['project_id'],
+                                                      'candidate_id':
+                                                          photo['candidate_id'],
+                                                    });
+                                                    update(() {});
+                                                  },
+                                                ),
+                                              ],
                                             ),
-                                            path: person['reference_path'],
-                                            label: shooterName(context, person),
-                                            strings: s,
-                                            height: 100,
-                                          ),
-                                          Text(shooterName(context, person)),
                                         ],
                                       ),
                                     ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
                       ],
                     ],
                   ),

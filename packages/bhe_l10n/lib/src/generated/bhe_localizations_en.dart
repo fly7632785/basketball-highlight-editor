@@ -2714,4 +2714,54 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get mobileDesktopUrlCopied => 'Website copied';
+
+  @override
+  String get shooterRememberOption => 'Also save to regular players';
+
+  @override
+  String get shooterReferencePickHint =>
+      'Confirm and choose 1–2 clear shot reference photos';
+
+  @override
+  String shooterReferenceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reference photos saved',
+      one: '$count reference photo saved',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shooterNoReference => 'Name only · no photos yet';
+
+  @override
+  String get shooterRosterNameConflict =>
+      'This list already has a player with that name. Change the name or explicitly choose the existing player.';
+
+  @override
+  String get shooterDeleteReference => 'Delete this reference photo';
+
+  @override
+  String shooterPrepareRosterMembers(String names) {
+    return 'Current regular players: $names';
+  }
+
+  @override
+  String shooterPrepareRosterReady(int count) {
+    return '$count players have reference photos. They are easier to recognize next time in the same jerseys.';
+  }
+
+  @override
+  String get shooterPrepareRosterEmpty =>
+      'The current regular player list has no reference photos yet.';
+
+  @override
+  String get shooterRememberCreateMember => 'Create a regular player';
+
+  @override
+  String shooterReferencePhotoLabel(int index) {
+    return 'Reference photo $index';
+  }
 }

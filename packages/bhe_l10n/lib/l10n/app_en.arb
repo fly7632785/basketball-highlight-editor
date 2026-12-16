@@ -1051,5 +1051,20 @@
   "mobileDesktopStoreGuide": "Search \"BHE\" on the Mac App Store or on your computer",
   "mobileDesktopOfficialSiteLabel": "Official website",
   "mobileDesktopCopyUrl": "Copy website",
-  "mobileDesktopUrlCopied": "Website copied"
+  "mobileDesktopUrlCopied": "Website copied",
+  "shooterRememberOption": "Also save to regular players",
+  "shooterReferencePickHint": "Confirm and choose 1–2 clear shot reference photos",
+  "shooterReferenceCount": "{count, plural, one{{count} reference photo saved} other{{count} reference photos saved}}",
+  "@shooterReferenceCount": {"placeholders": {"count": {"type": "int"}}},
+  "shooterNoReference": "Name only · no photos yet",
+  "shooterRosterNameConflict": "This list already has a player with that name. Change the name or explicitly choose the existing player.",
+  "shooterDeleteReference": "Delete this reference photo",
+  "shooterPrepareRosterMembers": "Current regular players: {names}",
+  "@shooterPrepareRosterMembers": {"placeholders": {"names": {"type": "String"}}},
+  "shooterPrepareRosterReady": "{count} players have reference photos. They are easier to recognize next time in the same jerseys.",
+  "@shooterPrepareRosterReady": {"placeholders": {"count": {"type": "int"}}},
+  "shooterPrepareRosterEmpty": "The current regular player list has no reference photos yet.",
+  "shooterRememberCreateMember": "Create a regular player",
+  "shooterReferencePhotoLabel": "Reference photo {index}",
+  "@shooterReferencePhotoLabel": {"placeholders": {"index": {"type": "int"}}}
 }

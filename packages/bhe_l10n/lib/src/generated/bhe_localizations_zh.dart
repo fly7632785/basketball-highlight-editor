@@ -2479,4 +2479,45 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get mobileDesktopUrlCopied => '已复制官网地址';
+
+  @override
+  String get shooterRememberOption => '同时记到常用球友名单';
+
+  @override
+  String get shooterReferencePickHint => '确认并选择 1–2 张清晰出手参考照';
+
+  @override
+  String shooterReferenceCount(int count) {
+    return '已有 $count 张参考照';
+  }
+
+  @override
+  String get shooterNoReference => '仅姓名，暂无照片';
+
+  @override
+  String get shooterRosterNameConflict => '该名单已有同名球友，请修改姓名或明确选择已有球友。';
+
+  @override
+  String get shooterDeleteReference => '删除这张参考照';
+
+  @override
+  String shooterPrepareRosterMembers(String names) {
+    return '当前常用球友：$names';
+  }
+
+  @override
+  String shooterPrepareRosterReady(int count) {
+    return '$count 位球友已有参考照；下次同球衣出场更容易自动认出。';
+  }
+
+  @override
+  String get shooterPrepareRosterEmpty => '当前常用球友名单还没有参考照。';
+
+  @override
+  String get shooterRememberCreateMember => '新建常用球友';
+
+  @override
+  String shooterReferencePhotoLabel(int index) {
+    return '参考照片 $index';
+  }
 }

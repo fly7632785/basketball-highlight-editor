@@ -542,3 +542,67 @@ def test_shooter_intersection_retry_and_frozen_resume(project, tmp_path, monkeyp
     }
     for name in ("Alex", "Ben"):
         assert _duration(ffprobe, tmp_path / "out" / f"{name}.mp4") == pytest.approx(1, abs=.3)
+
+
+def test_remember_group_saves_only_selected_photos_and_preserves_manual_owners(project, tmp_path):
+    from engine.python.basketball_engine.storage import ProjectStore
+
+    call, service, store, _ = project
+    alex, _ = pick_roster(call)
+    call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c5000"])
+    previews = []
+    for cid in ("c1000", "c3000"):
+        image = store.root / "artifacts" / "shooter" / "runs" / "job" / f"{cid}.jpg"
+        image.parent.mkdir(parents=True, exist_ok=True)
+        image.write_bytes(f"clear shot {cid}".encode())
+        previews.append((cid, str(image)))
+    with store.connect() as db:
+        db.executemany(
+            "INSERT INTO shooter_auto(candidate_id,preview) VALUES (?,?)", previews
+        )
+    group = call("edit_shooters", op="create_group", name="Game friend", candidate_ids=["c1000", "c3000"])
+    sid = group["created_group_id"]
+    saved = call(
+        "edit_shooters", op="remember_group", shooter_id=sid, name="Jordan",
+        reference_candidate_ids=["c1000", "c3000"],
+    )
+    member = next(m for m in saved["rosters"][0]["members"] if m["id"] == sid)
+    assert member["reference_count"] == 2
+    assert len(member["references"]) == 2
+    assert next(a for a in saved["assignments"] if a["candidate_id"] == "c5000")["shooter_id"] == alex
+    assert next(a for a in saved["assignments"] if a["candidate_id"] == "c5000")["source"] == "manual"
+
+    second_root = tmp_path / "second-roster-project"
+    service.handle("create_project", {"name": "second roster", "root_path": str(second_root)})
+    other = service.handle("list_shooters", {"project_root": str(second_root)})
+    other_member = next(m for m in other["rosters"][0]["members"] if m["id"] == sid)
+    assert other_member["reference_count"] == 2
+
+    deleted = call(
+        "edit_shooters", op="delete_reference", shooter_id=sid,
+        project_id=member["references"][0]["project_id"],
+        candidate_id=member["references"][0]["candidate_id"],
+    )
+    assert next(m for m in deleted["rosters"][0]["members"] if m["id"] == sid)["reference_count"] == 1
+    remaining = service.handle("list_shooters", {"project_root": str(second_root)})
+    assert next(m for m in remaining["rosters"][0]["members"] if m["id"] == sid)["reference_count"] == 1
+
+
+def test_remember_group_does_not_merge_a_duplicate_name(project):
+    call, _, store, _ = project
+    pick_roster(call)
+    image = store.root / "artifacts" / "shooter" / "runs" / "job" / "c1000.jpg"
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.write_bytes(b"clear shot")
+    with store.connect() as db:
+        db.execute("INSERT INTO shooter_auto(candidate_id,preview) VALUES (?,?)", ("c1000", str(image)))
+    group = call("edit_shooters", op="create_group", name="Unknown friend", candidate_ids=["c1000"])
+    with pytest.raises(ProtocolError, match="该名单已有同名球友"):
+        call(
+            "edit_shooters", op="remember_group", shooter_id=group["created_group_id"],
+            name="Alex", reference_candidate_ids=["c1000"],
+        )
+    state = call("list_shooters")
+    alex = next(m for m in state["rosters"][0]["members"] if m["name"] == "Alex")
+    assert alex["id"] != group["created_group_id"]
+    assert alex["reference_count"] == 0

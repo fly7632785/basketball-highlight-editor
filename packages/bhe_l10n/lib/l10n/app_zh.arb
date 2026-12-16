@@ -1686,5 +1686,20 @@
   "mobileDesktopStoreGuide": "可在 Mac App Store 或电脑端搜索 BHE",
   "mobileDesktopOfficialSiteLabel": "电脑版官网",
   "mobileDesktopCopyUrl": "复制官网地址",
-  "mobileDesktopUrlCopied": "已复制官网地址"
+  "mobileDesktopUrlCopied": "已复制官网地址",
+  "shooterRememberOption": "同时记到常用球友名单",
+  "shooterReferencePickHint": "确认并选择 1–2 张清晰出手参考照",
+  "shooterReferenceCount": "已有 {count} 张参考照",
+  "@shooterReferenceCount": {"placeholders": {"count": {"type": "int"}}},
+  "shooterNoReference": "仅姓名，暂无照片",
+  "shooterRosterNameConflict": "该名单已有同名球友，请修改姓名或明确选择已有球友。",
+  "shooterDeleteReference": "删除这张参考照",
+  "shooterPrepareRosterMembers": "当前常用球友：{names}",
+  "@shooterPrepareRosterMembers": {"placeholders": {"names": {"type": "String"}}},
+  "shooterPrepareRosterReady": "{count} 位球友已有参考照；下次同球衣出场更容易自动认出。",
+  "@shooterPrepareRosterReady": {"placeholders": {"count": {"type": "int"}}},
+  "shooterPrepareRosterEmpty": "当前常用球友名单还没有参考照。",
+  "shooterRememberCreateMember": "新建常用球友",
+  "shooterReferencePhotoLabel": "参考照片 {index}",
+  "@shooterReferencePhotoLabel": {"placeholders": {"index": {"type": "int"}}}
 }

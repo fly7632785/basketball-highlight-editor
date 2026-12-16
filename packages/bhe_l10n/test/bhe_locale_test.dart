@@ -325,6 +325,17 @@ void main() {
       english.shooterWorkspaceHintSelected(2, '⌫ / ⇧X'),
       english.shooterHelpPreview,
       english.shooterHelpMove,
+      english.shooterRememberOption,
+      english.shooterReferencePickHint,
+      english.shooterReferenceCount(1),
+      english.shooterReferenceCount(2),
+      english.shooterReferencePhotoLabel(1),
+      english.shooterNoReference,
+      english.shooterRosterNameConflict,
+      english.shooterPrepareRosterMembers('Alex'),
+      english.shooterPrepareRosterReady(2),
+      english.shooterPrepareRosterEmpty,
+      english.shooterRememberCreateMember,
       english.shooterHelpBatch,
       english.shooterLegacy,
       english.exportScopeOwners(3, 1),
@@ -385,6 +396,8 @@ void main() {
       english.mobileDesktopCopyUrl,
       english.mobileDesktopUrlCopied,
     ];
+    expect(english.shooterReferenceCount(1), '1 reference photo saved');
+    expect(english.shooterReferenceCount(2), '2 reference photos saved');
     expect(english.text('判没进 → 未进'), 'Marked missed → Missed');
     expect(english.workDirectoryLocked, isNot(contains('BHE_PROJECTS_ROOT')));
     for (final value in values) {

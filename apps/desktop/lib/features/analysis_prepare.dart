@@ -14,11 +14,15 @@ class AnalysisPrepareChoices extends StatelessWidget {
   const AnalysisPrepareChoices({
     required this.options,
     required this.onChanged,
+    this.rosterNames = const [],
+    this.rosterPhotoCount = 0,
     super.key,
   });
 
   final AnalysisPrepareOptions options;
   final ValueChanged<AnalysisPrepareOptions>? onChanged;
+  final List<String> rosterNames;
+  final int rosterPhotoCount;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +71,35 @@ class AnalysisPrepareChoices extends StatelessWidget {
                     ),
                   ),
           ),
+          if (options.shooterGrouping)
+            Container(
+              key: const Key('prepare-roster-readiness'),
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest.withValues(alpha: .45),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (rosterNames.isNotEmpty)
+                    Text(
+                      strings.shooterPrepareRosterMembers(
+                        rosterNames.join(' · '),
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    rosterPhotoCount > 0
+                        ? strings.shooterPrepareRosterReady(rosterPhotoCount)
+                        : strings.shooterPrepareRosterEmpty,
+                  ),
+                ],
+              ),
+            ),
           if (options.enabled)
             Text(
               strings.prepareExportLocked,

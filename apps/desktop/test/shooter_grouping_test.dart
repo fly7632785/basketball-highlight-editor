@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:desktop/features/shooters/shooter_loop.dart';
+import 'package:desktop/features/analysis_prepare.dart';
+import 'package:bhe_l10n/bhe_l10n.dart';
+import 'package:desktop/theme/app_theme.dart';
 import 'package:desktop/features/review/tier_selection.dart';
 import 'package:desktop/features/review/review_shortcuts.dart'
     show reviewPlayerKeys;
@@ -27,6 +30,31 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'review_advance_playback_test.dart' show MemoryPlayback;
 import 'tiers_ui_test.dart' as harness;
+
+Future<void> _loadScreenshotFonts() async {
+  final font = File('/System/Library/Fonts/Supplemental/Arial Unicode.ttf');
+  if (!font.existsSync()) return;
+  final data = ByteData.sublistView(await font.readAsBytes());
+  for (final family in ['Inter', 'Roboto', 'Ahem', '.SF Pro Text']) {
+    await (FontLoader(family)..addFont(Future.value(data))).load();
+  }
+  try {
+    final manifest = jsonDecode(
+      await rootBundle.loadString('FontManifest.json'),
+    ) as List<dynamic>;
+    for (final entry in manifest.whereType<Map<String, dynamic>>()) {
+      final family = entry['family']?.toString();
+      final fonts = entry['fonts'] as List<dynamic>?;
+      if (family == null || fonts == null) continue;
+      final loader = FontLoader(family);
+      for (final font in fonts.whereType<Map<String, dynamic>>()) {
+        final asset = font['asset']?.toString();
+        if (asset != null) loader.addFont(rootBundle.load(asset));
+      }
+      await loader.load();
+    }
+  } catch (_) {}
+}
 
 class _SourcePlayback extends MemoryPlayback {
   String? openedUri;
@@ -226,6 +254,34 @@ class _Transport implements EngineTransport {
             names[payload['shooter_id']] = payload['name'];
           case 'save_reference':
             reference = payload['candidate_id'];
+          case 'delete_reference':
+            final member = roster.firstWhere((row) => row['id'] == payload['shooter_id']);
+            final references = (member['references'] as List? ?? []).cast<JsonMap>();
+            references.removeWhere((row) => row['candidate_id'] == payload['candidate_id']);
+            member['references'] = references;
+            member['reference_count'] = references.length;
+            member['reference_path'] = references.isEmpty ? null : references.first['path'];
+          case 'remember_group':
+            final sid = payload['shooter_id'] as String;
+            final target = payload['existing_member_id'] as String? ?? sid;
+            names[sid] = payload['name'] as String;
+            final photoIds = payload['reference_candidate_ids'] as List;
+            reference = photoIds.first as String;
+            if (payload['existing_member_id'] == null) {
+              final existing = roster.where((row) => row['id'] == sid).firstOrNull;
+              if (existing == null) {
+                roster.add({'id': sid, 'name': payload['name'], 'reference_path': imagePath});
+              } else {
+                existing['name'] = payload['name'];
+              }
+            }
+            final member = roster.firstWhere((row) => row['id'] == target);
+            member['reference_count'] = photoIds.length;
+            member['references'] = [
+              for (final cid in photoIds)
+                {'project_id': 'project', 'candidate_id': cid, 'path': imagePath},
+            ];
+            member['reference_path'] = imagePath;
         }
         return snapshot();
       case 'preview_shooter_export':
@@ -305,6 +361,12 @@ ProjectSession _session(_Transport transport) =>
       ),
     );
 
+void _writeReferenceImage(File file) {
+  file.writeAsBytesSync(base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAABTElEQVR4nO3a0U0DQRBEQedCCEgEQWJESw4mAFsycLc921fSC2C6tJ97e/v41IJu8QsuEmjQXYEG3RVo0F2BBt0VaNBdgQbdFWjQXYEG3RVo0M/7/nqP31AI/cP6SvE7d4V+0XcX8YnQfyaezD0L+hDimdyDoA9XHmU9Bfok5TnWI6BPVR5inYdeoDzBOgy9TDlunYRerJy1jkFHlIPWoKuhg8opa9C90HHliDVo0KALlNdbgwYNGjRo0KAvq7zY2osGDRo0aNCgQXdCz7FevBo0aNAF1usng66GzlpH9oJuh05Zp8b6TXoN6JXW2Zl56DXW8Y0joM+2jq8bBH2edXzXOOgzrOOLhkIfyB1fsQH0P7njl28G/Vvx+J3bQz+kj99wCegdAw26K9CguwINuivQoLsCDbor0KC7Ag26K9CguwINuivQoLsCvag7Jkz7hBfFJjgAAAAASUVORK5CYII=',
+  ));
+}
+
 Future<void> _tap(WidgetTester t, Finder finder) async {
   await t.ensureVisible(finder);
   await t.tap(finder);
@@ -354,6 +416,7 @@ Future<void> _macOptionKey(
 Finder key(String name) => find.byKey(Key(name));
 
 void main() {
+  setUpAll(_loadScreenshotFonts);
   setUp(
     () => SharedPreferences.setMockInitialValues({
       'shooter_workspace_guide_seen_v1': true,
@@ -2797,6 +2860,10 @@ void main() {
             'id': 'AJ-id',
             'name': 'AJ',
             'reference_path': picture.path,
+            'reference_count': 1,
+            'references': [
+              {'project_id': 'p', 'candidate_id': 'c3', 'path': picture.path},
+            ],
           });
         final project = harness.FakeProject();
         project.initial = project.initial.copyWith(
@@ -2861,7 +2928,7 @@ void main() {
         await _tap(t, toggle);
         await _tap(t, key('shooter-options'));
         await _tap(t, key('shooter-roster'));
-        await _tap(t, key('shooter-roster-photo-AJ-id'));
+        await _tap(t, key('shooter-roster-photo-AJ-id-c3'));
         expect(key('shooter-image-watch'), findsNothing);
         await _tap(t, key('shooter-image-close'));
         await t.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -3207,6 +3274,156 @@ void main() {
       await _tap(t, key('shooter-move'));
       expect(transport.owners.values.toSet(), {'b'});
       expect(transport.calls.last.$2['candidate_ids'], ['c3', 'c4']);
+    },
+  );
+  testWidgets(
+    'prepare page shows current reference readiness in both locales',
+    (t) async {
+      final options = const AnalysisPrepareOptions(shooterGrouping: true);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: appTheme(Brightness.dark),
+          locale: const Locale('zh'),
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+          supportedLocales: BheLocalizations.supportedLocales,
+          home: Scaffold(
+            body: RepaintBoundary(
+              child: AnalysisPrepareChoices(
+                options: options,
+                onChanged: (_) {},
+                rosterNames: const ['AJ', 'Sam'],
+                rosterPhotoCount: 1,
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(key('prepare-roster-readiness'), findsOneWidget);
+      expect(find.textContaining('1 位球友已有参考照'), findsOneWidget);
+      await harness.screenshot(t, 'prepare-roster-zh-dark');
+      expect(t.takeException(), isNull);
+
+      await t.pumpWidget(
+        MaterialApp(
+          theme: appTheme(Brightness.light),
+          locale: const Locale('en'),
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+          supportedLocales: BheLocalizations.supportedLocales,
+          home: Scaffold(
+            body: RepaintBoundary(
+              child: AnalysisPrepareChoices(
+                options: options,
+                onChanged: (_) {},
+                rosterNames: const ['AJ', 'Sam'],
+                rosterPhotoCount: 1,
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('1 players have reference photos'),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'anonymous group can be remembered with selected reference photos',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        onboardingStepsPrefsKey: allOnboardingStepIds,
+        'shooter_workspace_guide_seen_v1': true,
+      });
+      final dir = Directory.systemTemp.createTempSync('bhe-remember-roster-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final image = File('${dir.path}/sample.png');
+      _writeReferenceImage(image);
+      final transport = _Transport()
+        ..imagePath = image.path
+        ..owners['c3'] = 'a'
+        ..names['a'] = '匿名组'
+        ..rosterId = 'wed'
+        ..roster.add({'id': 'friend', 'name': 'Alex', 'reference_path': null});
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        locale: const Locale('zh'),
+        brightness: Brightness.dark,
+      );
+      await _tap(t, key('shooter-show-groups'));
+      await _tap(t, key('shooter-workspace-group-a'));
+      await _tap(t, key('shooter-workspace-rename'));
+      await t.enterText(key('shooter-workspace-name'), 'Jordan');
+      await _tap(t, key('shooter-remember-roster'));
+      await _tap(t, key('shooter-remember-photo-c3'));
+      await t.pump(const Duration(milliseconds: 200));
+      await harness.screenshot(t, 'roster-remember-zh-dark');
+      expect(find.text('同时记到常用球友名单'), findsOneWidget);
+      expect(find.text('确认并选择 1–2 张清晰出手参考照'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await _tap(t, find.text('保存'));
+      expect(transport.calls.last.$2['op'], 'remember_group');
+      expect(transport.calls.last.$2['reference_candidate_ids'], ['c3']);
+    },
+  );
+
+  testWidgets(
+    'roster manager shows reference status and deletes one selected photo',
+    (t) async {
+      SharedPreferences.setMockInitialValues({
+        onboardingStepsPrefsKey: allOnboardingStepIds,
+      });
+      final dir = Directory.systemTemp.createTempSync(
+        'bhe-roster-reference-status-',
+      );
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final image = File('${dir.path}/sample.png');
+      _writeReferenceImage(image);
+      final transport = _Transport()
+        ..imagePath = image.path
+        ..rosterId = 'wed'
+        ..roster.addAll([
+          {
+            'id': 'plain',
+            'name': 'No photo',
+            'reference_count': 0,
+            'references': [],
+          },
+          {
+            'id': 'saved',
+            'name': 'Saved player',
+            'reference_path': image.path,
+            'reference_count': 1,
+            'references': [
+              {
+                'project_id': 'project',
+                'candidate_id': 'c3',
+                'path': image.path,
+              },
+            ],
+          },
+        ]);
+      await harness.pump(
+        t,
+        harness.FakeProject(),
+        session: _session(transport),
+        locale: const Locale('en'),
+        brightness: Brightness.light,
+      );
+      await _tap(t, key('shooter-options'));
+      await _tap(t, key('shooter-roster'));
+      expect(find.text('Name only · no photos yet'), findsOneWidget);
+      expect(find.text('1 reference photo saved'), findsOneWidget);
+      await harness.screenshot(t, 'roster-reference-en-light');
+      final delete = key('shooter-delete-reference-saved-c3');
+      expect(delete, findsOneWidget);
+      expect(t.widget<IconButton>(delete).onPressed, isNotNull);
+      expect(t.takeException(), isNull);
     },
   );
 }

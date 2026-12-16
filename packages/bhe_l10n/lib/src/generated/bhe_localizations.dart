@@ -4442,6 +4442,72 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'已复制官网地址'**
   String get mobileDesktopUrlCopied;
+
+  /// No description provided for @shooterRememberOption.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时记到常用球友名单'**
+  String get shooterRememberOption;
+
+  /// No description provided for @shooterReferencePickHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认并选择 1–2 张清晰出手参考照'**
+  String get shooterReferencePickHint;
+
+  /// No description provided for @shooterReferenceCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'已有 {count} 张参考照'**
+  String shooterReferenceCount(int count);
+
+  /// No description provided for @shooterNoReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅姓名，暂无照片'**
+  String get shooterNoReference;
+
+  /// No description provided for @shooterRosterNameConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'该名单已有同名球友，请修改姓名或明确选择已有球友。'**
+  String get shooterRosterNameConflict;
+
+  /// No description provided for @shooterDeleteReference.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这张参考照'**
+  String get shooterDeleteReference;
+
+  /// No description provided for @shooterPrepareRosterMembers.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前常用球友：{names}'**
+  String shooterPrepareRosterMembers(String names);
+
+  /// No description provided for @shooterPrepareRosterReady.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 位球友已有参考照；下次同球衣出场更容易自动认出。'**
+  String shooterPrepareRosterReady(int count);
+
+  /// No description provided for @shooterPrepareRosterEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前常用球友名单还没有参考照。'**
+  String get shooterPrepareRosterEmpty;
+
+  /// No description provided for @shooterRememberCreateMember.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建常用球友'**
+  String get shooterRememberCreateMember;
+
+  /// No description provided for @shooterReferencePhotoLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'参考照片 {index}'**
+  String shooterReferencePhotoLabel(int index);
 }
 
 class _BheLocalizationsDelegate

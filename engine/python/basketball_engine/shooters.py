@@ -257,14 +257,22 @@ def snapshot(store, db, candidates=None):
     rosters = {
         r["id"]: {**dict(r), "members": []} for r in db.execute("SELECT * FROM lib.rosters ORDER BY name")
     }
-    images = {
-        r["shooter_id"]: r["path"]
-        for r in db.execute("SELECT shooter_id,path FROM lib.refs ORDER BY rowid")
-        if Path(r["path"]).is_file()
-    }
+    images = {}
+    for ref in db.execute(
+        "SELECT project_id,candidate_id,shooter_id,path FROM lib.refs ORDER BY rowid"
+    ):
+        if Path(ref["path"]).is_file():
+            images.setdefault(ref["shooter_id"], []).append(dict(ref))
     for r in db.execute("SELECT * FROM lib.members ORDER BY rowid"):
+        refs = images.get(r["id"], [])
         rosters[r["roster_id"]]["members"].append(
-            {"id": r["id"], "name": r["name"], "reference_path": images.get(r["id"])}
+            {
+                "id": r["id"],
+                "name": r["name"],
+                "reference_path": refs[0]["path"] if refs else None,
+                "reference_count": len(refs),
+                "references": refs,
+            }
         )
     current = settings(db)
     return {
@@ -449,11 +457,81 @@ def restore(db, change):
             )
 
 
+
+def remember_group(store, db, payload):
+    sid = payload.get("shooter_id")
+    name = clean_name(payload.get("name"))
+    rid = settings(db)["roster_id"]
+    require(rid, "请先选择常用球友名单")
+    people = identities(db)
+    require(isinstance(sid, str) and sid in people, "投篮人不存在")
+    refs = payload.get("reference_candidate_ids", [])
+    target = payload.get("existing_member_id") or sid
+    require(
+        isinstance(refs, list)
+        and all(isinstance(cid, str) for cid in refs)
+        and 1 <= len(refs) <= 2
+        and len(set(refs)) == len(refs),
+        "请选择一至两张参考照",
+    )
+    if payload.get("existing_member_id"):
+        require(
+            db.execute("SELECT 1 FROM lib.members WHERE id=? AND roster_id=?", (target, rid)).fetchone(),
+            "所选球友不在当前名单中",
+        )
+        remember_identity(db, sid, name, people[sid]["anonymous"])
+    else:
+        existing = db.execute(
+            "SELECT id FROM lib.members WHERE roster_id=? AND name=?", (rid, name)
+        ).fetchone()
+        require(
+            existing is None or existing["id"] == sid,
+            "该名单已有同名球友，请修改姓名或选择已有球友。",
+            "ROSTER_NAME_CONFLICT",
+        )
+        try:
+            db.execute(
+                "INSERT INTO lib.members(id,roster_id,name,import_name) VALUES(?,?,?,NULL) "
+                "ON CONFLICT(id) DO UPDATE SET roster_id=excluded.roster_id,name=excluded.name",
+                (sid, rid, name),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ProtocolError(
+                "ROSTER_NAME_CONFLICT", "该名单已有同名球友，请修改姓名或选择已有球友。"
+            ) from exc
+        remember_identity(db, sid, name)
+    rows = {r["candidate_id"]: r for r in effective_rows(db)}
+    for cid in refs:
+        require(cid in rows and rows[cid]["shooter_id"] == sid, "参考照必须来自当前球友分组")
+        save_reference(store, db, cid, target)
+    return {"remembered": sid}
+
+
+def delete_reference(db, payload):
+    sid = payload.get("shooter_id")
+    project = payload.get("project_id")
+    candidate = payload.get("candidate_id")
+    row = db.execute(
+        "SELECT path FROM lib.refs WHERE shooter_id=? AND project_id=? AND candidate_id=?",
+        (sid, project, candidate),
+    ).fetchone()
+    require(row, "参考照已不存在", "SHOOTER_RESULT_STALE")
+    db.execute(
+        "DELETE FROM lib.refs WHERE shooter_id=? AND project_id=? AND candidate_id=?",
+        (sid, project, candidate),
+    )
+
+
 def edit(store, payload):
     with session(store) as db:
         op = payload.get("op")
         if op == "select_roster":
             select_roster(db, payload)
+        elif op == "delete_reference":
+            delete_reference(db, payload)
+        elif op == "remember_group":
+            change = remember_group(store, db, payload)
+            db.execute("UPDATE shooter_settings SET undo_json=NULL")
         elif op == "undo":
             undo = settings(db)["undo_json"]
             require(undo, "没有可撤销的纠错")
