@@ -23,6 +23,8 @@ enum ReviewShortcutAction {
   undo,
   loop,
   annotations,
+  momentPreview,
+  fullClip,
   toggleMute,
   volumeDown,
   volumeUp,
@@ -42,7 +44,9 @@ class ReviewShortcut {
 
   bool get needsShift =>
       action == ReviewShortcutAction.annotations ||
-      action == ReviewShortcutAction.loop;
+      action == ReviewShortcutAction.loop ||
+      action == ReviewShortcutAction.momentPreview ||
+      action == ReviewShortcutAction.fullClip;
 
   /// 需要同时按 Cmd（Mac）/ Ctrl（Windows）。
   bool get needsCommand =>
@@ -109,6 +113,12 @@ const List<ReviewShortcut> reviewShortcuts = [
   ]),
   ReviewShortcut(ReviewShortcutAction.annotations, '显示 / 隐藏球路标注', [
     LogicalKeyboardKey.keyA,
+  ]),
+  ReviewShortcut(ReviewShortcutAction.momentPreview, '先看进筐前后', [
+    LogicalKeyboardKey.keyP,
+  ]),
+  ReviewShortcut(ReviewShortcutAction.fullClip, '看完整出手', [
+    LogicalKeyboardKey.keyF,
   ]),
   ReviewShortcut(ReviewShortcutAction.toggleMute, '静音 / 取消静音', [
     LogicalKeyboardKey.keyM,

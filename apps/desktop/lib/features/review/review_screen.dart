@@ -631,7 +631,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       if (_shortcutLocked(state) &&
           (action == ReviewShortcutAction.skip ||
               action == ReviewShortcutAction.loop ||
-              action == ReviewShortcutAction.annotations)) {
+              action == ReviewShortcutAction.annotations ||
+              action == ReviewShortcutAction.momentPreview ||
+              action == ReviewShortcutAction.fullClip)) {
         return KeyEventResult.ignored;
       }
       final selectedIsNonShot =
@@ -653,6 +655,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           _videoController.toggleAnnotations();
         case ReviewShortcutAction.loop:
           _toggleCandidateLoop();
+        case ReviewShortcutAction.momentPreview:
+          _videoController.toggleMomentPreview();
+        case ReviewShortcutAction.fullClip:
+          _videoController.showFullClip();
         case ReviewShortcutAction.undo:
           if (!reviewLocked) unawaited(_undoReview());
         case ReviewShortcutAction.exclude:
@@ -750,6 +756,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 
   Future<void> _editClipRange(Map<String, dynamic> candidate) async {
+    await _videoController.showFullClip(play: false);
+    if (!mounted) return;
     final clipEnd = _clipEnd(candidate);
     final videoDurationMs = _number(
       ref.read(projectProvider).video?['duration_ms'],
@@ -2309,6 +2317,82 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
     }
   }
 
+  bool _momentPreview = false;
+  bool _momentPreviewUserChanged = false;
+  bool _fullClipForCandidate = false;
+
+  ReviewTimelineBounds _previewBounds(Map<String, dynamic>? candidate) {
+    final window =
+        _momentPreview &&
+            !_fullClipForCandidate &&
+            !widget.isOriginalVideo &&
+            candidate != null
+        ? momentPreviewWindow(candidate)
+        : null;
+    return window == null
+        ? reviewTimelineBounds(
+            isOriginalVideo: widget.isOriginalVideo,
+            candidate: candidate,
+          )
+        : ReviewTimelineBounds(startMs: window.startMs, endMs: window.endMs);
+  }
+
+  bool get _momentPreviewActive =>
+      _momentPreview &&
+      !_fullClipForCandidate &&
+      !widget.isOriginalVideo &&
+      widget.candidate != null &&
+      momentPreviewWindow(widget.candidate!) != null;
+
+  Future<void> _loadMomentPreview() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || _momentPreviewUserChanged) return;
+      final enabled = prefs.getBool(reviewMomentPreviewPrefsKey) ?? false;
+      if (!enabled) return;
+      setState(() => _momentPreview = true);
+      await _queueCandidatePosition();
+    } catch (error) {
+      appLog('warn', 'review', '读取快看偏好失败: $error');
+    }
+  }
+
+  Future<void> _saveMomentPreview(bool enabled) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(reviewMomentPreviewPrefsKey, enabled);
+    } catch (error) {
+      appLog('warn', 'review', '保存快看偏好失败: $error');
+    }
+  }
+
+  Future<void> setMomentPreview(bool enabled) async {
+    if (widget.isOriginalVideo || widget.candidate == null) return;
+    final wasPlaying = _player?.state.playing == true;
+    _momentPreviewUserChanged = true;
+    setState(() {
+      _momentPreview = enabled;
+      _fullClipForCandidate = false;
+    });
+    unawaited(_saveMomentPreview(enabled));
+    if (wasPlaying) {
+      await _queueCandidatePlayback();
+    } else {
+      await _queueCandidatePosition();
+    }
+  }
+
+  Future<void> showFullClip({bool play = true}) async {
+    if (widget.isOriginalVideo || widget.candidate == null) return;
+    if (play && !_momentPreviewActive) return;
+    setState(() => _fullClipForCandidate = true);
+    if (play) {
+      await _queueCandidatePlayback();
+    } else {
+      await _queueCandidatePosition();
+    }
+  }
+
   late final _playback = ref.read(playbackCoordinatorProvider);
   bool _routeActive = true;
   bool get _mayPlay => _routeActive && !_playback.dialogActive;
@@ -2359,10 +2443,8 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
     super.initState();
     widget.controller._attach(this);
     unawaited(_loadEvidenceDetails());
-    _clipEndMs = reviewTimelineBounds(
-      isOriginalVideo: widget.isOriginalVideo,
-      candidate: widget.candidate,
-    ).endMs;
+    unawaited(_loadMomentPreview());
+    _clipEndMs = _previewBounds(widget.candidate).endMs;
     _ensurePlayer();
     unawaited(_queueOpen(widget.videoPath));
   }
@@ -2407,7 +2489,7 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
       final end = _clipEndMs;
       final clipEnded = end != null && position.inMilliseconds >= end;
       final player = _player;
-      if (!clipEnded || _clipEndHandled || player == null) return;
+      if (!clipEnded || _clipEndHandled || player == null|| !player.state.playing) return;
       _clipEndHandled = true;
       final generation = _mediaGeneration;
       final playbackToken = _playbackToken;
@@ -2418,7 +2500,9 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
           action: (current) async {
             if (_loopCandidate && widget.candidate != null) {
               await current.seek(
-                Duration(milliseconds: _clipStart(widget.candidate!)),
+                Duration(
+                  milliseconds: _previewBounds(widget.candidate).startMs,
+                ),
               );
               _clipEndHandled = false;
               await current.play();
@@ -2434,6 +2518,14 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
   @override
   void didUpdateWidget(covariant _VideoPane oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.candidate?['id'] != widget.candidate?['id'] ||
+        oldWidget.isOriginalVideo != widget.isOriginalVideo) {
+      _fullClipForCandidate = false;
+    } else if (_candidateSignature(oldWidget.candidate) !=
+        _candidateSignature(widget.candidate)) {
+      // Range edits and their undo always show the complete adjusted clip.
+      _fullClipForCandidate = true;
+    }
     if (widget.pausePositionToken != oldWidget.pausePositionToken ||
         widget.analysisResultRevision > oldWidget.analysisResultRevision) {
       _candidatePlayRequested = false;
@@ -2451,10 +2543,7 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
       _ready = false;
       _loading = false;
       _error = null;
-      _clipEndMs = reviewTimelineBounds(
-        isOriginalVideo: widget.isOriginalVideo,
-        candidate: widget.candidate,
-      ).endMs;
+      _clipEndMs = _previewBounds(widget.candidate).endMs;
       _clipEndHandled = false;
       unawaited(
         _queueOpen(
@@ -2483,10 +2572,7 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
           candidate != null &&
           candidate.isNotEmpty) {
         setState(() {
-          _clipEndMs = reviewTimelineBounds(
-            isOriginalVideo: false,
-            candidate: candidate,
-          ).endMs;
+          _clipEndMs = _previewBounds(candidate).endMs;
           _clipEndHandled = false;
         });
         _showAnnotationHintOnce();
@@ -2756,12 +2842,10 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
         candidate['video_id'] != project.video?['id']) {
       return;
     }
-    final start = _clipStart(candidate);
+    final start = widget.isOriginalVideo
+        ? _clipStart(candidate): _previewBounds(candidate).startMs;
     setState(() {
-      _clipEndMs = reviewTimelineBounds(
-        isOriginalVideo: widget.isOriginalVideo,
-        candidate: candidate,
-      ).endMs;
+      _clipEndMs = _previewBounds(candidate).endMs;
       _clipEndHandled = false;
     });
     try {
@@ -2791,12 +2875,10 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
       await positionPausedReview(player, null);
       return;
     }
-    final start = _clipStart(candidate);
+    final start = widget.isOriginalVideo
+        ? _clipStart(candidate): _previewBounds(candidate).startMs;
     setState(() {
-      _clipEndMs = reviewTimelineBounds(
-        isOriginalVideo: widget.isOriginalVideo,
-        candidate: candidate,
-      ).endMs;
+      _clipEndMs = _previewBounds(candidate).endMs;
       _clipEndHandled = false;
     });
     try {
@@ -2848,10 +2930,7 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
   }
 
   Future<void> seekBy(Duration offset) async {
-    final bounds = reviewTimelineBounds(
-      isOriginalVideo: widget.isOriginalVideo,
-      candidate: widget.candidate,
-    );
+    final bounds = _previewBounds(widget.candidate);
     final start = bounds.startMs;
     final end = bounds.endMs;
     final requested = _player?.state.position.inMilliseconds ?? start;
@@ -2912,6 +2991,8 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(const Locale('zh'));
     final player = _player;
     final controller = _controller;
     final hasVideo = widget.videoPath != null && widget.videoPath!.isNotEmpty;
@@ -3055,16 +3136,55 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
             ),
           ),
           Divider(height: 1, thickness: 1, color: c.border),
+          if (!widget.isOriginalVideo && widget.candidate != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Spacing.md,
+                Spacing.xs,
+                Spacing.md,
+                0,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: Spacing.sm,
+                  runSpacing: Spacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Tooltip(
+                      message: '${l10n.reviewMomentPreview} (Shift+P)',
+                      child: FilterChip(
+                        key: const Key('review-moment-preview'),
+                        selected: _momentPreview,
+                        label: Text(
+                          l10n.reviewMomentPreview,
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        onSelected: widget.reviewLocked
+                            ? null
+                            : (enabled) => unawaited(setMomentPreview(enabled)),
+                      ),
+                    ),
+                    if (_momentPreviewActive)
+                      Tooltip(
+                        message: '${l10n.reviewFullClip} (Shift+F)',
+                        child: TextButton(
+                          key: const Key('review-full-clip'),
+                          onPressed:
+                              _ready && _error == null && !widget.reviewLocked
+                              ? () => unawaited(showFullClip())
+                              : null,
+                          child: Text(l10n.reviewFullClip),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           _VideoControls(
             player: player,
-            clipStartMs: reviewTimelineBounds(
-              isOriginalVideo: widget.isOriginalVideo,
-              candidate: widget.candidate,
-            ).startMs,
-            clipEndMs: reviewTimelineBounds(
-              isOriginalVideo: widget.isOriginalVideo,
-              candidate: widget.candidate,
-            ).endMs,
+            clipStartMs: _previewBounds(widget.candidate).startMs,
+            clipEndMs: _previewBounds(widget.candidate).endMs,
             eventTimeMs: widget.isOriginalVideo || widget.candidate == null
                 ? null
                 : _candidateTime(widget.candidate!),
@@ -3146,6 +3266,14 @@ class _VideoPaneController {
 
   Future<void> seekBy(Duration offset) =>
       _state?.seekBy(offset) ?? Future.value();
+
+  void toggleMomentPreview() {
+    final state = _state;
+    if (state != null) unawaited(state.setMomentPreview(!state._momentPreview));
+  }
+
+  Future<void> showFullClip({bool play = true}) =>
+      _state?.showFullClip(play: play) ?? Future.value();
 
   void toggleCandidateLoop() => _state?.toggleCandidateLoop();
 
@@ -4042,7 +4170,11 @@ class _VideoControlsState extends State<_VideoControls> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 // The full-source timeline also displays the source name and duration.
-                if (constraints.maxWidth < (widget.isOriginalVideo ? 920 : 600)) {
+                if (constraints.maxWidth <
+                    (widget.isOriginalVideo ||
+                            Localizations.localeOf(context).languageCode == 'en'
+                        ? 920
+                        : 600)) {
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [

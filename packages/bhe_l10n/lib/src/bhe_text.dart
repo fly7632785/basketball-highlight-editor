@@ -21,6 +21,8 @@ extension BheLocalizedText on BheLocalizations {
         source == '项目位置经过快捷方式，无法直接删除。请到原文件夹打开后再删。') {
       return deleteProjectRedirected;
     }
+    if (source == '先看进筐前后') return reviewMomentPreview;
+    if (source == '看完整出手') return reviewFullClip;
     final direct = _englishText[source];
     if (direct != null) return direct;
     final exceptionPrefix = 'Exception: ';

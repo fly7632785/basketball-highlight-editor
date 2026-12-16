@@ -9,6 +9,12 @@ class BheLocalizationsZh extends BheLocalizations {
   BheLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get reviewMomentPreview => '先看进筐前后';
+
+  @override
+  String get reviewFullClip => '看完整出手';
+
+  @override
   String get reviewInvalidClipRange => '请输入有效时间：范围须在视频内，且时长至少为 1 秒。';
 
   @override

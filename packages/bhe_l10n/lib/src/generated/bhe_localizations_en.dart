@@ -9,6 +9,12 @@ class BheLocalizationsEn extends BheLocalizations {
   BheLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get reviewMomentPreview => 'Moment preview';
+
+  @override
+  String get reviewFullClip => 'Full clip';
+
+  @override
   String get reviewInvalidClipRange =>
       'Enter valid times within the video, with a duration of at least 1 second.';
 

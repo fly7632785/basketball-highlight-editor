@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "reviewMomentPreview": "Moment preview",
+  "reviewFullClip": "Full clip",
   "reviewInvalidClipRange": "Enter valid times within the video, with a duration of at least 1 second.",
   "reviewRangeOpenFailed": "Could not pause the preview and open the range editor: {error}",
   "@reviewRangeOpenFailed": {

@@ -1,5 +1,7 @@
 {
   "@@locale": "zh",
+  "reviewMomentPreview": "先看进筐前后",
+  "reviewFullClip": "看完整出手",
   "reviewInvalidClipRange": "请输入有效时间：范围须在视频内，且时长至少为 1 秒。",
   "reviewRangeOpenFailed": "无法暂停预览并打开范围编辑：{error}",
   "@reviewRangeOpenFailed": {

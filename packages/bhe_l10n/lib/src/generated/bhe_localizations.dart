@@ -98,6 +98,18 @@ abstract class BheLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @reviewMomentPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'先看进筐前后'**
+  String get reviewMomentPreview;
+
+  /// No description provided for @reviewFullClip.
+  ///
+  /// In zh, this message translates to:
+  /// **'看完整出手'**
+  String get reviewFullClip;
+
   /// No description provided for @reviewInvalidClipRange.
   ///
   /// In zh, this message translates to:
