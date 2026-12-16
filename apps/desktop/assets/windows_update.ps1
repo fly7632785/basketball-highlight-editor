@@ -157,7 +157,7 @@ function Assert-NoOtherInstance([string]$Root, [int]$ExceptPid = 0) {
     }
 }
 
-function Assert-ReleaseTree([string]$Root, [string]$Version = '') {
+function Assert-ReleaseTree([string]$Root, [string]$Version = '', [switch]$PreserveInstallLog) {
     $inventoryPath = Join-Path $Root 'bhe-release.json'
     if (!(Test-Path -LiteralPath $inventoryPath -PathType Leaf)) {
         throw 'Release inventory missing. Please install this version manually first.'
@@ -209,6 +209,14 @@ function Assert-ReleaseTree([string]$Root, [string]$Version = '') {
             }
             if ($item.Attributes -band [IO.FileAttributes]::Directory) {
                 $inventoried = $directories.Remove($relative)
+                # Old installations may contain an unowned log tree. Keep it
+                # intact in the rollback backup, including personal files;
+                # still traverse it so linked entries cannot bypass the guard.
+                # Package checks and backup cleanup never enable this option.
+                if ($PreserveInstallLog -and $relative -match '^log(/|$)') {
+                    $pending.Push($item.FullName)
+                    continue
+                }
                 if ($insideCacheSubtree) {
                     # A cache may contain bytecode files only; nested folders
                     # are never treated as cache content, even when inventoried.
@@ -217,6 +225,8 @@ function Assert-ReleaseTree([string]$Root, [string]$Version = '') {
                 }
                 $pending.Push($item.FullName)
                 if (!$inventoried) { $extraFolders.Add($relative) }
+            } elseif ($PreserveInstallLog -and $parentRelative -match '^log(/|$)') {
+                [void]$files.Remove($relative)
             } elseif ($insideCacheSubtree) {
                 if ($insideCache -and $item.Name -match '\.pyc$') {
                     if (!$files.Remove($relative)) { $cacheFiles.Add($relative) }
@@ -348,7 +358,7 @@ try {
     $Stage = Join-Path $parent ('.bhe-update-' + $id)
     $Backup = Join-Path $parent ((Split-Path -Leaf $Install) + '.previous-' + $id)
     Write-Phase 'preparing'
-    Assert-ReleaseTree $Install
+    Assert-ReleaseTree $Install -PreserveInstallLog
     [void][IO.Directory]::CreateDirectory($Stage)
     Expand-VerifiedPackage $request.archive $Stage
     $newRoot = Join-Path $Stage 'BHE'
@@ -380,14 +390,14 @@ try {
     Assert-NotCancelled
     # Recheck after shutdown: imports/other instances may have created files.
     Assert-NoOtherInstance $Install
-    Assert-ReleaseTree $Install
+    Assert-ReleaseTree $Install -PreserveInstallLog
     Write-Phase 'replacing'
     Write-BackupReceipt $Install $Backup
     $BackupReceipt = $Backup + '.bhe-update.json'
     Write-UpdateLog 'backup' 'begin'
     [IO.Directory]::Move($Install, $Backup)
     $MovedOld = $true
-    Write-UpdateLog 'backup' 'ok'
+    Write-UpdateLog 'backup' 'ok' $Backup
     Write-UpdateLog 'replace' 'begin'
     [IO.Directory]::Move($newRoot, $Install)
     $InstalledNew = $true

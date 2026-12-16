@@ -183,6 +183,59 @@ try {
     Assert ((Get-Content -LiteralPath (Join-Path $Session 'cleanup.log') -Raw) -like '*Backup cleanup warning*') 'Skipped backup cleanup was not logged'
     $script:Tests++
 
+    # Only the old installation may carry a log directory into its rollback
+    # backup. Never infer ownership or deletion permission from a log filename.
+    $logRoot = Join-Path $Temp 'log-fixture/BHE'
+    New-Release $logRoot '2.0.0'
+    $installLog = Join-Path $logRoot 'LoG'
+    [void][IO.Directory]::CreateDirectory($installLog)
+    Expect-Failure { Assert-ReleaseTree $logRoot } 'Extra folder'
+    Assert-ReleaseTree $logRoot -PreserveInstallLog
+    Assert (Test-Path -LiteralPath $installLog) 'Empty installation log was removed'
+    $script:Tests++
+    $preserved = @('engine.log', 'personal.mp4', 'nested/__pycache__/notes.txt', 'nested/__pycache__/generated.pyc')
+    foreach ($relative in $preserved) {
+        $path = Join-Path $installLog $relative
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+        [IO.File]::WriteAllText($path, "preserve $relative", $Utf8)
+    }
+    Assert-ReleaseTree $logRoot -PreserveInstallLog
+    foreach ($relative in $preserved) {
+        Assert ([IO.File]::ReadAllText((Join-Path $installLog $relative), $Utf8) -eq "preserve $relative") 'Log contents were changed'
+    }
+    Expect-Failure { Assert-ReleaseTree $logRoot } 'Extra file'
+    $script:Tests++
+    foreach ($relative in @('personal.mp4', 'data/log/notes.txt')) {
+        $path = Join-Path $logRoot $relative
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+        [IO.File]::WriteAllText($path, 'personal', $Utf8)
+        Expect-Failure { Assert-ReleaseTree $logRoot -PreserveInstallLog } 'Extra file'
+        Remove-Item -LiteralPath $path
+    }
+    Remove-Item -LiteralPath (Join-Path $logRoot 'data/log')
+    $unrelated = Join-Path $logRoot 'logs'
+    [void][IO.Directory]::CreateDirectory($unrelated)
+    Expect-Failure { Assert-ReleaseTree $logRoot -PreserveInstallLog } 'Extra folder'
+    Remove-Item -LiteralPath $unrelated
+    if ($env:OS -ne 'Windows_NT') {
+        # Real links exercise the guard even though their contents are preserved.
+        foreach ($relative in @('linked.txt', 'nested/linked')) {
+            $link = Join-Path $installLog $relative
+            [void](New-Item -ItemType SymbolicLink -Path $link -Target (Join-Path $logRoot 'BHE.exe'))
+            Expect-Failure { Assert-ReleaseTree $logRoot -PreserveInstallLog } 'Linked file or folder'
+            Remove-Item -LiteralPath $link -Force
+        }
+    }
+    $logBackup = $retentionRoot + '.previous-' + [Guid]::NewGuid().ToString('N')
+    [IO.Directory]::Move($logRoot, $logBackup)
+    Write-BackupReceipt $retentionRoot $logBackup
+    Remove-OlderBackups $retentionRoot $backup
+    foreach ($relative in $preserved) {
+        Assert ([IO.File]::ReadAllText((Join-Path $logBackup "LoG/$relative"), $Utf8) -eq "preserve $relative") 'Backup cleanup deleted preserved log contents'
+    }
+    Assert (Test-Path -LiteralPath ($logBackup + '.bhe-update.json')) 'Preserved backup lost its receipt'
+    $script:Tests++
+
     if ($env:OS -eq 'Windows_NT') {
         # A small, harmless substitute for BHE. Never touches the real app.
         $fixtureExe = Join-Path $Temp 'fixture.exe'
@@ -210,6 +263,8 @@ public static class BheUpdateDirectoryLock {
             }
             New-Release $installed '1.0.0'
             Copy-Item -LiteralPath $fixtureExe -Destination (Join-Path $installed 'BHE.exe') -Force
+            [void][IO.Directory]::CreateDirectory((Join-Path $installed 'log'))
+            [IO.File]::WriteAllText((Join-Path $installed 'log/notes.txt'), 'keep installation log contents', $Utf8)
             $packageRoot = Join-Path $case 'package'
             $newRelease = Join-Path $packageRoot 'BHE'
             New-Release $newRelease '2.0.0'
@@ -275,6 +330,9 @@ public static class BheUpdateDirectoryLock {
                 if ($scenario -eq 'success') {
                     $backups = @(Get-ChildItem -LiteralPath $case -Directory | Where-Object { $_.Name -like 'BHE.previous-*' })
                     Assert ($backups.Count -eq 1) 'Previous release was not retained'
+                    Assert ([IO.File]::ReadAllText((Join-Path $backups[0].FullName 'log/notes.txt'), $Utf8) -eq 'keep installation log contents') 'Successful update lost installation log contents'
+                } else {
+                    Assert ([IO.File]::ReadAllText((Join-Path $installed 'log/notes.txt'), $Utf8) -eq 'keep installation log contents') 'Failed update lost installation log contents'
                 }
                 $script:Tests++
             } finally {
