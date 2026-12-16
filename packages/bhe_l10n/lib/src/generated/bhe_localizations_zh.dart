@@ -2384,4 +2384,24 @@ class BheLocalizationsZh extends BheLocalizations {
   String mobileExportOmittedClips(int count) {
     return '不导出 $count 段';
   }
+
+  @override
+  String get mobileStatsHighlightTopTag => '最高分标签';
+
+  @override
+  String mobileStatsHighlightTopTagValue(String name, int points, int made) {
+    return '$name · $points 分 · $made 球';
+  }
+
+  @override
+  String get mobileStatsHighlightPrimaryScoring => '主要得分方式';
+
+  @override
+  String mobileStatsHighlightPrimaryScoringValue(
+    String category,
+    int points,
+    String share,
+  ) {
+    return '$category · $points 分（占 $share）';
+  }
 }

@@ -2313,9 +2313,12 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
   Future<bool> setCandidatePlayer(String id, String? player) =>
       setCandidatePlayers(id, [?player]);
 
-  Future<bool> setCandidatePlayers(String id, List<String> players) {
+  Future<ReviewActionResult> setCandidatePlayersResult(
+    String id,
+    List<String> players,
+  ) {
     final ordered = List<String>.unmodifiable(players.toSet());
-    return _changeReview(
+    return _changeReviewResult(
       kind: ReviewChange.player,
       focusId: id,
       notice: '已设标签',
@@ -2325,6 +2328,38 @@ class MobileAppState extends ChangeNotifier with MobileDiagnosticState {
       ],
     );
   }
+
+  Future<ReviewActionResult> toggleCandidatePlayerResult(
+    String id,
+    String player,
+  ) {
+    final normalized = player.trim();
+    if (normalized.isEmpty) {
+      return Future.value(ReviewActionResult.rejected);
+    }
+    return _changeReviewResult(
+      kind: ReviewChange.player,
+      focusId: id,
+      notice: '已设标签',
+      change: (items) => [
+        for (final item in items)
+          if (item.id == id)
+            () {
+              final labels = [...item.effectivePlayers];
+              if (!labels.remove(normalized)) labels.add(normalized);
+              return item.copyWith(
+                players: List<String>.unmodifiable(labels.toSet()),
+              );
+            }()
+          else
+            item,
+      ],
+    );
+  }
+
+  Future<bool> setCandidatePlayers(String id, List<String> players) async =>
+      await setCandidatePlayersResult(id, players) ==
+      ReviewActionResult.changed;
 
   Future<bool> addPlayer(String player) {
     final normalized = player.trim();

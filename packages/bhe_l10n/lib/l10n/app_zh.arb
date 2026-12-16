@@ -1632,5 +1632,35 @@
         "type": "int"
       }
     }
+  },
+  "mobileStatsHighlightTopTag": "最高分标签",
+  "mobileStatsHighlightTopTagValue": "{name} · {points} 分 · {made} 球",
+  "@mobileStatsHighlightTopTagValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "points": {
+        "type": "int"
+      },
+      "made": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileStatsHighlightPrimaryScoring": "主要得分方式",
+  "mobileStatsHighlightPrimaryScoringValue": "{category} · {points} 分（占 {share}）",
+  "@mobileStatsHighlightPrimaryScoringValue": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "points": {
+        "type": "int"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
   }
 }

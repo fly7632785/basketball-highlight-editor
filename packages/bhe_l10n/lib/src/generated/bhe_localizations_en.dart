@@ -2613,4 +2613,24 @@ class BheLocalizationsEn extends BheLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get mobileStatsHighlightTopTag => 'Top Scoring Tag';
+
+  @override
+  String mobileStatsHighlightTopTagValue(String name, int points, int made) {
+    return '$name · $points pts · $made made';
+  }
+
+  @override
+  String get mobileStatsHighlightPrimaryScoring => 'Primary Scoring';
+
+  @override
+  String mobileStatsHighlightPrimaryScoringValue(
+    String category,
+    int points,
+    String share,
+  ) {
+    return '$category · $points pts ($share)';
+  }
 }

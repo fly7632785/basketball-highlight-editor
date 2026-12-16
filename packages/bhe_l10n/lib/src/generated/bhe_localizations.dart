@@ -4270,6 +4270,34 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'不导出 {count} 段'**
   String mobileExportOmittedClips(int count);
+
+  /// No description provided for @mobileStatsHighlightTopTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'最高分标签'**
+  String get mobileStatsHighlightTopTag;
+
+  /// No description provided for @mobileStatsHighlightTopTagValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{name} · {points} 分 · {made} 球'**
+  String mobileStatsHighlightTopTagValue(String name, int points, int made);
+
+  /// No description provided for @mobileStatsHighlightPrimaryScoring.
+  ///
+  /// In zh, this message translates to:
+  /// **'主要得分方式'**
+  String get mobileStatsHighlightPrimaryScoring;
+
+  /// No description provided for @mobileStatsHighlightPrimaryScoringValue.
+  ///
+  /// In zh, this message translates to:
+  /// **'{category} · {points} 分（占 {share}）'**
+  String mobileStatsHighlightPrimaryScoringValue(
+    String category,
+    int points,
+    String share,
+  );
 }
 
 class _BheLocalizationsDelegate

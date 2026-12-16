@@ -2251,6 +2251,7 @@ class _ReviewViewState extends State<_ReviewView> {
           onUndo: () => unawaited(state.undoReview()),
           controller: controller,
           onToggle: _togglePlay,
+          onNonShot: () => _markNonShot(candidate),
           onInclude: () => _review(CandidateSelection.included),
           onExclude: statusFilter == 'excluded'
               ? null
@@ -2697,12 +2698,16 @@ class _ReviewViewState extends State<_ReviewView> {
     String player,
   ) async {
     if (state.projectTransitioning) return;
-    final labels = [...candidate.effectivePlayers];
-    if (!labels.remove(player)) labels.add(player);
     final session = state.projectSession;
-    final saved = await state.setCandidatePlayers(candidate.id, labels);
+    final result = await state.toggleCandidatePlayerResult(
+      candidate.id,
+      player,
+    );
     if (!mounted || session != state.projectSession) return;
-    if (!saved) _showReviewSaveFailure(context, state.reviewDiagnosticError);
+    if (result == ReviewActionResult.rejected &&
+        state.reviewNotice != '保存失败，请重试') {
+      showBheToast(context, context.bheText('本次审核未保存'));
+    }
   }
 
   void _setShotPoints(Candidate candidate, int? points) {
@@ -4877,10 +4882,11 @@ Future<void> _showPlayerPicker(
   if (labels == null || !context.mounted || session != state.projectSession) {
     return;
   }
-  final saved = await state.setCandidatePlayers(candidate.id, labels);
+  final result = await state.setCandidatePlayersResult(candidate.id, labels);
   if (!context.mounted || session != state.projectSession) return;
-  if (!saved) {
-    _showReviewSaveFailure(context, state.reviewDiagnosticError);
+  if (result == ReviewActionResult.rejected &&
+      state.reviewNotice != '保存失败，请重试') {
+    showBheToast(context, context.bheText('本次审核未保存'));
   }
 }
 

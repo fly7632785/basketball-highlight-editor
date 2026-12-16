@@ -428,6 +428,7 @@ class _ReviewBottomBar extends StatelessWidget {
     required this.onUndo,
     required this.controller,
     required this.onToggle,
+    required this.onNonShot,
     required this.onInclude,
     required this.onExclude,
     required this.onMore,
@@ -436,7 +437,13 @@ class _ReviewBottomBar extends StatelessWidget {
   });
 
   final bool canUndo, highlightUndo, hasNonShots;
-  final VoidCallback onUndo, onToggle, onInclude, onMore, onPrevious, onNext;
+  final VoidCallback onUndo,
+      onToggle,
+      onNonShot,
+      onInclude,
+      onMore,
+      onPrevious,
+      onNext;
   final VoidCallback? onExclude;
   final VideoPlayerController? controller;
 
@@ -520,13 +527,62 @@ class _ReviewBottomBar extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton.icon(
+                      flex: 10,
+                      child: Tooltip(
+                        message: l10n.reviewMarkNonShotTooltip,
+                        child: OutlinedButton(
+                          key: const ValueKey('review-decision-non-shot'),
+                          onPressed: onNonShot,
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: dark
+                                ? BhePalette.background
+                                : Colors.white,
+                            foregroundColor: theme.colorScheme.onSurfaceVariant,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 10,
+                            ),
+                            side: BorderSide(
+                              color: dark
+                                  ? BhePalette.border
+                                  : const Color(0xFFD9DCE2),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(LucideIcons.archiveX, size: 15),
+                                const SizedBox(width: 4),
+                                Text(
+                                  l10n.reviewMarkNonShot,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 11,
+                      child: OutlinedButton(
                         key: const ValueKey('review-decision-missed'),
                         onPressed: onExclude,
                         style: OutlinedButton.styleFrom(
                           backgroundColor: dark
                               ? BhePalette.background
                               : Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 10,
+                          ),
                           side: BorderSide(
                             color: dark
                                 ? BhePalette.borderStrong
@@ -536,38 +592,57 @@ class _ReviewBottomBar extends StatelessWidget {
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
-                        icon: const Icon(LucideIcons.x, size: 18),
-                        label: FittedBox(
+                        child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(
-                            onExclude == null
-                                ? l10n.mobileReviewMissedDone
-                                : l10n.reviewStatusMissed,
-                            maxLines: 1,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(LucideIcons.x, size: 17),
+                              const SizedBox(width: 4),
+                              Text(
+                                onExclude == null
+                                    ? l10n.mobileReviewMissedDone
+                                    : l10n.reviewStatusMissed,
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     Expanded(
-                      child: FilledButton.icon(
+                      flex: 13,
+                      child: FilledButton(
                         key: const ValueKey('review-decision-goal'),
                         onPressed: onInclude,
                         style: FilledButton.styleFrom(
                           backgroundColor: accent,
                           foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(10),
                           ),
                         ),
-                        icon: const Icon(LucideIcons.check, size: 18),
-                        label: FittedBox(
+                        child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(
-                            onExclude == null
-                                ? l10n.mobileReviewMarkGoalButton
-                                : l10n.mobileReviewGoalButton,
-                            maxLines: 1,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(LucideIcons.check, size: 17),
+                              const SizedBox(width: 4),
+                              Text(
+                                onExclude == null
+                                    ? l10n.mobileReviewMarkGoalButton
+                                    : l10n.mobileReviewGoalButton,
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
+                            ],
                           ),
                         ),
                       ),

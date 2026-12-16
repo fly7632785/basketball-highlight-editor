@@ -79,4 +79,88 @@ void main() {
     expect(f.state.project.candidates.single.players, ['Alice', 'Carol']);
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'unchanged apply, duplicate new tag, and rapid multi-tag toggle never show false save error',
+    (tester) async {
+      final old = VideoPlayerPlatform.instance;
+      VideoPlayerPlatform.instance = FakeVideoPlatform();
+      tester.binding.platformDispatcher.localeTestValue = const Locale('zh');
+      await tester.binding.setSurfaceSize(const Size(375, 667));
+      addTearDown(() async {
+        VideoPlayerPlatform.instance = old;
+        tester.binding.platformDispatcher.clearLocaleTestValue();
+        await tester.binding.setSurfaceSize(null);
+      });
+      f.state.project = f
+          .project('${f.root.path}/missing.mp4')
+          .copyWith(players: ['Alice', 'Bob', 'Carol']);
+      await tester.pumpWidget(BheMobileApp(appState: f.state));
+      await tester.pump();
+      final context = tester.element(find.byType(Scaffold).first);
+      final l10n = Localizations.of<BheLocalizations>(
+        context,
+        BheLocalizations,
+      )!;
+      await tester.ensureVisible(find.text(l10n.reviewCount(1)));
+      await tester.pump();
+      await tester.tap(find.text(l10n.reviewCount(1)));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('review-filter-included')));
+      await tester.pump();
+
+      // 1. Open tag sheet and tap Apply with unchanged selection -> no false error.
+      await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('apply-candidate-tags')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await waitProjectWrites(tester, f.state.pendingProjectWrites);
+      await tester.pump();
+      expect(find.text('保存失败，请重试'), findsNothing);
+      expect(f.state.reviewHistory.allEntries, isEmpty);
+      expect(f.state.project.candidates.single.effectivePlayers, ['Alice']);
+
+      // 2. Duplicate new tag name -> selects existing tag cleanly, no false error.
+      await tester.tap(find.byTooltip(l10n.text('标签：Alice')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text(l10n.text('新建标签')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.enterText(find.byType(TextField).last, 'Alice');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await waitProjectWrites(tester, f.state.pendingProjectWrites);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('保存失败，请重试'), findsNothing);
+      expect(f.state.project.players, ['Alice', 'Bob', 'Carol']);
+      await tester.tap(find.byKey(const ValueKey('apply-candidate-tags')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await waitProjectWrites(tester, f.state.pendingProjectWrites);
+      expect(find.text('保存失败，请重试'), findsNothing);
+
+      // 3. Rapid sequential quick-tag toggles save multi-tags cleanly without overwriting.
+      final bobChip = find.widgetWithText(FilterChip, 'Bob');
+      final carolChip = find.widgetWithText(FilterChip, 'Carol');
+      await tester.ensureVisible(carolChip);
+      await tester.pump();
+      await tester.tap(bobChip);
+      await tester.tap(carolChip);
+      await tester.pump();
+      await waitProjectWrites(tester, f.state.pendingProjectWrites);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('保存失败，请重试'), findsNothing);
+      expect(f.state.project.candidates.single.effectivePlayers, [
+        'Alice',
+        'Bob',
+        'Carol',
+      ]);
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 }

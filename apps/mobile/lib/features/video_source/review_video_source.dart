@@ -83,29 +83,26 @@ class _ReviewSourceBody extends StatelessWidget {
               (nonShotHint != null ? 78.0 : 0.0) +
               96.0) *
           textScale;
-      if (height >= fixedHeight + idealVideoHeight) {
-        return Column(
-          children: [
-            tierBar,
-            SizedBox(height: idealVideoHeight, child: video),
-            playbackStrip,
-            clipStrip,
-            pointsAndTags,
-            ?nonShotHint,
-            const Spacer(),
-            bottomBar,
-          ],
-        );
-      }
       if (height >= fixedHeight + 110.0) {
         return Column(
           children: [
             tierBar,
-            Expanded(child: video),
-            playbackStrip,
-            clipStrip,
-            pointsAndTags,
-            ?nonShotHint,
+            Expanded(
+              child: Column(
+                children: [
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: idealVideoHeight),
+                      child: SizedBox.expand(child: video),
+                    ),
+                  ),
+                  playbackStrip,
+                  clipStrip,
+                  pointsAndTags,
+                  ?nonShotHint,
+                ],
+              ),
+            ),
             bottomBar,
           ],
         );

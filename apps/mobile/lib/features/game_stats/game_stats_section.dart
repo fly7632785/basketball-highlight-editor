@@ -266,6 +266,16 @@ class _GameStatsBodyState extends State<_GameStatsBody> {
             ),
           ),
         ),
+        if (!stats.highlights.isEmpty) ...[
+          const SizedBox(height: 16),
+          _GameHighlightsCard(
+            key: const ValueKey('game-stats-highlights-card'),
+            highlights: stats.highlights,
+            secondaryColor: secondaryColor,
+            dividerColor: dividerColor,
+            accentColor: accentColor,
+          ),
+        ],
         // 4. 按标签统计（无标签时不渲染空表）
         if (tagRows.isNotEmpty) ...[
           const SizedBox(height: 20),
@@ -411,6 +421,163 @@ class _GameStatsBodyState extends State<_GameStatsBody> {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _GameHighlightsCard extends StatelessWidget {
+  const _GameHighlightsCard({
+    super.key,
+    required this.highlights,
+    required this.secondaryColor,
+    required this.dividerColor,
+    required this.accentColor,
+  });
+
+  final MobileGameHighlights highlights;
+  final Color secondaryColor;
+  final Color dividerColor;
+  final Color accentColor;
+
+  static String _sharePercent(double ratio) =>
+      '${(ratio * 100).round().clamp(0, 100)}%';
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = BheLocalizations.of(context);
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final rows = <(String label, String value, String? detail)>[];
+
+    if (highlights.topTag case final topTag?) {
+      rows.add((
+        l10n.mobileStatsHighlightTopTag,
+        l10n.mobileStatsHighlightTopTagValue(
+          topTag.name,
+          topTag.points,
+          topTag.made,
+        ),
+        null,
+      ));
+    } else if (highlights.primaryScoring case final primary?) {
+      final category = switch (primary.shotPoints) {
+        1 => l10n.statsColFreeThrow,
+        3 => l10n.statsColThreePt,
+        _ => l10n.statsColTwoPt,
+      };
+      rows.add((
+        l10n.mobileStatsHighlightPrimaryScoring,
+        l10n.mobileStatsHighlightPrimaryScoringValue(
+          category,
+          primary.points,
+          _sharePercent(primary.pointShare),
+        ),
+        null,
+      ));
+    }
+
+    if (highlights.longestStreak case final streak?) {
+      rows.add((
+        l10n.statsHighlightLongestStreak,
+        l10n.statsHighlightStreakValue(streak.count),
+        '${_formatMs(streak.startMs)} – ${_formatMs(streak.endMs)}',
+      ));
+    }
+
+    if (highlights.hottestPeriod case final hot?) {
+      final period = l10n.statsBucketLabel(hot.startMinute, hot.endMinute);
+      rows.add((
+        l10n.statsHighlightHottestPeriod,
+        l10n.statsHighlightPeriodValue(period, hot.count),
+        null,
+      ));
+    }
+
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: dark ? BhePalette.surface : Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: dividerColor),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.flame, size: 15, color: accentColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.statsHighlightsTitle,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: dividerColor),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Flexible(
+                    flex: 4,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Text(
+                        rows[i].$1,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: secondaryColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    flex: 6,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          rows[i].$2,
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        if (rows[i].$3 case final detail?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              detail,
+                              textAlign: TextAlign.end,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: secondaryColor,
+                                fontSize: 11,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

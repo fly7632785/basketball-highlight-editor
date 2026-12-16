@@ -997,5 +997,35 @@
         "type": "int"
       }
     }
+  },
+  "mobileStatsHighlightTopTag": "Top Scoring Tag",
+  "mobileStatsHighlightTopTagValue": "{name} · {points} pts · {made} made",
+  "@mobileStatsHighlightTopTagValue": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "points": {
+        "type": "int"
+      },
+      "made": {
+        "type": "int"
+      }
+    }
+  },
+  "mobileStatsHighlightPrimaryScoring": "Primary Scoring",
+  "mobileStatsHighlightPrimaryScoringValue": "{category} · {points} pts ({share})",
+  "@mobileStatsHighlightPrimaryScoringValue": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "points": {
+        "type": "int"
+      },
+      "share": {
+        "type": "String"
+      }
+    }
   }
 }

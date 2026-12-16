@@ -26,16 +26,25 @@ Candidate candidate(
   rimCheck: rimCheck,
 );
 
-Candidate made(String id, {int? points, List<String> players = const []}) =>
-    candidate(id, shotPoints: points, players: players);
+Candidate made(
+  String id, {
+  int eventMs = 1000,
+  int? points,
+  List<String> players = const [],
+}) => candidate(id, eventMs: eventMs, shotPoints: points, players: players);
 
-Candidate missed(String id, {int? points, List<String> players = const []}) =>
-    candidate(
-      id,
-      selection: CandidateSelection.excluded,
-      shotPoints: points,
-      players: players,
-    );
+Candidate missed(
+  String id, {
+  int eventMs = 1000,
+  int? points,
+  List<String> players = const [],
+}) => candidate(
+  id,
+  eventMs: eventMs,
+  selection: CandidateSelection.excluded,
+  shotPoints: points,
+  players: players,
+);
 
 Candidate neverNearRim(String id) => Candidate.fromJson({
   'id': id,
@@ -245,5 +254,55 @@ void main() {
     expect((byName['Bob']!.overall.made, byName['Bob']!.overall.attempts), (1, 1));
     expect(stats.tagStats.map((row) => row.name), ['Alice', 'Bob']);
     expect(stats.unassignedCount, 1);
+  });
+
+  test('highlights compute top scoring tag, chronological longest make streak, and hottest period', () {
+    final stats = computeGameStats([
+      // Out-of-order input to verify chronological sorting for streak.
+      made('m3', eventMs: 12 * 60 * 1000, points: 3, players: const ['Corner 3']),
+      made('m1', eventMs: 2 * 60 * 1000, points: 2, players: const ['Fast Break']),
+      made('m2', eventMs: 4 * 60 * 1000, points: 3, players: const ['Corner 3']),
+      missed('x1', eventMs: 5 * 60 * 1000, players: const ['Fast Break']),
+      // Non-shot & unreviewed in between must NOT break a streak.
+      made('ns1', eventMs: 13 * 60 * 1000).copyWith(nonShotAt: stamp),
+      candidate('u1', eventMs: 13 * 60 * 1000 + 5000, reviewed: false),
+      made('m4', eventMs: 14 * 60 * 1000, points: 2, players: const ['Corner 3']),
+      made('m5', eventMs: 16 * 60 * 1000, points: 2, players: const ['Fast Break']),
+    ], const ['Fast Break', 'Corner 3']);
+
+    final hl = stats.highlights;
+    expect(hl.isEmpty, isFalse);
+    expect(hl.topTag?.name, 'Corner 3');
+    expect((hl.topTag?.points, hl.topTag?.made), (8, 3));
+    expect(hl.longestStreak?.count, 3);
+    expect((hl.longestStreak?.startMs, hl.longestStreak?.endMs), (
+      12 * 60 * 1000,
+      16 * 60 * 1000,
+    ));
+    expect((hl.hottestPeriod?.startMinute, hl.hottestPeriod?.endMinute, hl.hottestPeriod?.count), (
+      10,
+      20,
+      3,
+    ));
+  });
+
+  test('highlights fall back to primary scoring when untagged and omit streak < 2 or empty game', () {
+    final untagged = computeGameStats([
+      made('m1', eventMs: 60 * 1000, points: 3),
+      missed('x1', eventMs: 120 * 1000),
+      made('m2', eventMs: 180 * 1000, points: 3),
+    ], const []);
+    expect(untagged.highlights.topTag, isNull);
+    expect(untagged.highlights.primaryScoring?.shotPoints, 3);
+    expect(untagged.highlights.primaryScoring?.points, 6);
+    expect(untagged.highlights.primaryScoring?.pointShare, closeTo(1.0, 1e-9));
+    expect(untagged.highlights.longestStreak, isNull);
+    expect(untagged.highlights.hottestPeriod?.count, 2);
+
+    final empty = computeGameStats([
+      missed('x1', eventMs: 60 * 1000),
+      candidate('u1', reviewed: false),
+    ], const []);
+    expect(empty.highlights.isEmpty, isTrue);
   });
 }

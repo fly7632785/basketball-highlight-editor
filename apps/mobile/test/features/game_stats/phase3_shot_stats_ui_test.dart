@@ -550,6 +550,10 @@ void main() {
         findsNothing,
       );
       expect(
+        find.byKey(const ValueKey('game-stats-highlights-card')),
+        findsNothing,
+      );
+      expect(
         find.byKey(const ValueKey('game-stats-unreviewed-note')),
         findsOneWidget,
       );
@@ -615,6 +619,14 @@ void main() {
         find.byKey(const ValueKey('game-stats-tags-section')),
         findsOneWidget,
       );
+      expect(
+        find.byKey(const ValueKey('game-stats-highlights-card')),
+        findsOneWidget,
+      );
+      expect(find.text('Game Highlights'), findsOneWidget);
+      expect(find.text('Top Scoring Tag'), findsOneWidget);
+      expect(find.text('Longest Make Streak'), findsOneWidget);
+      expect(find.text('Hottest Stretch'), findsOneWidget);
       expect(find.text('Fast Break'), findsOneWidget);
       expect(find.text('Pull-up'), findsOneWidget);
       expect(find.text('Untagged'), findsOneWidget);
@@ -735,6 +747,65 @@ void main() {
         await tester.runAsync(() => pumpEventQueue());
       }
       tester.binding.platformDispatcher.clearLocaleTestValue();
+    },
+  );
+
+  testWidgets(
+    'quick Non-Shot button marks Non-Shot in one tap, supports Undo, and fits 375 SE zh and 390 en',
+    (tester) async {
+      final file = await tester.runAsync(
+        () => fixture.file('original.mp4', 'original'),
+      );
+      for (final (locale, size) in [
+        (const Locale('zh'), const Size(375, 667)),
+        (const Locale('en'), const Size(390, 844)),
+      ]) {
+        tester.binding.platformDispatcher.localeTestValue = locale;
+        await tester.binding.setSurfaceSize(size);
+        fixture.state.project = fixture.project(file!.path).copyWith(
+          players: locale.languageCode == 'en'
+              ? const ['Fast Break']
+              : const ['快攻'],
+          candidates: [
+            _clip('u1', 10, reviewed: false, shotPoints: 3),
+            _clip('u2', 20, reviewed: false),
+          ],
+        );
+        await tester.pumpWidget(BheMobileApp(appState: fixture.state));
+        await tester.pump();
+        await _openReview(tester, 2);
+        if (locale.languageCode == 'en') _assertNoChinese(tester);
+
+        final nonShotBtn = find.byKey(
+          const ValueKey('review-decision-non-shot'),
+        );
+        expect(nonShotBtn, findsOneWidget);
+        await tester.tap(nonShotBtn);
+        await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
+        await _settleShort(tester);
+        expect(
+          fixture.state.project.candidates
+              .firstWhere((c) => c.id == 'u1')
+              .isNonShot,
+          isTrue,
+        );
+
+        await tester.tap(find.byKey(const ValueKey('review-undo-bottom')));
+        await waitProjectWrites(tester, fixture.state.pendingProjectWrites);
+        await _settleShort(tester);
+        expect(
+          fixture.state.project.candidates
+              .firstWhere((c) => c.id == 'u1')
+              .isNonShot,
+          isFalse,
+        );
+
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        await tester.runAsync(() => pumpEventQueue());
+      }
+      tester.binding.platformDispatcher.clearLocaleTestValue();
+      await tester.binding.setSurfaceSize(null);
     },
   );
 }
