@@ -1,6 +1,8 @@
 // BHE 官网脚本：下载链接渲染 + 滚动进场。
 const DOWNLOADS = {
-  version: "最新版本",
+  version: "桌面端 v0.1.18 · Android v0.1.18-android.1",
+  desktopVersion: "v0.1.18",
+  androidVersion: "v0.1.18-android.1",
   dlBase: "https://dl.envsystem.top",
   ghBase: "https://github.com/fly7632785/basketball-highlight-editor/releases",
   files: {
@@ -20,6 +22,12 @@ function fileNameMeta(name) {
 function renderDownloads() {
   const versionEl = document.getElementById("dl-version");
   if (versionEl) versionEl.textContent = DOWNLOADS.version;
+
+  document.querySelectorAll("[data-download-version]").forEach((label) => {
+    label.textContent = label.dataset.downloadVersion === "android-arm64"
+      ? DOWNLOADS.androidVersion
+      : DOWNLOADS.desktopVersion;
+  });
 
   document.querySelectorAll(".dl-actions[data-os]").forEach((box) => {
     const files = DOWNLOADS.files[box.dataset.os] || [];

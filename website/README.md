@@ -13,9 +13,9 @@
 website/
   index.html          页面
   en/index.html       English page
-  language.js         浏览器语言判断与手动语言偏好
+  language.js         记录手动语言偏好与 Star 提示（自动跳转位于首页 head）
   styles.css          样式（深色首尾 + 浅色中段）
-  app.js              下载链接渲染 + 滚动进场
+  app-d024.js          中文下载链接渲染 + 滚动进场
   favicon.svg
   robots.txt          搜索引擎抓取规则
   sitemap.xml         网站地图
@@ -48,24 +48,28 @@ scripts/deploy_website.sh
 `bhe` A 记录 → `161.153.44.64`，开启橙云代理。生效后
 `https://bhe.jafir.top` 即可访问。
 
-## 安装包分发（阿里云 OSS）
+## 安装包分发
 
-安装包不放在官网服务器（体积大），统一走 OSS，路径约定见
-`scripts/upload_release_assets_oss.sh`：
+中文首页使用 `app-d024.js` 渲染下载按钮。当前桌面端为 `v0.1.18`，
+Android 为 `v0.1.18-android.1`。四个平台都使用以下固定别名，不在官网服务器存放安装包：
 
-```text
-https://shengshengniannian.oss-cn-beijing.aliyuncs.com/shengshengniannian/basketball-highlight-editor/releases/<文件名>
-```
+| 平台 | 固定下载地址 |
+| --- | --- |
+| macOS Apple 芯片 | `https://dl.envsystem.top/BHE-macos-arm64-latest.dmg` |
+| macOS Intel | `https://dl.envsystem.top/BHE-macos-x86_64-latest.dmg` |
+| Windows x64 | `https://dl.envsystem.top/BHE-windows-x64-latest.zip` |
+| Android arm64-v8a | `https://dl.envsystem.top/BHE-android-arm64-v8a-latest.apk` |
 
-发新版流程：
+GitHub Releases 是备用下载入口，同时提供版本记录与 `.sha256` 校验文件。
+Android 目前是侧载测试包，发布补丁后固定别名仍保持不变。
+发布新版时核对固定别名对应的文件，并同步更新 `app-d024.js`、首页下载区及本说明的版本文字。
 
-1. 推 `v*` tag，等 GitHub Actions 构建 GitHub Release；
-2. 发布流程自动把版本文件和 `latest` 固定别名同步到 OSS；
-3. 官网始终使用固定的 `latest` 地址，不需要修改 `website/app.js` 或重新部署官网。
+英文 `/en/` 是 iPhone 与 Mac 的 App Store 入口，使用 `en/app.js`，
+商店按钮保持 `https://apps.apple.com/app/id6830979546`。商店版与开源版分开发行，
+不从开源版本号推断商店版本。中英文页面共用站点目录、语言偏好与隐私页，更新时一并保留。
 
-Android APK 是例外：阿里云 OSS 公共 endpoint 会拒绝公开分发 APK，官网 Android 按钮使用
-当前 GitHub Release 的版本固定地址。发布新的 Android 版本时，需要同步更新
-`website/app.js` 中的 GitHub Release 地址；桌面端仍使用 OSS 的 `latest` 别名。
+新版中文功能配图位于 `assets/desktop-0118/` 与 `assets/mobile-0118/`，
+使用压缩 WebP；页面上的旧版操作视频保留明确的旧界面说明。
 
 ## SEO
 
@@ -81,4 +85,4 @@ Android APK 是例外：阿里云 OSS 公共 endpoint 会拒绝公开分发 APK�
   表示"候选片段"，官网中沿用于候选时间轴（hero 签名元素）、kicker 和 CTA；
 - `prefers-reduced-motion` 下动画全部静止；滚动进场不依赖
   IntersectionObserver（同步 scroll + clientHeight 兜底）；
-- 中文首页和英文版本共用同一套样式、图片、演示视频和下载逻辑；两种语言均无外部字体/脚本依赖。
+- 中文首页和英文版本延续同一视觉风格，分别使用各自的配图与入口脚本；两种语言均无外部字体/脚本依赖。
