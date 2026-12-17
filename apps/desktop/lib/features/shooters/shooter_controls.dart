@@ -652,52 +652,61 @@ Future<void> _rosterPicker(
                                     person['references'],
                                   ).isNotEmpty)
                                     SizedBox(
-                                      height: 104,
+                                      height: 108,
                                       child: ListView(
                                         scrollDirection: Axis.horizontal,
                                         children: [
                                           for (final photo in shooterRows(
                                             person['references'],
                                           ))
-                                            Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                ShooterPhoto(
-                                                  key: Key(
-                                                    "shooter-roster-photo-${person['id']}${photo == shooterRows(person['references']).first ? '' : '-${photo['candidate_id']}'}",
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                right: 10,
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.center,
+                                                children: [
+                                                  ShooterPhoto(
+                                                    key: Key(
+                                                      "shooter-roster-photo-${person['id']}${photo == shooterRows(person['references']).first ? '' : '-${photo['candidate_id']}'}",
+                                                    ),
+                                                    path: photo['path'],
+                                                    label: shooterName(
+                                                      ctx,
+                                                      person,
+                                                    ),
+                                                    strings: s,
+                                                    height: 96,
                                                   ),
-                                                  path: photo['path'],
-                                                  label: shooterName(
-                                                    ctx,
-                                                    person,
+                                                  const SizedBox(width: 2),
+                                                  IconButton(
+                                                    key: Key(
+                                                      'shooter-delete-reference-${person['id']}-${photo['candidate_id']}',
+                                                    ),
+                                                    tooltip: s
+                                                        .shooterDeleteReference,
+                                                    icon: const Icon(
+                                                      Icons.delete_outline,
+                                                      size: 18,
+                                                    ),
+                                                    onPressed: () async {
+                                                      await m.edit({
+                                                        'op':
+                                                            'delete_reference',
+                                                        'shooter_id':
+                                                            person['id'],
+                                                        'project_id':
+                                                            photo['project_id'],
+                                                        'candidate_id':
+                                                            photo['candidate_id'],
+                                                      });
+                                                      update(() {});
+                                                    },
                                                   ),
-                                                  strings: s,
-                                                  height: 92,
-                                                ),
-                                                IconButton(
-                                                  key: Key(
-                                                    'shooter-delete-reference-${person['id']}-${photo['candidate_id']}',
-                                                  ),
-                                                  tooltip:
-                                                      s.shooterDeleteReference,
-                                                  icon: const Icon(
-                                                    Icons.delete_outline,
-                                                    size: 17,
-                                                  ),
-                                                  onPressed: () async {
-                                                    await m.edit({
-                                                      'op': 'delete_reference',
-                                                      'shooter_id':
-                                                          person['id'],
-                                                      'project_id':
-                                                          photo['project_id'],
-                                                      'candidate_id':
-                                                          photo['candidate_id'],
-                                                    });
-                                                    update(() {});
-                                                  },
-                                                ),
-                                              ],
+                                                ],
+                                              ),
                                             ),
                                         ],
                                       ),

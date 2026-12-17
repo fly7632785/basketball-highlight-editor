@@ -1284,33 +1284,39 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                   onChanged: (value) =>
                       setState(() => _existingRosterMemberId = value),
                 ),
-              Wrap(
-                spacing: 6,
-                children: [
-                  for (final clip in available)
-                    FilterChip(
-                      key: Key('shooter-remember-photo-${clip.id}'),
-                      avatar: SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: Image.file(File(clip.crop!), fit: BoxFit.cover),
-                      ),
-                      label: Text(
-                        clip.id,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      selected: _referencePicks.contains(clip.id),
-                      onSelected: (selected) => setState(() {
-                        if (selected && _referencePicks.length < 2) {
-                          _referencePicks.add(clip.id);
-                        } else if (!selected) {
-                          _referencePicks.remove(clip.id);
-                        }
-                      }),
+              if (available.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 96,
+                  child: SingleChildScrollView(
+                    key: const Key('shooter-remember-photos'),
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        for (final (index, clip) in available.indexed)
+                          Padding(
+                            padding: EdgeInsets.only(
+                              right: index == available.length - 1 ? 0 : 8,
+                            ),
+                            child: _ReferencePhotoCard(
+                              clip: clip,
+                              index: index + 1,
+                              selected: _referencePicks.contains(clip.id),
+                              onTap: () => setState(() {
+                                if (_referencePicks.contains(clip.id)) {
+                                  _referencePicks.remove(clip.id);
+                                } else if (_referencePicks.length < 2) {
+                                  _referencePicks.add(clip.id);
+                                }
+                              }),
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+                ),
+              ],
             ],
           ],
         ],
@@ -2048,6 +2054,113 @@ class _WorkspaceHeader extends StatelessWidget {
             icon: const Icon(Icons.help_outline, size: 20),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ReferencePhotoCard extends StatelessWidget {
+  const _ReferencePhotoCard({
+    required this.clip,
+    required this.index,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _WorkspaceClip clip;
+  final int index;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final s = shooterStrings(context);
+    final label = '${s.shooterReferencePhotoLabel(index)} · ${clip.time}';
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: label,
+        child: SizedBox(
+          width: 76,
+          height: 96,
+          child: Material(
+            color: c.surface2,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: shooterActionRadius,
+              side: BorderSide(
+                color: selected
+                    ? c.orange
+                    : c.textTertiary.withValues(alpha: .7),
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: InkWell(
+              key: Key('shooter-remember-photo-${clip.id}'),
+              onTap: onTap,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.file(
+                    File(clip.crop!),
+                    fit: BoxFit.cover,
+                    filterQuality: FilterQuality.medium,
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.transparent, Colors.black54],
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 12, 6, 5),
+                        child: Text(
+                          clip.time,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            height: 1.1,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 5,
+                    right: 5,
+                    child: Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        color: selected ? c.orange : Colors.black54,
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color: selected ? c.onOrange : Colors.white70,
+                          width: 1.2,
+                        ),
+                      ),
+                      child: selected
+                          ? Icon(Icons.check, size: 14, color: c.onOrange)
+                          : null,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
