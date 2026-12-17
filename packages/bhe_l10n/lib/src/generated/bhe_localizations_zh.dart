@@ -2473,4 +2473,10 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get mobileDesktopUrlCopied => '已复制官网地址';
+
+  @override
+  String get filmingGuideButton => '拍摄指南';
+
+  @override
+  String get filmingGuideMenu => '怎么拍更准？';
 }

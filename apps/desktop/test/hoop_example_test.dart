@@ -9,11 +9,11 @@ void main() {
     for (final example in HoopExample.values) {
       final file = File(example.asset);
       expect(file.existsSync(), isTrue, reason: example.asset);
-      expect(file.lengthSync(), lessThan(30 * 1024), reason: example.asset);
+      expect(file.lengthSync(), lessThan(140 * 1024), reason: example.asset);
     }
   });
 
-  testWidgets('三张示例图都能加载，带中文说明', (tester) async {
+  testWidgets('六张示例图都能加载，带中文说明', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: HoopExampleGallery())),
     );
@@ -25,7 +25,10 @@ void main() {
     });
     await tester.pump();
     for (final example in shotExamples) {
-      expect(find.byKey(ValueKey('hoop-example-${example.name}')), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('hoop-example-${example.name}')),
+        findsOneWidget,
+      );
       expect(find.text(example.caption), findsOneWidget);
     }
     expect(tester.takeException(), isNull);
@@ -52,7 +55,10 @@ void main() {
     expect(find.byKey(const Key('hoop-example-dialog')), findsOneWidget);
     expect(find.text('框选示例'), findsOneWidget);
     for (final example in HoopExample.values) {
-      expect(find.byKey(ValueKey('hoop-example-${example.name}')), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('hoop-example-${example.name}')),
+        findsOneWidget,
+      );
     }
     await tester.tap(find.text('关闭'));
     await tester.pumpAndSettle();

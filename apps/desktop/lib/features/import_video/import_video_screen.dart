@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:bhe_filming_guide/bhe_filming_guide.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -1180,6 +1181,18 @@ KeyedSubtree(
               constraints: const BoxConstraints(maxWidth: 1240),
               child: Row(
                 children: [
+                  CsButton(
+                    key: const Key('import-filming-guide'),
+                    label: Flexible(
+                      child: Text(l10n?.filmingGuideButton ?? '拍摄指南'),
+                    ),
+                    icon: LucideIcons.camera,
+                    variant: CsButtonVariant.secondary,
+                    onPressed: busy
+                        ? null
+                        : () => showDesktopFilmingGuide(context),
+                  ),
+                  const SizedBox(width: Spacing.sm),
                   if (_step > 0)
                     CsButton(
                       label: Flexible(

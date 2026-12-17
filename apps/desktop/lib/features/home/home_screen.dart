@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:bhe_filming_guide/bhe_filming_guide.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 
 import '../../components/cs_button.dart';
@@ -363,23 +364,41 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: Spacing.md),
-                  Wrap(
-                    spacing: Spacing.sm,
-                    children: [
-                      if (l10n != null)
-                        CsButton(
-                          label: Text(l10n.portraitStandaloneTitle),
-                          icon: LucideIcons.smartphone,
-                          variant: CsButtonVariant.secondary,
-                          onPressed: busy ? null : () => context.push('/portrait'),
-                        ),
-                      CsButton(
-                        label: Text(l10n?.openProject ?? '打开项目'),
-                        icon: LucideIcons.folderOpen,
-                        variant: CsButtonVariant.secondary,
-                        onPressed: busy ? null : openProject,
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Wrap(
+                        spacing: Spacing.sm,
+                        runSpacing: Spacing.sm,
+                        alignment: WrapAlignment.end,
+                        children: [
+                          CsButton(
+                            key: const Key('home-filming-guide'),
+                            label: Text(l10n?.filmingGuideButton ?? '拍摄指南'),
+                            icon: LucideIcons.camera,
+                            variant: CsButtonVariant.secondary,
+                            onPressed: busy
+                                ? null
+                                : () => showDesktopFilmingGuide(context),
+                          ),
+                          if (l10n != null)
+                            CsButton(
+                              label: Text(l10n.portraitStandaloneTitle),
+                              icon: LucideIcons.smartphone,
+                              variant: CsButtonVariant.secondary,
+                              onPressed: busy
+                                  ? null
+                                  : () => context.push('/portrait'),
+                            ),
+                          CsButton(
+                            label: Text(l10n?.openProject ?? '打开项目'),
+                            icon: LucideIcons.folderOpen,
+                            variant: CsButtonVariant.secondary,
+                            onPressed: busy ? null : openProject,
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),

@@ -7,12 +7,12 @@ import '../../theme/tokens.dart';
 
 /// 检测区域的示意图（本地绘制，脚本见 scripts/make_hoop_examples.py）。
 enum HoopExample {
-  good('assets/hoop_example/good.png', '正确：橙色框盖住来球轨迹、篮圈和网下落球范围，白色虚线框只盖篮网'),
-  tooBig('assets/hoop_example/too_big.png', '太大：别把整块篮板、球员和地面框进去'),
-  tooSmall('assets/hoop_example/too_small.png', '太小：只框篮圈，球一靠近或落下就出框'),
-  netGood('assets/hoop_example/net_good.png', '正确：白色框只覆盖篮网摆动范围'),
-  netTooBig('assets/hoop_example/net_too_big.png', '太大：别把篮板、球员或地面框进去'),
-  netTooSmall('assets/hoop_example/net_too_small.png', '太小：只框网口，漏掉网底的摆动');
+  good('assets/hoop_example/good.jpg', '正确：橙色框盖住来球轨迹、篮圈和网下落球范围，白色虚线框只盖篮网'),
+  tooBig('assets/hoop_example/too_big.jpg', '太大：别把整块篮板、球员和地面框进去'),
+  tooSmall('assets/hoop_example/too_small.jpg', '太小：只框篮圈，球一靠近或落下就出框'),
+  netGood('assets/hoop_example/net_good.jpg', '正确：白色框只覆盖篮网摆动范围'),
+  netTooBig('assets/hoop_example/net_too_big.jpg', '太大：别把篮板、球员或地面框进去'),
+  netTooSmall('assets/hoop_example/net_too_small.jpg', '太小：只框网口，漏掉网底的摆动');
 
   const HoopExample(this.asset, this.caption);
 
@@ -149,7 +149,7 @@ Future<void> showHoopExampleDialog(BuildContext context) {
               const SizedBox(height: Spacing.md),
               Text(
                 context.bheText(
-                  '橙色区域用来跟踪球：从球进入篮圈上方，到落出篮网下方。白色区域只盖篮网摆动范围，用来判断球有没有穿网。系统会先自动识别，不准再拖动或缩放。',
+                  '一般用系统自动框好的默认框就行，位置大差不差不用自己重画；只有明显框歪或差太多时再拉一下。橙色区域跟住球从飞来、进筐到落下，白色区域只看篮网摆动。',
                 ),
               ),
             ],

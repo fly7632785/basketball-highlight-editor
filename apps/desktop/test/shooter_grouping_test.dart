@@ -2398,165 +2398,231 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
-  testWidgets('group covers stay visible while loading, switching and scrolling', (t) async {
-    final release = Completer<void>();
-    final fallback = File('assets/hoop_example/too_small.png').absolute;
-    final first = File('assets/hoop_example/good.png').absolute;
-    final other = File('assets/hoop_example/too_big.png').absolute;
-    final transport = _CoverTransport((time) async {
-      await release.future;
-      return time == 1000 ? first.path : other.path;
-    })..state = 'completed';
-    final candidates = [
-      for (var i = 1; i <= 25; i++)
-        {
-          'id': 'clip-$i', 'video_id': 'v1', 'event_time_ms': i * 1000,
-          'tier': 'must', 'review_status': 'goal', 'preview_path': fallback.path,
-        },
-    ];
-    for (var i = 1; i <= candidates.length; i++) {
-      transport.owners['clip-$i'] = i == 25 ? 'b' : 'a';
-    }
-    final project = harness.FakeProject();
-    final video = {'id': 'v1', 'source_path': '/synthetic/game.mp4'};
-    project.initial = project.initial.copyWith(video: video, videos: [video], candidates: candidates);
-    await harness.pump(t, project, session: _session(transport), size: const Size(1030, 710),
-      reviewScreen: ReviewScreen(playbackPlayer: Player(platformPlayer: MemoryPlayback())));
-    final context = t.element(key('shooter-show-groups'));
-    Future<void> warm(File f) async {
-      await t.runAsync(() => precacheImage(FileImage(f), context));
-    }
-    await warm(fallback);
-    await warm(other);
-    final pixels = await t.runAsync(() => decodeImageFromList(first.readAsBytesSync()));
-    final decoded = Completer<ImageInfo>();
-    PaintingBinding.instance.imageCache.putIfAbsent(
-      FileImage(first), () => OneFrameImageStreamCompleter(decoded.future));
-    await _tap(t, key('shooter-show-groups'));
-    Finder card(int i) => key('shooter-workspace-clip-clip-$i');
-    Finder picture(int i, File file) => find.descendant(of: card(i), matching:
-      find.byWidgetPredicate((w) => w is Image && w.image == FileImage(file)));
-    Future<void> switchTo(String group) async {
-      await t.tap(key('shooter-workspace-group-$group'));
-      await t.pump(); // Inspect the first rendered frame, before settling.
-    }
-    expect(picture(1, fallback), findsOneWidget);
-    await switchTo('b');
-    await switchTo('a');
-    release.complete();
-    await t.pump();
-    await t.pump();
-    final painted = find.descendant(of: card(1), matching:
-      find.byWidgetPredicate((w) => w is RawImage && w.image != null));
-    final keptDuringDecode = painted.evaluate().isNotEmpty;
-    decoded.complete(ImageInfo(image: pixels!));
-    await t.pumpAndSettle();
-    expect(picture(1, first), findsOneWidget);
-    await switchTo('b');
-    final correctB = picture(25, other).evaluate().isNotEmpty;
-    await switchTo('a');
-    await harness.screenshot(t, 'switch-first-frame');
-    final correctA = picture(1, first).evaluate().isNotEmpty;
-    await t.pumpAndSettle();
-    final scroll = Scrollable.of(t.element(card(1))).position;
-    scroll.jumpTo(scroll.maxScrollExtent);
-    await t.pumpAndSettle();
-    expect(card(1), findsNothing);
-    scroll.jumpTo(0);
-    await t.pump();
-    expect([keptDuringDecode, correctB, correctA, picture(1, first).evaluate().isNotEmpty],
-      everyElement(isTrue), reason: 'Existing cover during decode, first frames of B, A and scroll-back');
-    expect(t.takeException(), isNull);
-  });
-  testWidgets('cropped covers stay visible across geometry decode and rapid group switches', (t) async {
-    final release = Completer<void>();
-    final crop = File('assets/hoop_example/too_small.png').absolute;
-    final first = File('assets/hoop_example/good.png').absolute;
-    final other = File('assets/hoop_example/too_big.png').absolute;
-    final transport = _CoverTransport(
-      (time) async {
+  testWidgets(
+    'group covers stay visible while loading, switching and scrolling',
+    (t) async {
+      final release = Completer<void>();
+      final fallback = File('assets/hoop_example/too_small.jpg').absolute;
+      final first = File('assets/hoop_example/good.jpg').absolute;
+      final other = File('assets/hoop_example/too_big.jpg').absolute;
+      final transport = _CoverTransport((time) async {
         await release.future;
         return time == 1000 ? first.path : other.path;
-      },
-      bboxes: const {
-        'clip-1': [10, 10, 80, 80],
-        'clip-2': [10, 10, 80, 80],
-      },
-    )
-      ..state = 'completed'
-      ..imagePath = crop.path
-      ..owners['clip-1'] = 'a'
-      ..owners['clip-2'] = 'b';
-    final project = harness.FakeProject();
-    final video = {
-      'id': 'v1',
-      'source_path': '/synthetic/game.mp4',
-      'width': 100,
-      'height': 100,
-    };
-    project.initial = project.initial.copyWith(
-      video: video,
-      videos: [video],
-      candidates: const [
-        {'id': 'clip-1', 'video_id': 'v1', 'event_time_ms': 1000, 'tier': 'must', 'review_status': 'goal'},
-        {'id': 'clip-2', 'video_id': 'v1', 'event_time_ms': 2000, 'tier': 'must', 'review_status': 'goal'},
-      ],
-    );
-    await harness.pump(
-      t,
-      project,
-      session: _session(transport),
-      size: const Size(1030, 710),
-      reviewScreen: ReviewScreen(playbackPlayer: Player(platformPlayer: MemoryPlayback())),
-    );
-    final context = t.element(key('shooter-show-groups'));
-    await t.runAsync(() => precacheImage(FileImage(crop), context));
-    await t.runAsync(() => precacheImage(FileImage(other), context));
-    final pixels = await t.runAsync(() => decodeImageFromList(first.readAsBytesSync()));
-    final decoded = Completer<ImageInfo>();
-    PaintingBinding.instance.imageCache.putIfAbsent(
-      FileImage(first),
-      () => OneFrameImageStreamCompleter(decoded.future),
-    );
-    await _tap(t, key('shooter-show-groups'));
-    Finder card(int i) => key('shooter-workspace-clip-clip-$i');
-    Finder picture(int i, File file) => find.descendant(
-      of: card(i),
-      matching: find.byWidgetPredicate((w) => w is Image && w.image == FileImage(file)),
-    );
-    Future<void> switchTo(String group) async {
-      await t.tap(key('shooter-workspace-group-$group'));
-      await t.pump();
-    }
+      })..state = 'completed';
+      final candidates = [
+        for (var i = 1; i <= 25; i++)
+          {
+            'id': 'clip-$i',
+            'video_id': 'v1',
+            'event_time_ms': i * 1000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'preview_path': fallback.path,
+          },
+      ];
+      for (var i = 1; i <= candidates.length; i++) {
+        transport.owners['clip-$i'] = i == 25 ? 'b' : 'a';
+      }
+      final project = harness.FakeProject();
+      final video = {'id': 'v1', 'source_path': '/synthetic/game.mp4'};
+      project.initial = project.initial.copyWith(
+        video: video,
+        videos: [video],
+        candidates: candidates,
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1030, 710),
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+        ),
+      );
+      final context = t.element(key('shooter-show-groups'));
+      Future<void> warm(File f) async {
+        await t.runAsync(() => precacheImage(FileImage(f), context));
+      }
 
-    expect(picture(1, crop), findsOneWidget);
-    release.complete();
-    await t.pump();
-    await t.pump();
-    final painted = find.descendant(
-      of: card(1),
-      matching: find.byWidgetPredicate((w) => w is RawImage && w.image != null),
-    );
-    final keptCropDuringRectSwitch = painted.evaluate().isNotEmpty;
-    decoded.complete(ImageInfo(image: pixels!));
-    await t.pumpAndSettle();
-    expect(picture(1, first), findsOneWidget);
-    await switchTo('b');
-    await t.pumpAndSettle();
-    expect(picture(2, other), findsOneWidget);
-    await switchTo('a');
-    final rapidA1 = picture(1, first).evaluate().isNotEmpty;
-    await switchTo('b');
-    final rapidB = picture(2, other).evaluate().isNotEmpty;
-    await switchTo('a');
-    final rapidA2 = picture(1, first).evaluate().isNotEmpty;
-    expect(
-      [keptCropDuringRectSwitch, rapidA1, rapidB, rapidA2],
-      everyElement(isTrue),
-      reason: 'Existing crop stays visible during rect decode and rapid group switches keep covers',
-    );
-    expect(t.takeException(), isNull);
-  });
+      await warm(fallback);
+      await warm(other);
+      final pixels = await t.runAsync(
+        () => decodeImageFromList(first.readAsBytesSync()),
+      );
+      final decoded = Completer<ImageInfo>();
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        FileImage(first),
+        () => OneFrameImageStreamCompleter(decoded.future),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      Finder card(int i) => key('shooter-workspace-clip-clip-$i');
+      Finder picture(int i, File file) => find.descendant(
+        of: card(i),
+        matching: find.byWidgetPredicate(
+          (w) => w is Image && w.image == FileImage(file),
+        ),
+      );
+      Future<void> switchTo(String group) async {
+        await t.tap(key('shooter-workspace-group-$group'));
+        await t.pump(); // Inspect the first rendered frame, before settling.
+      }
+
+      expect(picture(1, fallback), findsOneWidget);
+      await switchTo('b');
+      await switchTo('a');
+      release.complete();
+      await t.pump();
+      await t.pump();
+      final painted = find.descendant(
+        of: card(1),
+        matching: find.byWidgetPredicate(
+          (w) => w is RawImage && w.image != null,
+        ),
+      );
+      final keptDuringDecode = painted.evaluate().isNotEmpty;
+      decoded.complete(ImageInfo(image: pixels!));
+      await t.pumpAndSettle();
+      expect(picture(1, first), findsOneWidget);
+      await switchTo('b');
+      final correctB = picture(25, other).evaluate().isNotEmpty;
+      await switchTo('a');
+      await harness.screenshot(t, 'switch-first-frame');
+      final correctA = picture(1, first).evaluate().isNotEmpty;
+      await t.pumpAndSettle();
+      final scroll = Scrollable.of(t.element(card(1))).position;
+      scroll.jumpTo(scroll.maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(card(1), findsNothing);
+      scroll.jumpTo(0);
+      await t.pump();
+      expect(
+        [
+          keptDuringDecode,
+          correctB,
+          correctA,
+          picture(1, first).evaluate().isNotEmpty,
+        ],
+        everyElement(isTrue),
+        reason:
+            'Existing cover during decode, first frames of B, A and scroll-back',
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'cropped covers stay visible across geometry decode and rapid group switches',
+    (t) async {
+      final release = Completer<void>();
+      final crop = File('assets/hoop_example/too_small.jpg').absolute;
+      final first = File('assets/hoop_example/good.jpg').absolute;
+      final other = File('assets/hoop_example/too_big.jpg').absolute;
+      final transport =
+          _CoverTransport(
+              (time) async {
+                await release.future;
+                return time == 1000 ? first.path : other.path;
+              },
+              bboxes: const {
+                'clip-1': [10, 10, 80, 80],
+                'clip-2': [10, 10, 80, 80],
+              },
+            )
+            ..state = 'completed'
+            ..imagePath = crop.path
+            ..owners['clip-1'] = 'a'
+            ..owners['clip-2'] = 'b';
+      final project = harness.FakeProject();
+      final video = {
+        'id': 'v1',
+        'source_path': '/synthetic/game.mp4',
+        'width': 100,
+        'height': 100,
+      };
+      project.initial = project.initial.copyWith(
+        video: video,
+        videos: [video],
+        candidates: const [
+          {
+            'id': 'clip-1',
+            'video_id': 'v1',
+            'event_time_ms': 1000,
+            'tier': 'must',
+            'review_status': 'goal',
+          },
+          {
+            'id': 'clip-2',
+            'video_id': 'v1',
+            'event_time_ms': 2000,
+            'tier': 'must',
+            'review_status': 'goal',
+          },
+        ],
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1030, 710),
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+        ),
+      );
+      final context = t.element(key('shooter-show-groups'));
+      await t.runAsync(() => precacheImage(FileImage(crop), context));
+      await t.runAsync(() => precacheImage(FileImage(other), context));
+      final pixels = await t.runAsync(
+        () => decodeImageFromList(first.readAsBytesSync()),
+      );
+      final decoded = Completer<ImageInfo>();
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        FileImage(first),
+        () => OneFrameImageStreamCompleter(decoded.future),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      Finder card(int i) => key('shooter-workspace-clip-clip-$i');
+      Finder picture(int i, File file) => find.descendant(
+        of: card(i),
+        matching: find.byWidgetPredicate(
+          (w) => w is Image && w.image == FileImage(file),
+        ),
+      );
+      Future<void> switchTo(String group) async {
+        await t.tap(key('shooter-workspace-group-$group'));
+        await t.pump();
+      }
+
+      expect(picture(1, crop), findsOneWidget);
+      release.complete();
+      await t.pump();
+      await t.pump();
+      final painted = find.descendant(
+        of: card(1),
+        matching: find.byWidgetPredicate(
+          (w) => w is RawImage && w.image != null,
+        ),
+      );
+      final keptCropDuringRectSwitch = painted.evaluate().isNotEmpty;
+      decoded.complete(ImageInfo(image: pixels!));
+      await t.pumpAndSettle();
+      expect(picture(1, first), findsOneWidget);
+      await switchTo('b');
+      await t.pumpAndSettle();
+      expect(picture(2, other), findsOneWidget);
+      await switchTo('a');
+      final rapidA1 = picture(1, first).evaluate().isNotEmpty;
+      await switchTo('b');
+      final rapidB = picture(2, other).evaluate().isNotEmpty;
+      await switchTo('a');
+      final rapidA2 = picture(1, first).evaluate().isNotEmpty;
+      expect(
+        [keptCropDuringRectSwitch, rapidA1, rapidB, rapidA2],
+        everyElement(isTrue),
+        reason:
+            'Existing crop stays visible during rect decode and rapid group switches keep covers',
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
   testWidgets(
     '18 groups and 48 clips keep both scroll positions in a narrow workspace',
     (t) async {
@@ -3017,13 +3083,13 @@ void main() {
         expect(player.state.playing, playing);
         expect(player.state.position, position);
         expect(find.text('投篮人'), findsWidgets);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('candidate-inspector')),
-          matching: find.text('A'),
-        ),
-        findsOneWidget,
-      );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('candidate-inspector')),
+            matching: find.text('A'),
+          ),
+          findsOneWidget,
+        );
       },
     );
   }

@@ -1684,5 +1684,7 @@
   "mobileDesktopStoreGuide": "可在 Mac App Store 或电脑端搜索 BHE",
   "mobileDesktopOfficialSiteLabel": "电脑版官网",
   "mobileDesktopCopyUrl": "复制官网地址",
-  "mobileDesktopUrlCopied": "已复制官网地址"
+  "mobileDesktopUrlCopied": "已复制官网地址",
+  "filmingGuideButton": "拍摄指南",
+  "filmingGuideMenu": "怎么拍更准？"
 }

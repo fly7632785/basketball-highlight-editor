@@ -1049,5 +1049,7 @@
   "mobileDesktopStoreGuide": "Search \"BHE\" on the Mac App Store or on your computer",
   "mobileDesktopOfficialSiteLabel": "Official website",
   "mobileDesktopCopyUrl": "Copy website",
-  "mobileDesktopUrlCopied": "Website copied"
+  "mobileDesktopUrlCopied": "Website copied",
+  "filmingGuideButton": "Filming guide",
+  "filmingGuideMenu": "How to film better"
 }

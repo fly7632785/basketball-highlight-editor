@@ -2708,4 +2708,10 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get mobileDesktopUrlCopied => 'Website copied';
+
+  @override
+  String get filmingGuideButton => 'Filming guide';
+
+  @override
+  String get filmingGuideMenu => 'How to film better';
 }

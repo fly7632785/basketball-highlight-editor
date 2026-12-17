@@ -4430,6 +4430,18 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'已复制官网地址'**
   String get mobileDesktopUrlCopied;
+
+  /// No description provided for @filmingGuideButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍摄指南'**
+  String get filmingGuideButton;
+
+  /// No description provided for @filmingGuideMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'怎么拍更准？'**
+  String get filmingGuideMenu;
 }
 
 class _BheLocalizationsDelegate
