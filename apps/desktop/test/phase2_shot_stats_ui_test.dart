@@ -422,9 +422,10 @@ void main() {
         ),
         isTrue,
       );
+      // The All filter retains the newly classified row; selection advances.
       expect(
         find.byKey(const ValueKey('candidate-row-cand-internal-secret-1')),
-        findsNothing,
+        findsOneWidget,
       );
 
       // 6. Shift+X 把下一段也标为非投篮
@@ -459,10 +460,10 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('review-status-non_shot')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('review-non-shot-banner')), findsOneWidget);
-      expect(find.byKey(const Key('inspector-restore')), findsOneWidget);
-      expect(find.byKey(const Key('inspector-keep')), findsNothing);
+      expect(find.byKey(const Key('inspector-non-shot')), findsOneWidget);
+      expect(find.byKey(const Key('inspector-keep')), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('inspector-restore')));
+      await tester.tap(find.byKey(const Key('inspector-non-shot')));
       await tester.pumpAndSettle();
       expect(
         transport.calls.last.$1 == 'set_candidates_non_shot' ||
@@ -1403,7 +1404,7 @@ void main() {
       await tester.tap(nonShotTab);
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('review-non-shot-banner')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('inspector-restore')));
+      await tester.tap(find.byKey(const Key('inspector-non-shot')));
       await tester.pumpAndSettle();
       expect(
         transport.calls.any(

@@ -57,7 +57,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('export-continue-job-1')));
     await tester.tap(find.byKey(const ValueKey('export-skip-job-1')));
     expect(notifier.actions, [('job-1', 2, false), ('job-1', 2, true)]);
-      expect(find.text('Start a new export'), findsOneWidget);
+    expect(find.text('Start a new export'), findsOneWidget);
     expect(find.byKey(const ValueKey('export-start')), findsOneWidget);
   });
 
@@ -211,14 +211,29 @@ void main() {
   });
 
   for (final english in [false, true]) {
-    testWidgets('picker counts existing and preloaded clips en=$english', (tester) async {
-      await harness.pump(tester, harness.FakeProject(),
-          path: '/home', size: const Size(710, 840));
-      final notifier = _FilterExportNotifier(_filterState().copyWith(candidates: [
-        for (var i = 0; i < 10; i++)
-          {'id': 'v$i', 'tier': 'must', 'video_id': 'v',
-            'review_start_ms': i * 5000, 'review_end_ms': i * 5000 + 4000},
-      ]));
+    testWidgets('picker counts existing and preloaded clips en=$english', (
+      tester,
+    ) async {
+      await harness.pump(
+        tester,
+        harness.FakeProject(),
+        path: '/home',
+        size: const Size(710, 840),
+      );
+      final notifier = _FilterExportNotifier(
+        _filterState().copyWith(
+          candidates: [
+            for (var i = 0; i < 10; i++)
+              {
+                'id': 'v$i',
+                'tier': 'must',
+                'video_id': 'v',
+                'review_start_ms': i * 5000,
+                'review_end_ms': i * 5000 + 4000,
+              },
+          ],
+        ),
+      );
       final calls = <String>[];
       final warm = Completer<void>();
       final manual = Completer<void>();
@@ -228,18 +243,38 @@ void main() {
         calls.add(id);
         if (id == 'v6') await warm.future;
         if (id == 'v7') await manual.future;
-        return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
+        return {
+          'path': '/tmp/$id.mp4',
+          'start_ms': 0,
+          'end_ms': 4000,
+          'group_names': [],
+        };
       }
 
-      await _pumpExport(tester, PlaybackCoordinator(), _TestOutputPicker(), notifier,
-          localized: true, previewRequest: preview, english: english,
-          brightness: english ? Brightness.light : Brightness.dark,
-          previewStatus: (_) async => {'clips': <String, dynamic>{
-            for (var i = 0; i < 10; i++) 'v$i': <String, dynamic>{
-              'content_key': 'v$i', 'group_names': [],
-              if (i < 2) ...{'path': '/tmp/v$i.mp4', 'start_ms': 0, 'end_ms': 4000},
-            }
-          }});
+      await _pumpExport(
+        tester,
+        PlaybackCoordinator(),
+        _TestOutputPicker(),
+        notifier,
+        localized: true,
+        previewRequest: preview,
+        english: english,
+        brightness: english ? Brightness.light : Brightness.dark,
+        previewStatus: (_) async => {
+          'clips': <String, dynamic>{
+            for (var i = 0; i < 10; i++)
+              'v$i': <String, dynamic>{
+                'content_key': 'v$i',
+                'group_names': [],
+                if (i < 2) ...{
+                  'path': '/tmp/v$i.mp4',
+                  'start_ms': 0,
+                  'end_ms': 4000,
+                },
+              },
+          },
+        },
+      );
       await _openExportSetting(tester, 'framing');
       await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
       await tester.pumpAndSettle();
@@ -249,7 +284,10 @@ void main() {
       await tester.tap(open);
       await _drainPreviews(tester);
       await harness.screenshot(tester, 'preload-$lang');
-      expect(find.text(english ? 'Generating previews · 6/10' : '正在生成预览 · 6/10'), findsOneWidget);
+      expect(
+        find.text(english ? 'Generating previews · 6/10' : '正在生成预览 · 6/10'),
+        findsOneWidget,
+      );
       warm.complete();
       await _drainPreviews(tester);
       await harness.screenshot(tester, 'partial-$lang');
@@ -260,82 +298,107 @@ void main() {
       await _drainPreviews(tester);
       await harness.screenshot(tester, 'manual-$lang');
       expect(find.text(english ? '7/10 ready' : '已就绪 7/10'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('export-preview-prepare-all-cancel')));
+      await tester.tap(
+        find.byKey(const Key('export-preview-prepare-all-cancel')),
+      );
       manual.complete();
       await _drainPreviews(tester);
       expect(find.text(english ? '8/10 ready' : '已就绪 8/10'), findsOneWidget);
       await tester.tap(button);
       await _drainPreviews(tester);
       await harness.screenshot(tester, 'all-$lang');
-      expect(find.text(english ? 'All ready 10/10' : '已全部就绪 10/10'), findsOneWidget);
+      expect(
+        find.text(english ? 'All ready 10/10' : '已全部就绪 10/10'),
+        findsOneWidget,
+      );
       debugPrint('existing=2 requests=$calls');
       expect(calls, [for (var i = 2; i < 10; i++) 'v$i']);
       if (english) {
-        expect(tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).join(),
-            isNot(matches(RegExp(r'[一-鿿]'))));
+        expect(
+          tester.widgetList<Text>(find.byType(Text)).map((t) => t.data).join(),
+          isNot(matches(RegExp(r'[一-鿿]'))),
+        );
       }
     });
   }
 
-  testWidgets('saved previews reopen without renders and a playback error expires only its unit', (tester) async {
-    await harness.pump(tester, harness.FakeProject(), path: '/home', size: const Size(710, 840));
-    final statusGate = Completer<void>();
-    final calls = <String>[];
-    var checks = 0;
-    var players = 0;
-    await _pumpExport(
-      tester, PlaybackCoordinator(), _TestOutputPicker(), _FilterExportNotifier(_filterState()),
-      localized: true,
-      playerFactory: () => Player(platformPlayer: ++players == 2 ? _BrokenPreview() : MemoryPlayback()),
-      previewStatus: (_) async {
-        checks++;
-        await statusGate.future;
-        return {'clips': <String, dynamic>{
-          for (final id in ['c1', 'c2', 'c3'])
-            id: <String, dynamic>{'content_key': id, 'group_names': [],
-              'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000},
-        }};
-      },
-      previewRequest: (p, _) async {
-        calls.add("${p['candidate_id']} skip=${p['skip_saved']}");
-        return {'start_ms': 0, 'end_ms': 4000, 'group_names': []};
-      },
-    );
-    await _openExportSetting(tester, 'framing');
-    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
-    await tester.pumpAndSettle();
-    await _openExportSetting(tester, 'framing');
-    final open = find.byKey(const Key('export-preview-select'));
-    await tester.ensureVisible(open);
-    await tester.tap(open);
-    await tester.pump();
-    expect(find.text('正在核对预览…'), findsOneWidget);
-    expect(find.textContaining('已就绪'), findsNothing);
-    expect(calls, isEmpty);
-    statusGate.complete();
-    await _drainPreviews(tester);
-    expect(find.text('已全部就绪 3/3'), findsOneWidget);
-    final button = find.byKey(const Key('export-preview-prepare-all-button'));
-    expect(button, findsNothing);
-    await tester.tap(find.byKey(const Key('export-preview-done')));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(open);
-    await tester.tap(open);
-    await _drainPreviews(tester);
-    expect(checks, 2);
-    expect(calls, isEmpty);
-    expect(find.text('已就绪 2/3'), findsOneWidget);
-    expect(find.text('重试未就绪的 1 / 3 段'), findsOneWidget);
-    await harness.screenshot(tester, 'playback-failed-zh');
-    await tester.tap(button);
-    await _drainPreviews(tester);
-    expect(calls, ['c1 skip=true']);
-    expect(find.text('已全部就绪 3/3'), findsOneWidget);
-  });
+  testWidgets(
+    'saved previews reopen without renders and a playback error expires only its unit',
+    (tester) async {
+      await harness.pump(
+        tester,
+        harness.FakeProject(),
+        path: '/home',
+        size: const Size(710, 840),
+      );
+      final statusGate = Completer<void>();
+      final calls = <String>[];
+      var checks = 0;
+      var players = 0;
+      await _pumpExport(
+        tester,
+        PlaybackCoordinator(),
+        _TestOutputPicker(),
+        _FilterExportNotifier(_filterState()),
+        localized: true,
+        playerFactory: () => Player(
+          platformPlayer: ++players == 2 ? _BrokenPreview() : MemoryPlayback(),
+        ),
+        previewStatus: (_) async {
+          checks++;
+          await statusGate.future;
+          return {
+            'clips': <String, dynamic>{
+              for (final id in ['c1', 'c2', 'c3'])
+                id: <String, dynamic>{
+                  'content_key': id,
+                  'group_names': [],
+                  'path': '/tmp/$id.mp4',
+                  'start_ms': 0,
+                  'end_ms': 4000,
+                },
+            },
+          };
+        },
+        previewRequest: (p, _) async {
+          calls.add("${p['candidate_id']} skip=${p['skip_saved']}");
+          return {'start_ms': 0, 'end_ms': 4000, 'group_names': []};
+        },
+      );
+      await _openExportSetting(tester, 'framing');
+      await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
+      await tester.pumpAndSettle();
+      await _openExportSetting(tester, 'framing');
+      final open = find.byKey(const Key('export-preview-select'));
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await tester.pump();
+      expect(find.text('正在核对预览…'), findsOneWidget);
+      expect(find.textContaining('已就绪'), findsNothing);
+      expect(calls, isEmpty);
+      statusGate.complete();
+      await _drainPreviews(tester);
+      expect(find.text('已全部就绪 3/3'), findsOneWidget);
+      final button = find.byKey(const Key('export-preview-prepare-all-button'));
+      expect(button, findsNothing);
+      await tester.tap(find.byKey(const Key('export-preview-done')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(open);
+      await tester.tap(open);
+      await _drainPreviews(tester);
+      expect(checks, 2);
+      expect(calls, isEmpty);
+      expect(find.text('已就绪 2/3'), findsOneWidget);
+      expect(find.text('重试未就绪的 1 / 3 段'), findsOneWidget);
+      await harness.screenshot(tester, 'playback-failed-zh');
+      await tester.tap(button);
+      await _drainPreviews(tester);
+      expect(calls, ['c1 skip=true']);
+      expect(find.text('已全部就绪 3/3'), findsOneWidget);
+    },
+  );
 
-  testWidgets('picker cancels a running preparation pass', (
-    tester,
-  ) async {
+  testWidgets('picker cancels a running preparation pass', (tester) async {
     tester.view.physicalSize = const Size(710, 840);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -348,7 +411,12 @@ void main() {
       requests.add(id);
       // Hold every render so the pass stays in the progress state.
       await gates.putIfAbsent(id, Completer<void>.new).future;
-      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
+      return {
+        'path': '/tmp/$id.mp4',
+        'start_ms': 0,
+        'end_ms': 4000,
+        'group_names': [],
+      };
     }
 
     await _pumpExport(
@@ -367,7 +435,9 @@ void main() {
     await tester.tap(previewButton);
     await tester.pump();
 
-    await tester.tap(find.byKey(const Key('export-preview-prepare-all-button')));
+    await tester.tap(
+      find.byKey(const Key('export-preview-prepare-all-button')),
+    );
     await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -384,7 +454,9 @@ void main() {
     );
     expect(find.text('已就绪 0/3'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('export-preview-prepare-all-cancel')));
+    await tester.tap(
+      find.byKey(const Key('export-preview-prepare-all-cancel')),
+    );
     await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -419,7 +491,12 @@ void main() {
     Future<JsonMap> preview(JsonMap payload, Future<void> _) async {
       final id = payload['candidate_id'] as String;
       requests.add(id);
-      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
+      return {
+        'path': '/tmp/$id.mp4',
+        'start_ms': 0,
+        'end_ms': 4000,
+        'group_names': [],
+      };
     }
 
     await _pumpExport(
@@ -443,9 +520,7 @@ void main() {
     expect(find.text('提前准备全部'), findsOneWidget);
     // The control sits on its own row: standard spacing above, not glued to
     // the shortcut hint.
-    final hint = find.text(
-      '↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 选中并继续 · X 不导出并继续',
-    );
+    final hint = find.text('↑/↓ 上一段/下一段 · 空格 播放/暂停 · C 选中并继续 · X 不导出并继续');
     expect(hint, findsOneWidget);
     final hintBottom = tester.getRect(hint).bottom;
     final buttonTop = tester.getRect(button).top;
@@ -465,7 +540,10 @@ void main() {
       reason: 'ready state after all clips are prepared',
     );
     // All ready: the row is inert — no actionable button stays behind.
-    expect(find.byKey(const Key('export-preview-prepare-all-button')), findsNothing);
+    expect(
+      find.byKey(const Key('export-preview-prepare-all-button')),
+      findsNothing,
+    );
     expect(find.text('已全部就绪 3/3'), findsOneWidget);
   });
 
@@ -482,7 +560,12 @@ void main() {
       final id = payload['candidate_id'] as String;
       requests.add(id);
       if (id == 'c2') throw StateError('render failed');
-      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
+      return {
+        'path': '/tmp/$id.mp4',
+        'start_ms': 0,
+        'end_ms': 4000,
+        'group_names': [],
+      };
     }
 
     await _pumpExport(
@@ -501,7 +584,9 @@ void main() {
     await tester.tap(previewButton);
     await tester.pump();
 
-    await tester.tap(find.byKey(const Key('export-preview-prepare-all-button')));
+    await tester.tap(
+      find.byKey(const Key('export-preview-prepare-all-button')),
+    );
     await tester.pump();
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(
@@ -511,13 +596,18 @@ void main() {
     }
     // One clip failed, so the pass is not "all ready": the control offers a
     // retry for the unready clip instead of claiming everything is prepared.
-    expect(find.byKey(const Key('export-preview-prepare-all-done')), findsNothing);
+    expect(
+      find.byKey(const Key('export-preview-prepare-all-done')),
+      findsNothing,
+    );
     expect(find.text('重试未就绪的 1 / 3 段'), findsOneWidget);
     expect(
       find.byKey(const Key('export-preview-prepare-all-button')),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const Key('export-preview-prepare-all-button')));
+    await tester.tap(
+      find.byKey(const Key('export-preview-prepare-all-button')),
+    );
     await _drainPreviews(tester);
     expect(requests, ['c1', 'c2', 'c3', 'c2']);
     expect(find.text('重试未就绪的 1 / 3 段'), findsOneWidget);
@@ -525,21 +615,27 @@ void main() {
 
   for (final scenario in ['retry', 'exclude', 'restore', 'rapid']) {
     testWidgets('portrait picker taps $scenario', (tester) async {
-      await harness.pump(tester, harness.FakeProject(),
-          path: '/home', size: const Size(1180, 720));
-      final notifier = _FilterExportNotifier(_filterState().copyWith(
-        candidates: [
-          for (var i = 0; i < 2; i++)
-            {
-              'id': i == 0 ? 'A' : 'B',
-              'video_id': 'v',
-              'tier': 'must',
-              'review_start_ms': i * (scenario == 'retry' ? 10000 : 7000),
-              'review_end_ms': i * 7000 + 9000,
-              'event_time_ms': i * 7000 + 6000,
-            },
-        ],
-      ));
+      await harness.pump(
+        tester,
+        harness.FakeProject(),
+        path: '/home',
+        size: const Size(1180, 720),
+      );
+      final notifier = _FilterExportNotifier(
+        _filterState().copyWith(
+          candidates: [
+            for (var i = 0; i < 2; i++)
+              {
+                'id': i == 0 ? 'A' : 'B',
+                'video_id': 'v',
+                'tier': 'must',
+                'review_start_ms': i * (scenario == 'retry' ? 10000 : 7000),
+                'review_end_ms': i * 7000 + 9000,
+                'event_time_ms': i * 7000 + 6000,
+              },
+          ],
+        ),
+      );
       final picker = _TestOutputPicker();
       final calls = <String>[];
       final delayed = Completer<void>();
@@ -548,7 +644,9 @@ void main() {
         final excluded = p['exclude_candidate_ids'] as List? ?? [];
         final end = scenario == 'retry'
             ? (id == 'A' ? 9000 : 16000)
-            : excluded.contains('B') ? 9000 : 16000;
+            : excluded.contains('B')
+            ? 9000
+            : 16000;
         calls.add('$id:$end');
         if (scenario == 'retry' && id == 'B' && calls.length == 2) {
           throw StateError('transient');
@@ -566,15 +664,29 @@ void main() {
         debugPrint('$key $calls');
       }
 
-      await _pumpExport(tester, PlaybackCoordinator(), picker, notifier,
-          localized: true, previewRequest: preview,
-          previewStatus: (p) async {
-            final single = (p['exclude_candidate_ids'] as List).contains('B');
-            return {'clips': <String, dynamic>{
-              'A': <String, dynamic>{'content_key': single || scenario == 'retry' ? 'A' : 'AB', 'group_names': []},
-              'B': <String, dynamic>{'content_key': scenario == 'retry' ? 'B' : 'AB', 'group_names': []},
-            }};
-          });
+      await _pumpExport(
+        tester,
+        PlaybackCoordinator(),
+        picker,
+        notifier,
+        localized: true,
+        previewRequest: preview,
+        previewStatus: (p) async {
+          final single = (p['exclude_candidate_ids'] as List).contains('B');
+          return {
+            'clips': <String, dynamic>{
+              'A': <String, dynamic>{
+                'content_key': single || scenario == 'retry' ? 'A' : 'AB',
+                'group_names': [],
+              },
+              'B': <String, dynamic>{
+                'content_key': scenario == 'retry' ? 'B' : 'AB',
+                'group_names': [],
+              },
+            },
+          };
+        },
+      );
       await _openExportSetting(tester, 'framing');
       await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
       await tester.pumpAndSettle();
@@ -600,14 +712,21 @@ void main() {
         delayed.complete();
         await _drainPreviews(tester);
         expect(find.text('已全部就绪 2/2'), findsOneWidget);
-        final cache = tester.widget<PortraitExportPicker>(
-          find.byType(PortraitExportPicker),
-        ).cache;
-        expect((await cache.plan(['A'], playback: true)!.result)!['end_ms'], 16000);
+        final cache = tester
+            .widget<PortraitExportPicker>(find.byType(PortraitExportPicker))
+            .cache;
+        expect(
+          (await cache.plan(['A'], playback: true)!.result)!['end_ms'],
+          16000,
+        );
       }
-      final current = tester.widget<PortraitExportPicker>(find.byType(PortraitExportPicker)).cache;
+      final current = tester
+          .widget<PortraitExportPicker>(find.byType(PortraitExportPicker))
+          .cache;
       final interval = await current.plan(['A'], playback: true)!.result;
-      debugPrint('A end=${interval!['end_ms']} ready=${current.ready(['A','B'])}');
+      debugPrint(
+        'A end=${interval!['end_ms']} ready=${current.ready(['A', 'B'])}',
+      );
       expect(interval['end_ms'], restore ? 16000 : 9000);
       await tap('export-preview-done');
       await harness.screenshot(tester, 'plan-$scenario');
@@ -630,7 +749,12 @@ void main() {
     Future<JsonMap> preview(JsonMap payload, Future<void> _) async {
       requests++;
       final id = payload['candidate_id'] as String;
-      return {'path': '/tmp/$id.mp4', 'start_ms': 0, 'end_ms': 4000, 'group_names': []};
+      return {
+        'path': '/tmp/$id.mp4',
+        'start_ms': 0,
+        'end_ms': 4000,
+        'group_names': [],
+      };
     }
 
     await _pumpExport(
@@ -648,7 +772,9 @@ void main() {
     await tester.ensureVisible(previewButton);
     await tester.tap(previewButton);
     await tester.pump();
-    await tester.tap(find.byKey(const Key('export-preview-prepare-all-button')));
+    await tester.tap(
+      find.byKey(const Key('export-preview-prepare-all-button')),
+    );
     await tester.pump();
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(
@@ -673,23 +799,37 @@ void main() {
       await tester.pump();
     }
     expect(
-      tester.widget<PortraitExportPicker>(find.byType(PortraitExportPicker)).cache,
+      tester
+          .widget<PortraitExportPicker>(find.byType(PortraitExportPicker))
+          .cache,
       same(cache),
       reason: 'independent intervals keep their renders',
     );
     expect(cache.activePrepareAll, same(pass));
     expect(find.text('已全部就绪 3/3'), findsOneWidget);
-    expect(requests, rendered, reason: 'prepared files are reused, not re-rendered');
+    expect(
+      requests,
+      rendered,
+      reason: 'prepared files are reused, not re-rendered',
+    );
     expect(cache.exclusions, ['c2']);
   });
 
-  testWidgets('finishing the picker confirms an unchanged selection', (tester) async {
+  testWidgets('finishing the picker confirms an unchanged selection', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(710, 840);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final notifier = _FilterExportNotifier(_filterState());
     final picker = _TestOutputPicker();
-    await _pumpExport(tester, PlaybackCoordinator(), picker, notifier, localized: true);
+    await _pumpExport(
+      tester,
+      PlaybackCoordinator(),
+      picker,
+      notifier,
+      localized: true,
+    );
     await _openExportSetting(tester, 'framing');
     await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
     await tester.pumpAndSettle();
@@ -775,10 +915,12 @@ void main() {
     await press(LogicalKeyboardKey.keyX);
 
     final done = find.byKey(const Key('export-preview-done'));
-    unawaited(showDialog<void>(
-      context: tester.element(done),
-      builder: (_) => const AlertDialog(content: TextField(autofocus: true)),
-    ));
+    unawaited(
+      showDialog<void>(
+        context: tester.element(done),
+        builder: (_) => const AlertDialog(content: TextField(autofocus: true)),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 250));
     await tester.pump();
     final editor = tester.widget<EditableText>(find.byType(EditableText));
@@ -801,133 +943,154 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('portrait settings prewarm before opening the picker and stop on tab exit', (tester) async {
-    tester.view.physicalSize = const Size(1200, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final notifier = _PreviewFlushNotifier(_filterState());
-    final active = ValueNotifier(true);
-    addTearDown(active.dispose);
-    await _pumpExport(tester, PlaybackCoordinator(), _TestOutputPicker(), notifier,
-        localized: true, routeActive: active);
-    expect(notifier.flushes, 0);
-    await _openExportSetting(tester, 'framing');
-    await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
-    await tester.pumpAndSettle();
-    expect(notifier.flushes, 1);
-    final first = notifier.gate;
-    notifier.gate = Completer<void>();
-    await _openExportSetting(tester, 'effect');
-    await tester.tap(find.byKey(const Key('export-effect-approach')));
-    await tester.pumpAndSettle();
-    first.complete();
-    await tester.pump();
-    expect(notifier.flushes, 2);
-    final second = notifier.gate;
-    notifier.gate = Completer<void>();
-    final changed = _filterState();
-    notifier.replace(changed.copyWith(candidates: [
-      {...changed.candidates.first, 'review_end_ms': 3900},
-      ...changed.candidates.skip(1),
-    ]));
-    await tester.pump();
-    second.complete();
-    await tester.pump();
-    expect(notifier.flushes, 3);
-    active.value = false;
-    await tester.pump();
-    notifier.gate.complete();
-    await tester.pump();
-    expect(notifier.flushes, 3);
-    notifier.gate = Completer<void>();
-    active.value = true;
-    await tester.pump();
-    expect(notifier.flushes, 4);
-    active.value = false;
-    await tester.pump();
-    notifier.gate.complete();
-    await tester.pump();
-  });
-
-  testWidgets('portrait draft follows the export range and clears on project switch', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(710, 840);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final notifier = _FilterExportNotifier(_filterState());
-    final picker = _TestOutputPicker();
-    final routeActive = ValueNotifier(true);
-    addTearDown(routeActive.dispose);
-    await _pumpExport(
-      tester, PlaybackCoordinator(), picker, notifier,
-      localized: true, routeActive: routeActive,
-    );
-
-    final preview = find.byKey(const Key('export-preview-select'));
-    final remove = find.byKey(const Key('export-preview-remove'));
-    final done = find.byKey(const Key('export-preview-done'));
-    Finder check(String id) => find.byKey(ValueKey('export-preview-check-$id'));
-    Future<void> chooseFraming(String id) async {
+  testWidgets(
+    'portrait settings prewarm before opening the picker and stop on tab exit',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final notifier = _PreviewFlushNotifier(_filterState());
+      final active = ValueNotifier(true);
+      addTearDown(active.dispose);
+      await _pumpExport(
+        tester,
+        PlaybackCoordinator(),
+        _TestOutputPicker(),
+        notifier,
+        localized: true,
+        routeActive: active,
+      );
+      expect(notifier.flushes, 0);
       await _openExportSetting(tester, 'framing');
-      await tester.tap(find.byKey(ValueKey('export-framing-$id')));
+      await tester.tap(find.byKey(const Key('export-framing-portrait_916')));
       await tester.pumpAndSettle();
-    }
-    Future<void> openPicker() async {
-      await tester.ensureVisible(preview);
-      await tester.tap(preview);
+      expect(notifier.flushes, 1);
+      final first = notifier.gate;
+      notifier.gate = Completer<void>();
+      await _openExportSetting(tester, 'effect');
+      await tester.tap(find.byKey(const Key('export-effect-approach')));
+      await tester.pumpAndSettle();
+      first.complete();
       await tester.pump();
-    }
-    expect(preview, findsNothing);
-    await chooseFraming('portrait_916');
-    await openPicker();
-    expect(find.text('已选 3 / 3 段'), findsOneWidget);
-    await tester.tap(remove);
-    await tester.pump();
-    expect(tester.widget<Checkbox>(check('c1')).value, false);
-    routeActive.value = false;
-    await tester.pumpAndSettle();
-    expect(done, findsNothing);
-    routeActive.value = true;
-    await tester.pumpAndSettle();
-    expect(done, findsNothing);
-    await openPicker();
-    expect(tester.widget<Checkbox>(check('c1')).value, false);
-    await tester.tap(remove);
-    await tester.pump();
-    expect(tester.widget<Checkbox>(check('c2')).value, false);
-    await tester.tap(remove);
-    await tester.pump();
-    expect(find.text('请勾选片段后预览'), findsOneWidget);
-    await tester.tap(done);
-    await tester.pumpAndSettle();
-    expect(_mergeButton(tester).onPressed, isNull);
-    expect(find.text('0 个 MP4'), findsOneWidget);
-    await openPicker();
-    await tester.tap(check('c1'));
-    await tester.pump();
-    await tester.tap(remove);
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('export-preview-undo')));
-    await tester.pump();
-    expect(tester.widget<Checkbox>(check('c1')).value, true);
-    await tester.tap(done);
-    await tester.pumpAndSettle();
-    expect(find.text('将导出 1 段 · 00:04'), findsOneWidget);
-    expect(find.text('1 个 MP4'), findsOneWidget);
-    await _pickFilter(tester, 'Bob');
-    expect(_mergeButton(tester).onPressed, isNull);
-    await _pickFilter(tester, 'Bob');
-    await chooseFraming('original');
-    expect(preview, findsNothing);
-    await _exportFiltered(tester, picker);
-    expect(notifier.exportedFraming, 'original');
-    expect(notifier.exportedExclusions, unorderedEquals(['c2', 'c3']));
-    notifier.replace(_filterState().copyWith(reviewSessionRevision: 1));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('将导出 3 段'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(notifier.flushes, 2);
+      final second = notifier.gate;
+      notifier.gate = Completer<void>();
+      final changed = _filterState();
+      notifier.replace(
+        changed.copyWith(
+          candidates: [
+            {...changed.candidates.first, 'review_end_ms': 3900},
+            ...changed.candidates.skip(1),
+          ],
+        ),
+      );
+      await tester.pump();
+      second.complete();
+      await tester.pump();
+      expect(notifier.flushes, 3);
+      active.value = false;
+      await tester.pump();
+      notifier.gate.complete();
+      await tester.pump();
+      expect(notifier.flushes, 3);
+      notifier.gate = Completer<void>();
+      active.value = true;
+      await tester.pump();
+      expect(notifier.flushes, 4);
+      active.value = false;
+      await tester.pump();
+      notifier.gate.complete();
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'portrait draft follows the export range and clears on project switch',
+    (tester) async {
+      tester.view.physicalSize = const Size(710, 840);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final notifier = _FilterExportNotifier(_filterState());
+      final picker = _TestOutputPicker();
+      final routeActive = ValueNotifier(true);
+      addTearDown(routeActive.dispose);
+      await _pumpExport(
+        tester,
+        PlaybackCoordinator(),
+        picker,
+        notifier,
+        localized: true,
+        routeActive: routeActive,
+      );
+
+      final preview = find.byKey(const Key('export-preview-select'));
+      final remove = find.byKey(const Key('export-preview-remove'));
+      final done = find.byKey(const Key('export-preview-done'));
+      Finder check(String id) =>
+          find.byKey(ValueKey('export-preview-check-$id'));
+      Future<void> chooseFraming(String id) async {
+        await _openExportSetting(tester, 'framing');
+        await tester.tap(find.byKey(ValueKey('export-framing-$id')));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> openPicker() async {
+        await tester.ensureVisible(preview);
+        await tester.tap(preview);
+        await tester.pump();
+      }
+
+      expect(preview, findsNothing);
+      await chooseFraming('portrait_916');
+      await openPicker();
+      expect(find.text('已选 3 / 3 段'), findsOneWidget);
+      await tester.tap(remove);
+      await tester.pump();
+      expect(tester.widget<Checkbox>(check('c1')).value, false);
+      routeActive.value = false;
+      await tester.pumpAndSettle();
+      expect(done, findsNothing);
+      routeActive.value = true;
+      await tester.pumpAndSettle();
+      expect(done, findsNothing);
+      await openPicker();
+      expect(tester.widget<Checkbox>(check('c1')).value, false);
+      await tester.tap(remove);
+      await tester.pump();
+      expect(tester.widget<Checkbox>(check('c2')).value, false);
+      await tester.tap(remove);
+      await tester.pump();
+      expect(find.text('请勾选片段后预览'), findsOneWidget);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      expect(_mergeButton(tester).onPressed, isNull);
+      expect(find.text('0 个 MP4'), findsOneWidget);
+      await openPicker();
+      await tester.tap(check('c1'));
+      await tester.pump();
+      await tester.tap(remove);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('export-preview-undo')));
+      await tester.pump();
+      expect(tester.widget<Checkbox>(check('c1')).value, true);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      expect(find.text('将导出 1 段 · 00:04'), findsOneWidget);
+      expect(find.text('1 个 MP4'), findsOneWidget);
+      await _pickFilter(tester, 'Bob');
+      expect(_mergeButton(tester).onPressed, isNull);
+      await _pickFilter(tester, 'Bob');
+      await chooseFraming('original');
+      expect(preview, findsNothing);
+      await _exportFiltered(tester, picker);
+      expect(notifier.exportedFraming, 'original');
+      expect(notifier.exportedExclusions, unorderedEquals(['c2', 'c3']));
+      notifier.replace(_filterState().copyWith(reviewSessionRevision: 1));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('将导出 3 段'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'portrait preview auto-plays on entry and advances + auto-plays on C/X/check, respects Space pause',
@@ -942,9 +1105,18 @@ void main() {
         localized: true,
         previewStatus: (_) async => {
           'clips': <String, dynamic>{
-            'c1': <String, dynamic>{'content_key': 'c1', 'group_names': const ['']},
-            'c2': <String, dynamic>{'content_key': 'c2', 'group_names': const ['']},
-            'c3': <String, dynamic>{'content_key': 'c3', 'group_names': const ['']},
+            'c1': <String, dynamic>{
+              'content_key': 'c1',
+              'group_names': const [''],
+            },
+            'c2': <String, dynamic>{
+              'content_key': 'c2',
+              'group_names': const [''],
+            },
+            'c3': <String, dynamic>{
+              'content_key': 'c3',
+              'group_names': const [''],
+            },
           },
         },
         previewRequest: (payload, _) async => {
@@ -998,7 +1170,11 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
       await _drainPreviews(tester);
       expect(
-        tester.widget<Checkbox>(find.byKey(const ValueKey('export-preview-check-c3'))).value,
+        tester
+            .widget<Checkbox>(
+              find.byKey(const ValueKey('export-preview-check-c3')),
+            )
+            .value,
         isFalse,
       );
       expect(tester.takeException(), isNull);
@@ -1018,44 +1194,87 @@ void main() {
       tester.view.physicalSize = const Size(760, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        overrides: [projectProvider.overrideWith(() => _ExportNotifier(ProjectState(
-          exportHistory: [{'mode':'merge', 'output_path':'/tmp/out.mp4', 'metadata':{'source_unverified':true}}],
-        )))],
-        child: MaterialApp(locale: Locale(locale),
-          localizationsDelegates: BheLocalizations.localizationsDelegates,
-          supportedLocales: BheLocalizations.supportedLocales,
-          home: const Scaffold(body: ExportScreen())),
-      ));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectProvider.overrideWith(
+              () => _ExportNotifier(
+                ProjectState(
+                  exportHistory: [
+                    {
+                      'mode': 'merge',
+                      'output_path': '/tmp/out.mp4',
+                      'metadata': {'source_unverified': true},
+                    },
+                  ],
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            locale: Locale(locale),
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+            supportedLocales: BheLocalizations.supportedLocales,
+            home: const Scaffold(body: ExportScreen()),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('export-source-unverified')), findsOneWidget);
-      expect(find.text(locale == 'en' ? 'This older project lacks verification info, so BHE cannot confirm if the original video changed.' : '旧版项目缺少校验信息，无法确认原视频是否被改动。'), findsOneWidget);
+      expect(
+        find.text(
+          locale == 'en'
+              ? 'This older project lacks verification info, so BHE cannot confirm if the original video changed.'
+              : '旧版项目缺少校验信息，无法确认原视频是否被改动。',
+        ),
+        findsOneWidget,
+      );
     });
   }
 
   for (final locale in ['zh', 'en']) {
     for (final stage in ['validate_source', 'verify_source']) {
-      testWidgets('export $stage shows elapsed and indeterminate $locale', (tester) async {
+      testWidgets('export $stage shows elapsed and indeterminate $locale', (
+        tester,
+      ) async {
         tester.view.physicalSize = const Size(900, 1000);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        final notifier = _CancelExportNotifier(ProjectState(
-          exportJob: {'id':'job-1', 'state':'running', 'stage':stage, 'progress':.4},
-        ));
-        await tester.pumpWidget(ProviderScope(
-          overrides: [projectProvider.overrideWith(() => notifier)],
-          child: MaterialApp(locale: Locale(locale),
-            localizationsDelegates: BheLocalizations.localizationsDelegates,
-            supportedLocales: BheLocalizations.supportedLocales,
-            home: const Scaffold(body: ExportScreen())),
-        ));
+        final notifier = _CancelExportNotifier(
+          ProjectState(
+            exportJob: {
+              'id': 'job-1',
+              'state': 'running',
+              'stage': stage,
+              'progress': .4,
+            },
+          ),
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [projectProvider.overrideWith(() => notifier)],
+            child: MaterialApp(
+              locale: Locale(locale),
+              localizationsDelegates: BheLocalizations.localizationsDelegates,
+              supportedLocales: BheLocalizations.supportedLocales,
+              home: const Scaffold(body: ExportScreen()),
+            ),
+          ),
+        );
         await tester.pump();
         final stageLabel = stage == 'validate_source'
             ? (locale == 'en' ? 'Checking source video' : '校验原视频')
             : (locale == 'en' ? 'Rechecking source video' : '复核原视频');
         expect(find.textContaining(stageLabel), findsOneWidget);
         expect(find.byKey(const Key('export-elapsed')), findsOneWidget);
-        expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, isNull);
+        expect(
+          tester
+              .widget<LinearProgressIndicator>(
+                find.byType(LinearProgressIndicator),
+              )
+              .value,
+          isNull,
+        );
         expect(find.textContaining('40%'), findsNothing);
         final cancel = find.text(locale == 'en' ? 'Cancel export' : '取消导出');
         await tester.ensureVisible(cancel);
@@ -1067,21 +1286,31 @@ void main() {
     }
   }
 
-  testWidgets('unknown export disables start until task check resolves', (tester) async {
+  testWidgets('unknown export disables start until task check resolves', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(900, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final notifier = _UnconfirmedExportNotifier();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [projectProvider.overrideWith(() => notifier)],
-      child: const MaterialApp(home: Scaffold(body: ExportScreen())),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [projectProvider.overrideWith(() => notifier)],
+        child: const MaterialApp(home: Scaffold(body: ExportScreen())),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(tester.widget<CsButton>(find.byKey(const Key('export-start'))).onPressed, isNull);
+    expect(
+      tester.widget<CsButton>(find.byKey(const Key('export-start'))).onPressed,
+      isNull,
+    );
     expect(find.text('上次导出状态没确认，请先检查是否还在跑'), findsOneWidget);
     await tester.tap(find.byKey(const Key('export-check-unknown')));
     await tester.pumpAndSettle();
-    expect(tester.widget<CsButton>(find.byKey(const Key('export-start'))).onPressed, isNotNull);
+    expect(
+      tester.widget<CsButton>(find.byKey(const Key('export-start'))).onPressed,
+      isNotNull,
+    );
   });
 
   testWidgets('the goal effect picks one option and the total follows it', (
@@ -1094,14 +1323,15 @@ void main() {
           {
             'id': 'goal',
             'event_time_ms': 3000,
-            'tier':'must', 'review_start_ms': 0,
+            'tier': 'must',
+            'review_start_ms': 0,
             'review_end_ms': 4000,
             'detector_version': 'python-v2',
           },
           {
             'id': 'manual',
             'event_time_ms': 12000,
-            'tier':'must',
+            'tier': 'must',
             'review_start_ms': 10000,
             'review_end_ms': 14000,
             'detector_version': 'manual-v1',
@@ -1172,7 +1402,12 @@ void main() {
       const ProjectState(
         video: {'id': 'A'},
         candidates: [
-          {'id': 'a', 'tier': 'must', 'default_start_ms': 0, 'default_end_ms': 4000},
+          {
+            'id': 'a',
+            'tier': 'must',
+            'default_start_ms': 0,
+            'default_end_ms': 4000,
+          },
         ],
       ),
     );
@@ -1190,7 +1425,13 @@ void main() {
           {'id': 'p1', 'name': 'Alice'},
         ],
         candidates: [
-          {'id': 'a', 'tier':'must', 'event_time_ms': 60000, 'player_id': 'p1', 'review_status': 'included'},
+          {
+            'id': 'a',
+            'tier': 'must',
+            'event_time_ms': 60000,
+            'player_id': 'p1',
+            'review_status': 'included',
+          },
           {'id': 'b', 'event_time_ms': 720000, 'review_status': 'pending'},
           {
             'id': 'c',
@@ -1330,6 +1571,10 @@ void main() {
     await tester.tap(find.byKey(const Key('onboarding-next')));
     await tester.pump();
     await tester.pump();
+    expect(find.text('竖屏 9:16 跟球'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('onboarding-next')));
+    await tester.pump();
+    await tester.pump();
     expect(find.text('点这里导出'), findsOneWidget);
     await tester.tap(find.byKey(const Key('onboarding-next')));
     await tester.pumpAndSettle();
@@ -1381,52 +1626,74 @@ void main() {
     expect(videoSurfaceHidden.value, isFalse);
   });
 
-  testWidgets('picker opens while an unrelated pause remains stuck and restores the surface', (tester) async {
-    final player = _HungPausePlayer();
-    unawaited(player.pause());
-    final picker = _TestOutputPicker();
-    final notifier = _TrackingExportNotifier();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        projectProvider.overrideWith(() => notifier),
-        playbackCoordinatorProvider.overrideWithValue(PlaybackCoordinator()),
-        exportOutputPickerProvider.overrideWithValue(picker),
-      ],
-      child: MaterialApp(home: Scaffold(body: Stack(children: [
-        const ExportScreen(),
-        IgnorePointer(child: ValueListenableBuilder<bool>(
-          valueListenable: videoSurfaceHidden,
-          builder: (_, hidden, _) => Text(hidden ? 'video placeholder' : 'video surface'),
-        )),
-      ]))),
-    ));
-    await tester.pumpAndSettle();
-    expect(find.text('video surface'), findsOneWidget);
-    final start = find.byKey(const Key('export-start'));
-    await tester.ensureVisible(start);
-    await tester.tap(start);
-    await tester.pump();
-    await tester.pump();
-    expect(picker.calls, 1);
-    expect(player.pauseCalls, 1);
-    expect(player.pauseFinished, isFalse);
-    expect(find.text('video placeholder'), findsOneWidget);
-    picker.result.complete(null);
-    await tester.pumpAndSettle();
-    expect(find.text('video surface'), findsOneWidget);
-    expect(tester.widget<CsButton>(start).onPressed, isNotNull);
-  });
+  testWidgets(
+    'picker opens while an unrelated pause remains stuck and restores the surface',
+    (tester) async {
+      final player = _HungPausePlayer();
+      unawaited(player.pause());
+      final picker = _TestOutputPicker();
+      final notifier = _TrackingExportNotifier();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectProvider.overrideWith(() => notifier),
+            playbackCoordinatorProvider.overrideWithValue(
+              PlaybackCoordinator(),
+            ),
+            exportOutputPickerProvider.overrideWithValue(picker),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Stack(
+                children: [
+                  const ExportScreen(),
+                  IgnorePointer(
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: videoSurfaceHidden,
+                      builder: (_, hidden, _) =>
+                          Text(hidden ? 'video placeholder' : 'video surface'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('video surface'), findsOneWidget);
+      final start = find.byKey(const Key('export-start'));
+      await tester.ensureVisible(start);
+      await tester.tap(start);
+      await tester.pump();
+      await tester.pump();
+      expect(picker.calls, 1);
+      expect(player.pauseCalls, 1);
+      expect(player.pauseFinished, isFalse);
+      expect(find.text('video placeholder'), findsOneWidget);
+      picker.result.complete(null);
+      await tester.pumpAndSettle();
+      expect(find.text('video surface'), findsOneWidget);
+      expect(tester.widget<CsButton>(start).onPressed, isNotNull);
+    },
+  );
 
-  testWidgets('diagnostic failures cannot block or strand picker', (tester) async {
+  testWidgets('diagnostic failures cannot block or strand picker', (
+    tester,
+  ) async {
     final picker = _TestOutputPicker();
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        projectProvider.overrideWith(_TrackingExportNotifier.new),
-        exportOutputPickerProvider.overrideWithValue(picker),
-        exportDialogLogProvider.overrideWithValue((_, _, _) => throw StateError('log failed')),
-      ],
-      child: const MaterialApp(home: Scaffold(body: ExportScreen())),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          projectProvider.overrideWith(_TrackingExportNotifier.new),
+          exportOutputPickerProvider.overrideWithValue(picker),
+          exportDialogLogProvider.overrideWithValue(
+            (_, _, _) => throw StateError('log failed'),
+          ),
+        ],
+        child: const MaterialApp(home: Scaffold(body: ExportScreen())),
+      ),
+    );
     await tester.pumpAndSettle();
     final start = find.byKey(const Key('export-start'));
     await tester.ensureVisible(start);
@@ -1441,16 +1708,20 @@ void main() {
   });
 
   testWidgets('provider failure resets the export button', (tester) async {
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        projectProvider.overrideWith(_TrackingExportNotifier.new),
-        playbackCoordinatorProvider.overrideWith((ref) => throw StateError('provider failed')),
-      ],
-      child: MaterialApp(
-        builder: (context, child) => CsNoticeOverlay(child: child!),
-        home: const Scaffold(body: ExportScreen()),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          projectProvider.overrideWith(_TrackingExportNotifier.new),
+          playbackCoordinatorProvider.overrideWith(
+            (ref) => throw StateError('provider failed'),
+          ),
+        ],
+        child: MaterialApp(
+          builder: (context, child) => CsNoticeOverlay(child: child!),
+          home: const Scaffold(body: ExportScreen()),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     final start = find.byKey(const Key('export-start'));
     await tester.ensureVisible(start);
@@ -1487,25 +1758,44 @@ void main() {
       tester.view.physicalSize = const Size(1000, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(ProviderScope(
-        overrides: [projectProvider.overrideWith(() => _ExportNotifier(
-          const ProjectState(exportHistory: [{
-            'mode': 'merge', 'candidate_count': 1, 'output_path': '/tmp/out.mp4',
-            'metadata': {'color_warnings': ['HDR 色调映射不可用，画面可能偏亮']},
-          }]),
-        ))],
-        child: MaterialApp(
-          locale: Locale(locale),
-          localizationsDelegates: BheLocalizations.localizationsDelegates,
-          supportedLocales: BheLocalizations.supportedLocales,
-          home: const Scaffold(body: ExportScreen()),
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            projectProvider.overrideWith(
+              () => _ExportNotifier(
+                const ProjectState(
+                  exportHistory: [
+                    {
+                      'mode': 'merge',
+                      'candidate_count': 1,
+                      'output_path': '/tmp/out.mp4',
+                      'metadata': {
+                        'color_warnings': ['HDR 色调映射不可用，画面可能偏亮'],
+                      },
+                    },
+                  ],
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            locale: Locale(locale),
+            localizationsDelegates: BheLocalizations.localizationsDelegates,
+            supportedLocales: BheLocalizations.supportedLocales,
+            home: const Scaffold(body: ExportScreen()),
+          ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('export-color-warning')), findsOneWidget);
-      expect(find.text(locale == 'en'
-          ? 'Could not convert HDR color automatically; the exported video may look bright or washed out.'
-          : 'HDR 色调映射不可用，画面可能偏亮'), findsOneWidget);
+      expect(
+        find.text(
+          locale == 'en'
+              ? 'Could not convert HDR color automatically; the exported video may look bright or washed out.'
+              : 'HDR 色调映射不可用，画面可能偏亮',
+        ),
+        findsOneWidget,
+      );
     });
   }
 
@@ -1556,7 +1846,8 @@ void main() {
                   {
                     'id': 'candidate-1',
                     'event_time_ms': 12000,
-                    'tier': 'must', 'default_start_ms': 6000,
+                    'tier': 'must',
+                    'default_start_ms': 6000,
                     'default_end_ms': 15000,
                   },
                 ],
@@ -1641,17 +1932,24 @@ ProjectState _filterState() => const ProjectState(
   candidates: [
     {
       'id': 'c1',
-      'tier': 'must', 'default_start_ms': 0,
+      'tier': 'must',
+      'default_start_ms': 0,
       'default_end_ms': 4000,
       'player_id': 'p1',
     },
     {
       'id': 'c2',
-      'tier': 'must', 'default_start_ms': 5000,
+      'tier': 'must',
+      'default_start_ms': 5000,
       'default_end_ms': 9000,
       'player_id': 'p2',
     },
-    {'id': 'c3', 'tier': 'must', 'default_start_ms': 10000, 'default_end_ms': 14000},
+    {
+      'id': 'c3',
+      'tier': 'must',
+      'default_start_ms': 10000,
+      'default_end_ms': 14000,
+    },
   ],
 );
 
@@ -1780,17 +2078,26 @@ Future<void> _pumpExport(
         playbackCoordinatorProvider.overrideWithValue(coordinator),
         exportOutputPickerProvider.overrideWithValue(picker),
         if (previewRequest != null) ...[
-          exportPreviewRequestProvider.overrideWithValue((payload, cancel) async {
+          exportPreviewRequestProvider.overrideWithValue((
+            payload,
+            cancel,
+          ) async {
             final response = await previewRequest(payload, cancel);
             final file = File("${payload['preview_directory']}/preview.mp4");
             file.writeAsBytesSync([1]);
             return {...response, 'path': file.path};
           }),
           exportPreviewStatusProvider.overrideWithValue(
-            previewStatus ?? (_) async => {'clips': <String, dynamic>{
-              for (final id in ['c1', 'c2', 'c3'])
-                id: <String, dynamic>{'content_key': id, 'group_names': []},
-            }},
+            previewStatus ??
+                (_) async => {
+                  'clips': <String, dynamic>{
+                    for (final id in ['c1', 'c2', 'c3'])
+                      id: <String, dynamic>{
+                        'content_key': id,
+                        'group_names': [],
+                      },
+                  },
+                },
           ),
           exportPreviewPlayerProvider.overrideWithValue(
             playerFactory ?? () => Player(platformPlayer: MemoryPlayback()),
@@ -1800,14 +2107,19 @@ Future<void> _pumpExport(
       child: MaterialApp(
         theme: previewRequest == null ? null : appTheme(brightness),
         locale: localized ? Locale(english ? 'en' : 'zh') : null,
-        localizationsDelegates: localized ? BheLocalizations.localizationsDelegates : null,
-        supportedLocales: localized ? BheLocalizations.supportedLocales : const [Locale('en')],
+        localizationsDelegates: localized
+            ? BheLocalizations.localizationsDelegates
+            : null,
+        supportedLocales: localized
+            ? BheLocalizations.supportedLocales
+            : const [Locale('en')],
         builder: (context, child) => CsNoticeOverlay(child: child!),
         home: routeActive == null
             ? const Scaffold(body: ExportScreen())
             : ValueListenableBuilder(
                 valueListenable: routeActive,
-                builder: (_, active, child) => TickerMode(enabled: active, child: child!),
+                builder: (_, active, child) =>
+                    TickerMode(enabled: active, child: child!),
                 child: const Scaffold(body: ExportScreen()),
               ),
       ),
@@ -1821,7 +2133,10 @@ class _TestOutputPicker extends ExportOutputPicker {
   var calls = 0;
   Object? failure;
   @override
-  Future<String?> mergedPath({required String typeLabel, String projectName = 'Project'}) {
+  Future<String?> mergedPath({
+    required String typeLabel,
+    String projectName = 'Project',
+  }) {
     calls++;
     if (failure != null) throw failure!;
     return result.future;
@@ -1851,7 +2166,12 @@ class _TrackingExportNotifier extends _ExportNotifier {
     : super(
         const ProjectState(
           candidates: [
-            {'id': 'c1', 'tier': 'must', 'default_start_ms': 0, 'default_end_ms': 4000},
+            {
+              'id': 'c1',
+              'tier': 'must',
+              'default_start_ms': 0,
+              'default_end_ms': 4000,
+            },
           ],
         ),
       );
@@ -1878,17 +2198,29 @@ class _CancelExportNotifier extends _ExportNotifier {
   _CancelExportNotifier(super.initialState);
   bool cancelled = false;
   @override
-  Future<void> cancelExport() async { cancelled = true; }
+  Future<void> cancelExport() async {
+    cancelled = true;
+  }
 }
 
 class _UnconfirmedExportNotifier extends ProjectNotifier {
   @override
   ProjectState build() => const ProjectState(
     exportStartUnconfirmed: true,
-    candidates: [{'id':'c1', 'tier': 'must', 'default_start_ms':0, 'default_end_ms':1000}],
+    candidates: [
+      {
+        'id': 'c1',
+        'tier': 'must',
+        'default_start_ms': 0,
+        'default_end_ms': 1000,
+      },
+    ],
   );
   @override
   Future<void> checkUnconfirmedExport() async {
-    state = state.copyWith(exportStartUnconfirmed: false, exportJob: {'id':'found', 'state':'completed'});
+    state = state.copyWith(
+      exportStartUnconfirmed: false,
+      exportJob: {'id': 'found', 'state': 'completed'},
+    );
   }
 }

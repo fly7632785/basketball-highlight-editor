@@ -18,10 +18,8 @@ Future<ProviderContainer> _container(Map<String, Object> prefs) async {
   return container;
 }
 
-Future<List<String>?> _saved() async =>
-    (await SharedPreferences.getInstance()).getStringList(
-      onboardingStepsPrefsKey,
-    );
+Future<List<String>?> _saved() async => (await SharedPreferences.getInstance())
+    .getStringList(onboardingStepsPrefsKey);
 
 void main() {
   test('视频画面占位按持有者计数，互不覆盖', () {
@@ -68,20 +66,30 @@ void main() {
         recentProjectRootsPrefsKey: ['/tmp/p'],
       });
       final seen = container.read(onboardingProvider).seen;
-      expect(seen, containsAll(['review.video', 'review.queue', 'export.mode']));
+      expect(
+        seen,
+        containsAll(['review.video', 'review.queue', 'export.mode']),
+      );
       expect(seen.contains('review.shortcuts'), isFalse);
       expect(seen.contains('review.tag'), isFalse);
       expect(seen.contains('review.range'), isFalse);
       expect(seen.contains('review.filter'), isFalse);
       expect(seen.contains('review.batch'), isFalse);
       expect(seen.contains('review.missed'), isFalse);
+      expect(seen.contains('review.shooter'), isFalse);
       expect(seen.contains('export.tag'), isFalse);
+      expect(seen.contains('export.portrait'), isFalse);
     });
 
     test('每个页面的步骤都登记过，且 id 不重复', () {
       expect(allOnboardingStepIds.toSet().length, allOnboardingStepIds.length);
-      expect(allOnboardingStepIds.length, 20);
-      expect(onboardingStepIds[onboardingImportPage], containsAll(['calibrate.shootzone', 'calibrate.netzone']));
+      expect(allOnboardingStepIds.length, 22);
+      expect(onboardingStepIds[onboardingReviewPage], contains('review.shooter'));
+      expect(onboardingStepIds[onboardingExportPage], contains('export.portrait'));
+      expect(
+        onboardingStepIds[onboardingImportPage],
+        containsAll(['calibrate.shootzone', 'calibrate.netzone']),
+      );
       expect(allOnboardingStepIds, isNot(contains('calibrate.hoop')));
       expect(allOnboardingStepIds, isNot(contains('calibrate.regions')));
       expect(onboardingStepIds.keys, [
@@ -121,10 +129,7 @@ void main() {
 
   group('引导遮罩', () {
     final targetKey = GlobalKey();
-    const steps = [
-      ('t.one', '第一步', '说明一'),
-      ('t.two', '第二步', '说明二'),
-    ];
+    const steps = [('t.one', '第一步', '说明一'), ('t.two', '第二步', '说明二')];
 
     Future<ProviderContainer> pump(
       WidgetTester tester, {
@@ -238,7 +243,12 @@ void main() {
               body: OnboardingGuide(
                 page: onboardingImportPage,
                 steps: [
-                  OnboardingStep(id: 't.tall', title: '高', body: '说明', target: tall),
+                  OnboardingStep(
+                    id: 't.tall',
+                    title: '高',
+                    body: '说明',
+                    target: tall,
+                  ),
                 ],
                 child: Column(
                   children: [
@@ -263,7 +273,9 @@ void main() {
       expect(overlay, findsOneWidget);
       final painter = tester
           .widget<CustomPaint>(
-            find.descendant(of: overlay, matching: find.byType(CustomPaint)).first,
+            find
+                .descendant(of: overlay, matching: find.byType(CustomPaint))
+                .first,
           )
           .painter;
       final rect = (painter as dynamic).rect as Rect;
@@ -341,7 +353,10 @@ void main() {
       addTearDown(tester.view.reset);
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      final longBody = List.generate(14, (i) => '第 $i 行很长很长的说明文字用来撑高气泡').join('\n');
+      final longBody = List.generate(
+        14,
+        (i) => '第 $i 行很长很长的说明文字用来撑高气泡',
+      ).join('\n');
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -349,7 +364,9 @@ void main() {
             home: Scaffold(
               body: OnboardingGuide(
                 page: onboardingReviewPage,
-                steps: [OnboardingStep(id: 't.long', title: '很长', body: longBody)],
+                steps: [
+                  OnboardingStep(id: 't.long', title: '很长', body: longBody),
+                ],
                 child: const SizedBox(),
               ),
             ),

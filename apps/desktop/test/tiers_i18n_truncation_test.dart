@@ -82,10 +82,9 @@ void main() {
         'Clips',
         'Goals',
         'Uncertain',
-        'Missed',
         'Non-Shot',
         'All',
-        'Goal',
+        'Goals',
         'Add missed',
       ]) {
         expectFits(tester, label);

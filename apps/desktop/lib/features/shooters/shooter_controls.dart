@@ -30,7 +30,6 @@ import '../../core/engine_session.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import '../../providers/session_provider.dart' show findRuntimeRoot;
-import '../review/review_shortcuts.dart' show keyCapLabel, reviewPlayerKeys;
 import '../../providers/player_groups_provider.dart';
 import '../../providers/project_state.dart';
 import '../../providers/shooter_grouping.dart';
@@ -584,6 +583,13 @@ Future<void> _rosterPicker(
             height: 430,
             child: Column(
               children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    s.shooterRosterHelp,
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  ),
+                ),
                 TextField(
                   autofocus: true,
                   decoration: InputDecoration(labelText: s.shooterSearchRoster),
@@ -602,6 +608,22 @@ Future<void> _rosterPicker(
                       for (final r in matches) ...[
                         ListTile(
                           title: Text('${r['name']}'),
+                          subtitle: Text(
+                            shooterRows(r['members']).any(
+                                  (person) =>
+                                      (person['reference_count'] as int? ??
+                                          (shooterRows(
+                                                    person['references'],
+                                                  ).isNotEmpty ||
+                                                  person['reference_path'] !=
+                                                      null
+                                              ? 1
+                                              : 0)) >
+                                      0,
+                                )
+                                ? s.shooterRosterHasReferences
+                                : s.shooterRosterNoReferences,
+                          ),
                           onTap: () => Navigator.pop(ctx, {
                             'op': 'select_roster',
                             if (!imports.containsKey(r['name']))
@@ -725,7 +747,27 @@ Future<void> _rosterPicker(
       },
     ),
   );
-  if (edit != null) await m.edit(edit);
+  if (edit != null) {
+    await m.edit(edit);
+    final selectedName = m.roster?['name']?.toString();
+    if (context.mounted && selectedName != null) {
+      final hasReferences = m.members.any(
+        (person) =>
+            (person['reference_count'] as int? ??
+                (shooterRows(person['references']).isNotEmpty ||
+                        person['reference_path'] != null
+                    ? 1
+                    : 0)) >
+            0,
+      );
+      final message = hasReferences
+          ? s.shooterRosterSwitchedWithReferences(selectedName)
+          : s.shooterRosterSwitchedNoReferences(selectedName);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
 }
 
 class ShooterInline extends ConsumerWidget {

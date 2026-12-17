@@ -31,46 +31,75 @@ void main() {
       onboardingStepsPrefsKey: allOnboardingStepIds,
     }),
   );
-  testWidgets('analysis preparation shows progress and queued grouping in review', (tester) async {
-    if (const String.fromEnvironment('BHE_FILTER_SCREENSHOTS').isNotEmpty) {
-      await tester.runAsync(loadSdkTextFont);
-    }
-    await _pumpReview(tester, const ProjectState(
-      job: {'state': 'completed'},
-      candidates: [{'id': 'c1', 'event_time_ms': 4600, 'tier': 'must'}],
-      analysisPrepare: {
-        'state': 'running', 'stage': 'portrait_follow',
-        'checkpoint': {
-          'video_ids': ['v1'], 'video_index': 1,
-          'stages': {
-            'portrait_follow': {'state': 'running'},
-            'shooter_grouping': {'state': 'queued', 'total': 10},
+  testWidgets(
+    'analysis preparation shows progress and queued grouping in review',
+    (tester) async {
+      if (const String.fromEnvironment('BHE_FILTER_SCREENSHOTS').isNotEmpty) {
+        await tester.runAsync(loadSdkTextFont);
+      }
+      await _pumpReview(
+        tester,
+        const ProjectState(
+          job: {'state': 'completed'},
+          candidates: [
+            {'id': 'c1', 'event_time_ms': 4600, 'tier': 'must'},
+          ],
+          analysisPrepare: {
+            'state': 'running',
+            'stage': 'portrait_follow',
+            'checkpoint': {
+              'video_ids': ['v1'],
+              'video_index': 1,
+              'stages': {
+                'portrait_follow': {'state': 'running'},
+                'shooter_grouping': {'state': 'queued', 'total': 10},
+              },
+            },
+            'child': {
+              'type': 'portrait_follow',
+              'progress': .33,
+              'checkpoint': {'processed': 2, 'total': 6},
+            },
           },
-        },
-        'child': {'type': 'portrait_follow', 'progress': .33,
-          'checkpoint': {'processed': 2, 'total': 6}},
-      },
-    ), locale: const Locale('en'));
-    final status = find.byKey(const Key('analysis-prepare-status'));
-    expect(status, findsOneWidget);
-    expect(find.text('2 of 6 clips processed'), findsOneWidget);
-    expect(find.text('Queued'), findsNothing);
-    await tester.tap(find.byKey(const Key('preparation-details')));
-    await tester.pumpAndSettle();
-    expect(find.text('Queued'), findsOneWidget);
-    expect(find.text('Cancel background tasks'), findsOneWidget);
-    final labels = tester.widgetList<Text>(find.descendant(of: status, matching: find.byType(Text)));
-    expect(labels.map((label) => label.data).join(' '), isNot(matches(RegExp(r'[\u4e00-\u9fff]'))));
-    await _saveFilterPositionEvidence(tester, 'preparing-en');
-  });
-  testWidgets('clicking inside the left edge selects the full candidate row', (tester) async {
-    await _pumpReview(tester, ProjectState(candidates: [
-      for (var i = 1; i <= 2; i++)
-        {'id': 'c$i', 'tier': 'suspect', 'event_time_ms': i * 3000},
-    ]));
+        ),
+        locale: const Locale('en'),
+      );
+      final status = find.byKey(const Key('analysis-prepare-status'));
+      expect(status, findsOneWidget);
+      expect(find.text('2 of 6 clips processed'), findsOneWidget);
+      expect(find.text('Queued'), findsNothing);
+      await tester.tap(find.byKey(const Key('preparation-details')));
+      await tester.pumpAndSettle();
+      expect(find.text('Queued'), findsOneWidget);
+      expect(find.text('Cancel background tasks'), findsOneWidget);
+      final labels = tester.widgetList<Text>(
+        find.descendant(of: status, matching: find.byType(Text)),
+      );
+      expect(
+        labels.map((label) => label.data).join(' '),
+        isNot(matches(RegExp(r'[\u4e00-\u9fff]'))),
+      );
+      await _saveFilterPositionEvidence(tester, 'preparing-en');
+    },
+  );
+  testWidgets('clicking inside the left edge selects the full candidate row', (
+    tester,
+  ) async {
+    await _pumpReview(
+      tester,
+      ProjectState(
+        candidates: [
+          for (var i = 1; i <= 2; i++)
+            {'id': 'c$i', 'tier': 'suspect', 'event_time_ms': i * 3000},
+        ],
+      ),
+    );
     final row = find.byKey(const ValueKey('candidate-row-c2'));
-    final semantics = find.descendant(of: row, matching: find.byType(Semantics)).first;
-    bool isSelected() => tester.widget<Semantics>(semantics).properties.selected == true;
+    final semantics = find
+        .descendant(of: row, matching: find.byType(Semantics))
+        .first;
+    bool isSelected() =>
+        tester.widget<Semantics>(semantics).properties.selected == true;
     expect(isSelected(), isFalse);
     final edge = tester.getRect(row).centerLeft + const Offset(2, 0);
     await tester.tapAt(edge);
@@ -78,37 +107,53 @@ void main() {
     expect(isSelected(), isTrue);
   });
 
-  testWidgets('evidence defaults to one line and remembers expanded and collapsed choices', (tester) async {
-    final state = ProjectState(job: const {'state': 'completed'}, candidates: [
-      {'id': 'c1', 'event_time_ms': 1000, 'default_start_ms': 0, 'default_end_ms': 2000,
-       'tier': 'suspect', 'tier_reason': 'weak_net_motion', 'evidence_json': '{}'},
-    ]);
-    await _pumpReview(tester, state);
-    expect(find.byKey(const Key('candidate-evidence-summary')), findsOneWidget);
-    expect(find.text('疑似：篮网晃动不明显'), findsOneWidget);
-    expect(find.text('评分'), findsNothing);
-    expect(find.text('信号'), findsNothing);
-    expect(find.text('判断说明'), findsNothing);
-    final toggle = find.byKey(const Key('candidate-evidence-details-toggle'));
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(find.text('评分'), findsOneWidget);
-    expect(find.text('信号'), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool(reviewEvidenceDetailsPrefsKey), isTrue);
-    await tester.pumpWidget(const SizedBox());
-    await _pumpReview(tester, state);
-    await tester.pumpAndSettle();
-    expect(find.text('评分'), findsOneWidget);
-    await tester.tap(toggle);
-    await tester.pumpAndSettle();
-    expect(prefs.getBool(reviewEvidenceDetailsPrefsKey), isFalse);
-    await tester.pumpWidget(const SizedBox());
-    await _pumpReview(tester, state);
-    await tester.pumpAndSettle();
-    expect(find.text('评分'), findsNothing);
-    expect(find.text('疑似：篮网晃动不明显'), findsOneWidget);
-  });
+  testWidgets(
+    'evidence defaults to one line and remembers expanded and collapsed choices',
+    (tester) async {
+      final state = ProjectState(
+        job: const {'state': 'completed'},
+        candidates: [
+          {
+            'id': 'c1',
+            'event_time_ms': 1000,
+            'default_start_ms': 0,
+            'default_end_ms': 2000,
+            'tier': 'suspect',
+            'tier_reason': 'weak_net_motion',
+            'evidence_json': '{}',
+          },
+        ],
+      );
+      await _pumpReview(tester, state);
+      expect(
+        find.byKey(const Key('candidate-evidence-summary')),
+        findsOneWidget,
+      );
+      expect(find.text('疑似：篮网晃动不明显'), findsOneWidget);
+      expect(find.text('评分'), findsNothing);
+      expect(find.text('信号'), findsNothing);
+      expect(find.text('判断说明'), findsNothing);
+      final toggle = find.byKey(const Key('candidate-evidence-details-toggle'));
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('评分'), findsOneWidget);
+      expect(find.text('信号'), findsOneWidget);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool(reviewEvidenceDetailsPrefsKey), isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await _pumpReview(tester, state);
+      await tester.pumpAndSettle();
+      expect(find.text('评分'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(prefs.getBool(reviewEvidenceDetailsPrefsKey), isFalse);
+      await tester.pumpWidget(const SizedBox());
+      await _pumpReview(tester, state);
+      await tester.pumpAndSettle();
+      expect(find.text('评分'), findsNothing);
+      expect(find.text('疑似：篮网晃动不明显'), findsOneWidget);
+    },
+  );
 
   for (final language in ['zh', 'en']) {
     testWidgets('preflight stage and percentages stay consistent $language', (
@@ -262,7 +307,6 @@ void main() {
     }
   }
 
-
   testWidgets(
     'player tag filters compose with status without changing export scope',
     (tester) async {
@@ -395,7 +439,10 @@ void main() {
     );
     await _pumpReview(tester, notifier.initialState, notifier: notifier);
     expect(find.byKey(const Key('review-tag-more')), findsOneWidget);
-    expect(find.byKey(const ValueKey('review-tag-option-player:p12')), findsNothing);
+    expect(
+      find.byKey(const ValueKey('review-tag-option-player:p12')),
+      findsNothing,
+    );
 
     await _chooseTagFilter(tester, 'player:p12');
     expect(find.byType(PopupMenuItem<String>), findsNothing);
@@ -441,34 +488,13 @@ void main() {
   test('players after the ninth get the Q to P letter row', () {
     expect(playerShortcutLabel(0), '1');
     expect(playerShortcutLabel(8), '9');
-    expect(playerShortcutLabel(9), 'Q');
-    expect(playerShortcutLabel(12), 'R');
-    expect(playerShortcutLabel(18), 'P');
+    expect(playerShortcutLabel(9), isNull);
+    expect(playerShortcutLabel(12), isNull);
+    expect(playerShortcutLabel(18), isNull);
     expect(playerShortcutLabel(19), isNull);
   });
 
-  testWidgets('letter keys tag players beyond the ninth', (tester) async {
-    final notifier = _TagReviewNotifier(
-      _tagReviewState().copyWith(
-        players: [
-          for (var i = 1; i <= 10; i++) {'id': 'p$i', 'name': '球员$i'},
-        ],
-      ),
-    );
-    await _pumpReview(tester, notifier.initialState, notifier: notifier);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
-    await tester.pumpAndSettle();
-
-    final tagged = notifier.lastTaggedIds;
-    expect(tagged, isNotNull);
-    expect(
-      candidateTagIds(notifier.current.candidates.firstWhere((c) => c['id'] == tagged!.single)),
-      contains('p10'),
-    );
-  });
-
-  testWidgets('R tags a player instead of replaying', (tester) async {
+  testWidgets('letter keys leave review tags unchanged', (tester) async {
     final notifier = _TagReviewNotifier(
       _tagReviewState().copyWith(
         players: [
@@ -477,16 +503,11 @@ void main() {
       ),
     );
     await _pumpReview(tester, notifier.initialState, notifier: notifier);
-
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
-    await tester.pumpAndSettle();
-
-    final tagged = notifier.lastTaggedIds;
-    expect(tagged, isNotNull);
-    expect(
-      candidateTagIds(notifier.current.candidates.firstWhere((c) => c['id'] == tagged!.single)),
-      contains('p13'),
-    );
+    for (final key in [LogicalKeyboardKey.keyQ, LogicalKeyboardKey.keyR]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(notifier.lastTaggedIds, isNull);
+    }
   });
 
   testWidgets('the key left of 1 excludes the selected clip', (tester) async {
@@ -497,7 +518,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      notifier.current.candidates.where((c) => c['selection_status'] == 'excluded'),
+      notifier.current.candidates.where(
+        (c) => c['selection_status'] == 'excluded',
+      ),
       hasLength(1),
     );
   });
@@ -582,12 +605,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('不限'), findsOneWidget);
       expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('review-status-all')),
-        matching: find.text('4'),
-      ),
-      findsOneWidget,
-    );
+        find.descendant(
+          of: find.byKey(const ValueKey('review-status-all')),
+          matching: find.text('4'),
+        ),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('review-filter-banner')), findsNothing);
       expect(find.byKey(const ValueKey('candidate-row-c1')), findsNothing);
     },
@@ -707,11 +730,22 @@ void main() {
       final viewport = scroll.position.viewportDimension;
       await tester.tap(chip);
       await tester.pumpAndSettle();
-      expect(scroll.position.pixels, offset, reason: 'opening the player menu must not scroll the candidate list');
+      expect(
+        scroll.position.pixels,
+        offset,
+        reason: 'opening the player menu must not scroll the candidate list',
+      );
       await tester.tap(find.text('小夏'));
       await tester.pump();
       expect(find.text('正在保存球员标签…'), findsOneWidget);
-      expect(tester.widget<ButtonStyleButton>(find.byKey(const Key('create-manual-candidate'))).onPressed, isNull);
+      expect(
+        tester
+            .widget<ButtonStyleButton>(
+              find.byKey(const Key('create-manual-candidate')),
+            )
+            .onPressed,
+        isNull,
+      );
       expect(find.byKey(const Key('review-more-actions')), findsOneWidget);
       expect(tester.getRect(panel), bounds);
       expect(scroll.position.pixels, offset);
@@ -905,10 +939,7 @@ void main() {
     );
 
     expect(find.text('标准分析 · 0 个片段 · 用时 12:30 · GPU'), findsOneWidget);
-    expect(
-      find.byTooltip('分析详情：预处理 1.3 秒 · 加速 DirectML'),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('分析详情：预处理 1.3 秒 · 加速 DirectML'), findsOneWidget);
   });
 
   testWidgets('names the CoreML backend as GPU acceleration', (tester) async {
@@ -926,10 +957,7 @@ void main() {
     );
 
     expect(find.text('标准分析 · 0 个片段 · 用时 12:30 · GPU'), findsOneWidget);
-    expect(
-      find.byTooltip('分析详情：预处理 1.3 秒 · 加速 CoreML'),
-      findsOneWidget,
-    );
+    expect(find.byTooltip('分析详情：预处理 1.3 秒 · 加速 CoreML'), findsOneWidget);
   });
 
   testWidgets('reports a CPU fallback without the GPU badge', (tester) async {
@@ -1010,19 +1038,14 @@ void main() {
     expect(find.byKey(const Key('review-volume-slider')), findsOneWidget);
   });
 
-  testWidgets('音量控制：点静音变划线喇叭、再点恢复，记住的音量不变', (
-    tester,
-  ) async {
+  testWidgets('音量控制：点静音变划线喇叭、再点恢复，记住的音量不变', (tester) async {
     await playerAudioSettings.load();
     await playerAudioSettings.reset();
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Center(
-            child: ReviewVolumeControls(
-              enabled: true,
-              colors: darkAppColors,
-            ),
+            child: ReviewVolumeControls(enabled: true, colors: darkAppColors),
           ),
         ),
       ),
@@ -1358,87 +1381,119 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('player group editor opens from review and follows the renamed default', (tester) async {
-    SharedPreferences.setMockInitialValues({
-      onboardingStepsPrefsKey: allOnboardingStepIds,
-      'bhe.player_groups': jsonEncode([
-        {'name': 'Saturday', 'players': ['Chris', 'Alex']},
-      ]),
-    });
-    final notifier = _TagReviewNotifier(_tagReviewState());
-    final originalPlayers = [for (final player in notifier.initialState.players) Map.of(player)];
-    await _pumpReview(tester, notifier.initialState, notifier: notifier);
-    await tester.tap(find.byKey(const ValueKey('player-chip-c1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('标签分组'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('player-group-default-Saturday')));
-    await tester.pumpAndSettle();
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('bhe.default_player_group'), 'Saturday');
-    await tester.tap(find.byKey(const ValueKey('player-group-edit-Saturday')));
-    await tester.pumpAndSettle();
-    expect(find.text('编辑标签分组'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('player-group-name')), 'Weekday');
-    await tester.tap(find.byKey(const Key('player-group-save')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('player-group-Weekday')), findsOneWidget);
-    expect(prefs.getString('bhe.default_player_group'), 'Weekday');
-    expect(notifier.importedNames, isNull);
-    expect(notifier.current.players, originalPlayers);
-    await tester.tap(find.byKey(const ValueKey('player-group-default-Weekday')));
-    await tester.pumpAndSettle();
-    expect(prefs.containsKey('bhe.default_player_group'), isFalse);
-  });
+  testWidgets(
+    'player group editor opens from review and follows the renamed default',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        onboardingStepsPrefsKey: allOnboardingStepIds,
+        'bhe.player_groups': jsonEncode([
+          {
+            'name': 'Saturday',
+            'players': ['Chris', 'Alex'],
+          },
+        ]),
+      });
+      final notifier = _TagReviewNotifier(_tagReviewState());
+      final originalPlayers = [
+        for (final player in notifier.initialState.players) Map.of(player),
+      ];
+      await _pumpReview(tester, notifier.initialState, notifier: notifier);
+      await tester.tap(find.byKey(const ValueKey('player-chip-c1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('标签分组'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('player-group-default-Saturday')),
+      );
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('bhe.default_player_group'), 'Saturday');
+      await tester.tap(
+        find.byKey(const ValueKey('player-group-edit-Saturday')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('编辑标签分组'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const Key('player-group-name')),
+        'Weekday',
+      );
+      await tester.tap(find.byKey(const Key('player-group-save')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('player-group-Weekday')),
+        findsOneWidget,
+      );
+      expect(prefs.getString('bhe.default_player_group'), 'Weekday');
+      expect(notifier.importedNames, isNull);
+      expect(notifier.current.players, originalPlayers);
+      await tester.tap(
+        find.byKey(const ValueKey('player-group-default-Weekday')),
+      );
+      await tester.pumpAndSettle();
+      expect(prefs.containsKey('bhe.default_player_group'), isFalse);
+    },
+  );
 
-  testWidgets('a multi-part project reviews parts in order and follows the part', (
-    tester,
-  ) async {
-    Map<String, dynamic> candidate(String id, String videoId, int segment, int ms) => {
-      'id': id,
-      'video_id': videoId,
-      'segment': segment,
-      'event_time_ms': ms,
-      'default_start_ms': ms - 3000,
-      'default_end_ms': ms + 1000,
-    };
-    final notifier = _TagReviewNotifier(
-      ProjectState(
-        job: const {'state': 'completed'},
-        video: const {'id': 'v1', 'source_path': '/v/part1.mp4', 'duration_ms': 300000},
-        videoPath: '/v/part1.mp4',
-        previewPath: '/v/part1_frame.jpg',
-        videos: const [
-          {'id': 'v1', 'source_path': '/v/part1.mp4', 'duration_ms': 300000},
-          {'id': 'v2', 'source_path': '/v/part2.mp4', 'duration_ms': 300000},
-        ],
-        candidates: [
-          candidate('late', 'v2', 2, 5000),
-          candidate('early', 'v1', 1, 200000),
-        ],
-      ),
-    );
-    await _pumpReview(tester, notifier.initialState, notifier: notifier);
-    await tester.pumpAndSettle();
+  testWidgets(
+    'a multi-part project reviews parts in order and follows the part',
+    (tester) async {
+      Map<String, dynamic> candidate(
+        String id,
+        String videoId,
+        int segment,
+        int ms,
+      ) => {
+        'id': id,
+        'video_id': videoId,
+        'segment': segment,
+        'event_time_ms': ms,
+        'default_start_ms': ms - 3000,
+        'default_end_ms': ms + 1000,
+      };
+      final notifier = _TagReviewNotifier(
+        ProjectState(
+          job: const {'state': 'completed'},
+          video: const {
+            'id': 'v1',
+            'source_path': '/v/part1.mp4',
+            'duration_ms': 300000,
+          },
+          videoPath: '/v/part1.mp4',
+          previewPath: '/v/part1_frame.jpg',
+          videos: const [
+            {'id': 'v1', 'source_path': '/v/part1.mp4', 'duration_ms': 300000},
+            {'id': 'v2', 'source_path': '/v/part2.mp4', 'duration_ms': 300000},
+          ],
+          candidates: [
+            candidate('late', 'v2', 2, 5000),
+            candidate('early', 'v1', 1, 200000),
+          ],
+        ),
+      );
+      await _pumpReview(tester, notifier.initialState, notifier: notifier);
+      await tester.pumpAndSettle();
 
-    expect(find.text('第 1 段 · 03:20'), findsOneWidget);
-    final pane = find.byWidgetPredicate(
-      (widget) => widget.runtimeType.toString() == '_VideoPane',
-    );
-    expect((tester.widget(pane) as dynamic).videoPath, '/v/part1.mp4');
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('player-chip-early'))).dy,
-      lessThan(tester.getTopLeft(find.byKey(const ValueKey('player-chip-late'))).dy),
-    );
+      expect(find.text('第 1 段 · 03:20'), findsOneWidget);
+      final pane = find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == '_VideoPane',
+      );
+      expect((tester.widget(pane) as dynamic).videoPath, '/v/part1.mp4');
+      expect(
+        tester.getTopLeft(find.byKey(const ValueKey('player-chip-early'))).dy,
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey('player-chip-late'))).dy,
+        ),
+      );
 
-    await tester.tap(find.byKey(const Key('review-tag-more')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('review-segment-option-v2')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('player-chip-early')), findsNothing);
-    expect(find.text('第 2 段 · 00:05'), findsOneWidget);
-    expect(notifier.activated, ['v2']);
-  });
+      await tester.tap(find.byKey(const Key('review-tag-more')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('review-segment-option-v2')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('player-chip-early')), findsNothing);
+      expect(find.text('第 2 段 · 00:05'), findsOneWidget);
+      expect(notifier.activated, ['v2']);
+    },
+  );
 
   testWidgets('keeps player chips in a fixed aligned column', (tester) async {
     await _pumpReview(
@@ -1505,7 +1560,9 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
+      await tester.tap(
+        find.byKey(const Key('candidate-evidence-details-toggle')),
+      );
       await tester.pumpAndSettle();
       expect(find.text('中'), findsOneWidget);
       expect(find.text('62%'), findsWidgets);
@@ -1570,50 +1627,51 @@ void main() {
     expect(find.byKey(const Key('onboarding-overlay')), findsNothing);
   });
 
-  testWidgets('multi-part review can switch to the original video after import', (
-    tester,
-  ) async {
-    // 导入多段视频时 applyWorkflowDraft 会清空 previewPath 和 reviewVideoPath，
-    // 审核页仍然要能用“原视频”开关切到当前段的整段片子。
-    await _pumpReview(
-      tester,
-      const ProjectState(
-        job: {'state': 'completed'},
-        video: {
-          'id': 'v1',
-          'source_path': '/v/part1.mp4',
-          'duration_ms': 300000,
-        },
-        videoPath: '/v/part1.mp4',
-        videos: [
-          {'id': 'v1', 'source_path': '/v/part1.mp4', 'duration_ms': 300000},
-          {'id': 'v2', 'source_path': '/v/part2.mp4', 'duration_ms': 300000},
-        ],
-        candidates: [
-          {
-            'id': 'candidate-1',
-            'video_id': 'v1',
-            'segment': 1,
-            'event_time_ms': 12000,
-            'default_start_ms': 9000,
-            'default_end_ms': 13000,
+  testWidgets(
+    'multi-part review can switch to the original video after import',
+    (tester) async {
+      // 导入多段视频时 applyWorkflowDraft 会清空 previewPath 和 reviewVideoPath，
+      // 审核页仍然要能用“原视频”开关切到当前段的整段片子。
+      await _pumpReview(
+        tester,
+        const ProjectState(
+          job: {'state': 'completed'},
+          video: {
+            'id': 'v1',
+            'source_path': '/v/part1.mp4',
+            'duration_ms': 300000,
           },
-        ],
-      ),
-    );
-    await tester.pumpAndSettle();
+          videoPath: '/v/part1.mp4',
+          videos: [
+            {'id': 'v1', 'source_path': '/v/part1.mp4', 'duration_ms': 300000},
+            {'id': 'v2', 'source_path': '/v/part2.mp4', 'duration_ms': 300000},
+          ],
+          candidates: [
+            {
+              'id': 'candidate-1',
+              'video_id': 'v1',
+              'segment': 1,
+              'event_time_ms': 12000,
+              'default_start_ms': 9000,
+              'default_end_ms': 13000,
+            },
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    final pane = find.byWidgetPredicate(
-      (widget) => widget.runtimeType.toString() == '_VideoPane',
-    );
-    expect((tester.widget(pane) as dynamic).isOriginalVideo, isFalse);
+      final pane = find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == '_VideoPane',
+      );
+      expect((tester.widget(pane) as dynamic).isOriginalVideo, isFalse);
 
-    await tester.tap(find.text('原视频'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('原视频'));
+      await tester.pumpAndSettle();
 
-    expect((tester.widget(pane) as dynamic).isOriginalVideo, isTrue);
-    expect((tester.widget(pane) as dynamic).videoPath, '/v/part1.mp4');
-  });
+      expect((tester.widget(pane) as dynamic).isOriginalVideo, isTrue);
+      expect((tester.widget(pane) as dynamic).videoPath, '/v/part1.mp4');
+    },
+  );
 
   test('review playback never falls back to the import preview image', () {
     expect(
@@ -1676,8 +1734,10 @@ void main() {
         ),
       );
 
-    await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
-    await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('candidate-evidence-details-toggle')),
+      );
+      await tester.pumpAndSettle();
 
       expect(find.text('是否进筐'), findsOneWidget);
       expect(find.text('落点预判'), findsOneWidget);
@@ -1728,7 +1788,9 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
+    await tester.tap(
+      find.byKey(const Key('candidate-evidence-details-toggle')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('疑似进筐'), findsOneWidget);
@@ -1769,7 +1831,9 @@ void main() {
     );
 
     expect(find.text('未进'), findsWidgets);
-    await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
+    await tester.tap(
+      find.byKey(const Key('candidate-evidence-details-toggle')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('inspector-rim-check')), findsOneWidget);
@@ -1798,7 +1862,9 @@ void main() {
       locale: const Locale('en'),
     );
 
-    await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
+    await tester.tap(
+      find.byKey(const Key('candidate-evidence-details-toggle')),
+    );
     await tester.pumpAndSettle();
 
     expect(
@@ -1809,9 +1875,7 @@ void main() {
     );
   });
 
-  testWidgets('keeps an unsure rim check and asks for review', (
-    tester,
-  ) async {
+  testWidgets('keeps an unsure rim check and asks for review', (tester) async {
     await _pumpReview(
       tester,
       ProjectState(
@@ -1831,7 +1895,9 @@ void main() {
     );
 
     expect(find.text('自动排除'), findsNothing);
-    await tester.tap(find.byKey(const Key('candidate-evidence-details-toggle')));
+    await tester.tap(
+      find.byKey(const Key('candidate-evidence-details-toggle')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('拿不准：没看清球是否从网底落下，请手动确认'), findsOneWidget);
@@ -1865,8 +1931,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('review-rim-option-unsure')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('candidate-row-made-1')), findsNothing);
-    expect(find.byKey(const ValueKey('candidate-row-unsure-1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('candidate-row-unsure-2')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('candidate-row-unsure-1')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('candidate-row-unsure-2')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('清除筛选'));
     await tester.pumpAndSettle();
@@ -1935,7 +2007,7 @@ void main() {
     for (final shortcut in reviewShortcuts) {
       expect(message, contains(shortcut.label), reason: shortcut.label);
     }
-    expect(message, contains('1–9、Q–P'));
+    expect(message, contains('1–9'));
   });
 
   testWidgets('routes review shortcuts through the workspace focus node', (
@@ -1972,15 +2044,25 @@ void main() {
     expect(find.text('片段 00:12'), findsOneWidget);
   });
 
-  testWidgets('queued filter scroll is safe after rapid switch to empty', (tester) async {
-    await _pumpReview(tester, ProjectState(
-      job: const {'state': 'completed'},
-      candidates: [for (var i = 0; i < 5; i++) {
-        'id': 'empty-$i', 'event_time_ms': i * 2000,
-        'default_start_ms': i * 2000, 'default_end_ms': i * 2000 + 1000,
-        'review_status': 'pending',
-      }],
-    ));
+  testWidgets('queued filter scroll is safe after rapid switch to empty', (
+    tester,
+  ) async {
+    await _pumpReview(
+      tester,
+      ProjectState(
+        job: const {'state': 'completed'},
+        candidates: [
+          for (var i = 0; i < 5; i++)
+            {
+              'id': 'empty-$i',
+              'event_time_ms': i * 2000,
+              'default_start_ms': i * 2000,
+              'default_end_ms': i * 2000 + 1000,
+              'review_status': 'pending',
+            },
+        ],
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('review-status-must')));
     await tester.tap(find.byKey(const ValueKey('review-status-excluded')));
@@ -1993,29 +2075,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('filter switch keeps nearest clip and earlier tie visible', (tester) async {
+  testWidgets('filter switch keeps nearest clip and earlier tie visible', (
+    tester,
+  ) async {
     const font = String.fromEnvironment('BHE_SCREENSHOT_FONT');
     if (font.isNotEmpty) {
       await tester.runAsync(() async {
         final bytes = await File(font).readAsBytes();
         for (final family in ['Roboto', 'Inter']) {
-          await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+          await (FontLoader(
+            family,
+          )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
         }
       });
     }
-    await _pumpReview(tester, ProjectState(
-      job: const {'state': 'completed'},
-      candidates: [for (var i = 0; i < 21; i++) {
-        'id': 'position-$i', 'event_time_ms': i * 2000,
-        'default_start_ms': i * 2000, 'default_end_ms': i * 2000 + 1000,
-        'review_status': i.isOdd ? 'excluded' : 'pending',
-      }],
-    ), locale: const Locale('en'));
+    await _pumpReview(
+      tester,
+      ProjectState(
+        job: const {'state': 'completed'},
+        candidates: [
+          for (var i = 0; i < 21; i++)
+            {
+              'id': 'position-$i',
+              'event_time_ms': i * 2000,
+              'default_start_ms': i * 2000,
+              'default_end_ms': i * 2000 + 1000,
+              'review_status': i.isOdd ? 'excluded' : 'pending',
+            },
+        ],
+      ),
+      locale: const Locale('en'),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('review-status-must')));
     await tester.pumpAndSettle();
     final last = find.byKey(const ValueKey('candidate-row-position-20'));
-    await tester.scrollUntilVisible(last, 400, scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      last,
+      400,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.ensureVisible(last);
     await tester.pumpAndSettle();
     await tester.tapAt(tester.getTopLeft(last) + const Offset(20, 20));
@@ -2291,11 +2390,7 @@ void main() {
 
     final requests = notifier.previewRequests;
     expect(requests, isNotEmpty);
-    expect(
-      requests.length,
-      lessThan(20),
-      reason: '只有首屏可见的候选才会请求封面（不是全部 20 个）',
-    );
+    expect(requests.length, lessThan(20), reason: '只有首屏可见的候选才会请求封面（不是全部 20 个）');
     expect(
       requests.toSet().length,
       requests.length,
@@ -2321,7 +2416,9 @@ Future<void> _pumpReview(
         projectProvider.overrideWith(() => notifier ?? _ReviewNotifier(state)),
       ],
       child: MaterialApp(
-        theme: const String.fromEnvironment('BHE_FILTER_SCREENSHOTS').isEmpty ? null : appTheme(Brightness.dark),
+        theme: const String.fromEnvironment('BHE_FILTER_SCREENSHOTS').isEmpty
+            ? null
+            : appTheme(Brightness.dark),
         locale: locale,
         localizationsDelegates: locale == null
             ? null
@@ -2333,7 +2430,12 @@ Future<void> _pumpReview(
   );
   await tester.pump();
   final all = find.byKey(const ValueKey('review-status-all'));
-  if (all.evaluate().isNotEmpty && !state.busy) { await tester.ensureVisible(all); await tester.pumpAndSettle(); await tester.tap(all); await tester.pumpAndSettle(); }
+  if (all.evaluate().isNotEmpty && !state.busy) {
+    await tester.ensureVisible(all);
+    await tester.pumpAndSettle();
+    await tester.tap(all);
+    await tester.pumpAndSettle();
+  }
 }
 
 Future<Finder> _tagOption(WidgetTester tester, String value) async {
@@ -2425,7 +2527,21 @@ class _TagReviewNotifier extends _ReviewNotifier {
   Future<void> importPlayers(List<String> names) async {
     importedNames = names;
   }
-  void replaceState(ProjectState value) => state = value.copyWith(candidates: [for(final c in value.candidates) {...c, 'tier':c['tier'] ?? ((c['review_status']=='excluded' || c['selection_status']=='excluded') ? 'excluded' : 'must')}]);
+
+  void replaceState(ProjectState value) => state = value.copyWith(
+    candidates: [
+      for (final c in value.candidates)
+        {
+          ...c,
+          'tier':
+              c['tier'] ??
+              ((c['review_status'] == 'excluded' ||
+                      c['selection_status'] == 'excluded')
+                  ? 'excluded'
+                  : 'must'),
+        },
+    ],
+  );
 
   @override
   Future<void> startReview(String id) async {}
@@ -2446,13 +2562,35 @@ class _TagReviewNotifier extends _ReviewNotifier {
   }
 
   @override
-  Future<void> changeCandidateTags(String id, {String? toggleId, List<String>? replaceIds}) async {
+  Future<void> changeCandidateTags(
+    String id, {
+    String? toggleId,
+    List<String>? replaceIds,
+  }) async {
     final c = state.candidates.firstWhere((c) => c['id'] == id);
     final ids = candidateTagIds(c).toSet();
-    if (toggleId != null) { ids.contains(toggleId) ? ids.remove(toggleId) : ids.add(toggleId); }
-    else { ids.clear(); ids.addAll(replaceIds ?? []); }
+    if (toggleId != null) {
+      ids.contains(toggleId) ? ids.remove(toggleId) : ids.add(toggleId);
+    } else {
+      ids.clear();
+      ids.addAll(replaceIds ?? []);
+    }
     await setCandidatePlayer(id, ids.firstOrNull);
-    state = state.copyWith(candidates: [for (final c in state.candidates) if (c['id'] == id) {...c, 'tags': [for (final p in state.players) if(ids.contains(p['id'])) p]} else c]);
+    state = state.copyWith(
+      candidates: [
+        for (final c in state.candidates)
+          if (c['id'] == id)
+            {
+              ...c,
+              'tags': [
+                for (final p in state.players)
+                  if (ids.contains(p['id'])) p,
+              ],
+            }
+          else
+            c,
+      ],
+    );
   }
 
   @override
@@ -2481,7 +2619,20 @@ class _ReviewNotifier extends ProjectNotifier {
   final ProjectState initialState;
 
   @override
-  ProjectState build() => initialState.copyWith(candidates: [for (final c in initialState.candidates) {...c, 'tier': c['tier'] ?? ((c['selection_status'] == 'excluded' || c['review_status'] == 'excluded') ? 'excluded' : 'must')}]);
+  ProjectState build() => initialState.copyWith(
+    candidates: [
+      for (final c in initialState.candidates)
+        {
+          ...c,
+          'tier':
+              c['tier'] ??
+              ((c['selection_status'] == 'excluded' ||
+                      c['review_status'] == 'excluded')
+                  ? 'excluded'
+                  : 'must'),
+        },
+    ],
+  );
 
   @override
   Future<bool> reviewCandidate(
@@ -2492,7 +2643,12 @@ class _ReviewNotifier extends ProjectNotifier {
   }) async {
     final candidates = state.candidates.map((candidate) {
       if (candidate['id']?.toString() != id) return candidate;
-      return <String, dynamic>{...candidate, 'selection_status': status, 'tier': status == 'excluded' ? 'excluded' : 'must', 'tier_source': 'user'};
+      return <String, dynamic>{
+        ...candidate,
+        'selection_status': status,
+        'tier': status == 'excluded' ? 'excluded' : 'must',
+        'tier_source': 'user',
+      };
     }).toList();
     state = state.copyWith(candidates: candidates);
     return true;
@@ -2533,10 +2689,15 @@ class _PlayerLayoutNotifier extends _ReviewNotifier {
   Future<void> startReview(String id) async {}
 
   @override
-  Future<String?> loadCandidatePreview(String candidateId, int timeMs) async => null;
+  Future<String?> loadCandidatePreview(String candidateId, int timeMs) async =>
+      null;
 
   @override
-  Future<void> changeCandidateTags(String id, {String? toggleId, List<String>? replaceIds}) => setCandidatePlayer(id, toggleId ?? replaceIds?.firstOrNull);
+  Future<void> changeCandidateTags(
+    String id, {
+    String? toggleId,
+    List<String>? replaceIds,
+  }) => setCandidatePlayer(id, toggleId ?? replaceIds?.firstOrNull);
 
   @override
   Future<void> setCandidatePlayer(String candidateId, String? playerId) async {
@@ -2556,10 +2717,15 @@ class _PlayerLayoutNotifier extends _ReviewNotifier {
   }
 }
 
-Future<void> _saveFilterPositionEvidence(WidgetTester tester, String name) async {
+Future<void> _saveFilterPositionEvidence(
+  WidgetTester tester,
+  String name,
+) async {
   const directory = String.fromEnvironment('BHE_FILTER_SCREENSHOTS');
   if (directory.isEmpty) return;
-  final boundary = tester.renderObject<RenderRepaintBoundary>(find.byType(RepaintBoundary).first);
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byType(RepaintBoundary).first,
+  );
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 1);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);

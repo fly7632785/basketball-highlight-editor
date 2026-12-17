@@ -50,11 +50,14 @@ import '../../core/app_log.dart';
 bool _annotationHintSeen = false;
 const _nonShotHintSeenKey = 'bhe.review.non_shot_hint_dismissed_v1';
 
-String _bulkMissText(BuildContext context, String zh, String en) =>
-    context.bheText(Localizations.localeOf(context).languageCode == 'en' ? en : zh);
+String _bulkMissText(BuildContext context, String zh, String en) => context
+    .bheText(Localizations.localeOf(context).languageCode == 'en' ? en : zh);
 
 String _bulkMissLabel(BuildContext context) =>
     _bulkMissText(context, '全部标为没进', 'Mark all as missed');
+
+String _bulkNonShotLabel(BuildContext context) =>
+    _bulkMissText(context, '全部标为非投篮', 'Mark all as non-shots');
 
 /// Opening the review video must not start playback without user input.
 const bool reviewVideoAutoPlayAfterOpen = false;
@@ -74,6 +77,7 @@ class ReviewScreen extends ConsumerStatefulWidget {
 }
 
 final _reviewGuideTagKey = GlobalKey(debugLabel: 'review-guide-tag');
+final _reviewGuideShooterKey = GlobalKey(debugLabel: 'review-guide-shooter');
 final _reviewGuideRangeKey = GlobalKey(debugLabel: 'review-guide-range');
 final _reviewGuideSourceKey = GlobalKey(debugLabel: 'review-guide-source');
 final _reviewGuideFilterKey = GlobalKey(debugLabel: 'review-guide-filter');
@@ -145,8 +149,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     String segmentFilter = 'all',
   }) => _arrangeReviewCandidates(
     _filterCandidates(
-      candidates, filter, playerFilter: playerFilter, retainedIds: retainedIds,
-      rimFilter: rimFilter, segmentFilter: segmentFilter,
+      candidates,
+      filter,
+      playerFilter: playerFilter,
+      retainedIds: retainedIds,
+      rimFilter: rimFilter,
+      segmentFilter: segmentFilter,
     ),
     filter: filter,
   );
@@ -479,9 +487,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.bheText('删除标签？')),
-        content: Text(
-          context.bheText('删除「$playerName」只会从片段上移除该标签，其他标签不变。'),
-        ),
+        content: Text(context.bheText('删除「$playerName」只会从片段上移除该标签，其他标签不变。')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -620,6 +626,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (keyboard.isAltPressed ||
         (keyboard.isMetaPressed && keyboard.isControlPressed)) {
       return KeyEventResult.ignored;
+    }
+    if (!commandPressed && !shift && key == LogicalKeyboardKey.keyB) {
+      final grouping = ref.read(shooterGroupingProvider);
+      if (!reviewLocked &&
+          selected != null &&
+          grouping.editable &&
+          shooterManualAssignable(selected)) {
+        unawaited(grouping.assignClip(selected['id'].toString(), null));
+        return KeyEventResult.handled;
+      }
     }
     final action = reviewShortcutActionFor(
       key,
@@ -899,7 +915,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final notifier = ref.read(projectProvider.notifier);
     setState(() {
       _reviewAdvancing = true;
-      _retainedIds.remove(id);
+      if (_candidateFilter == 'suspect') {
+        _retainedIds.add(id);
+      } else {
+        _retainedIds.remove(id);
+      }
     });
     try {
       final saved = await notifier.setCandidatesNonShot(
@@ -916,15 +936,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         rimFilter: _rimFilter,
         segmentFilter: _segmentFilter,
       );
-      final nextIndex = after.isEmpty
+      var nextIndex = after.isEmpty
           ? -1
           : (previousIndex < 0 ? 0 : previousIndex)
                 .clamp(0, after.length - 1)
                 .toInt();
+      if (nextIndex >= 0 && after[nextIndex]['id']?.toString() == id) {
+        nextIndex = nextIndex + 1 < after.length ? nextIndex + 1 : -1;
+      }
       final nextId = nextIndex < 0 ? null : after[nextIndex]['id']?.toString();
       setState(() {
         _selectedCandidateId = nextId;
-        _pausePositionToken++;
+        if (nextId == null) {
+          _pausePositionToken++;
+        } else {
+          _replayToken++;
+        }
       });
       if (nextId != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -947,11 +974,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
   Future<void> _setCandidateShotPoints(String id, int? points) async {
     _focusReviewShortcuts();
-    await ref.read(projectProvider.notifier).setCandidatesShotPoints(
-      [id],
-      points,
-      showNotice: false,
-    );
+    await ref
+        .read(projectProvider.notifier)
+        .setCandidatesShotPoints([id], points, showNotice: false);
   }
 
   Future<void> _setCandidateStatus(String id, String status) async {
@@ -975,17 +1000,27 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       _retainedIds.add(id);
     });
     try {
-      final saved = await notifier.reviewCandidate(id, status, showNotice: false);
-      if (!mounted || !saved ||
-          ref.read(projectProvider).statistics?['project']?['id'] != projectId ||
-          pauseToken != _pausePositionToken || replayToken != _replayToken) {
+      final saved = await notifier.reviewCandidate(
+        id,
+        status,
+        showNotice: false,
+      );
+      if (!mounted ||
+          !saved ||
+          ref.read(projectProvider).statistics?['project']?['id'] !=
+              projectId ||
+          pauseToken != _pausePositionToken ||
+          replayToken != _replayToken) {
         return;
       }
-      final current = {for (final c in ref.read(projectProvider).candidates) c['id']: c};
+      final current = {
+        for (final c in ref.read(projectProvider).candidates) c['id']: c,
+      };
       final index = before.indexWhere((c) => c['id'] == id);
       final nextUnreviewed = before.skip(index + 1).where((c) {
         final latest = current[c['id']];
-        return latest != null && (!_isReviewed(latest) || _isAutoExcluded(latest));
+        return latest != null &&
+            (!_isReviewed(latest) || _isAutoExcluded(latest));
       }).firstOrNull;
       final next = _candidateFilter == 'suspect'
           ? nextUnreviewed
@@ -1001,13 +1036,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           _selectedCandidateId = id;
           _pausePositionToken++;
         });
-        ref.read(noticeProvider.notifier).push(
-          const NoticeMessage(
-            id: 'review-page-done',
-            severity: NoticeSeverity.success,
-            title: '本页已审完',
-          ),
-        );
+        ref
+            .read(noticeProvider.notifier)
+            .push(
+              const NoticeMessage(
+                id: 'review-page-done',
+                severity: NoticeSeverity.success,
+                title: '本页已审完',
+              ),
+            );
       }
     } finally {
       if (mounted) setState(() => _reviewAdvancing = false);
@@ -1020,12 +1057,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(_bulkMissLabel(dialogContext)),
-        content: Text(_bulkMissText(
-          dialogContext,
-          '把这 ${ids.length} 段还没审的片段都标为未进？可随时撤销。',
-          'Mark ${ids.length} unreviewed ${ids.length == 1 ? 'clip' : 'clips'} as missed? '
-          'You can undo this action.',
-        )),
+        content: Text(
+          _bulkMissText(
+            dialogContext,
+            '把这 ${ids.length} 段还没审的片段都标为未进？可随时撤销。',
+            'Mark ${ids.length} unreviewed ${ids.length == 1 ? 'clip' : 'clips'} as missed? '
+                'You can undo this action.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -1052,6 +1091,43 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     await ref.read(projectProvider.notifier).markLikelyMissesExcluded(ids);
   }
 
+  Future<void> _confirmBulkNonShot(Set<String> ids) async {
+    final revision = ref.read(projectProvider).reviewSessionRevision;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(_bulkNonShotLabel(dialogContext)),
+        content: Text(
+          _bulkMissText(
+            dialogContext,
+            '仅将这 ${ids.length} 段尚未标定的片段标为非投篮？可随时撤销。',
+            'Mark these ${ids.length} unreviewed clips as non-shots? You can undo this action.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(dialogContext.bheText('取消')),
+          ),
+          FilledButton(
+            key: const Key('review-bulk-non-shot-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(_bulkNonShotLabel(dialogContext)),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        ref.read(projectProvider).reviewSessionRevision != revision) {
+      return;
+    }
+    _focusReviewShortcuts();
+    await ref
+        .read(projectProvider.notifier)
+        .setCandidatesNonShot(ids.toList(), nonShot: true, showNotice: true);
+  }
+
   Future<void> _undoReview() async {
     final notifier = ref.read(projectProvider.notifier);
     await notifier.flushReviewQueue();
@@ -1060,7 +1136,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final depth = notifier.reviewUndoDepth;
     final projectId = ref.read(projectProvider).statistics?['project']?['id'];
     await notifier.undoReview();
-    if (!mounted || id == null ||
+    if (!mounted ||
+        id == null ||
         notifier.reviewUndoDepth >= depth ||
         ref.read(projectProvider).statistics?['project']?['id'] != projectId) {
       return;
@@ -1071,7 +1148,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           .candidates
           .where((c) => c['id'] == id)
           .firstOrNull;
-      final restoredIsNonShot = restored != null && isCandidateNonShot(restored);
+      final restoredIsNonShot =
+          restored != null && isCandidateNonShot(restored);
       if (!restoredIsNonShot) {
         _retainedIds.add(id);
       } else {
@@ -1245,6 +1323,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       for (final candidate in likelyMissCandidates.where(canMarkLikelyMiss))
         candidate['id'].toString(),
     };
+    final bulkNonShotIds = {
+      for (final candidate in likelyMissCandidates.where(canMarkLikelyMiss))
+        candidate['id'].toString(),
+    };
     final candidates = _arrangeReviewCandidates(
       matchingCandidates,
       filter: _candidateFilter,
@@ -1325,8 +1407,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         padding: EdgeInsets.zero,
         child: Column(
           children: [
-            if (state.preparationActive || state.analysisPrepare?['state'] == 'failed')
-              AnalysisPrepareStatus(state: state, notifier: notifier, compactReview: true)
+            if (state.preparationActive ||
+                state.analysisPrepare?['state'] == 'failed')
+              AnalysisPrepareStatus(
+                state: state,
+                notifier: notifier,
+                compactReview: true,
+              )
             else if (analyzing ||
                 jobState == 'failed' ||
                 jobState == 'cancelled' ||
@@ -1488,18 +1575,30 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     onDismissNonShotHint: _dismissNonShotHint,
                     onRestoreNonShot: (id) =>
                         _setCandidateNonShot(id, nonShot: false),
-                    onBulkMiss: bulkMissIds.isEmpty ||
+                    onSetNonShot: (id) =>
+                        _setCandidateNonShot(id, nonShot: true),
+                    onBulkMiss:
+                        bulkMissIds.isEmpty ||
                             reviewLocked ||
                             analyzing ||
                             _reviewAdvancing
                         ? null
                         : () => unawaited(_confirmBulkMiss(bulkMissIds)),
+                    onBulkNonShot:
+                        bulkNonShotIds.isEmpty ||
+                            reviewLocked ||
+                            analyzing ||
+                            _reviewAdvancing
+                        ? null
+                        : () => unawaited(_confirmBulkNonShot(bulkNonShotIds)),
                     onToggleLikelyMiss: () {
                       _focusReviewShortcuts();
                       setState(() {
                         _likelyMissExpanded = !_likelyMissExpanded;
                         _pausePositionToken++;
-                        if (!_likelyMissExpanded && selected != null && candidateLikelyMiss(selected)) {
+                        if (!_likelyMissExpanded &&
+                            selected != null &&
+                            candidateLikelyMiss(selected)) {
                           _selectedCandidateId = null;
                         }
                       });
@@ -1513,7 +1612,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         .where((c) => _suspectIds.contains(c['id'].toString()))
                         .toList(),
                     exportReview: _exportReview,
-                    totalCount: activeCandidates.length,
+                    totalCount: _candidateFilter == 'all'
+                        ? allCandidates.length
+                        : activeCandidates.length,
                     filter: _candidateFilter,
                     playerFilter: _playerFilter,
                     rimFilter: _rimFilter,
@@ -1586,7 +1687,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     },
                     canUndo: notifier.reviewUndoDepth > 0,
                     onGoImport: () => context.go('/import'),
-                    onExport: includedCount == 0 || reviewLocked || analyzing || state.preparationActive
+                    onExport:
+                        includedCount == 0 ||
+                            reviewLocked ||
+                            analyzing ||
+                            state.preparationActive
                         ? null
                         : () => context.go('/export'),
                   );
@@ -1643,6 +1748,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         ),
       ),
     );
+    final guideL10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+        lookupBheLocalizations(Localizations.localeOf(context));
     return OnboardingGuide(
       page: onboardingReviewPage,
       ready: allCandidates.isNotEmpty && !state.hydrating,
@@ -1664,7 +1772,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         OnboardingStep(
           id: 'review.filter',
           title: '进球 / 疑似 / 未进 / 全部',
-          body: '默认先审「疑似」：进了点 ✓，没进点 ✕，不是投篮标「非投篮」（不删原视频）。导出默认只导进球。',
+          body: guideL10n.reviewFilterGuide,
           target: _reviewGuideFilterKey,
         ),
         OnboardingStep(
@@ -1678,7 +1786,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           id: 'review.shortcuts',
           title: '常用快捷键',
           body:
-              '${reviewShortcutGuideText(context)}\n${context.bheText('完整列表：右上角「更多」→「快捷键一览」')}',
+              '${guideL10n.reviewShortcutsGuide}\n${context.bheText('完整列表：右上角「更多」→「快捷键一览」')}',
         ),
         OnboardingStep(
           id: 'review.tag',
@@ -1686,6 +1794,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           body:
               '点这里选标签，可以多选：一段可以同时挂几个标签。没有合适的就新建，也可以从「标签分组」一键导入。导出时可以按标签各出一条视频。',
           target: _reviewGuideTagKey,
+        ),
+        OnboardingStep(
+          id: 'review.shooter',
+          title: context.bheText('按投篮人分组'),
+          body: guideL10n.reviewShooterGuide,
+          target: _reviewGuideShooterKey,
         ),
         OnboardingStep(
           id: 'review.range',
@@ -1762,7 +1876,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final position = _candidateScrollController.position;
     unawaited(
       _candidateScrollController.animateTo(
-        (index * 80.0).clamp(0.0, position.maxScrollExtent),
+        (index * 100.0).clamp(0.0, position.maxScrollExtent),
         duration: DurationD.fast,
         curve: Curves.easeOut,
       ),
@@ -1784,13 +1898,19 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   }
 
   Future<String?> _loadShooterCover(String videoId, int timeMs) =>
-      _coverCache.putIfAbsent('shooter:$videoId:$timeMs', () =>
-          _enqueuePreview(() async {
-            final frame = await ref.read(projectSessionProvider).extractPreview(
-              videoId: videoId, timeMs: timeMs, shooterCover: true,
-            );
-            return frame['path'] as String?;
-          }));
+      _coverCache.putIfAbsent(
+        'shooter:$videoId:$timeMs',
+        () => _enqueuePreview(() async {
+          final frame = await ref
+              .read(projectSessionProvider)
+              .extractPreview(
+                videoId: videoId,
+                timeMs: timeMs,
+                shooterCover: true,
+              );
+          return frame['path'] as String?;
+        }),
+      );
 
   void _syncPreviewScope(ProjectState state) {
     // 多段项目里选中候选会切换当前段，不能因此清空审核状态。
@@ -2489,7 +2609,12 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
       final end = _clipEndMs;
       final clipEnded = end != null && position.inMilliseconds >= end;
       final player = _player;
-      if (!clipEnded || _clipEndHandled || player == null|| !player.state.playing) return;
+      if (!clipEnded ||
+          _clipEndHandled ||
+          player == null ||
+          !player.state.playing) {
+        return;
+      }
       _clipEndHandled = true;
       final generation = _mediaGeneration;
       final playbackToken = _playbackToken;
@@ -2549,7 +2674,8 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
         _queueOpen(
           widget.videoPath,
           playAfterOpen:
-              oldWidget.analysisResultRevision == widget.analysisResultRevision &&
+              oldWidget.analysisResultRevision ==
+                  widget.analysisResultRevision &&
               oldWidget.pausePositionToken == widget.pausePositionToken &&
               _candidatePlayRequested,
           recreatePlayer: true,
@@ -2583,7 +2709,8 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
         });
       }
       if (reviewVideoAutoPlayAfterCandidateSwitch &&
-          oldWidget.candidate != null && widget.candidate != null) {
+          oldWidget.candidate != null &&
+          widget.candidate != null) {
         unawaited(_queueCandidatePlayback());
       } else {
         unawaited(_queueCandidatePosition());
@@ -2838,12 +2965,14 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
       return;
     }
     final project = ref.read(projectProvider);
-    if (project.multiVideo && candidate['video_id'] != null &&
+    if (project.multiVideo &&
+        candidate['video_id'] != null &&
         candidate['video_id'] != project.video?['id']) {
       return;
     }
     final start = widget.isOriginalVideo
-        ? _clipStart(candidate): _previewBounds(candidate).startMs;
+        ? _clipStart(candidate)
+        : _previewBounds(candidate).startMs;
     setState(() {
       _clipEndMs = _previewBounds(candidate).endMs;
       _clipEndHandled = false;
@@ -2876,7 +3005,8 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
       return;
     }
     final start = widget.isOriginalVideo
-        ? _clipStart(candidate): _previewBounds(candidate).startMs;
+        ? _clipStart(candidate)
+        : _previewBounds(candidate).startMs;
     setState(() {
       _clipEndMs = _previewBounds(candidate).endMs;
       _clipEndHandled = false;
@@ -2991,7 +3121,8 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations) ??
+    final l10n =
+        Localizations.of<BheLocalizations>(context, BheLocalizations) ??
         lookupBheLocalizations(const Locale('zh'));
     final player = _player;
     final controller = _controller;
@@ -4275,17 +4406,20 @@ String _primaryTierReason(
           check['status'] == 'unsure' ||
           check['status'] == 'skipped') &&
       candidate['tier_reason'] != 'user_excluded') {
-    final reason = tr(const {
-      'no_crossing': '没有看到球穿过篮筐',
-      'no_entry': '球未从篮筐上方进入',
-      'off_center': '球偏离篮筐口',
-      'exit_off_center': '球从篮网侧面出来',
-      'rebound': '球在篮筐附近弹起',
-      'no_exit': '没看清球从网底落下',
-      'not_occluded': '球从篮筐前方经过',
-      'small_rim': '篮筐太小，请人工确认',
-      'net_still': '球落下时篮网没有动',
-    }[check['reason']] ?? '');
+    final reason = tr(
+      const {
+            'no_crossing': '没有看到球穿过篮筐',
+            'no_entry': '球未从篮筐上方进入',
+            'off_center': '球偏离篮筐口',
+            'exit_off_center': '球从篮网侧面出来',
+            'rebound': '球在篮筐附近弹起',
+            'no_exit': '没看清球从网底落下',
+            'not_occluded': '球从篮筐前方经过',
+            'small_rim': '篮筐太小，请人工确认',
+            'net_still': '球落下时篮网没有动',
+          }[check['reason']] ??
+          '',
+    );
     if (reason.isNotEmpty) {
       final prefix = check['status'] == 'rejected'
           ? tr('篮筐复核未通过')
@@ -4297,9 +4431,7 @@ String _primaryTierReason(
   if (reason.isNotEmpty) return reason;
   // Legacy/UI fixtures without an engine tier reason must not invent certainty.
   if (candidate['tier_source'] == 'user') {
-    return candidateTier(candidate) == 'must'
-        ? tr('人工确认：进')
-        : tr('人工确认：未进');
+    return candidateTier(candidate) == 'must' ? tr('人工确认：进') : tr('人工确认：未进');
   }
   return switch (check is Map ? check['status'] : null) {
     'made' => tr('疑似：像是进了，请确认'),
@@ -4689,16 +4821,11 @@ class _CandidateInspector extends StatelessWidget {
                   fixedLeading + (showClipRange ? 80 : 48);
 
               final badgeWidget = Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 6,
-                  vertical: 2,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: badgeColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(5),
-                  border: Border.all(
-                    color: badgeColor.withValues(alpha: 0.32),
-                  ),
+                  border: Border.all(color: badgeColor.withValues(alpha: 0.32)),
                 ),
                 child: Text(
                   badgeLabel,
@@ -4736,11 +4863,7 @@ class _CandidateInspector extends StatelessWidget {
                   if (fixedFits)
                     badgeWidget
                   else
-                    Flexible(
-                      flex: 2,
-                      fit: FlexFit.loose,
-                      child: badgeWidget,
-                    ),
+                    Flexible(flex: 2, fit: FlexFit.loose, child: badgeWidget),
                   if (showClipRange) ...[
                     const SizedBox(width: 8),
                     Flexible(
@@ -4825,10 +4948,13 @@ class _CandidateInspector extends StatelessWidget {
       runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        ShooterInline(
-          candidateId: candidate['id'].toString(),
-          enabled: !busy && !isNonShot && shooterManualAssignable(candidate),
-          compact: true,
+        KeyedSubtree(
+          key: _reviewGuideShooterKey,
+          child: ShooterInline(
+            candidateId: candidate['id'].toString(),
+            enabled: !busy && !isNonShot && shooterManualAssignable(candidate),
+            compact: true,
+          ),
         ),
         Wrap(
           spacing: 6,
@@ -4933,7 +5059,7 @@ class _CandidateInspector extends StatelessWidget {
       label: l10n.reviewDecisionKeep,
       shortcut: 'C / Enter',
       keyCap: 'C',
-      active: !excluded && !isNonShot,
+      active: _isReviewed(candidate) && !excluded && !isNonShot,
       color: c.goal,
       onPressed: busy ? null : onInclude,
     );
@@ -4943,7 +5069,7 @@ class _CandidateInspector extends StatelessWidget {
       label: l10n.reviewDecisionMissed,
       shortcut: 'X / `',
       keyCap: 'X',
-      active: excluded && !isNonShot,
+      active: _isReviewed(candidate) && excluded && !isNonShot,
       color: c.error,
       onPressed: busy ? null : onExclude,
     );
@@ -4963,119 +5089,49 @@ class _CandidateInspector extends StatelessWidget {
       onPressed: busy ? null : onSkip,
     );
 
-    final Widget rightActions = isNonShot
-        ? Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Tooltip(
-                message: l10n.reviewRestoreClipTooltip,
-                child: FilledButton.icon(
-                  key: const Key('inspector-restore'),
-                  onPressed: busy ? null : onRestoreNonShot,
-                  icon: const Icon(Icons.restore_rounded, size: 16),
-                  label: Text(l10n.reviewRestoreClip),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: c.orange,
-                    foregroundColor: c.onOrange,
-                    minimumSize: const Size(0, 38),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(CsRadius.md),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                l10n.reviewRestoreHint,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: c.textTertiary,
-                  fontSize: 11,
-                ),
-              ),
-              const SizedBox(height: 8),
-              undo,
-            ],
-          )
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: keep),
-                  const SizedBox(width: 8),
-                  Expanded(child: exclude),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(child: skip),
-                  const SizedBox(width: 8),
-                  Expanded(child: undo),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.reviewInspectorNavHint,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: c.textTertiary,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    flex: 0,
-                    child: Tooltip(
-                      message: l10n.reviewMarkNonShotTooltip,
-                      child: InkWell(
-                        key: const Key('inspector-non-shot'),
-                        onTap: busy ? null : onMarkNonShot,
-                        borderRadius: BorderRadius.circular(CsRadius.sm),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 3,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                LucideIcons.trash2,
-                                size: 12,
-                                color: c.textTertiary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                l10n.reviewMarkNonShotShort(
-                                  isMac ? '⌫ / ⇧X' : 'Del / ⇧X',
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: c.textSecondary,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          );
+    final nonShot = _InspectorDecision(
+      key: const Key('inspector-non-shot'),
+      icon: LucideIcons.trash2,
+      label: l10n.reviewStatusNonShot,
+      shortcut: 'V',
+      keyCap: 'V',
+      active: isNonShot,
+      color: c.textSecondary,
+      onPressed: busy ? null : (isNonShot ? onRestoreNonShot : onMarkNonShot),
+    );
+    final rightActions = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: keep),
+            const SizedBox(width: 6),
+            Expanded(child: exclude),
+            const SizedBox(width: 6),
+            Expanded(child: nonShot),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: skip),
+            const SizedBox(width: 8),
+            Expanded(child: undo),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.reviewInspectorNavHint,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: c.textTertiary,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
 
     return Semantics(
       container: true,
@@ -5095,7 +5151,7 @@ class _CandidateInspector extends StatelessWidget {
             final bodyWidth = constraints.maxWidth < 740
                 ? 740.0
                 : constraints.maxWidth;
-            final actionsWidth = (bodyWidth * .35).clamp(282.0, 300.0);
+            final actionsWidth = (bodyWidth * .35).clamp(282.0, 360.0);
             final body = Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -5261,9 +5317,7 @@ class _InspectorAction extends StatelessWidget {
       label: Text(label),
       style: OutlinedButton.styleFrom(
         foregroundColor: active ? c.orange : c.textPrimary,
-        backgroundColor: active
-            ? c.orange.withValues(alpha: 0.10)
-            : c.surface3,
+        backgroundColor: active ? c.orange.withValues(alpha: 0.10) : c.surface3,
         side: BorderSide(
           color: active ? c.orange.withValues(alpha: 0.45) : c.borderStrong,
         ),
@@ -5430,49 +5484,76 @@ class _InspectorDecision extends StatelessWidget {
             borderRadius: BorderRadius.circular(CsRadius.md),
             child: SizedBox(
               height: 36,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                child: Row(
-                  children: [
-                    Icon(icon, size: 16, color: foreground),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: foreground,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final textScaler = MediaQuery.textScalerOf(context);
+                  final labelStyle = TextStyle(
+                    color: foreground,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  );
+                  final keycapStyle = TextStyle(
+                    color: active ? color : c.textTertiary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  );
+                  double measure(String text, TextStyle style) {
+                    final painter = TextPainter(
+                      text: TextSpan(text: text, style: style),
+                      maxLines: 1,
+                      textDirection: TextDirection.ltr,
+                      textScaler: textScaler,
+                    )..layout();
+                    return painter.width;
+                  }
+
+                  // 始终显示文字；宽度不足时只收起键帽提示。
+                  final keycapWidth = keyCap == null
+                      ? 0.0
+                      : 4 + measure(keyCap!, keycapStyle) + 10;
+                  final fullWidth =
+                      14 +
+                      16 +
+                      6 +
+                      measure(label, labelStyle) +
+                      keycapWidth;
+                  final compact = constraints.maxWidth < fullWidth;
+                  return Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 5 : 7,
                     ),
-                    if (keyCap != null) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active
-                              ? color.withValues(alpha: 0.16)
-                              : c.surface2,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          keyCap!,
-                          style: TextStyle(
-                            color: active ? color : c.textTertiary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
+                    child: Row(
+                      children: [
+                        Icon(icon, size: 16, color: foreground),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: labelStyle,
                           ),
                         ),
-                      ),
-                    ],
-                  ],
-                ),
+                        if (!compact && keyCap != null) ...[
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? color.withValues(alpha: 0.16)
+                                  : c.surface2,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(keyCap!, style: keycapStyle),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -6416,7 +6497,9 @@ class _CandidatePanel extends StatelessWidget {
     required this.showNonShotHint,
     required this.onDismissNonShotHint,
     required this.onRestoreNonShot,
+    required this.onSetNonShot,
     required this.onBulkMiss,
+    required this.onBulkNonShot,
     required this.onToggleLikelyMiss,
     required this.overlappingIds,
     required this.selectedId,
@@ -6479,7 +6562,9 @@ class _CandidatePanel extends StatelessWidget {
   final bool showNonShotHint;
   final VoidCallback onDismissNonShotHint;
   final Future<void> Function(String) onRestoreNonShot;
+  final Future<void> Function(String) onSetNonShot;
   final VoidCallback? onBulkMiss;
+  final VoidCallback? onBulkNonShot;
   final VoidCallback onToggleLikelyMiss;
   final Set<String> overlappingIds;
   final String? selectedId;
@@ -7021,7 +7106,8 @@ class _CandidatePanel extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: candidates.isEmpty &&
+            child:
+                candidates.isEmpty &&
                     likelyMissCandidates.isEmpty &&
                     neverNearRimCandidates.isEmpty
                 ? SingleChildScrollView(
@@ -7075,59 +7161,71 @@ class _CandidatePanel extends StatelessWidget {
                                     : 0)
                           : -1;
                       if (hasLikelyGroup && index == groupStart) {
-                        return Row(
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Expanded(
-                              child: Semantics(
-                                expanded: likelyMissExpanded,
-                                child: Tooltip(
-                                  message: context.bheText(likelyMissHelp),
-                                  child: TextButton(
-                                    key: const Key('review-likely-miss-group'),
-                                    onPressed: onToggleLikelyMiss,
-                                    style: TextButton.styleFrom(
-                                      alignment: Alignment.centerLeft,
-                                      foregroundColor: c.textSecondary,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 12,
+                            Semantics(
+                              expanded: likelyMissExpanded,
+                              child: Tooltip(
+                                message: context.bheText(likelyMissHelp),
+                                child: TextButton(
+                                  key: const Key('review-likely-miss-group'),
+                                  onPressed: onToggleLikelyMiss,
+                                  style: TextButton.styleFrom(
+                                    alignment: Alignment.centerLeft,
+                                    foregroundColor: c.textSecondary,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 12,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        likelyMissExpanded
+                                            ? Icons.expand_less
+                                            : Icons.expand_more,
+                                        size: 18,
                                       ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          likelyMissExpanded
-                                              ? Icons.expand_less
-                                              : Icons.expand_more,
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            context.bheText(
-                                              '可能没进 ${likelyMissCandidates.length} 段 · 没看到进筐',
-                                            ),
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                            ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          context.bheText(
+                                            '可能没进 ${likelyMissCandidates.length} 段 · 没看到进筐',
                                           ),
+                                          style: const TextStyle(fontSize: 12),
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
-                            TextButton(
-                              key: const Key('review-bulk-miss'),
-                              onPressed: onBulkMiss,
-                              style: TextButton.styleFrom(
-                                foregroundColor: c.error,
-                              ),
-                              child: Text(
-                                _bulkMissLabel(context),
-                                style: const TextStyle(fontSize: 12),
-                              ),
+                            Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 2,
+                              runSpacing: 0,
+                              children: [
+                                TextButton(
+                                  key: const Key('review-bulk-miss'),
+                                  onPressed: onBulkMiss,
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: c.error,
+                                  ),
+                                  child: Text(
+                                    _bulkMissLabel(context),
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                                TextButton(
+                                  key: const Key('review-bulk-non-shot'),
+                                  onPressed: onBulkNonShot,
+                                  child: Text(
+                                    context.bheText('全部标为非投篮'),
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         );
@@ -7210,6 +7308,7 @@ class _CandidatePanel extends StatelessWidget {
                           onExclude: () =>
                               unawaited(onSetStatus(id, 'excluded')),
                           onRestore: () => unawaited(onRestoreNonShot(id)),
+                          onMarkNonShot: () => unawaited(onSetNonShot(id)),
                           coverFuture: coverFuture,
                         ),
                       );
@@ -7259,7 +7358,9 @@ class _CandidatePanel extends StatelessWidget {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: c.textPrimary,
                             side: BorderSide(color: c.borderStrong),
-                            padding: Localizations.localeOf(context).languageCode == 'en'
+                            padding:
+                                Localizations.localeOf(context).languageCode ==
+                                    'en'
                                 ? const EdgeInsets.symmetric(horizontal: 8)
                                 : null,
                             minimumSize: const Size(0, 40),
@@ -7337,6 +7438,7 @@ class _StatusSegments extends StatelessWidget {
           for (var i = 0; i < tabs.length; i++) ...[
             if (i > 0) Container(width: 1, height: 34, color: c.border),
             Expanded(
+              flex: tabs[i] == 'non_shot' || tabs[i] == 'suspect' ? 2 : 1,
               child: Builder(
                 builder: (context) {
                   final tier = tabs[i];
@@ -8055,7 +8157,9 @@ class _PlayerTagChips extends StatelessWidget {
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 140),
                   child: Tooltip(
-                    message: tagFilterHelp[key] == null ? label : context.bheText(tagFilterHelp[key]!),
+                    message: tagFilterHelp[key] == null
+                        ? label
+                        : context.bheText(tagFilterHelp[key]!),
                     child: Text(
                       label,
                       maxLines: 1,
@@ -8215,6 +8319,7 @@ class _CandidateRow extends StatefulWidget {
     required this.onInclude,
     required this.onExclude,
     required this.onRestore,
+    required this.onMarkNonShot,
     required this.coverFuture,
   });
 
@@ -8234,6 +8339,7 @@ class _CandidateRow extends StatefulWidget {
   final VoidCallback onInclude;
   final VoidCallback onExclude;
   final VoidCallback onRestore;
+  final VoidCallback onMarkNonShot;
   final Future<String?>? coverFuture;
 
   @override
@@ -8261,6 +8367,7 @@ class _CandidateRowState extends State<_CandidateRow> {
     final onInclude = widget.onInclude;
     final onExclude = widget.onExclude;
     final onRestore = widget.onRestore;
+    final onMarkNonShot = widget.onMarkNonShot;
     final coverFuture = widget.coverFuture;
 
     final c = AppColors.of(context);
@@ -8290,7 +8397,7 @@ class _CandidateRowState extends State<_CandidateRow> {
         ? Colors.white.withValues(alpha: 0.045)
         : Colors.black.withValues(alpha: 0.035);
     return Opacity(
-      opacity: moved ? .55 : 1,
+      opacity: moved || isNonShot ? .58 : 1,
       child: Semantics(
         button: true,
         selected: selected,
@@ -8302,7 +8409,7 @@ class _CandidateRowState extends State<_CandidateRow> {
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
           child: AnimatedContainer(
-            height: 80,
+            height: 100,
             duration: DurationD.fast,
             padding: const EdgeInsets.only(right: Spacing.xs),
             clipBehavior: Clip.antiAlias,
@@ -8336,7 +8443,12 @@ class _CandidateRowState extends State<_CandidateRow> {
                       splashFactory: NoSplash.splashFactory,
                       child: Container(
                         alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.fromLTRB(Spacing.xs + 6, 6, 6, 6),
+                        padding: const EdgeInsets.fromLTRB(
+                          Spacing.xs + 6,
+                          6,
+                          6,
+                          6,
+                        ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
@@ -8355,83 +8467,120 @@ class _CandidateRowState extends State<_CandidateRow> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Row(
-                                    children: [
-                                      Flexible(
-                                        flex: 3,
-                                        child: Text.rich(
-                                          TextSpan(
-                                            children: [
-                                              TextSpan(
-                                                text: '#${index + 1} ',
-                                                style: TextStyle(
-                                                  color: c.textTertiary,
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                              ),
-                                              if (_candidateSegment(candidate) >
-                                                  0)
+                                  LayoutBuilder(
+                                    builder: (context, bounds) => Wrap(
+                                      spacing: 4,
+                                      runSpacing: 2,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        ConstrainedBox(
+                                          constraints: BoxConstraints(
+                                            maxWidth: (bounds.maxWidth - 74)
+                                                .clamp(0.0, bounds.maxWidth),
+                                          ),
+                                          child: Text.rich(
+                                            TextSpan(
+                                              children: [
                                                 TextSpan(
-                                                  text:
-                                                      '${context.bheText('第 ${_candidateSegment(candidate)} 段')} ',
+                                                  text: '#${index + 1} ',
                                                   style: TextStyle(
-                                                    color: c.textSecondary,
+                                                    color: c.textTertiary,
                                                     fontSize: 11,
                                                     fontWeight: FontWeight.w500,
                                                   ),
                                                 ),
-                                              TextSpan(
-                                                text: _formatMs(
-                                                  _candidateTime(candidate),
+                                                if (_candidateSegment(
+                                                      candidate,
+                                                    ) >
+                                                    0)
+                                                  TextSpan(
+                                                    text:
+                                                        '${context.bheText('第 ${_candidateSegment(candidate)} 段')} ',
+                                                    style: TextStyle(
+                                                      color: c.textSecondary,
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                TextSpan(
+                                                  text: _formatMs(
+                                                    _candidateTime(candidate),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                  color: excluded
+                                                      ? c.textTertiary
+                                                      : c.textPrimary,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                          ),
+                                        ),
+                                        Tooltip(
+                                          message: context.bheText(
+                                            statusLabel ??
+                                                tierLabels[candidateTier(
+                                                  candidate,
+                                                )]!,
+                                          ),
+                                          child: Semantics(
+                                            label: context.bheText(
+                                              '${tierLabels[candidateTier(candidate)]}${!_isReviewed(candidate) ? ' · 未审核' : ''}',
+                                            ),
+                                            child: Container(
+                                              key: ValueKey(
+                                                'tier-dot-${candidate['id']}',
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: statusColor.withValues(
+                                                  alpha: .13,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(5),
+                                                border: Border.all(
+                                                  color: statusColor.withValues(
+                                                    alpha: .35,
+                                                  ),
                                                 ),
                                               ),
-                                            ],
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.titleMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                                color: excluded
-                                                    ? c.textTertiary
-                                                    : c.textPrimary,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
+                                              child: Text(
+                                                context.bheText(
+                                                  statusLabel ??
+                                                      tierLabels[candidateTier(
+                                                        candidate,
+                                                      )]!,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: theme
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      color: statusColor,
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
                                               ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Tooltip(
-                                        message: context.bheText(
-                                          statusLabel ??
-                                              tierLabels[candidateTier(
-                                                candidate,
-                                              )]!,
-                                        ),
-                                        child: Semantics(
-                                          label: context.bheText(
-                                            '${tierLabels[candidateTier(candidate)]}${!_isReviewed(candidate) ? ' · 未审核' : ''}',
-                                          ),
-                                          child: Container(
-                                            key: ValueKey(
-                                              'tier-dot-${candidate['id']}',
-                                            ),
-                                            width: 7,
-                                            height: 7,
-                                            decoration: BoxDecoration(
-                                              color: statusColor,
-                                              shape: BoxShape.circle,
                                             ),
                                           ),
                                         ),
-                                      ),
-                                      if (adjusted || overlapsPrevious) ...[
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          flex: 1,
-                                          child: CandidateStatusLabels(
+                                        if (adjusted || overlapsPrevious)
+                                          CandidateStatusLabels(
                                             candidateId: candidate['id']
                                                 .toString(),
                                             adjusted: adjusted,
@@ -8439,11 +8588,10 @@ class _CandidateRowState extends State<_CandidateRow> {
                                             statusLabel: null,
                                             statusColor: statusColor,
                                           ),
-                                        ),
                                       ],
-                                    ],
+                                    ),
                                   ),
-                                  const SizedBox(height: 6),
+                                  const SizedBox(height: 4),
                                   Row(
                                     children: [
                                       if (explicitPoints != null) ...[
@@ -8509,63 +8657,47 @@ class _CandidateRowState extends State<_CandidateRow> {
                   ),
                 ),
                 const SizedBox(width: Spacing.xs),
-                if (isNonShot)
-                  Tooltip(
-                    message: l10n.reviewRestoreClipTooltip,
-                    child: OutlinedButton(
-                      key: ValueKey('candidate-restore-${candidate['id']}'),
-                      onPressed: busy ? null : onRestore,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: c.orange,
-                        side: BorderSide(
-                          color: c.orange.withValues(alpha: 0.5),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        minimumSize: const Size(0, 30),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(
-                        l10n.reviewRestoreClip,
-                        style: const TextStyle(fontSize: 12),
-                      ),
-                    ),
-                  )
-                else
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: c.surface2,
-                      borderRadius: BorderRadius.circular(CsRadius.md),
-                      border: Border.all(color: c.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _DecisionButton(
-                          tooltip: context.bheText('判为进球 (C / Enter)'),
-                          icon: Icons.check_rounded,
-                          active: !excluded,
-                          color: c.goal,
-                          enabled: !busy,
-                          onPressed: onInclude,
-                        ),
-                        const SizedBox(width: 3),
-                        _DecisionButton(
-                          tooltip: context.bheText(
-                            '未进片段 (X / `)',
-                          ),
-                          icon: Icons.close_rounded,
-                          active: excluded,
-                          color: c.error,
-                          enabled: !busy,
-                          onPressed: onExclude,
-                        ),
-                      ],
-                    ),
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: c.surface2,
+                    borderRadius: BorderRadius.circular(CsRadius.md),
+                    border: Border.all(color: c.border),
                   ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _DecisionButton(
+                        tooltip: context.bheText('判为进球 (C / Enter)'),
+                        icon: Icons.check_rounded,
+                        active:
+                            _isReviewed(candidate) && !excluded && !isNonShot,
+                        color: c.goal,
+                        enabled: !busy,
+                        onPressed: onInclude,
+                      ),
+                      const SizedBox(width: 2),
+                      _DecisionButton(
+                        tooltip: context.bheText('未进片段 (X / `)'),
+                        icon: Icons.close_rounded,
+                        active:
+                            _isReviewed(candidate) && excluded && !isNonShot,
+                        color: c.error,
+                        enabled: !busy,
+                        onPressed: onExclude,
+                      ),
+                      const SizedBox(width: 2),
+                      _DecisionButton(
+                        tooltip: l10n.reviewMarkNonShotTooltip,
+                        icon: LucideIcons.trash2,
+                        active: isNonShot,
+                        color: c.textSecondary,
+                        enabled: !busy,
+                        onPressed: isNonShot ? onRestore : onMarkNonShot,
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -8718,7 +8850,8 @@ class _PlayerChipState extends State<_PlayerChip> {
     final style = DefaultTextStyle.of(context).style.copyWith(fontSize: 11);
     final selected = [
       for (final (index, player) in widget.players.indexed)
-        if (ids.contains(player['id'].toString())) (index, player['name'].toString()),
+        if (ids.contains(player['id'].toString()))
+          (index, player['name'].toString()),
     ];
     final names = selected.map((p) => p.$2).toList();
     final addLabel = names.isEmpty
@@ -8726,92 +8859,125 @@ class _PlayerChipState extends State<_PlayerChip> {
         : '+';
     return Tooltip(
       message: names.isEmpty ? context.bheText('设置标签') : names.join('、'),
-      child: LayoutBuilder(builder: (context, constraints) {
-        double textWidth(String text) {
-          final painter = TextPainter(
-            text: TextSpan(text: text, style: style),
-            textDirection: Directionality.of(context),
-            textScaler: MediaQuery.textScalerOf(context),
-            maxLines: 1,
-          )..layout();
-          final width = painter.width.ceilToDouble();
-          painter.dispose();
-          return width;
-        }
-        final addWidth = textWidth(addLabel);
-        // Narrow cards (1280-wide windows, Windows font metrics) fit fewer
-        // names; keep at least the first one and let it elide instead of
-        // dropping every name or letting labels paint over each other.
-        var visible = names.length;
-        var hidden = 0;
-        while (visible > 0) {
-          hidden = names.length - visible;
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          double textWidth(String text) {
+            final painter = TextPainter(
+              text: TextSpan(text: text, style: style),
+              textDirection: Directionality.of(context),
+              textScaler: MediaQuery.textScalerOf(context),
+              maxLines: 1,
+            )..layout();
+            final width = painter.width.ceilToDouble();
+            painter.dispose();
+            return width;
+          }
+
+          final addWidth = textWidth(addLabel).clamp(0.0, constraints.maxWidth);
+          // Narrow cards (1280-wide windows, Windows font metrics) fit fewer
+          // names; keep at least the first one and let it elide instead of
+          // dropping every name or letting labels paint over each other.
+          var visible = names.length;
+          var hidden = 0;
+          while (visible > 0) {
+            hidden = names.length - visible;
+            final badgeWidth = hidden > 0 ? textWidth('+$hidden') + 4 : 0.0;
+            final width =
+                names
+                    .take(visible)
+                    .fold<double>(0, (w, n) => w + textWidth(n) + 4) +
+                badgeWidth +
+                addWidth;
+            if (width <= constraints.maxWidth || visible == 1) break;
+            visible--;
+          }
           final badgeWidth = hidden > 0 ? textWidth('+$hidden') + 4 : 0.0;
-          final width =
-              names.take(visible).fold<double>(0, (w, n) => w + textWidth(n) + 4) +
-              badgeWidth +
-              addWidth;
-          if (width <= constraints.maxWidth || visible == 1) break;
-          visible--;
-        }
-        final badgeWidth = hidden > 0 ? textWidth('+$hidden') + 4 : 0.0;
-        final namesWidth = (constraints.maxWidth - badgeWidth - addWidth)
-            .clamp(0.0, constraints.maxWidth);
-        return SizedBox(
-          height: 24,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _openTags,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (names.isNotEmpty) ...[
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: namesWidth),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        for (final tag in selected.take(visible))
-                          TextSpan(
-                            text: '${tag.$2} ',
-                            style: style.copyWith(color: c.player(tag.$1)),
-                          ),
-                      ],
+          final gaps = names.isNotEmpty ? (hidden > 0 ? 8.0 : 0.0) : 0.0;
+          final namesWidth =
+              (constraints.maxWidth - badgeWidth - addWidth - gaps).clamp(
+                0.0,
+                constraints.maxWidth,
+              );
+          return SizedBox(
+            height: 24,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _openTags,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (names.isNotEmpty) ...[
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: namesWidth),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            for (final tag in selected.take(visible))
+                              TextSpan(
+                                text: '${tag.$2} ',
+                                style: style.copyWith(color: c.player(tag.$1)),
+                              ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: style,
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style,
+                    if (hidden > 0) ...[
+                      Text(
+                        '+$hidden',
+                        key: ValueKey(
+                          'player-tag-overflow-${widget.candidate['id']}',
+                        ),
+                        maxLines: 1,
+                        style: style.copyWith(color: c.textSecondary),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                  ],
+                  SizedBox(
+                    width: addWidth,
+                    child: TextButton(
+                      key: ValueKey('player-tag-add-${widget.candidate['id']}'),
+                      onPressed: _openTags,
+                      style: ButtonStyle(
+                        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+                        minimumSize: const WidgetStatePropertyAll(Size.zero),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        alignment: Alignment.centerLeft,
+                        textStyle: WidgetStatePropertyAll(style),
+                        backgroundColor: const WidgetStatePropertyAll(
+                          Colors.transparent,
+                        ),
+                        overlayColor: const WidgetStatePropertyAll(
+                          Colors.transparent,
+                        ),
+                        side: const WidgetStatePropertyAll(BorderSide.none),
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) =>
+                              states.contains(WidgetState.hovered) ||
+                                  states.contains(WidgetState.focused)
+                              ? c.textPrimary
+                              : c.textTertiary,
+                        ),
+                      ),
+                      child: Semantics(
+                        label: context.bheText('设置标签'),
+                        child: Text(
+                          addLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                if (hidden > 0) ...[
-                  Text('+$hidden', key: ValueKey('player-tag-overflow-${widget.candidate['id']}'),
-                      maxLines: 1, style: style.copyWith(color: c.textSecondary)),
-                  const SizedBox(width: 4),
                 ],
-              ],
-              SizedBox(
-                width: addWidth,
-                child: TextButton(
-                  key: ValueKey('player-tag-add-${widget.candidate['id']}'),
-                  onPressed: _openTags,
-                  style: ButtonStyle(
-                    padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-                    minimumSize: const WidgetStatePropertyAll(Size.zero),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    alignment: Alignment.centerLeft,
-                    textStyle: WidgetStatePropertyAll(style),
-                    backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
-                    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-                    side: const WidgetStatePropertyAll(BorderSide.none),
-                    foregroundColor: WidgetStateProperty.resolveWith((states) =>
-                      states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
-                          ? c.textPrimary : c.textTertiary),
-                  ),
-                  child: Semantics(label: context.bheText('设置标签'), child: Text(addLabel)),
-                ),
               ),
-            ]),
-          ),
-        );
-      }),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -8856,9 +9022,7 @@ class _PlayerChipState extends State<_PlayerChip> {
           var hidden = 0;
           while (visible > 0) {
             hidden = selected.length - visible;
-            final overflowWidth = hidden > 0
-                ? textWidth('+$hidden') + 24
-                : 0.0;
+            final overflowWidth = hidden > 0 ? textWidth('+$hidden') + 24 : 0.0;
             final used =
                 selected
                     .take(visible)
@@ -9352,8 +9516,6 @@ int _playerIndex(
   return players.indexWhere((player) => player['id']?.toString() == playerId);
 }
 
-
-
 bool _isReviewed(Map<String, dynamic> candidate) {
   final status = candidate['review_status']?.toString() ?? '';
   return status.isNotEmpty && status != 'pending';
@@ -9426,7 +9588,10 @@ List<Map<String, dynamic>> _filterCandidates(
     final nonShot = isCandidateNonShot(candidate);
     if (filter == 'non_shot') {
       if (!nonShot) return false;
-    } else if (nonShot) {
+    } else if (nonShot &&
+        filter != 'all' &&
+        !(filter == 'suspect' &&
+            retainedIds.contains(candidate['id'].toString()))) {
       return false;
     }
     if (segmentFilter != 'all' &&
@@ -9734,13 +9899,9 @@ String _formatDuration(Duration duration) {
       '${seconds.toString().padLeft(2, '0')}';
 }
 
-/// 标签菜单里第 [index] 个球员的快捷键：1–9，然后 Q W E R T Y U I O P。
-String? playerShortcutLabel(int index) {
-  const letters = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'];
-  if (index < 9) return '${index + 1}';
-  if (index < 9 + letters.length) return letters[index - 9];
-  return null;
-}
+/// 标签菜单里前九个球员用数字键，后续标签不分配快捷键。
+String? playerShortcutLabel(int index) =>
+    index >= 0 && index < 9 ? '${index + 1}' : null;
 
 String _playbackRateLabel(double rate) {
   final text = rate == rate.roundToDouble()

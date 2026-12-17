@@ -1552,7 +1552,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterHelpMove =>
-      '点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 1–9、Q–P 归组，分完自动跳下一段。';
+      '点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 A–G、Q–T 键归组，分完自动跳下一段。';
 
   @override
   String get shooterHelpBatch =>
@@ -1560,17 +1560,17 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
-    return '已选 $count 段 · 拖到左侧分组，或按 1–9/Q–P 分组 · $nonShotKey 非投篮';
+    return '已选 $count 段 · 拖到左侧分组，或按 A–G/Q–T 分组 · $nonShotKey 非投篮';
   }
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return '拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮';
+    return '拖拽或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return '拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮 · $undoKey 撤销';
+    return '拖拽卡片到左侧分组，或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮 · $undoKey 撤销';
   }
 
   @override
@@ -2520,4 +2520,44 @@ class BheLocalizationsZh extends BheLocalizations {
   String shooterReferencePhotoLabel(int index) {
     return '参考照片 $index';
   }
+
+  @override
+  String get shooterRosterHelp =>
+      '选择本场名单用于跨场认人；改名时勾选「记到常用球友」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。';
+
+  @override
+  String get shooterRosterHasReferences => '已有参考照';
+
+  @override
+  String get shooterRosterNoReferences => '暂无参考照';
+
+  @override
+  String shooterRosterSwitchedWithReferences(String name) {
+    return '已切换为「$name」；需按新名单重新识别本场可点右上「重新分组」。';
+  }
+
+  @override
+  String shooterRosterSwitchedNoReferences(String name) {
+    return '已切换为「$name」（暂无参考照），可在分组改名时勾选「记到常用球友」保存参考照。';
+  }
+
+  @override
+  String get reviewShooterGuide =>
+      '可按投篮人自动分组。改名时勾选「记到常用球友」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手字母键 A–G、Q–T 或卡片选单归人，并用本场名单跨场匹配。';
+
+  @override
+  String get reviewFilterGuide =>
+      '可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认导出仍只选进球和疑似。';
+
+  @override
+  String get reviewShortcutsGuide =>
+      'C 判进球，X 判未进，V 判非投篮；Shift+P 看进筐前后，Shift+F 看完整出手。标签用 1–9，投篮人用左手 A–G / Q–T，B 清除当前投篮人归属。';
+
+  @override
+  String get exportModeGuide =>
+      '可合并成一个视频，或每个片段单独导出；打过标签时也可按标签各出一个。分好投篮人后，还能选择每人各出一个视频。';
+
+  @override
+  String get exportPortraitGuide =>
+      '默认横屏保留完整视野；切换到「竖屏 9:16」会自动跟球居中，适合手机短视频，也可先预览再微调画面。';
 }

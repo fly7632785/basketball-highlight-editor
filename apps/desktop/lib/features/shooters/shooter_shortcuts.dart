@@ -1,23 +1,50 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../providers/project_state.dart';
 import '../../providers/shooter_grouping.dart';
 
-const _keycaps = 'ASDFGHJKL';
+const _keycaps = 'ASDFGQWERTHJKLYUIO';
+const _shortcutKeys = <LogicalKeyboardKey>[
+  LogicalKeyboardKey.keyA,
+  LogicalKeyboardKey.keyS,
+  LogicalKeyboardKey.keyD,
+  LogicalKeyboardKey.keyF,
+  LogicalKeyboardKey.keyG,
+  LogicalKeyboardKey.keyQ,
+  LogicalKeyboardKey.keyW,
+  LogicalKeyboardKey.keyE,
+  LogicalKeyboardKey.keyR,
+  LogicalKeyboardKey.keyT,
+  LogicalKeyboardKey.keyH,
+  LogicalKeyboardKey.keyJ,
+  LogicalKeyboardKey.keyK,
+  LogicalKeyboardKey.keyL,
+  LogicalKeyboardKey.keyY,
+  LogicalKeyboardKey.keyU,
+  LogicalKeyboardKey.keyI,
+  LogicalKeyboardKey.keyO,
+];
+
+LogicalKeyboardKey? shooterShortcutKey(int slot) =>
+    slot >= 0 && slot < _shortcutKeys.length ? _shortcutKeys[slot] : null;
+
+String shooterOrderPreferenceKey(ShooterGrouping model) => model.roster == null
+    ? 'bhe.shooter_order.project.${model.root ?? 'unknown'}'
+    : 'bhe.shooter_order.roster.${model.roster!['id']}';
 
 int? shooterKeySlot(String keycap, {required bool alt}) {
-  if (keycap.length != 1) return null;
-  final upper = _keycaps.indexOf(keycap);
-  final index = upper >= 0 ? upper : _keycaps.toLowerCase().indexOf(keycap);
-  return index < 0 ? null : index + (alt ? _keycaps.length : 0);
+  if (alt || keycap.length != 1) return null;
+  final upper = _keycaps.indexOf(keycap.toUpperCase());
+  return upper < 0 ? null : upper;
 }
 
 String shooterKeyLabel(int slot, {required bool isMac}) {
-  final letter = _keycaps[slot % _keycaps.length];
-  return slot < _keycaps.length ? letter : '${isMac ? '⌥' : 'Alt'}+$letter';
+  if (slot < 0 || slot >= _keycaps.length) return '';
+  return _keycaps[slot];
 }
 
 final shooterBindingsProvider = FutureProvider<Map<String, int?>>((ref) async {
@@ -34,11 +61,24 @@ final shooterBindingsProvider = FutureProvider<Map<String, int?>>((ref) async {
   if (ids.isEmpty) return {};
   // Capture this snapshot before awaiting; switching projects starts a new build.
   final prefs = await SharedPreferences.getInstance();
+  final savedOrder = prefs.getStringList(shooterOrderPreferenceKey(model));
+  if (savedOrder != null) {
+    final orderedIds = [
+      ...savedOrder.where(ids.contains),
+      ...ids.where((id) => !savedOrder.contains(id)),
+    ];
+    final orderedSlots = <String, int?>{
+      for (final (index, id) in orderedIds.indexed.take(_keycaps.length))
+        id: index,
+    };
+    await prefs.setString(key, jsonEncode(orderedSlots));
+    return orderedSlots;
+  }
   final raw = prefs.getString(key);
   final slots = raw == null
       ? <String, int?>{}
       : Map<String, int?>.from(jsonDecode(raw) as Map);
-  final capacity = _keycaps.length * 2;
+  final capacity = _keycaps.length;
   // The old writer appended identities in first-seen order. Only those in
   // its first 18 could have a null from unbinding a default shortcut.
   final unbound = [

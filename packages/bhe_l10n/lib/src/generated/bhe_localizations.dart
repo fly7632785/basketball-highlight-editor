@@ -2855,7 +2855,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpMove.
   ///
   /// In zh, this message translates to:
-  /// **'点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 1–9、Q–P 归组，分完自动跳下一段。'**
+  /// **'点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 A–G、Q–T 键归组，分完自动跳下一段。'**
   String get shooterHelpMove;
 
   /// No description provided for @shooterHelpBatch.
@@ -2867,19 +2867,19 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceHintSelected.
   ///
   /// In zh, this message translates to:
-  /// **'已选 {count} 段 · 拖到左侧分组，或按 1–9/Q–P 分组 · {nonShotKey} 非投篮'**
+  /// **'已选 {count} 段 · 拖到左侧分组，或按 A–G/Q–T 分组 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintSelected(int count, String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'拖拽或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮'**
+  /// **'拖拽或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintShort(String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'拖拽卡片到左侧分组，或按 1–9/Q–P 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销'**
+  /// **'拖拽卡片到左侧分组，或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销'**
   String shooterWorkspaceHint(String undoKey, String nonShotKey);
 
   /// No description provided for @shooterSelectAll.
@@ -4508,6 +4508,66 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'参考照片 {index}'**
   String shooterReferencePhotoLabel(int index);
+
+  /// No description provided for @shooterRosterHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本场名单用于跨场认人；改名时勾选「记到常用球友」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。'**
+  String get shooterRosterHelp;
+
+  /// No description provided for @shooterRosterHasReferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'已有参考照'**
+  String get shooterRosterHasReferences;
+
+  /// No description provided for @shooterRosterNoReferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无参考照'**
+  String get shooterRosterNoReferences;
+
+  /// No description provided for @shooterRosterSwitchedWithReferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换为「{name}」；需按新名单重新识别本场可点右上「重新分组」。'**
+  String shooterRosterSwitchedWithReferences(String name);
+
+  /// No description provided for @shooterRosterSwitchedNoReferences.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换为「{name}」（暂无参考照），可在分组改名时勾选「记到常用球友」保存参考照。'**
+  String shooterRosterSwitchedNoReferences(String name);
+
+  /// No description provided for @reviewShooterGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'可按投篮人自动分组。改名时勾选「记到常用球友」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手字母键 A–G、Q–T 或卡片选单归人，并用本场名单跨场匹配。'**
+  String get reviewShooterGuide;
+
+  /// No description provided for @reviewFilterGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认导出仍只选进球和疑似。'**
+  String get reviewFilterGuide;
+
+  /// No description provided for @reviewShortcutsGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'C 判进球，X 判未进，V 判非投篮；Shift+P 看进筐前后，Shift+F 看完整出手。标签用 1–9，投篮人用左手 A–G / Q–T，B 清除当前投篮人归属。'**
+  String get reviewShortcutsGuide;
+
+  /// No description provided for @exportModeGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'可合并成一个视频，或每个片段单独导出；打过标签时也可按标签各出一个。分好投篮人后，还能选择每人各出一个视频。'**
+  String get exportModeGuide;
+
+  /// No description provided for @exportPortraitGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认横屏保留完整视野；切换到「竖屏 9:16」会自动跟球居中，适合手机短视频，也可先预览再微调画面。'**
+  String get exportPortraitGuide;
 }
 
 class _BheLocalizationsDelegate

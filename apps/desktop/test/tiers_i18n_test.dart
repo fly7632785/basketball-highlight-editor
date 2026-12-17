@@ -66,8 +66,14 @@ void main() {
     void expectTab(String key, String label, String count) {
       final tab = find.byKey(ValueKey('review-status-$key'));
       expect(tab, findsOneWidget);
-      expect(find.descendant(of: tab, matching: find.text(label)), findsOneWidget);
-      expect(find.descendant(of: tab, matching: find.text(count)), findsOneWidget);
+      expect(
+        find.descendant(of: tab, matching: find.text(label)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tab, matching: find.text(count)),
+        findsOneWidget,
+      );
     }
 
     expectTab('must', 'Goals', '3');
@@ -207,8 +213,14 @@ void main() {
     void expectZhTab(String key, String label, String count) {
       final tab = find.byKey(ValueKey('review-status-$key'));
       expect(tab, findsOneWidget);
-      expect(find.descendant(of: tab, matching: find.text(label)), findsOneWidget);
-      expect(find.descendant(of: tab, matching: find.text(count)), findsOneWidget);
+      expect(
+        find.descendant(of: tab, matching: find.text(label)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: tab, matching: find.text(count)),
+        findsOneWidget,
+      );
     }
 
     expectZhTab('must', '进球', '3');
@@ -225,7 +237,7 @@ void main() {
     expect(find.byKey(const Key('candidate-evidence-overlay')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('English guide walks all nine review steps and export guide', (
+  testWidgets('English guide walks all ten review steps and export guide', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
@@ -267,13 +279,21 @@ void main() {
         return cjk.hasMatch(s);
       }).toList();
       expect(leaked, isEmpty, reason: 'English UI leaked Chinese: $leaked');
+      final rawKeys = texts
+          .where(
+            (s) => RegExp(
+              r'\b(import|range|calibrate|analysis|review|export|shooter)[A-Z]\w+',
+            ).hasMatch(s),
+          )
+          .toList();
+      expect(rawKeys, isEmpty, reason: 'English UI leaked keys: $rawKeys');
       expect(tester.takeException(), isNull);
     }
 
-    for (var i = 1; i <= 9; i++) {
+    for (var i = 1; i <= 10; i++) {
       expect(find.byKey(const Key('onboarding-overlay')), findsOneWidget);
       expect(
-        find.text('$i/9'),
+        find.text('$i/10'),
         findsOneWidget,
         reason: visibleTexts(tester).join(' | '),
       );
@@ -284,11 +304,11 @@ void main() {
     expect(find.byKey(const Key('onboarding-overlay')), findsNothing);
     app.router.go('/export');
     await tester.pumpAndSettle();
-    for (var i = 1; i <= 3; i++) {
+    for (var i = 1; i <= 4; i++) {
       expect(
         find.descendant(
           of: find.byKey(const Key('onboarding-overlay')),
-          matching: find.text('$i/3'),
+          matching: find.text('$i/4'),
         ),
         findsOneWidget,
       );

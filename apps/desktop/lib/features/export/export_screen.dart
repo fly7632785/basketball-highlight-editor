@@ -42,13 +42,18 @@ final exportDialogLogProvider = Provider<void Function(String, String, String)>(
   (ref) => appLog,
 );
 
-final _exportDraftProvider = StateProvider<({Set<String> excluded, bool confirmed})>((ref) {
-  ref.watch(projectProvider.select((state) => (
-    state.reviewSessionRevision,
-    state.statistics?['project']?['id'],
-  )));
-  return const (excluded: <String>{}, confirmed: false);
-});
+final _exportDraftProvider =
+    StateProvider<({Set<String> excluded, bool confirmed})>((ref) {
+      ref.watch(
+        projectProvider.select(
+          (state) => (
+            state.reviewSessionRevision,
+            state.statistics?['project']?['id'],
+          ),
+        ),
+      );
+      return const (excluded: <String>{}, confirmed: false);
+    });
 
 /// Export 屏:汇总当前保留片段 + 合并/分别导出 CTA + 历史。
 ///
@@ -74,6 +79,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   bool _exportingCsv = false;
   final _guideModeKey = GlobalKey();
   final _guideTagModeKey = GlobalKey();
+  final _guidePortraitKey = GlobalKey();
   final _guideStartKey = GlobalKey();
   String _mode = 'merge';
   String _effect = 'none';
@@ -130,7 +136,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   }
 
   void _setSelection(TierSelection value, {required bool byShooter}) {
-    final provider = byShooter ? shooterSelectionProvider : exportSelectionProvider;
+    final provider = byShooter
+        ? shooterSelectionProvider
+        : exportSelectionProvider;
     ref.read(provider.notifier).state = value;
     appLogThrottled(
       'export-selection',
@@ -188,9 +196,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final byShooter = scope.active && grouping.root != null;
     // 标签全删了以后，「按标签导出」的卡片不再显示，回到合并导出。
     // 按投篮人导出仍保留每人一个视频，即使项目没有自定义标签。
-    final mode = !byShooter &&
-            state.players.isEmpty &&
-            _mode == 'merge_by_player'
+    final mode =
+        !byShooter && state.players.isEmpty && _mode == 'merge_by_player'
         ? 'merge'
         : _mode;
     final strings = shooterStrings(context);
@@ -211,9 +218,16 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final includedCount = includedCandidates.length;
     final outputMode = mode;
     final plan = _summarizeExport(
-      state, includedCandidates, outputMode, _effect, selection.tags,
+      state,
+      includedCandidates,
+      outputMode,
+      _effect,
+      selection.tags,
     );
-    final projectKey = (state.reviewSessionRevision, state.statistics?['project']?['id']);
+    final projectKey = (
+      state.reviewSessionRevision,
+      state.statistics?['project']?['id'],
+    );
     final exportRunning = state.exportRunning;
     final hasPartialExport = state.exportHistory.any(
       (item) => ((item['metadata'] as Map?)?['remaining'] as int? ?? 0) > 0,
@@ -236,7 +250,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         state.preparationActive ||
         state.hydrating;
 
-    final canStart = includedCount > 0 && !busy && !state.exportStartUnconfirmed;
+    final canStart =
+        includedCount > 0 && !busy && !state.exportStartUnconfirmed;
     final canPreview = _framing == 'portrait_916' && scopeCandidates.isNotEmpty;
     final picking = _previewProject == projectKey && canPreview;
     if (canPreview && !busy && TickerMode.valuesOf(context).enabled) {
@@ -281,15 +296,21 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           state: state,
           cache: cache,
           excluded: exclusions,
-          onExcludedChanged: (value) => ref.read(_exportDraftProvider.notifier).state =
-              (excluded: value, confirmed: draft.confirmed),
+          onExcludedChanged: (value) =>
+              ref.read(_exportDraftProvider.notifier).state = (
+                excluded: value,
+                confirmed: draft.confirmed,
+              ),
           onDone: () {
             // Keep the input signature so Done stops speculative work until
             // settings change, the picker reopens, or the export tab is left.
             cache.clear();
             _previewCache = null;
             final draftState = ref.read(_exportDraftProvider.notifier);
-            draftState.state = (excluded: draftState.state.excluded, confirmed: true);
+            draftState.state = (
+              excluded: draftState.state.excluded,
+              confirmed: true,
+            );
             setState(() => _previewProject = null);
           },
         );
@@ -353,9 +374,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             context.bheText('勾好分类和标签就能导出；想逐段调整可去审核页。'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: c.textSecondary,
-            ),
+            style: theme.textTheme.bodyMedium?.copyWith(color: c.textSecondary),
           ),
         ),
         const SizedBox(height: Spacing.md),
@@ -383,7 +402,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           fileCount: plan.fileCount,
           retry: () => ref.invalidate(shooterPreviewProvider),
           review: () {
-            ref.read(exportReviewProvider.notifier).state = ExportReviewSelection(
+            ref
+                .read(exportReviewProvider.notifier)
+                .state = ExportReviewSelection(
               selection,
               candidateIds: byShooter
                   ? {for (final clip in scopeCandidates) clip['id'] as String}
@@ -413,27 +434,30 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             ),
             const SizedBox(width: Spacing.sm),
             Expanded(
-              child: _ExportSetting(
-                id: 'framing',
-                title: context.bheText('画面'),
-                icon: LucideIcons.smartphone,
-                choices: [
-                  _ExportChoice(
-                    'original',
-                    context.bheText('原比例'),
-                    context.bheText('保持原视频画面'),
-                  ),
-                  _ExportChoice(
-                    'portrait_916',
-                    context.bheText('竖屏 9:16（跟球）'),
-                    context.bheText('裁成竖屏，镜头跟着球走'),
-                  ),
-                ],
-                value: _framing,
-                onSelected: busy
-                    ? null
-                    : (value) => setState(() => _framing = value),
-                selectedNotice: replayNotice,
+              child: KeyedSubtree(
+                key: _guidePortraitKey,
+                child: _ExportSetting(
+                  id: 'framing',
+                  title: context.bheText('画面'),
+                  icon: LucideIcons.smartphone,
+                  choices: [
+                    _ExportChoice(
+                      'original',
+                      context.bheText('原比例'),
+                      context.bheText('保持原视频画面'),
+                    ),
+                    _ExportChoice(
+                      'portrait_916',
+                      context.bheText('竖屏 9:16（跟球）'),
+                      context.bheText('裁成竖屏，镜头跟着球走'),
+                    ),
+                  ],
+                  value: _framing,
+                  onSelected: busy
+                      ? null
+                      : (value) => setState(() => _framing = value),
+                  selectedNotice: replayNotice,
+                ),
               ),
             ),
             const SizedBox(width: Spacing.sm),
@@ -537,7 +561,11 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 size: CsButtonSize.lg,
                 isLoading: busy,
                 onPressed: canStart
-                    ? () => _chooseOutput(notifier, mode: outputMode, byShooter: byShooter)
+                    ? () => _chooseOutput(
+                        notifier,
+                        mode: outputMode,
+                        byShooter: byShooter,
+                      )
                     : null,
               ),
             ),
@@ -548,7 +576,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                 icon: LucideIcons.listVideo,
                 size: CsButtonSize.lg,
                 variant: CsButtonVariant.secondary,
-                onPressed: busy ? null : () => setState(() => _previewProject = projectKey),
+                onPressed: busy
+                    ? null
+                    : () => setState(() => _previewProject = projectKey),
               ),
             if (actionHint != null)
               ConstrainedBox(
@@ -706,8 +736,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       ],
     );
 
-    final l10nSafe =
-        l10n ?? lookupBheLocalizations(const Locale('zh'));
+    final l10nSafe = l10n ?? lookupBheLocalizations(const Locale('zh'));
 
     Widget tabButton({
       required Key key,
@@ -818,10 +847,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    Text(
-                      '·',
-                      style: TextStyle(color: c.textTertiary),
-                    ),
+                    Text('·', style: TextStyle(color: c.textTertiary)),
                     Text(
                       '${l10nSafe.statsColHitRate} ${gameStats.overallHitRate == null ? '—' : '${(gameStats.overallHitRate! * 100).toStringAsFixed(1)}%'} (${gameStats.madeCount}/${gameStats.attemptCount})',
                       style: theme.textTheme.labelMedium?.copyWith(
@@ -869,8 +895,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         OnboardingStep(
           id: 'export.mode',
           title: '先选输出方式',
-          body: '合并成一个视频，或每个片段单独导出；打过标签时还能按标签各出一个。',
+          body: l10nSafe.exportModeGuide,
           target: _guideModeKey,
+        ),
+        OnboardingStep(
+          id: 'export.portrait',
+          title: context.bheText('竖屏 9:16 跟球'),
+          body: l10nSafe.exportPortraitGuide,
+          target: _guidePortraitKey,
         ),
         OnboardingStep(
           id: 'export.tag',
@@ -1072,7 +1104,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       final framing = _framing;
       final shooterIds = ref.read(shooterExportScopeProvider).ids;
       final videoId = ref.read(projectProvider).video?['id'];
-      final selection = ref.read(byShooter ? shooterSelectionProvider : exportSelectionProvider);
+      final selection = ref.read(
+        byShooter ? shooterSelectionProvider : exportSelectionProvider,
+      );
       final picker = ref.read(exportOutputPickerProvider);
       final path = await ref
           .read(playbackCoordinatorProvider)
@@ -1096,13 +1130,15 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             onPrepareTimeout: () {
               log('warn', '准备阶段超过时限，直接弹出选择框');
               if (!mounted) return;
-              ref.read(noticeProvider.notifier).push(
-                const NoticeMessage(
-                  id: 'export-prepare-slow',
-                  severity: NoticeSeverity.info,
-                  title: '视频画面准备较慢，已直接打开选择窗口',
-                ),
-              );
+              ref
+                  .read(noticeProvider.notifier)
+                  .push(
+                    const NoticeMessage(
+                      id: 'export-prepare-slow',
+                      severity: NoticeSeverity.info,
+                      title: '视频画面准备较慢，已直接打开选择窗口',
+                    ),
+                  );
             },
           );
       if (!mounted ||
@@ -1125,9 +1161,12 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
             ? draft.excluded.toList()
             : null,
       );
-      if (mounted && ref.read(projectProvider).reviewSessionRevision == revision) {
+      if (mounted &&
+          ref.read(projectProvider).reviewSessionRevision == revision) {
         final id = ref.read(projectProvider).exportJob?['id'];
-        if (id != null && id != previousJobId) ref.invalidate(_exportDraftProvider);
+        if (id != null && id != previousJobId) {
+          ref.invalidate(_exportDraftProvider);
+        }
       }
     } catch (error) {
       try {
@@ -1138,13 +1177,15 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         );
       } catch (_) {}
       if (mounted) {
-        ref.read(noticeProvider.notifier).push(
-          NoticeMessage(
-            id: 'export-pick-output-failed',
-            severity: NoticeSeverity.error,
-            title: '选择输出位置失败：$error',
-          ),
-        );
+        ref
+            .read(noticeProvider.notifier)
+            .push(
+              NoticeMessage(
+                id: 'export-pick-output-failed',
+                severity: NoticeSeverity.error,
+                title: '选择输出位置失败：$error',
+              ),
+            );
       }
     } finally {
       if (mounted) setState(() => _choosingOutput = false);
@@ -1608,7 +1649,8 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
                       ),
                       cell(
                         splitText(row.twoPoint),
-                        color: (hideRate
+                        color:
+                            (hideRate
                                 ? row.twoPoint.made == 0
                                 : row.twoPoint.attempts == 0)
                             ? c.textTertiary
@@ -1616,7 +1658,8 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
                       ),
                       cell(
                         splitText(row.threePoint),
-                        color: (hideRate
+                        color:
+                            (hideRate
                                 ? row.threePoint.made == 0
                                 : row.threePoint.attempts == 0)
                             ? c.textTertiary
@@ -1624,7 +1667,8 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
                       ),
                       cell(
                         splitText(row.freeThrow),
-                        color: (hideRate
+                        color:
+                            (hideRate
                                 ? row.freeThrow.made == 0
                                 : row.freeThrow.attempts == 0)
                             ? c.textTertiary
@@ -1640,8 +1684,7 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
     }
 
     final highlights = stats.highlights;
-    final showScoringMix =
-        stats.shooterStats.isEmpty && stats.totalPoints > 0;
+    final showScoringMix = stats.shooterStats.isEmpty && stats.totalPoints > 0;
     final hasHighlights = !highlights.isEmpty || showScoringMix;
 
     Widget buildHighlightItem({
@@ -2092,10 +2135,7 @@ class _GameStatsSectionState extends State<_GameStatsSection> {
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: shotSplitCell(
-                  s.statsTwoPointLabel,
-                  stats.twoPointStats,
-                ),
+                child: shotSplitCell(s.statsTwoPointLabel, stats.twoPointStats),
               ),
               const SizedBox(width: 16),
               Expanded(
@@ -2527,9 +2567,7 @@ class _ExportSetting extends StatelessWidget {
                       ),
                       const SizedBox(width: 10),
                       Icon(
-                        open
-                            ? LucideIcons.chevronUp
-                            : LucideIcons.chevronDown,
+                        open ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                         size: 15,
                         color: open ? c.orange : c.textSecondary,
                       ),
@@ -2684,7 +2722,9 @@ class _ExportHistoryCard extends StatelessWidget {
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final mode = switch (item['mode']) {
       'merge' => '合并导出',
-      'merge_by_player' when (item['metadata'] as Map?)?['player_scope'] == 'shooter' => shooterStrings(context).shooterExport,
+      'merge_by_player'
+          when (item['metadata'] as Map?)?['player_scope'] == 'shooter' =>
+        shooterStrings(context).shooterExport,
       'merge_by_player' => '按标签导出',
       _ => '分别导出',
     };
@@ -2879,7 +2919,8 @@ class _ExportHistoryCard extends StatelessWidget {
             size: CsButtonSize.sm,
             onPressed: directory == null
                 ? null
-                : () => openExportDirectory(context, directory, targetPath: path),
+                : () =>
+                      openExportDirectory(context, directory, targetPath: path),
           ),
         ],
       ),
@@ -2955,17 +2996,13 @@ List<_ExportChoice> _effectOptions(BuildContext context) => [
     'approach',
     context.bheText('临门慢动作'),
     context.bheText('进球前 1 秒半速 · 每球多约 1.3 秒'),
-    details: context.bheText(
-      '进球前 1 秒半速慢放，进筐后恢复原速（每球多约 1.3 秒）。',
-    ),
+    details: context.bheText('进球前 1 秒半速慢放，进筐后恢复原速（每球多约 1.3 秒）。'),
   ),
   _ExportChoice(
     'replay',
     context.bheText('慢放特写回放'),
     context.bheText('片段后重播进筐瞬间 · 每球多约 1.6 秒'),
-    details: context.bheText(
-      '片段播完后，半速特写回放进筐瞬间（每球多约 1.6 秒）。',
-    ),
+    details: context.bheText('片段播完后，半速特写回放进筐瞬间（每球多约 1.6 秒）。'),
   ),
 ];
 
@@ -2973,7 +3010,8 @@ List<_ExportChoice> _effectOptions(BuildContext context) => [
 int _effectDuration(int total, Map<String, dynamic> item, String effect) {
   if (effect == 'none') return _clipDuration(total, item);
   final base = _clipDuration(total, item);
-  if (item['manual'] == true || item['detector_version']?.toString().startsWith('manual') == true) {
+  if (item['manual'] == true ||
+      item['detector_version']?.toString().startsWith('manual') == true) {
     return base;
   }
   final event = (item['event_time_ms'] as num?)?.toInt();
@@ -3008,7 +3046,10 @@ int _effectDuration(int total, Map<String, dynamic> item, String effect) {
   if (clips.isEmpty) return (durationMs: 0, fileCount: 0);
   if (mode == 'separate') {
     return (
-      durationMs: clips.fold(0, (total, clip) => _effectDuration(total, clip, effect)),
+      durationMs: clips.fold(
+        0,
+        (total, clip) => _effectDuration(total, clip, effect),
+      ),
       fileCount: clips.length,
     );
   }
@@ -3024,30 +3065,44 @@ int _effectDuration(int total, Map<String, dynamic> item, String effect) {
       final labels = shooter is String
           ? {shooter}
           : candidateTagIds(clip)
-              .where((id) => tags == null || tags.contains(id))
-              .map((id) => tagNames[id] ?? id)
-              .toSet();
+                .where((id) => tags == null || tags.contains(id))
+                .map((id) => tagNames[id] ?? id)
+                .toSet();
       for (final label in labels.isEmpty ? {''} : labels) {
         groups.putIfAbsent(label, () => []).add(clip);
       }
     }
   }
   final sources = {
-    for (final video in state.videos) video['id']: video['source_path'] ?? video['id'],
+    for (final video in state.videos)
+      video['id']: video['source_path'] ?? video['id'],
   };
   var durationMs = 0;
   for (final group in groups.values) {
     if (effect != 'none') {
-      durationMs = group.fold(durationMs, (total, clip) => _effectDuration(total, clip, effect));
+      durationMs = group.fold(
+        durationMs,
+        (total, clip) => _effectDuration(total, clip, effect),
+      );
       continue;
     }
     // The encoder joins time windows per source and per output file.
     final ends = <Object?, int>{};
-    final ordered = group.map((clip) => (
-      start: (clip['review_start_ms'] ?? clip['default_start_ms'] ?? 0) as int,
-      end: (clip['review_end_ms'] ?? clip['default_end_ms'] ?? 0) as int,
-      source: sources[clip['video_id']] ?? clip['video_id'],
-    )).toList()..sort((a, b) => a.start.compareTo(b.start));
+    final ordered =
+        group
+            .map(
+              (clip) => (
+                start:
+                    (clip['review_start_ms'] ?? clip['default_start_ms'] ?? 0)
+                        as int,
+                end:
+                    (clip['review_end_ms'] ?? clip['default_end_ms'] ?? 0)
+                        as int,
+                source: sources[clip['video_id']] ?? clip['video_id'],
+              ),
+            )
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
     for (final range in ordered) {
       final covered = ends[range.source] ?? 0;
       if (range.end <= covered || range.end <= range.start) continue;

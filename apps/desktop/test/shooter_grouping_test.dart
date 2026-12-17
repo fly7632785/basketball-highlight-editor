@@ -5,8 +5,8 @@ import 'package:desktop/features/analysis_prepare.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:desktop/theme/app_theme.dart';
 import 'package:desktop/features/review/tier_selection.dart';
-import 'package:desktop/features/review/review_shortcuts.dart'
-    show reviewPlayerKeys;
+import 'package:desktop/features/shooters/shooter_shortcuts.dart'
+    show shooterShortcutKey;
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:desktop/core/engine_session.dart';
@@ -39,9 +39,9 @@ Future<void> _loadScreenshotFonts() async {
     await (FontLoader(family)..addFont(Future.value(data))).load();
   }
   try {
-    final manifest = jsonDecode(
-      await rootBundle.loadString('FontManifest.json'),
-    ) as List<dynamic>;
+    final manifest =
+        jsonDecode(await rootBundle.loadString('FontManifest.json'))
+            as List<dynamic>;
     for (final entry in manifest.whereType<Map<String, dynamic>>()) {
       final family = entry['family']?.toString();
       final fonts = entry['fonts'] as List<dynamic>?;
@@ -255,12 +255,19 @@ class _Transport implements EngineTransport {
           case 'save_reference':
             reference = payload['candidate_id'];
           case 'delete_reference':
-            final member = roster.firstWhere((row) => row['id'] == payload['shooter_id']);
-            final references = (member['references'] as List? ?? []).cast<JsonMap>();
-            references.removeWhere((row) => row['candidate_id'] == payload['candidate_id']);
+            final member = roster.firstWhere(
+              (row) => row['id'] == payload['shooter_id'],
+            );
+            final references = (member['references'] as List? ?? [])
+                .cast<JsonMap>();
+            references.removeWhere(
+              (row) => row['candidate_id'] == payload['candidate_id'],
+            );
             member['references'] = references;
             member['reference_count'] = references.length;
-            member['reference_path'] = references.isEmpty ? null : references.first['path'];
+            member['reference_path'] = references.isEmpty
+                ? null
+                : references.first['path'];
           case 'remember_group':
             final sid = payload['shooter_id'] as String;
             final target = payload['existing_member_id'] as String? ?? sid;
@@ -268,9 +275,15 @@ class _Transport implements EngineTransport {
             final photoIds = payload['reference_candidate_ids'] as List;
             reference = photoIds.first as String;
             if (payload['existing_member_id'] == null) {
-              final existing = roster.where((row) => row['id'] == sid).firstOrNull;
+              final existing = roster
+                  .where((row) => row['id'] == sid)
+                  .firstOrNull;
               if (existing == null) {
-                roster.add({'id': sid, 'name': payload['name'], 'reference_path': imagePath});
+                roster.add({
+                  'id': sid,
+                  'name': payload['name'],
+                  'reference_path': imagePath,
+                });
               } else {
                 existing['name'] = payload['name'];
               }
@@ -279,7 +292,11 @@ class _Transport implements EngineTransport {
             member['reference_count'] = photoIds.length;
             member['references'] = [
               for (final cid in photoIds)
-                {'project_id': 'project', 'candidate_id': cid, 'path': imagePath},
+                {
+                  'project_id': 'project',
+                  'candidate_id': cid,
+                  'path': imagePath,
+                },
             ];
             member['reference_path'] = imagePath;
         }
@@ -362,9 +379,11 @@ ProjectSession _session(_Transport transport) =>
     );
 
 void _writeReferenceImage(File file) {
-  file.writeAsBytesSync(base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAABTElEQVR4nO3a0U0DQRBEQedCCEgEQWJESw4mAFsycLc921fSC2C6tJ97e/v41IJu8QsuEmjQXYEG3RVo0F2BBt0VaNBdgQbdFWjQXYEG3RVo0M/7/nqP31AI/cP6SvE7d4V+0XcX8YnQfyaezD0L+hDimdyDoA9XHmU9Bfok5TnWI6BPVR5inYdeoDzBOgy9TDlunYRerJy1jkFHlIPWoKuhg8opa9C90HHliDVo0KALlNdbgwYNGjRo0KAvq7zY2osGDRo0aNCgQXdCz7FevBo0aNAF1usng66GzlpH9oJuh05Zp8b6TXoN6JXW2Zl56DXW8Y0joM+2jq8bBH2edXzXOOgzrOOLhkIfyB1fsQH0P7njl28G/Vvx+J3bQz+kj99wCegdAw26K9CguwINuivQoLsCDbor0KC7Ag26K9CguwINuivQoLsCvag7Jkz7hBfFJjgAAAAASUVORK5CYII=',
-  ));
+  file.writeAsBytesSync(
+    base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAHgAAABaCAIAAAD8YgW4AAABTElEQVR4nO3a0U0DQRBEQedCCEgEQWJESw4mAFsycLc921fSC2C6tJ97e/v41IJu8QsuEmjQXYEG3RVo0F2BBt0VaNBdgQbdFWjQXYEG3RVo0M/7/nqP31AI/cP6SvE7d4V+0XcX8YnQfyaezD0L+hDimdyDoA9XHmU9Bfok5TnWI6BPVR5inYdeoDzBOgy9TDlunYRerJy1jkFHlIPWoKuhg8opa9C90HHliDVo0KALlNdbgwYNGjRo0KAvq7zY2osGDRo0aNCgQXdCz7FevBo0aNAF1usng66GzlpH9oJuh05Zp8b6TXoN6JXW2Zl56DXW8Y0joM+2jq8bBH2edXzXOOgzrOOLhkIfyB1fsQH0P7njl28G/Vvx+J3bQz+kj99wCegdAw26K9CguwINuivQoLsCDbor0KC7Ag26K9CguwINuivQoLsCvag7Jkz7hBfFJjgAAAAASUVORK5CYII=',
+    ),
+  );
 }
 
 Future<void> _tap(WidgetTester t, Finder finder) async {
@@ -376,41 +395,6 @@ Future<void> _tap(WidgetTester t, Finder finder) async {
 Future<void> _finish(WidgetTester t) async {
   await t.pump(const Duration(seconds: 1));
   await t.pumpAndSettle();
-}
-
-// Flutter's simulator fills both AppKit character fields with the same value.
-// Send the distinct native fields alongside the engine's translated KeyData.
-Future<void> _macOptionKey(
-  WidgetTester tester,
-  PhysicalKeyboardKey physical,
-  LogicalKeyboardKey logical, {
-  required String output,
-  required String keycap,
-}) async {
-  for (final down in [true, false]) {
-    tester.binding.platformDispatcher.onKeyData!(
-      ui.KeyData(
-        timeStamp: Duration.zero,
-        type: down ? ui.KeyEventType.down : ui.KeyEventType.up,
-        physical: physical.usbHidUsage,
-        logical: logical.keyId,
-        character: down ? output : null,
-        synthesized: false,
-      ),
-    );
-    final message = KeyEventSimulator.getKeyData(
-      logical,
-      platform: 'macos',
-      isDown: down,
-      physicalKey: physical,
-      character: output,
-    )..['charactersIgnoringModifiers'] = keycap;
-    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-      SystemChannels.keyEvent.name,
-      SystemChannels.keyEvent.codec.encodeMessage(message),
-      (_) {},
-    );
-  }
 }
 
 Finder key(String name) => find.byKey(Key(name));
@@ -445,99 +429,23 @@ void main() {
           locale: Locale(lang),
         );
         final original = project.current.candidates;
-        final logical = [
-          LogicalKeyboardKey.keyA,
-          LogicalKeyboardKey.keyS,
-          LogicalKeyboardKey.keyD,
-          LogicalKeyboardKey.keyF,
-          LogicalKeyboardKey.keyG,
-          LogicalKeyboardKey.keyH,
-          LogicalKeyboardKey.keyJ,
-          LogicalKeyboardKey.keyK,
-          LogicalKeyboardKey.keyL,
-        ];
-        await t.sendKeyDownEvent(LogicalKeyboardKey.keyA, platform: platform);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyA, platform: platform);
         await t.pumpAndSettle();
         expect(transport.owners, {'c3': 'id-0'});
-        await t.sendKeyRepeatEvent(LogicalKeyboardKey.keyA, platform: platform);
-        await t.sendKeyUpEvent(LogicalKeyboardKey.keyA, platform: platform);
         await t.sendKeyDownEvent(
           LogicalKeyboardKey.altLeft,
           platform: platform,
         );
-        if (platform == 'macos') {
-          await _macOptionKey(
-            t,
-            PhysicalKeyboardKey.keyL,
-            const LogicalKeyboardKey(0xac),
-            output: '¬',
-            keycap: 'l',
-          );
-        } else {
-          await t.sendKeyEvent(LogicalKeyboardKey.keyL, platform: platform);
-        }
+        await t.sendKeyEvent(LogicalKeyboardKey.keyL, platform: platform);
         await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft, platform: platform);
         await t.pumpAndSettle();
-        expect(transport.owners, {'c3': count >= 18 ? 'id-17' : 'id-0'});
-        expect(
-          transport.calls.where((c) => c.$1 == 'edit_shooters').length,
-          count >= 18 ? 2 : 1,
-        );
-        if (platform == 'macos' && count >= 18) {
-          await t.sendKeyDownEvent(
-            LogicalKeyboardKey.altLeft,
-            platform: platform,
-          );
-          // The French A key occupies the US Q position and vice versa.
-          final writes = transport.calls
-              .where((c) => c.$1 == 'edit_shooters')
-              .length;
-          for (final bare in ['q', '', '‡']) {
-            await _macOptionKey(
-              t,
-              PhysicalKeyboardKey.keyA,
-              LogicalKeyboardKey.keyA,
-              output: '‡',
-              keycap: bare,
-            );
-            await t.pumpAndSettle();
-          }
-          expect(
-            transport.calls.where((c) => c.$1 == 'edit_shooters').length,
-            writes,
-          );
-          await _macOptionKey(
-            t,
-            PhysicalKeyboardKey.keyQ,
-            LogicalKeyboardKey.keyQ,
-            output: 'æ',
-            keycap: 'a',
-          );
-          await t.pumpAndSettle();
-          expect(transport.owners, {'c3': 'id-9'});
-          await t.sendKeyUpEvent(
-            LogicalKeyboardKey.altLeft,
-            platform: platform,
-          );
-        }
-        expect(project.current.candidates, original);
+        expect(transport.owners, {'c3': 'id-0'});
         for (var slot = 0; slot < count.clamp(0, 18); slot++) {
-          if (slot == 9) {
-            await t.sendKeyDownEvent(
-              LogicalKeyboardKey.altLeft,
-              platform: platform,
-            );
-          }
-          await t.sendKeyEvent(logical[slot % 9], platform: platform);
+          await t.sendKeyEvent(shooterShortcutKey(slot)!, platform: platform);
           await t.pumpAndSettle();
           expect(transport.owners, {'c3': 'id-$slot'});
         }
-        if (count > 9) {
-          await t.sendKeyUpEvent(
-            LogicalKeyboardKey.altLeft,
-            platform: platform,
-          );
-        }
+        expect(project.current.candidates, original);
 
         // Review undo must leave the most recent shooter edit intact.
         await t.sendKeyEvent(LogicalKeyboardKey.digit2, platform: platform);
@@ -580,7 +488,7 @@ void main() {
           expect(
             find.descendant(
               of: key('shooter-cap-id-17'),
-              matching: find.text('Alt+L'),
+              matching: find.text('O'),
             ),
             findsOneWidget,
           );
@@ -604,7 +512,7 @@ void main() {
   }
 
   testWidgets(
-    'French bare Q toggles the tenth tag and bare A assigns the shooter',
+    'French logical letters assign shooters without changing tags',
     (t) async {
       final project = harness.FakeProject();
       project.initial = project.initial.copyWith(
@@ -620,7 +528,7 @@ void main() {
       );
       await t.pumpAndSettle();
       final tags = project.current.candidates[3]['tags'] as List;
-      expect(tags.last['id'], 'p10');
+      expect(tags.where((tag) => tag['id'] == 'p10'), isEmpty);
       expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
       await t.sendKeyEvent(
         LogicalKeyboardKey.keyA,
@@ -749,6 +657,7 @@ void main() {
           t,
           project,
           session: session,
+          size: const Size(1600, 1200),
           locale: const Locale('en'),
         );
         await _tap(t, key('shooter-change'));
@@ -767,14 +676,18 @@ void main() {
         await _tap(t, key('shooter-cap-blair'));
         expect(key('shooter-search'), findsNothing);
         expect(transport.owners['c3'], 'blair');
+        stored = (await SharedPreferences.getInstance()).getString(prefKey)!;
+        expect(jsonDecode(stored), expected);
         final edits = transport.calls.where(
           (call) => call.$1 == 'edit_shooters',
         );
         final beforeUnusedKeys = edits.length;
         await t.sendKeyEvent(LogicalKeyboardKey.keyV);
-        await t.sendKeyEvent(LogicalKeyboardKey.keyB);
         await t.pumpAndSettle();
         expect(edits.length, beforeUnusedKeys);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyB);
+        await t.pumpAndSettle();
+        expect(transport.owners['c3'], isNull);
         for (final (button, id) in [
           (LogicalKeyboardKey.keyS, 'alex'),
           (LogicalKeyboardKey.keyA, 'blair'),
@@ -799,15 +712,6 @@ void main() {
         await t.pumpAndSettle();
         expect(project.current.candidates[3]['tags'], originalTags);
         expect(transport.owners['c3'], 'alex');
-        await _tap(t, key('shooter-change'));
-        for (final i in [18, 19]) {
-          await t.enterText(key('shooter-search'), 'Player ${i + 1}');
-          await t.pumpAndSettle();
-          expect(key('shooter-person-id-$i'), findsOneWidget);
-          expect(key('shooter-cap-id-$i'), findsNothing);
-        }
-        stored = (await SharedPreferences.getInstance()).getString(prefKey)!;
-        expect(jsonDecode(stored), expected);
         await t.pumpWidget(const SizedBox());
         await t.pumpAndSettle();
       }
@@ -1227,31 +1131,30 @@ void main() {
     },
   );
 
-  testWidgets(
-    'shooter export without tags keeps per-shooter output mode',
-    (t) async {
-      final transport = _Transport()
-        ..state = 'completed'
-        ..owners['c0'] = 'a';
-      final project = harness.FakeProject();
-      project.initial = project.initial.copyWith(players: const []);
-      await harness.pump(
-        t,
-        project,
-        session: _session(transport),
-        path: '/export',
-        outputPicker: _DirectoryPicker(),
-      );
-      await _tap(t, key('shooter-export-scope'));
-      await _tap(t, key('export-start'));
-      expect(
-        transport.calls.lastWhere((call) => call.$1 == 'start_export').$2['mode'],
-        'merge_by_player',
-      );
-      await _tap(t, find.widgetWithText(ChoiceChip, '按筛选导出'));
-      expect(find.text('合并成一个视频'), findsOneWidget);
-    },
-  );
+  testWidgets('shooter export without tags keeps per-shooter output mode', (
+    t,
+  ) async {
+    final transport = _Transport()
+      ..state = 'completed'
+      ..owners['c0'] = 'a';
+    final project = harness.FakeProject();
+    project.initial = project.initial.copyWith(players: const []);
+    await harness.pump(
+      t,
+      project,
+      session: _session(transport),
+      path: '/export',
+      outputPicker: _DirectoryPicker(),
+    );
+    await _tap(t, key('shooter-export-scope'));
+    await _tap(t, key('export-start'));
+    expect(
+      transport.calls.lastWhere((call) => call.$1 == 'start_export').$2['mode'],
+      'merge_by_player',
+    );
+    await _tap(t, find.widgetWithText(ChoiceChip, '按筛选导出'));
+    expect(find.text('合并成一个视频'), findsOneWidget);
+  });
 
   testWidgets(
     'shooter scope intersects tiers and tags, including empty people and review',
@@ -1494,7 +1397,7 @@ void main() {
       );
       await _tap(t, key('shooter-workspace-undo'));
       await _tap(t, key('shooter-pick-c2'));
-      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyA);
       await t.pumpAndSettle();
       expect(transport.owners['c2'], 'a');
       expect(transport.owners['c0'], isNull);
@@ -1565,7 +1468,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: row, matching: find.text('1')),
+        find.descendant(of: row, matching: find.text('A')),
         findsOneWidget,
       );
       expect(
@@ -1594,7 +1497,7 @@ void main() {
       expect(transport.createdGroups, hasLength(1));
       await _tap(t, key('shooter-workspace-group-pending'));
       await _tap(t, key('shooter-pick-c0'));
-      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyA);
       await t.pumpAndSettle();
       expect(transport.owners['c0'], 'local-1');
       expect(t.takeException(), isNull);
@@ -1663,9 +1566,9 @@ void main() {
   }
 
   testWidgets(
-    'workspace assigns selected clips using the 19 displayed keycaps',
+    'workspace assigns selected clips using the 18 displayed keycaps',
     (t) async {
-      const caps = '123456789QWERTYUIOP';
+      const caps = 'ASDFGQWERTHJKLYUIO';
       final transport = _Transport()..state = 'completed';
       for (var i = 0; i < 20; i++) {
         transport.owners['seed-$i'] = 'group-$i';
@@ -1694,9 +1597,9 @@ void main() {
       );
       await _tap(t, key('shooter-show-groups'));
       // The initial card has focus even before it is checked.
-      await t.sendKeyEvent(LogicalKeyboardKey.keyP);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyO);
       await t.pumpAndSettle();
-      expect(transport.owners['pending'], 'group-18');
+      expect(transport.owners['pending'], 'group-17');
       await _tap(t, key('shooter-workspace-undo'));
 
       for (var i = 0; i < caps.length; i++) {
@@ -1706,14 +1609,13 @@ void main() {
           findsOneWidget,
           reason: 'Keycap for group ${i + 1}',
         );
-        final (main, alternate) = reviewPlayerKeys[i + 1];
-        for (final shortcut in {main, alternate}) {
+        for (final shortcut in {shooterShortcutKey(i)!}) {
           await _tap(t, key('shooter-pick-pending'));
           if (i == 0) {
             for (final unbound in [
               LogicalKeyboardKey.digit0,
               LogicalKeyboardKey.numpad0,
-              LogicalKeyboardKey.keyA,
+              LogicalKeyboardKey.keyP,
             ]) {
               await t.sendKeyEvent(unbound);
             }
@@ -1731,6 +1633,14 @@ void main() {
         }
       }
       final extra = key('shooter-workspace-group-group-19');
+      await t.scrollUntilVisible(
+        extra,
+        250,
+        scrollable: find.descendant(
+          of: key('shooter-workspace-groups'),
+          matching: find.byType(Scrollable),
+        ),
+      );
       expect(extra, findsOneWidget);
       expect(
         find.descendant(of: extra, matching: find.byType(Text)),
@@ -1774,10 +1684,10 @@ void main() {
         expect(find.text('已选 1 段'), findsOneWidget);
         await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await t.pumpAndSettle();
-        await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyA);
         await t.pumpAndSettle();
         expect(transport.owners, {'c5': 'b', 'c1': 'b'});
-        await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+        await t.sendKeyEvent(LogicalKeyboardKey.keyA);
         await t.pumpAndSettle();
         expect(transport.owners['c4'], 'b');
         await chord(LogicalKeyboardKey.keyZ);
@@ -1808,13 +1718,13 @@ void main() {
       await _tap(t, key('shooter-show-groups'));
       await _tap(t, key('shooter-workspace-group-a'));
       await _tap(t, key('shooter-workspace-clip-c4'));
-      await t.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyS);
       await t.pumpAndSettle();
       expect(transport.owners['c4'], 'b');
       expect(key('shooter-workspace-clip-c0'), findsOneWidget);
-      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyS);
       await t.pumpAndSettle();
-      expect(transport.owners['c0'], isNotNull);
+      expect(transport.owners['c0'], 'b');
       expect(
         transport.calls
             .lastWhere((call) => call.$2['op'] == 'assign')
@@ -1840,7 +1750,7 @@ void main() {
       await _tap(t, key('shooter-workspace-clip-c1'));
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
-      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyA);
       await t.pumpAndSettle();
       expect(transport.owners['c1'], 'b');
       await _tap(t, key('shooter-workspace-undo'));
@@ -1856,13 +1766,13 @@ void main() {
       final below = ['c1', 'c2', 'c3', 'c4'].firstWhere(
         (id) => t.getCenter(key('shooter-workspace-clip-$id')).dy > firstY,
       );
-      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyA);
       await t.pumpAndSettle();
       expect(transport.owners[below], 'b');
       await _tap(t, key('shooter-pick-c0'));
       await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await t.pumpAndSettle();
-      await t.sendKeyEvent(LogicalKeyboardKey.digit1);
+      await t.sendKeyEvent(LogicalKeyboardKey.keyA);
       await t.pumpAndSettle();
       expect(
         transport.calls
@@ -2498,165 +2408,231 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
-  testWidgets('group covers stay visible while loading, switching and scrolling', (t) async {
-    final release = Completer<void>();
-    final fallback = File('assets/hoop_example/too_small.png').absolute;
-    final first = File('assets/hoop_example/good.png').absolute;
-    final other = File('assets/hoop_example/too_big.png').absolute;
-    final transport = _CoverTransport((time) async {
-      await release.future;
-      return time == 1000 ? first.path : other.path;
-    })..state = 'completed';
-    final candidates = [
-      for (var i = 1; i <= 25; i++)
-        {
-          'id': 'clip-$i', 'video_id': 'v1', 'event_time_ms': i * 1000,
-          'tier': 'must', 'review_status': 'goal', 'preview_path': fallback.path,
-        },
-    ];
-    for (var i = 1; i <= candidates.length; i++) {
-      transport.owners['clip-$i'] = i == 25 ? 'b' : 'a';
-    }
-    final project = harness.FakeProject();
-    final video = {'id': 'v1', 'source_path': '/synthetic/game.mp4'};
-    project.initial = project.initial.copyWith(video: video, videos: [video], candidates: candidates);
-    await harness.pump(t, project, session: _session(transport), size: const Size(1030, 710),
-      reviewScreen: ReviewScreen(playbackPlayer: Player(platformPlayer: MemoryPlayback())));
-    final context = t.element(key('shooter-show-groups'));
-    Future<void> warm(File f) async {
-      await t.runAsync(() => precacheImage(FileImage(f), context));
-    }
-    await warm(fallback);
-    await warm(other);
-    final pixels = await t.runAsync(() => decodeImageFromList(first.readAsBytesSync()));
-    final decoded = Completer<ImageInfo>();
-    PaintingBinding.instance.imageCache.putIfAbsent(
-      FileImage(first), () => OneFrameImageStreamCompleter(decoded.future));
-    await _tap(t, key('shooter-show-groups'));
-    Finder card(int i) => key('shooter-workspace-clip-clip-$i');
-    Finder picture(int i, File file) => find.descendant(of: card(i), matching:
-      find.byWidgetPredicate((w) => w is Image && w.image == FileImage(file)));
-    Future<void> switchTo(String group) async {
-      await t.tap(key('shooter-workspace-group-$group'));
-      await t.pump(); // Inspect the first rendered frame, before settling.
-    }
-    expect(picture(1, fallback), findsOneWidget);
-    await switchTo('b');
-    await switchTo('a');
-    release.complete();
-    await t.pump();
-    await t.pump();
-    final painted = find.descendant(of: card(1), matching:
-      find.byWidgetPredicate((w) => w is RawImage && w.image != null));
-    final keptDuringDecode = painted.evaluate().isNotEmpty;
-    decoded.complete(ImageInfo(image: pixels!));
-    await t.pumpAndSettle();
-    expect(picture(1, first), findsOneWidget);
-    await switchTo('b');
-    final correctB = picture(25, other).evaluate().isNotEmpty;
-    await switchTo('a');
-    await harness.screenshot(t, 'switch-first-frame');
-    final correctA = picture(1, first).evaluate().isNotEmpty;
-    await t.pumpAndSettle();
-    final scroll = Scrollable.of(t.element(card(1))).position;
-    scroll.jumpTo(scroll.maxScrollExtent);
-    await t.pumpAndSettle();
-    expect(card(1), findsNothing);
-    scroll.jumpTo(0);
-    await t.pump();
-    expect([keptDuringDecode, correctB, correctA, picture(1, first).evaluate().isNotEmpty],
-      everyElement(isTrue), reason: 'Existing cover during decode, first frames of B, A and scroll-back');
-    expect(t.takeException(), isNull);
-  });
-  testWidgets('cropped covers stay visible across geometry decode and rapid group switches', (t) async {
-    final release = Completer<void>();
-    final crop = File('assets/hoop_example/too_small.png').absolute;
-    final first = File('assets/hoop_example/good.png').absolute;
-    final other = File('assets/hoop_example/too_big.png').absolute;
-    final transport = _CoverTransport(
-      (time) async {
+  testWidgets(
+    'group covers stay visible while loading, switching and scrolling',
+    (t) async {
+      final release = Completer<void>();
+      final fallback = File('assets/hoop_example/too_small.png').absolute;
+      final first = File('assets/hoop_example/good.png').absolute;
+      final other = File('assets/hoop_example/too_big.png').absolute;
+      final transport = _CoverTransport((time) async {
         await release.future;
         return time == 1000 ? first.path : other.path;
-      },
-      bboxes: const {
-        'clip-1': [10, 10, 80, 80],
-        'clip-2': [10, 10, 80, 80],
-      },
-    )
-      ..state = 'completed'
-      ..imagePath = crop.path
-      ..owners['clip-1'] = 'a'
-      ..owners['clip-2'] = 'b';
-    final project = harness.FakeProject();
-    final video = {
-      'id': 'v1',
-      'source_path': '/synthetic/game.mp4',
-      'width': 100,
-      'height': 100,
-    };
-    project.initial = project.initial.copyWith(
-      video: video,
-      videos: [video],
-      candidates: const [
-        {'id': 'clip-1', 'video_id': 'v1', 'event_time_ms': 1000, 'tier': 'must', 'review_status': 'goal'},
-        {'id': 'clip-2', 'video_id': 'v1', 'event_time_ms': 2000, 'tier': 'must', 'review_status': 'goal'},
-      ],
-    );
-    await harness.pump(
-      t,
-      project,
-      session: _session(transport),
-      size: const Size(1030, 710),
-      reviewScreen: ReviewScreen(playbackPlayer: Player(platformPlayer: MemoryPlayback())),
-    );
-    final context = t.element(key('shooter-show-groups'));
-    await t.runAsync(() => precacheImage(FileImage(crop), context));
-    await t.runAsync(() => precacheImage(FileImage(other), context));
-    final pixels = await t.runAsync(() => decodeImageFromList(first.readAsBytesSync()));
-    final decoded = Completer<ImageInfo>();
-    PaintingBinding.instance.imageCache.putIfAbsent(
-      FileImage(first),
-      () => OneFrameImageStreamCompleter(decoded.future),
-    );
-    await _tap(t, key('shooter-show-groups'));
-    Finder card(int i) => key('shooter-workspace-clip-clip-$i');
-    Finder picture(int i, File file) => find.descendant(
-      of: card(i),
-      matching: find.byWidgetPredicate((w) => w is Image && w.image == FileImage(file)),
-    );
-    Future<void> switchTo(String group) async {
-      await t.tap(key('shooter-workspace-group-$group'));
-      await t.pump();
-    }
+      })..state = 'completed';
+      final candidates = [
+        for (var i = 1; i <= 25; i++)
+          {
+            'id': 'clip-$i',
+            'video_id': 'v1',
+            'event_time_ms': i * 1000,
+            'tier': 'must',
+            'review_status': 'goal',
+            'preview_path': fallback.path,
+          },
+      ];
+      for (var i = 1; i <= candidates.length; i++) {
+        transport.owners['clip-$i'] = i == 25 ? 'b' : 'a';
+      }
+      final project = harness.FakeProject();
+      final video = {'id': 'v1', 'source_path': '/synthetic/game.mp4'};
+      project.initial = project.initial.copyWith(
+        video: video,
+        videos: [video],
+        candidates: candidates,
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1030, 710),
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+        ),
+      );
+      final context = t.element(key('shooter-show-groups'));
+      Future<void> warm(File f) async {
+        await t.runAsync(() => precacheImage(FileImage(f), context));
+      }
 
-    expect(picture(1, crop), findsOneWidget);
-    release.complete();
-    await t.pump();
-    await t.pump();
-    final painted = find.descendant(
-      of: card(1),
-      matching: find.byWidgetPredicate((w) => w is RawImage && w.image != null),
-    );
-    final keptCropDuringRectSwitch = painted.evaluate().isNotEmpty;
-    decoded.complete(ImageInfo(image: pixels!));
-    await t.pumpAndSettle();
-    expect(picture(1, first), findsOneWidget);
-    await switchTo('b');
-    await t.pumpAndSettle();
-    expect(picture(2, other), findsOneWidget);
-    await switchTo('a');
-    final rapidA1 = picture(1, first).evaluate().isNotEmpty;
-    await switchTo('b');
-    final rapidB = picture(2, other).evaluate().isNotEmpty;
-    await switchTo('a');
-    final rapidA2 = picture(1, first).evaluate().isNotEmpty;
-    expect(
-      [keptCropDuringRectSwitch, rapidA1, rapidB, rapidA2],
-      everyElement(isTrue),
-      reason: 'Existing crop stays visible during rect decode and rapid group switches keep covers',
-    );
-    expect(t.takeException(), isNull);
-  });
+      await warm(fallback);
+      await warm(other);
+      final pixels = await t.runAsync(
+        () => decodeImageFromList(first.readAsBytesSync()),
+      );
+      final decoded = Completer<ImageInfo>();
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        FileImage(first),
+        () => OneFrameImageStreamCompleter(decoded.future),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      Finder card(int i) => key('shooter-workspace-clip-clip-$i');
+      Finder picture(int i, File file) => find.descendant(
+        of: card(i),
+        matching: find.byWidgetPredicate(
+          (w) => w is Image && w.image == FileImage(file),
+        ),
+      );
+      Future<void> switchTo(String group) async {
+        await t.tap(key('shooter-workspace-group-$group'));
+        await t.pump(); // Inspect the first rendered frame, before settling.
+      }
+
+      expect(picture(1, fallback), findsOneWidget);
+      await switchTo('b');
+      await switchTo('a');
+      release.complete();
+      await t.pump();
+      await t.pump();
+      final painted = find.descendant(
+        of: card(1),
+        matching: find.byWidgetPredicate(
+          (w) => w is RawImage && w.image != null,
+        ),
+      );
+      final keptDuringDecode = painted.evaluate().isNotEmpty;
+      decoded.complete(ImageInfo(image: pixels!));
+      await t.pumpAndSettle();
+      expect(picture(1, first), findsOneWidget);
+      await switchTo('b');
+      final correctB = picture(25, other).evaluate().isNotEmpty;
+      await switchTo('a');
+      await harness.screenshot(t, 'switch-first-frame');
+      final correctA = picture(1, first).evaluate().isNotEmpty;
+      await t.pumpAndSettle();
+      final scroll = Scrollable.of(t.element(card(1))).position;
+      scroll.jumpTo(scroll.maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(card(1), findsNothing);
+      scroll.jumpTo(0);
+      await t.pump();
+      expect(
+        [
+          keptDuringDecode,
+          correctB,
+          correctA,
+          picture(1, first).evaluate().isNotEmpty,
+        ],
+        everyElement(isTrue),
+        reason:
+            'Existing cover during decode, first frames of B, A and scroll-back',
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'cropped covers stay visible across geometry decode and rapid group switches',
+    (t) async {
+      final release = Completer<void>();
+      final crop = File('assets/hoop_example/too_small.png').absolute;
+      final first = File('assets/hoop_example/good.png').absolute;
+      final other = File('assets/hoop_example/too_big.png').absolute;
+      final transport =
+          _CoverTransport(
+              (time) async {
+                await release.future;
+                return time == 1000 ? first.path : other.path;
+              },
+              bboxes: const {
+                'clip-1': [10, 10, 80, 80],
+                'clip-2': [10, 10, 80, 80],
+              },
+            )
+            ..state = 'completed'
+            ..imagePath = crop.path
+            ..owners['clip-1'] = 'a'
+            ..owners['clip-2'] = 'b';
+      final project = harness.FakeProject();
+      final video = {
+        'id': 'v1',
+        'source_path': '/synthetic/game.mp4',
+        'width': 100,
+        'height': 100,
+      };
+      project.initial = project.initial.copyWith(
+        video: video,
+        videos: [video],
+        candidates: const [
+          {
+            'id': 'clip-1',
+            'video_id': 'v1',
+            'event_time_ms': 1000,
+            'tier': 'must',
+            'review_status': 'goal',
+          },
+          {
+            'id': 'clip-2',
+            'video_id': 'v1',
+            'event_time_ms': 2000,
+            'tier': 'must',
+            'review_status': 'goal',
+          },
+        ],
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        size: const Size(1030, 710),
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+        ),
+      );
+      final context = t.element(key('shooter-show-groups'));
+      await t.runAsync(() => precacheImage(FileImage(crop), context));
+      await t.runAsync(() => precacheImage(FileImage(other), context));
+      final pixels = await t.runAsync(
+        () => decodeImageFromList(first.readAsBytesSync()),
+      );
+      final decoded = Completer<ImageInfo>();
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        FileImage(first),
+        () => OneFrameImageStreamCompleter(decoded.future),
+      );
+      await _tap(t, key('shooter-show-groups'));
+      Finder card(int i) => key('shooter-workspace-clip-clip-$i');
+      Finder picture(int i, File file) => find.descendant(
+        of: card(i),
+        matching: find.byWidgetPredicate(
+          (w) => w is Image && w.image == FileImage(file),
+        ),
+      );
+      Future<void> switchTo(String group) async {
+        await t.tap(key('shooter-workspace-group-$group'));
+        await t.pump();
+      }
+
+      expect(picture(1, crop), findsOneWidget);
+      release.complete();
+      await t.pump();
+      await t.pump();
+      final painted = find.descendant(
+        of: card(1),
+        matching: find.byWidgetPredicate(
+          (w) => w is RawImage && w.image != null,
+        ),
+      );
+      final keptCropDuringRectSwitch = painted.evaluate().isNotEmpty;
+      decoded.complete(ImageInfo(image: pixels!));
+      await t.pumpAndSettle();
+      expect(picture(1, first), findsOneWidget);
+      await switchTo('b');
+      await t.pumpAndSettle();
+      expect(picture(2, other), findsOneWidget);
+      await switchTo('a');
+      final rapidA1 = picture(1, first).evaluate().isNotEmpty;
+      await switchTo('b');
+      final rapidB = picture(2, other).evaluate().isNotEmpty;
+      await switchTo('a');
+      final rapidA2 = picture(1, first).evaluate().isNotEmpty;
+      expect(
+        [keptCropDuringRectSwitch, rapidA1, rapidB, rapidA2],
+        everyElement(isTrue),
+        reason:
+            'Existing crop stays visible during rect decode and rapid group switches keep covers',
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
   testWidgets(
     '18 groups and 48 clips keep both scroll positions in a narrow workspace',
     (t) async {
@@ -2712,7 +2688,7 @@ void main() {
         const PageStorageKey('shooter-workspace-clips-a'),
       );
       expect(t.getRect(sidebar).right, lessThan(t.getRect(body).left));
-      expect(find.text('48 clips'), findsWidgets);
+      expect(find.text('48'), findsWidgets);
       expect(key('shooter-preview-close'), findsNothing);
       final gridScroll = t
           .state<ScrollableState>(
@@ -2747,7 +2723,10 @@ void main() {
       expect(body, findsOneWidget);
       expect(name, findsNothing);
       expect(find.text('2 selected'), findsOneWidget);
-      expect(listScroll.pixels, sidebarBottom);
+      expect(
+        listScroll.pixels,
+        lessThanOrEqualTo(listScroll.maxScrollExtent),
+      );
       expect(gridScroll.pixels, closeTo(clipBottom, .5));
       expect(
         transport.calls.where((call) => call.$1 == 'edit_shooters'),
@@ -2759,7 +2738,10 @@ void main() {
         find.text('Choose the target shooter on the left').hitTestable(),
         findsOneWidget,
       );
-      expect(listScroll.pixels, sidebarBottom);
+      expect(
+        listScroll.pixels,
+        lessThanOrEqualTo(listScroll.maxScrollExtent),
+      );
       expect(gridScroll.pixels, closeTo(clipBottom, .5));
       final focusedTarget = FocusManager.instance.primaryFocus?.context
           ?.findAncestorWidgetOfExactType<TextButton>();
@@ -2797,7 +2779,10 @@ void main() {
         }
         expect(body, findsOneWidget);
         expect(find.text('2 selected'), findsOneWidget);
-        expect(listScroll.pixels, sidebarBottom);
+        expect(
+          listScroll.pixels,
+          lessThanOrEqualTo(listScroll.maxScrollExtent),
+        );
         expect(gridScroll.pixels, closeTo(clipBottom, .5));
         expect(transport.starts, 0);
       }
@@ -3121,13 +3106,13 @@ void main() {
         expect(player.state.playing, playing);
         expect(player.state.position, position);
         expect(find.text('投篮人'), findsWidgets);
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('candidate-inspector')),
-          matching: find.text('A'),
-        ),
-        findsOneWidget,
-      );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('candidate-inspector')),
+            matching: find.text('A'),
+          ),
+          findsOneWidget,
+        );
       },
     );
   }

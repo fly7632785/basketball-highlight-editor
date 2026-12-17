@@ -126,7 +126,7 @@ class _PlayerGroupEditorState extends ConsumerState<PlayerGroupEditor> {
               ),
               const SizedBox(height: Spacing.md),
               Text(
-                context.bheText('拖动调整顺序，顺序对应标签快捷键（1–9、Q–P）。'),
+                context.bheText('拖动调整顺序，顺序对应标签快捷键（1–9）。'),
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: c.textSecondary),

@@ -35,11 +35,17 @@ const Map<String, List<String>> onboardingStepIds = {
     'review.batch',
     'review.shortcuts',
     'review.tag',
+    'review.shooter',
     'review.range',
     'review.source',
     'review.missed',
   ],
-  onboardingExportPage: ['export.mode', 'export.tag', 'export.start'],
+  onboardingExportPage: [
+    'export.mode',
+    'export.portrait',
+    'export.tag',
+    'export.start',
+  ],
 };
 
 final List<String> allOnboardingStepIds = [
@@ -97,7 +103,8 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
         return;
       }
       final legacy = prefs.getStringList(onboardingLegacySeenPrefsKey);
-      final upgraded = prefs.containsKey(recentProjectRootsPrefsKey) ||
+      final upgraded =
+          prefs.containsKey(recentProjectRootsPrefsKey) ||
           prefs.containsKey(recentProjectOriginsPrefsKey);
       final migrated = <String>{
         if (legacy != null)

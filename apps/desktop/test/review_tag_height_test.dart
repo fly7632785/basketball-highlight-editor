@@ -39,7 +39,7 @@ void main() {
       final next = find.byKey(const ValueKey('candidate-row-c4'));
       final original = tester.getSize(row).height;
       final nextTop = tester.getTopLeft(next).dy;
-      expect(original, 80);
+      expect(original, 100);
       final add = find.byKey(const ValueKey('player-tag-add-c3'));
       expect(
         find.descendant(of: add, matching: find.text('+ 标签')),
@@ -123,10 +123,7 @@ void main() {
           for (final i in [3, 4, 5])
             {
               ...harness.fixture().candidates[i],
-              'tags': [
-                if (i > 3) players[0],
-                if (i == 5) ...players.skip(1),
-              ],
+              'tags': [if (i > 3) players[0], if (i == 5) ...players.skip(1)],
             },
         ],
       );
@@ -198,7 +195,7 @@ void main() {
             final rect = tester.getRect(
               find.byKey(ValueKey('candidate-row-$rowId')),
             );
-            expect(rect.height, 80);
+            expect(rect.height, 100);
             expect(
               rect,
               rects[rowId],

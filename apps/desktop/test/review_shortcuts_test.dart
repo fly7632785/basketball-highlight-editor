@@ -28,8 +28,14 @@ void main() {
       physicalKey: physical,
     );
     expect(of(LogicalKeyboardKey.space), ReviewShortcutAction.playPause);
-    expect(of(LogicalKeyboardKey.arrowUp), ReviewShortcutAction.previousCandidate);
-    expect(of(LogicalKeyboardKey.arrowDown), ReviewShortcutAction.nextCandidate);
+    expect(
+      of(LogicalKeyboardKey.arrowUp),
+      ReviewShortcutAction.previousCandidate,
+    );
+    expect(
+      of(LogicalKeyboardKey.arrowDown),
+      ReviewShortcutAction.nextCandidate,
+    );
     expect(of(LogicalKeyboardKey.arrowLeft), ReviewShortcutAction.seekBack);
     expect(of(LogicalKeyboardKey.arrowRight), ReviewShortcutAction.seekForward);
     expect(of(LogicalKeyboardKey.keyC), ReviewShortcutAction.include);
@@ -39,6 +45,7 @@ void main() {
     // 非投篮：Backspace（Mac 物理 delete）、Delete 与 Shift+X；严禁绑定 Cmd/Ctrl+Backspace。
     expect(of(LogicalKeyboardKey.backspace), ReviewShortcutAction.markNonShot);
     expect(of(LogicalKeyboardKey.delete), ReviewShortcutAction.markNonShot);
+    expect(of(LogicalKeyboardKey.keyV), ReviewShortcutAction.markNonShot);
     expect(
       of(LogicalKeyboardKey.keyX, shift: true),
       ReviewShortcutAction.markNonShot,
@@ -64,14 +71,20 @@ void main() {
     );
     expect(of(LogicalKeyboardKey.digit2, command: true), isNull);
     expect(of(LogicalKeyboardKey.keyL, shift: true), ReviewShortcutAction.loop);
-    expect(of(LogicalKeyboardKey.keyA, shift: true), ReviewShortcutAction.annotations);
+    expect(
+      of(LogicalKeyboardKey.keyA, shift: true),
+      ReviewShortcutAction.annotations,
+    );
     // 音量：M 静音，- / =（含数字键盘 +/-）调音量；方向键仍归候选翻页。
     expect(of(LogicalKeyboardKey.keyM), ReviewShortcutAction.toggleMute);
     expect(of(LogicalKeyboardKey.minus), ReviewShortcutAction.volumeDown);
     expect(of(LogicalKeyboardKey.equal), ReviewShortcutAction.volumeUp);
     expect(of(LogicalKeyboardKey.add), ReviewShortcutAction.volumeUp);
     // 撤销必须带 Cmd/Ctrl；单按 Z 跳过。
-    expect(of(LogicalKeyboardKey.keyZ, command: true), ReviewShortcutAction.undo);
+    expect(
+      of(LogicalKeyboardKey.keyZ, command: true),
+      ReviewShortcutAction.undo,
+    );
     expect(of(LogicalKeyboardKey.keyZ), ReviewShortcutAction.skip);
     expect(of(LogicalKeyboardKey.keyL), isNull);
     expect(of(LogicalKeyboardKey.keyA), isNull);
@@ -89,8 +102,8 @@ void main() {
     final nonShot = reviewShortcuts.firstWhere(
       (item) => item.action == ReviewShortcutAction.markNonShot,
     );
-    expect(shortcutKeysText(nonShot, isMac: true), '⌫ / Shift+X');
-    expect(shortcutKeysText(nonShot, isMac: false), 'Delete / Shift+X');
+    expect(shortcutKeysText(nonShot, isMac: true), 'V / ⌫ / Shift+X');
+    expect(shortcutKeysText(nonShot, isMac: false), 'V / Delete / Shift+X');
     final onePt = reviewShortcuts.firstWhere(
       (item) => item.action == ReviewShortcutAction.toggleOnePoint,
     );
@@ -119,8 +132,8 @@ void main() {
   });
 
   test('球员标签键位说明来自键位表', () {
-    expect(playerShortcutKeysText(), '1–9、Q–P');
-    expect(reviewPlayerKeys.length, 20);
+    expect(playerShortcutKeysText(), '1–9');
+    expect(reviewPlayerKeys.length, 10);
   });
 
   test('调整范围窗口的快捷键常量就是文字里写的 I / O', () {
@@ -154,8 +167,9 @@ void main() {
     expect(find.text('⌘ + 1'), findsOneWidget);
     expect(find.text('⌘ + 3'), findsOneWidget);
     expect(find.text('1–9'), findsOneWidget);
-    expect(find.text('Q–P'), findsOneWidget);
-    expect(find.text('A–L'), findsOneWidget);
+    expect(find.text('A–G'), findsOneWidget);
+    expect(find.text('Q–T'), findsOneWidget);
+    expect(find.text('B'), findsOneWidget);
     expect(find.text('把当前位置设为开始'), findsOneWidget);
     expect(find.textContaining('随时按 ?'), findsNothing);
     // 切换「投篮人整理」和「9:16 竖屏挑选」页签

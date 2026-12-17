@@ -1690,7 +1690,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpMove =>
-      'Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left or press 1–9 and Q–P to assign; jumps to the next clip automatically.';
+      'Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left or press A–G and Q–T to assign; jumps to the next clip automatically.';
 
   @override
   String get shooterHelpBatch =>
@@ -1698,17 +1698,17 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
-    return '$count selected · Drag to a group on the left or press 1–9/Q–P · $nonShotKey Non-Shot';
+    return '$count selected · Drag to a group on the left or press A–G/Q–T · $nonShotKey Non-Shot';
   }
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return 'Drag or press 1–9/Q–P to group · Space play · V original video · $nonShotKey non-shot';
+    return 'Drag or press A–G/Q–T to group · Space play · V original video · $nonShotKey non-shot';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return 'Drag to a group on the left or press 1–9/Q–P · Space play · V original video · $nonShotKey non-shot · $undoKey undo';
+    return 'Drag to a group on the left or press A–G/Q–T · Space play · V original video · $nonShotKey non-shot · $undoKey undo';
   }
 
   @override
@@ -2764,4 +2764,44 @@ class BheLocalizationsEn extends BheLocalizations {
   String shooterReferencePhotoLabel(int index) {
     return 'Reference photo $index';
   }
+
+  @override
+  String get shooterRosterHelp =>
+      'Choose a game roster to recognize players across games. When renaming a group, select “Save to regular players” to add reference photos; matching uses them in a new game or after you choose “Regroup”. Switching rosters does not change clips assigned manually.';
+
+  @override
+  String get shooterRosterHasReferences => 'Reference photos available';
+
+  @override
+  String get shooterRosterNoReferences => 'No reference photos yet';
+
+  @override
+  String shooterRosterSwitchedWithReferences(String name) {
+    return 'Switched to “$name”. To recognize this game with the new roster, choose “Regroup” in the top right.';
+  }
+
+  @override
+  String shooterRosterSwitchedNoReferences(String name) {
+    return 'Switched to “$name” (no reference photos yet). When renaming a group, select “Save to regular players” to add photos.';
+  }
+
+  @override
+  String get reviewShooterGuide =>
+      'Group clips by shooter. When renaming, select “Save to regular players” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand A–G / Q–T keys, or match across games with a game roster.';
+
+  @override
+  String get reviewFilterGuide =>
+      'Switch between Goals, Suspect, Missed, Non-Shot, and All. All includes every status. The three decisions can be switched directly; exports still default to Goals and Suspect.';
+
+  @override
+  String get reviewShortcutsGuide =>
+      'C marks Goal, X marks Missed, and V marks Non-Shot. Shift+P previews around the rim; Shift+F shows the full attempt. Tags use 1–9; shooter keys are A–G / Q–T; B clears the shooter assignment.';
+
+  @override
+  String get exportModeGuide =>
+      'Merge clips into one video or export each clip separately. Tagged clips can also be exported by tag. After grouping by shooter, you can export one video per shooter.';
+
+  @override
+  String get exportPortraitGuide =>
+      'Landscape keeps the full view by default. Choose “9:16 Portrait” to keep the ball centered for phone videos; preview first to fine-tune the framing.';
 }
