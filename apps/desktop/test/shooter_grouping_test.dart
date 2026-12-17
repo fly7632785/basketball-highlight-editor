@@ -1228,6 +1228,32 @@ void main() {
   );
 
   testWidgets(
+    'shooter export without tags keeps per-shooter output mode',
+    (t) async {
+      final transport = _Transport()
+        ..state = 'completed'
+        ..owners['c0'] = 'a';
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(players: const []);
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        path: '/export',
+        outputPicker: _DirectoryPicker(),
+      );
+      await _tap(t, key('shooter-export-scope'));
+      await _tap(t, key('export-start'));
+      expect(
+        transport.calls.lastWhere((call) => call.$1 == 'start_export').$2['mode'],
+        'merge_by_player',
+      );
+      await _tap(t, find.widgetWithText(ChoiceChip, '按筛选导出'));
+      expect(find.text('合并成一个视频'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'shooter scope intersects tiers and tags, including empty people and review',
     (t) async {
       final transport = _Transport()

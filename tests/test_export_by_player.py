@@ -231,9 +231,10 @@ def test_unavailable_hdr_warning_is_persisted_for_completed_export(tmp_path, tag
 
 @pytest.mark.parametrize("mode", ["merge", "separate", "merge_by_player"])
 def test_shooter_export_modes_allow_explicit_excluded_without_non_shots(
-    mode: str, tagged_project,
+    mode: str, tagged_project, monkeypatch, tmp_path: Path,
 ):
     service, store, project_root, _, _ = tagged_project
+    monkeypatch.setenv("BHE_PROJECTS_ROOT", str(tmp_path / "library"))
     roster = service.handle(
         "edit_shooters",
         {"project_root": str(project_root), "op": "select_roster", "roster_name": "Wednesday", "members": ["Alex", "Ben"]},

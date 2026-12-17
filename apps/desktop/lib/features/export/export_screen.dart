@@ -183,13 +183,16 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final c = AppColors.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
 
-    // 标签全删了以后，「按标签导出」的卡片不再显示，回到合并导出。
-    final mode = state.players.isEmpty && _mode == 'merge_by_player'
-        ? 'merge'
-        : _mode;
     final grouping = ref.watch(shooterGroupingProvider);
     final scope = ref.watch(shooterExportScopeProvider);
     final byShooter = scope.active && grouping.root != null;
+    // 标签全删了以后，「按标签导出」的卡片不再显示，回到合并导出。
+    // 按投篮人导出仍保留每人一个视频，即使项目没有自定义标签。
+    final mode = !byShooter &&
+            state.players.isEmpty &&
+            _mode == 'merge_by_player'
+        ? 'merge'
+        : _mode;
     final strings = shooterStrings(context);
     final selection = ref.watch(
       byShooter ? shooterSelectionProvider : exportSelectionProvider,
