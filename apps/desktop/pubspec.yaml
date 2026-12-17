@@ -34,6 +34,8 @@ dependencies:
     path: ../../packages/bhe_core
   bhe_l10n:
     path: ../../packages/bhe_l10n
+  bhe_filming_guide:
+    path: ../../packages/bhe_filming_guide
   desktop_drop: 0.8.4
   ffi: ^2.1.0
   file_selector: ^1.0.3

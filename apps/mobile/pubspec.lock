@@ -32,6 +32,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  bhe_filming_guide:
+    dependency: "direct main"
+    description:
+      path: "../../packages/bhe_filming_guide"
+      relative: true
+    source: path
+    version: "0.0.0"
   bhe_l10n:
     dependency: "direct main"
     description:

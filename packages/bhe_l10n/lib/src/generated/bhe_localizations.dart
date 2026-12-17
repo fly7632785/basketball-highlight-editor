@@ -4568,6 +4568,18 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'默认横屏保留完整视野；切换到「竖屏 9:16」会自动跟球居中，适合手机短视频，也可先预览再微调画面。'**
   String get exportPortraitGuide;
+
+  /// No description provided for @filmingGuideButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍摄指南'**
+  String get filmingGuideButton;
+
+  /// No description provided for @filmingGuideMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'怎么拍更准？'**
+  String get filmingGuideMenu;
 }
 
 class _BheLocalizationsDelegate

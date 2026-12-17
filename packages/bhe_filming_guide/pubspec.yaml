@@ -1,0 +1,25 @@
+name: bhe_filming_guide
+description: Shared filming and hoop framing guide for Basketball Highlight Editor.
+publish_to: none
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  bhe_l10n:
+    path: ../bhe_l10n
+
+flutter:
+  assets:
+    - assets/guide-halfcourt-good.jpg
+    - assets/guide-halfcourt-bad.jpg
+    - assets/guide-fullcourt-dual.jpg
+    - assets/guide-ball-light.jpg
+    - assets/good.jpg
+    - assets/too_big.jpg
+    - assets/too_small.jpg
+    - assets/net_good.jpg
+    - assets/net_too_big.jpg
+    - assets/net_too_small.jpg

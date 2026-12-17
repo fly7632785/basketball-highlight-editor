@@ -117,9 +117,16 @@ class _ProjectListPageState extends State<_ProjectListPage> {
             onSelected: (value) async {
               if (value == 'desktop') {
                 await showDesktopCompanionSheet(context);
+              } else if (value == 'filming-guide') {
+                await showMobileFilmingGuide(context);
               }
             },
             itemBuilder: (context) => [
+              PopupMenuItem(
+                key: const ValueKey('project-list-filming-guide'),
+                value: 'filming-guide',
+                child: Text(l10n.filmingGuideMenu),
+              ),
               PopupMenuItem(
                 key: const ValueKey('project-list-desktop-companion'),
                 value: 'desktop',
@@ -160,9 +167,7 @@ class _ProjectListPageState extends State<_ProjectListPage> {
           if (value.items.isEmpty && value.errors.isEmpty) {
             return Column(
               children: [
-                Expanded(
-                  child: Center(child: Text(context.bheText('还没有项目'))),
-                ),
+                Expanded(child: Center(child: Text(context.bheText('还没有项目')))),
                 const _ProjectListDesktopTip(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
                 ),

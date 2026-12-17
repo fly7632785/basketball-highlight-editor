@@ -35,6 +35,8 @@ dependencies:
     path: ../../packages/bhe_core
   bhe_l10n:
     path: ../../packages/bhe_l10n
+  bhe_filming_guide:
+    path: ../../packages/bhe_filming_guide
   file_picker: ^10.3.3
   path_provider: ^2.1.5
   shared_preferences: ^2.5.3

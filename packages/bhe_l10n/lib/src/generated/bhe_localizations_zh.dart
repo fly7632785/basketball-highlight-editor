@@ -2560,4 +2560,10 @@ class BheLocalizationsZh extends BheLocalizations {
   @override
   String get exportPortraitGuide =>
       '默认横屏保留完整视野；切换到「竖屏 9:16」会自动跟球居中，适合手机短视频，也可先预览再微调画面。';
+
+  @override
+  String get filmingGuideButton => '拍摄指南';
+
+  @override
+  String get filmingGuideMenu => '怎么拍更准？';
 }

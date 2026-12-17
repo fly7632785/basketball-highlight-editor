@@ -1713,5 +1713,7 @@
   "reviewFilterGuide": "可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认导出仍只选进球和疑似。",
   "reviewShortcutsGuide": "C 判进球，X 判未进，V 判非投篮；Shift+P 看进筐前后，Shift+F 看完整出手。标签用 1–9，投篮人用左手单键 A–G / Q–T / H–L / Y–O，B 清除当前投篮人归属。",
   "exportModeGuide": "可合并成一个视频，或每个片段单独导出；打过标签时也可按标签各出一个。分好投篮人后，还能选择每人各出一个视频。",
-  "exportPortraitGuide": "默认横屏保留完整视野；切换到「竖屏 9:16」会自动跟球居中，适合手机短视频，也可先预览再微调画面。"
+  "exportPortraitGuide": "默认横屏保留完整视野；切换到「竖屏 9:16」会自动跟球居中，适合手机短视频，也可先预览再微调画面。",
+  "filmingGuideButton": "拍摄指南",
+  "filmingGuideMenu": "怎么拍更准？"
 }

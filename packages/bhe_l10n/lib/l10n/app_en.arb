@@ -1078,5 +1078,7 @@
   "reviewFilterGuide": "Switch between Goals, Suspect, Missed, Non-Shot, and All. All includes every status. The three decisions can be switched directly; exports still default to Goals and Suspect.",
   "reviewShortcutsGuide": "C marks Goal, X marks Missed, and V marks Non-Shot. Shift+P previews around the rim; Shift+F shows the full attempt. Tags use 1–9; shooter keys are A–G / Q–T / H–L / Y–O; B clears the shooter assignment.",
   "exportModeGuide": "Merge clips into one video or export each clip separately. Tagged clips can also be exported by tag. After grouping by shooter, you can export one video per shooter.",
-  "exportPortraitGuide": "Landscape keeps the full view by default. Choose “9:16 Portrait” to keep the ball centered for phone videos; preview first to fine-tune the framing."
+  "exportPortraitGuide": "Landscape keeps the full view by default. Choose “9:16 Portrait” to keep the ball centered for phone videos; preview first to fine-tune the framing.",
+  "filmingGuideButton": "Filming guide",
+  "filmingGuideMenu": "How to film better"
 }

@@ -2804,4 +2804,10 @@ class BheLocalizationsEn extends BheLocalizations {
   @override
   String get exportPortraitGuide =>
       'Landscape keeps the full view by default. Choose “9:16 Portrait” to keep the ball centered for phone videos; preview first to fine-tune the framing.';
+
+  @override
+  String get filmingGuideButton => 'Filming guide';
+
+  @override
+  String get filmingGuideMenu => 'How to film better';
 }
