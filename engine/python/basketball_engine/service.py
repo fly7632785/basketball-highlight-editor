@@ -3464,8 +3464,6 @@ class EngineService:
         scope = payload.get("player_scope")
         if scope not in (None, "shooter"):
             raise ProtocolError("INVALID_REQUEST", "导出范围无效")
-        if scope == "shooter" and payload.get("mode", "merge_by_player") != "merge_by_player":
-            raise ProtocolError("INVALID_REQUEST", "投篮人导出需要按人合并")
         video_ids = [video["id"] for video in store.list_videos()]
         segments = {item: index for index, item in enumerate(video_ids, 1)} if len(video_ids) > 1 else {}
         try:

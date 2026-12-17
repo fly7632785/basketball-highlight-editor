@@ -1956,6 +1956,10 @@ const _englishText = <String, String>{
   '磁盘空间不足': 'Not enough disk space',
   '请清理磁盘空间后再试。': 'Free up some disk space and try again.',
   '每个标签各合成一个视频': 'One video per tag',
+  '每人各合成一个视频（按投篮人）': 'One video per shooter',
+  '每位投篮人一个 MP4': 'One MP4 per shooter',
+  '按投篮人分别合成视频，文件名使用投篮人姓名。':
+      'One video per shooter, named after the shooter.',
   '只导出选中的标签，每个标签一个 MP4，文件名就是标签名，放进同一个文件夹。':
       'Exports only the selected tags: one MP4 per tag, named after the tag, in one folder.',
   '按标签导出': 'Per-tag export',

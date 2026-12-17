@@ -58,11 +58,12 @@ def library_dir():
     return base / "BHE" / "Shooters"
 
 
-def eligible(row):
+def eligible(row, *, allow_excluded=False):
     return (
-        row["tier"] != "excluded"
-        and row["review_status"] != "excluded"
+        (allow_excluded or row["tier"] != "excluded")
+        and (allow_excluded or row["review_status"] != "excluded")
         and row["tier_reason"] != "never_near_rim"
+        and not row.get("is_non_shot")
     )
 
 
@@ -182,10 +183,11 @@ def export_candidates(store, video_id, tiers, player_ids, tags=None):
         owners = {row["candidate_id"]: row["shooter_id"] for row in effective_rows(db)}
         candidates = filter_candidates(store.list_candidates(video_id, connection=db), tiers, tags)
         selected = None if player_ids is None else set(player_ids)
+        allow_excluded = tiers is not None and "excluded" in tiers
         rows = []
         for candidate in candidates:
             sid = owners[candidate["id"]]
-            if eligible(candidate) and sid in people and (selected is None or sid in selected):
+            if eligible(candidate, allow_excluded=allow_excluded) and sid in people and (selected is None or sid in selected):
                 name = people[sid]["name"]
                 rows.append(
                     {
@@ -243,7 +245,7 @@ def snapshot(store, db, candidates=None):
         assignments.append(assignment)
         if can_use_appearance and assignment["eligible"]:
             appearance.append((candidate, row, assignment))
-        if sid and sid in people and assignment["eligible"]:
+        if sid and sid in people and eligible(candidate, allow_excluded=True):
             group = groups.setdefault(
                 sid, {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "candidate_ids": []}
             )
@@ -620,7 +622,7 @@ def edit_people(store, db, op, payload):
             ids = [
                 c["id"]
                 for c in store.list_candidates(connection=db)
-                if eligible(c) and effective[c["id"]] == group
+                if eligible(c, allow_excluded=True) and effective[c["id"]] == group
             ]
         else:
             ids = payload.get("candidate_ids")

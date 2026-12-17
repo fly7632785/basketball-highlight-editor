@@ -11,10 +11,10 @@ List<JsonMap> shooterRows(Object? rows) => rows is List
     ? rows.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList()
     : [];
 
-bool shooterEligible(JsonMap clip) =>
+bool shooterEligible(JsonMap clip, {bool includeExcluded = false}) =>
     !isCandidateNonShot(clip) &&
-    candidateTier(clip) != 'excluded' &&
-    clip['review_status'] != 'excluded' &&
+    (includeExcluded || candidateTier(clip) != 'excluded') &&
+    (includeExcluded || clip['review_status'] != 'excluded') &&
     clip['tier_reason'] != 'never_near_rim';
 
 /// 审核页手动归属投篮人放开给「未进」片段，仅排除非投篮与自动未近筐。
@@ -328,6 +328,8 @@ final shooterExportScopeProvider =
       return (active: false, ids: null);
     });
 
+final shooterExportModeProvider = StateProvider<String>((ref) => 'merge_by_player');
+
 final shooterSelectionProvider = StateProvider<TierSelection>((ref) {
   ref.watch(projectProvider.select((s) => s.reviewSessionRevision));
   return TierSelection(tiers: const {'must', 'suspect'});
@@ -338,6 +340,7 @@ final shooterPreviewProvider = FutureProvider.autoDispose<List<JsonMap>>((
 ) async {
   final ids = ref.watch(shooterExportScopeProvider.select((s) => s.ids));
   final selection = ref.watch(shooterSelectionProvider);
+  final mode = ref.watch(shooterExportModeProvider);
   final scope = ref.watch(
     shooterGroupingProvider.select((s) => (s.engine, s.root, s.revision)),
   );
@@ -348,6 +351,7 @@ final shooterPreviewProvider = FutureProvider.autoDispose<List<JsonMap>>((
   return shooterRows(
     (await scope.$1.previewShooterExport(
       scope.$2!,
+      mode: mode,
       playerIds: ids?.toList(),
       tiers: selection.tiers.toList(),
       tags: selection.tags?.toList(),

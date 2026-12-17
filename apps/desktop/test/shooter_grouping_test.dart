@@ -1242,6 +1242,17 @@ void main() {
         outputPicker: _DirectoryPicker(),
       );
       await _tap(t, key('shooter-export-scope'));
+      await _tap(t, key('export-setting-mode'));
+      expect(find.text('合并成一个视频'), findsOneWidget);
+      expect(find.text('每个片段单独导出'), findsOneWidget);
+      expect(find.text('每人各合成一个视频（按投篮人）'), findsNWidgets(2));
+      await _tap(t, find.text('每个片段单独导出'));
+      expect(find.text('未进 0'), findsOneWidget);
+      await _tap(t, key('export-tier-excluded'));
+      expect(find.text('未进 0'), findsOneWidget);
+      await _tap(t, key('export-setting-mode'));
+      await _tap(t, find.text('每人各合成一个视频（按投篮人）').first);
+      await _tap(t, key('export-tier-excluded'));
       await _tap(t, key('export-tier-suspect'));
       await _tap(t, find.widgetWithText(FilterChip, '科比'));
       await _tap(t, key('export-person-a'));

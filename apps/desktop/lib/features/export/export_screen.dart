@@ -106,6 +106,10 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.fromShooterGroups) {
+      _mode = 'merge_by_player';
+      ref.read(shooterExportModeProvider.notifier).state = _mode;
+    }
     SharedPreferences.getInstance().then((prefs) {
       final saved = prefs.getString(_effectKey);
       if (mounted &&
@@ -139,6 +143,15 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
   void _selectMode(String mode) {
     if (_mode != mode) appLog('info', 'export', '选择输出方式 $mode');
     setState(() => _mode = mode);
+    ref.read(shooterExportModeProvider.notifier).state = mode;
+  }
+
+  void _setShooterScope(bool active, Set<String>? ids) {
+    ref.read(shooterExportScopeProvider.notifier).state = (
+      active: active,
+      ids: ids,
+    );
+    _selectMode(active ? 'merge_by_player' : 'merge');
   }
 
   Future<void> _confirmUncertainExport(ProjectNotifier notifier) async {
@@ -193,7 +206,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         .where((clip) => !exclusions.contains(clip['id']))
         .toList();
     final includedCount = includedCandidates.length;
-    final outputMode = byShooter ? 'merge_by_player' : mode;
+    final outputMode = mode;
     final plan = _summarizeExport(
       state, includedCandidates, outputMode, _effect, selection.tags,
     );
@@ -308,12 +321,18 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         context.bheText('每段一个文件，适合二次剪辑'),
         details: l10n?.exportSeparateDescription ?? '每段一个文件，放进同一个文件夹，适合二次剪辑。',
       ),
-      if (state.players.isNotEmpty)
+      if (state.players.isNotEmpty || byShooter)
         _ExportChoice(
           'merge_by_player',
-          context.bheText('每个标签各合成一个视频'),
-          context.bheText('每个标签一个 MP4'),
-          details: context.bheText('只导出选中的标签，每个标签一个 MP4，文件名就是标签名，放进同一个文件夹。'),
+          byShooter
+              ? context.bheText('每人各合成一个视频（按投篮人）')
+              : context.bheText('每个标签各合成一个视频'),
+          byShooter
+              ? context.bheText('每位投篮人一个 MP4')
+              : context.bheText('每个标签一个 MP4'),
+          details: byShooter
+              ? context.bheText('按投篮人分别合成视频，文件名使用投篮人姓名。')
+              : context.bheText('只导出选中的标签，每个标签一个 MP4，文件名就是标签名，放进同一个文件夹。'),
         ),
     ];
     final replayNotice = _framing == 'portrait_916' && _effect == 'replay'
@@ -344,12 +363,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           selection: selection,
           setSelection: (value) => _setSelection(value, byShooter: byShooter),
           selectedPeople: scope.ids,
-          setMode: (active) {
-            ref.read(shooterExportScopeProvider.notifier).state = (
-              active: active,
-              ids: scope.ids,
-            );
-          },
+          outputMode: outputMode,
+          setMode: (active) => _setShooterScope(active, scope.ids),
           selectPerson: (id) {
             final ids = {...?scope.ids};
             if (id != null && !ids.remove(id)) ids.add(id);
@@ -386,11 +401,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
                     id: 'mode',
                     title: l10n?.exportOutputMode ?? '输出方式',
                     icon: LucideIcons.columns2,
-                    choices: byShooter
-                        ? [_ExportChoice('shooter', strings.shooterExport, strings.shooterExportHint)]
-                        : modes,
-                    value: byShooter ? 'shooter' : mode,
-                    onSelected: byShooter ? null : _selectMode,
+                    choices: modes,
+                    value: outputMode,
+                    onSelected: busy ? null : _selectMode,
                   ),
                 ),
               ),

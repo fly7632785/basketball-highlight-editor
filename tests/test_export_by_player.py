@@ -8,6 +8,7 @@ import pytest
 from engine.python.basketball_engine.media_tools import resolve_media_tool
 from engine.python.basketball_engine.protocol import ProtocolError
 from engine.python.basketball_engine.service import EngineService
+from engine.python.basketball_engine import shooters
 from engine.python.basketball_engine.storage import ProjectStore
 
 
@@ -227,3 +228,46 @@ def test_unavailable_hdr_warning_is_persisted_for_completed_export(tmp_path, tag
     assert Path(result['files'][0]).is_file()
     history = store.list_exports(store.project()['id'])
     assert history[0]['metadata']['color_warnings'] == [HDR_UNAVAILABLE]
+
+@pytest.mark.parametrize("mode", ["merge", "separate", "merge_by_player"])
+def test_shooter_export_modes_allow_explicit_excluded_without_non_shots(
+    mode: str, tagged_project,
+):
+    service, store, project_root, _, _ = tagged_project
+    roster = service.handle(
+        "edit_shooters",
+        {"project_root": str(project_root), "op": "select_roster", "roster_name": "Wednesday", "members": ["Alex", "Ben"]},
+    )["rosters"][0]
+    zhang = roster["members"][0]["id"]
+    store.review_candidate("c1000", "goal")
+    store.review_candidate("c3000", "goal")
+    store.set_candidates_non_shot(["c3000"], True)
+    store.review_candidate("c5000", "excluded")
+    service.handle(
+        "edit_shooters",
+        {
+            "project_root": str(project_root),
+            "op": "assign",
+            "candidate_ids": ["c1000", "c3000", "c5000"],
+            "shooter_id": zhang,
+        },
+    )
+    payload = {
+        "mode": mode,
+        "player_scope": "shooter",
+        "player_ids": [zhang],
+        "tiers": ["must", "excluded"],
+    }
+    _, _, snapshot = service._export_candidate_snapshot(store, None, payload)
+    assert [item["id"] for item in snapshot] == ["c1000", "c5000"]
+
+    _, _, default_snapshot = service._export_candidate_snapshot(
+        store,
+        None,
+        {"mode": mode, "player_scope": "shooter", "player_ids": [zhang]},
+    )
+    assert [item["id"] for item in default_snapshot] == ["c1000"]
+    assert shooters.eligible(
+        {"tier": "excluded", "review_status": "excluded", "tier_reason": "never_near_rim"},
+        allow_excluded=True,
+    ) is False

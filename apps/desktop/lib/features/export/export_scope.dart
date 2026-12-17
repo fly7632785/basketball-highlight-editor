@@ -8,6 +8,7 @@ class _ExportScope extends StatelessWidget {
     required this.selection,
     required this.setSelection,
     required this.setMode,
+    required this.outputMode,
     required this.selectedPeople,
     required this.selectPerson,
     required this.preview,
@@ -25,6 +26,7 @@ class _ExportScope extends StatelessWidget {
   final TierSelection selection;
   final ValueChanged<TierSelection> setSelection;
   final ValueChanged<bool> setMode;
+  final String outputMode;
   final Set<String>? selectedPeople;
   final ValueChanged<String?> selectPerson;
   final AsyncValue<List<Map<String, dynamic>>>? preview;
@@ -49,7 +51,7 @@ class _ExportScope extends StatelessWidget {
                 ownerByClip.containsKey(clip['id']) &&
                 (selectedPeople == null ||
                     selectedPeople!.contains(ownerByClip[clip['id']])) &&
-                shooterEligible(clip),
+                shooterEligible(clip, includeExcluded: true),
           )
         : state.candidates;
     final inTiers = candidates.where(
@@ -196,9 +198,7 @@ class _ExportScope extends StatelessWidget {
             _ScopeFilterRow(
               label: context.bheText('档位'),
               children: [
-                for (final tier in tierLabels.keys.where(
-                  (tier) => !byShooter || tier != 'excluded',
-                ))
+                for (final tier in tierLabels.keys)
                   Tooltip(
                     message: context.bheText(tierHelp[tier]!),
                     child: FilterChip(
@@ -286,19 +286,27 @@ class _ExportScope extends StatelessWidget {
                   [strings.currentFilter, ...filters].join(' · '),
                   style: text.bodySmall?.copyWith(color: c.textSecondary),
                 ),
-                if (byShooter || hasOwnership) ...[
+                if (!byShooter && hasOwnership) ...[
                   const SizedBox(height: Spacing.xs),
                   Text(
-                    byShooter
-                        ? strings.exportScopeShooterFiles(fileCount)
-                        : strings.exportScopeOwners(
-                            assignedCount,
-                            clips.length - assignedCount,
-                          ),
+                    strings.exportScopeOwners(
+                      assignedCount,
+                      clips.length - assignedCount,
+                    ),
                     style: text.bodyMedium,
                   ),
                 ],
-                if (byShooter && fileCount > 0)
+                if (byShooter)
+                  SizedBox(
+                    height: 20,
+                    child: Text(
+                      outputMode == 'merge_by_player'
+                          ? strings.exportScopeShooterFiles(fileCount)
+                          : l10n?.exportPreviewFileCount(fileCount) ?? '$fileCount 个 MP4',
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
+                  ),
+                if (byShooter && fileCount > 0 && outputMode == 'merge_by_player')
                   Text(
                     strings.exportScopeFilename,
                     style: text.bodySmall?.copyWith(color: c.textSecondary),

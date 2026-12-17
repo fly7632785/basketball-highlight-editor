@@ -614,13 +614,14 @@ class EngineSession {
 
   Future<JsonMap> previewShooterExport(
     String root, {
+    String mode = 'merge_by_player',
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,
   }) =>
       client.request('preview_shooter_export', {
         'project_root': root,
-        'mode': 'merge_by_player',
+        'mode': mode,
         'player_scope': 'shooter',
         ...?_optionalEntry('player_ids', playerIds),
         ...?_optionalEntry('tiers', tiers),
