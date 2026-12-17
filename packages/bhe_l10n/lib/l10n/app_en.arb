@@ -832,7 +832,7 @@
   "reviewAddTag": "+ Tag",
   "reviewNeverNearRimGroup": "{count, plural, one{1 clip didn't reach the rim (not in hit rate)} other{{count} clips didn't reach the rim (not in hit rate)}}",
   "reviewNeverNearRimHelp": "The ball never came near the rim in these clips, so they don't count as shots. Expand to change them back.",
-  "reviewNonShotFirstHint": "\"Missed\" counts toward hit rate. Press {keys} to mark non-shots—this won't delete the original video, and you can restore them anytime from the top bar.",
+  "reviewNonShotFirstHint": "\"Missed\" counts toward hit rate. Press V / {keys} to mark non-shots—this won't delete the original video, and you can restore them anytime from the top bar.",
   "reviewInspectorNavHint": "Space play · ↑↓ nav",
   "reviewDecisionKeep": "Goal",
   "reviewDecisionMissed": "Missed",
@@ -1074,9 +1074,9 @@
   "@shooterRosterSwitchedWithReferences": {"placeholders": {"name": {"type": "String"}}},
   "shooterRosterSwitchedNoReferences": "Switched to “{name}” (no reference photos yet). When renaming a group, select “Save to regular players” to add photos.",
   "@shooterRosterSwitchedNoReferences": {"placeholders": {"name": {"type": "String"}}},
-  "reviewShooterGuide": "Group clips by shooter. When renaming, select “Save to regular players” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand A–G / Q–T keys, or match across games with a game roster.",
+  "reviewShooterGuide": "Group clips by shooter. When renaming, select “Save to regular players” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand keys A–G / Q–T / H–L / Y–O, or match across games with a game roster.",
   "reviewFilterGuide": "Switch between Goals, Suspect, Missed, Non-Shot, and All. All includes every status. The three decisions can be switched directly; exports still default to Goals and Suspect.",
-  "reviewShortcutsGuide": "C marks Goal, X marks Missed, and V marks Non-Shot. Shift+P previews around the rim; Shift+F shows the full attempt. Tags use 1–9; shooter keys are A–G / Q–T; B clears the shooter assignment.",
+  "reviewShortcutsGuide": "C marks Goal, X marks Missed, and V marks Non-Shot. Shift+P previews around the rim; Shift+F shows the full attempt. Tags use 1–9; shooter keys are A–G / Q–T / H–L / Y–O; B clears the shooter assignment.",
   "exportModeGuide": "Merge clips into one video or export each clip separately. Tagged clips can also be exported by tag. After grouping by shooter, you can export one video per shooter.",
   "exportPortraitGuide": "Landscape keeps the full view by default. Choose “9:16 Portrait” to keep the ball centered for phone videos; preview first to fine-tune the framing."
 }

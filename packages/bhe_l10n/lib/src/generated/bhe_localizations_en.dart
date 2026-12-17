@@ -2021,7 +2021,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String reviewNonShotFirstHint(String keys) {
-    return '\"Missed\" counts toward hit rate. Press $keys to mark non-shots—this won\'t delete the original video, and you can restore them anytime from the top bar.';
+    return '\"Missed\" counts toward hit rate. Press V / $keys to mark non-shots—this won\'t delete the original video, and you can restore them anytime from the top bar.';
   }
 
   @override
@@ -2787,7 +2787,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get reviewShooterGuide =>
-      'Group clips by shooter. When renaming, select “Save to regular players” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand A–G / Q–T keys, or match across games with a game roster.';
+      'Group clips by shooter. When renaming, select “Save to regular players” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand keys A–G / Q–T / H–L / Y–O, or match across games with a game roster.';
 
   @override
   String get reviewFilterGuide =>
@@ -2795,7 +2795,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get reviewShortcutsGuide =>
-      'C marks Goal, X marks Missed, and V marks Non-Shot. Shift+P previews around the rim; Shift+F shows the full attempt. Tags use 1–9; shooter keys are A–G / Q–T; B clears the shooter assignment.';
+      'C marks Goal, X marks Missed, and V marks Non-Shot. Shift+P previews around the rim; Shift+F shows the full attempt. Tags use 1–9; shooter keys are A–G / Q–T / H–L / Y–O; B clears the shooter assignment.';
 
   @override
   String get exportModeGuide =>

@@ -3353,7 +3353,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewNonShotFirstHint.
   ///
   /// In zh, this message translates to:
-  /// **'「未进」会算入命中率；不是投篮可按 {keys} 标为「非投篮」，不删原视频，随时可在顶栏找回。'**
+  /// **'「未进」会算入命中率；不是投篮可按 V / {keys} 标为「非投篮」，不删原视频，随时可在顶栏找回。'**
   String reviewNonShotFirstHint(String keys);
 
   /// No description provided for @reviewInspectorNavHint.
@@ -4542,7 +4542,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewShooterGuide.
   ///
   /// In zh, this message translates to:
-  /// **'可按投篮人自动分组。改名时勾选「记到常用球友」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手字母键 A–G、Q–T 或卡片选单归人，并用本场名单跨场匹配。'**
+  /// **'可按投篮人自动分组。改名时勾选「记到常用球友」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。'**
   String get reviewShooterGuide;
 
   /// No description provided for @reviewFilterGuide.
@@ -4554,7 +4554,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewShortcutsGuide.
   ///
   /// In zh, this message translates to:
-  /// **'C 判进球，X 判未进，V 判非投篮；Shift+P 看进筐前后，Shift+F 看完整出手。标签用 1–9，投篮人用左手 A–G / Q–T，B 清除当前投篮人归属。'**
+  /// **'C 判进球，X 判未进，V 判非投篮；Shift+P 看进筐前后，Shift+F 看完整出手。标签用 1–9，投篮人用左手单键 A–G / Q–T / H–L / Y–O，B 清除当前投篮人归属。'**
   String get reviewShortcutsGuide;
 
   /// No description provided for @exportModeGuide.

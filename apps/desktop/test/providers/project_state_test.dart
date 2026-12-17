@@ -189,10 +189,22 @@ void main() {
 
   group('ProjectNotifier.selectVideo', () {
     ProviderContainer containerFor(_FakeProjectSession session) {
+      // These cases cover the automatic project directory and its fallback;
+      // keep them independent of a host-level BHE_PROJECTS_ROOT used to
+      // isolate test runs from the real application data directory.
+      final environment = Map<String, String>.of(Platform.environment)
+        ..remove('BHE_PROJECTS_ROOT');
       final container = ProviderContainer(
         overrides: <Override>[
           projectSessionProvider.overrideWithValue(session),
           engineBootstrapProvider.overrideWith(_StubEngineBootstrap.new),
+          workDirectoriesProvider.overrideWithValue(
+            WorkDirectories(
+              environment: environment,
+              executable: Platform.resolvedExecutable,
+              isWindows: Platform.isWindows,
+            ),
+          ),
         ],
       );
       addTearDown(container.dispose);

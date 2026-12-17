@@ -862,9 +862,7 @@ class ShooterInline extends ConsumerWidget {
             ),
             onPressed: !canEdit
                 ? null
-                : () => _assign(context, m, {
-                    'candidate_ids': [candidateId],
-                  }),
+                : () => showShooterChangeDialog(context, m, candidateId),
             child: Text(s.shooterChange, style: const TextStyle(fontSize: 12)),
           ),
           if (recheck)
@@ -913,9 +911,7 @@ class ShooterInline extends ConsumerWidget {
           key: const Key('shooter-change'),
           onPressed: !canEdit
               ? null
-              : () => _assign(context, m, {
-                  'candidate_ids': [candidateId],
-                }),
+              : () => showShooterChangeDialog(context, m, candidateId),
           child: Text(s.shooterChange),
         ),
         if (recheck)
@@ -1179,6 +1175,14 @@ class _ShooterNameEditorState extends State<_ShooterNameEditor> {
   );
 }
 
+Future<bool> showShooterChangeDialog(
+  BuildContext context,
+  ShooterGrouping m,
+  String candidateId,
+) => _assign(context, m, {
+  'candidate_ids': [candidateId],
+});
+
 Future<bool> _assign(
   BuildContext context,
   ShooterGrouping m,
@@ -1304,6 +1308,7 @@ Future<bool> _assign(
                         ListTile(
                           key: const Key('shooter-person-pending'),
                           title: Text(s.shooterPending),
+                          trailing: const _ShooterKeycap.fixed('B'),
                           onTap: () => Navigator.pop(ctx, {'shooter_id': null}),
                         ),
                       if (!keep)
@@ -1339,22 +1344,33 @@ Future<bool> _assign(
 }
 
 class _ShooterKeycap extends ConsumerWidget {
-  const _ShooterKeycap({required this.id});
-  final String id;
+  const _ShooterKeycap({required String this.id}) : label = null;
+  const _ShooterKeycap.fixed(this.label) : id = null;
+
+  final String? id;
+  final String? label;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final slot = ref.watch(shooterBindingsProvider).asData?.value[id];
-    if (slot == null) return const SizedBox.shrink();
-    final mac = Theme.of(context).platform == TargetPlatform.macOS;
+    var text = label;
+    if (text == null && id != null) {
+      final slot = ref.watch(shooterBindingsProvider).asData?.value[id];
+      if (slot != null) {
+        text = shooterKeyLabel(
+          slot,
+          isMac: Theme.of(context).platform == TargetPlatform.macOS,
+        );
+      }
+    }
+    if (text == null || text.isEmpty) return const SizedBox.shrink();
     return Container(
-      key: Key('shooter-cap-$id'),
+      key: Key(id == null ? 'shooter-cap-pending' : 'shooter-cap-$id'),
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         border: Border.all(color: Theme.of(context).dividerColor),
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(shooterKeyLabel(slot, isMac: mac)),
+      child: Text(text),
     );
   }
 }
