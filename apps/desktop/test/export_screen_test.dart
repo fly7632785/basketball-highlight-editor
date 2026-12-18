@@ -1960,6 +1960,7 @@ class _FilterExportNotifier extends _ExportNotifier {
   List<String>? exportedTiers;
   List<String>? exportedExclusions;
   bool? exportedIncludeUnassigned;
+  bool? exportedIncludeNonShot;
   String? exportedMode;
   String? exportedEffect;
   String? exportedFraming;
@@ -1979,6 +1980,7 @@ class _FilterExportNotifier extends _ExportNotifier {
     List<String>? tags,
     List<String>? excludeCandidateIds,
     bool? includeUnassigned,
+    bool? includeNonShot,
     String effect = 'none',
     String framing = 'original',
   }) async {
@@ -1991,6 +1993,7 @@ class _FilterExportNotifier extends _ExportNotifier {
     exportedTiers = tiers;
     exportedExclusions = excludeCandidateIds;
     exportedIncludeUnassigned = includeUnassigned;
+    exportedIncludeNonShot = includeNonShot;
   }
 }
 
@@ -2187,6 +2190,7 @@ class _TrackingExportNotifier extends _ExportNotifier {
     List<String>? tags,
     List<String>? excludeCandidateIds,
     bool? includeUnassigned,
+    bool? includeNonShot,
     String effect = 'none',
     String framing = 'original',
   }) async {

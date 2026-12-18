@@ -204,6 +204,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final selection = ref.watch(
       byShooter ? shooterSelectionProvider : exportSelectionProvider,
     );
+    final includeNonShot = byShooter && ref.watch(shooterIncludeNonShotProvider);
     final preview = byShooter ? ref.watch(shooterPreviewProvider) : null;
     final scopeCandidates = preview == null
         ? selection.apply(state.candidates)
@@ -264,6 +265,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         'tags': selection.tags?.toList(),
         if (byShooter) 'player_scope': 'shooter',
         if (byShooter && scope.ids != null) 'player_ids': scope.ids!.toList(),
+        if (includeNonShot) 'include_non_shot': true,
       };
       // A neighbour's reviewed interval or group can change the merged clip.
       // Keep the cache across checkbox changes and recheck merged members.
@@ -384,6 +386,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           byShooter: byShooter,
           selection: selection,
           setSelection: (value) => _setSelection(value, byShooter: byShooter),
+          includeNonShot: includeNonShot,
+          setIncludeNonShot: (value) =>
+              ref.read(shooterIncludeNonShotProvider.notifier).state = value,
           selectedPeople: scope.ids,
           outputMode: outputMode,
           setMode: (active) => _setShooterScope(active, scope.ids),
@@ -1107,6 +1112,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       final selection = ref.read(
         byShooter ? shooterSelectionProvider : exportSelectionProvider,
       );
+      final includeNonShot =
+          byShooter && ref.read(shooterIncludeNonShotProvider);
       final picker = ref.read(exportOutputPickerProvider);
       final path = await ref
           .read(playbackCoordinatorProvider)
@@ -1157,6 +1164,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         playerIds: byShooter ? shooterIds?.toList() : null,
         tiers: selection.tiers.toList(),
         tags: selection.tags?.toList(),
+        includeNonShot: includeNonShot ? true : null,
         excludeCandidateIds: draft.confirmed || draft.excluded.isNotEmpty
             ? draft.excluded.toList()
             : null,

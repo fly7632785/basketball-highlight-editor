@@ -7,6 +7,8 @@ class _ExportScope extends StatelessWidget {
     required this.byShooter,
     required this.selection,
     required this.setSelection,
+    required this.includeNonShot,
+    required this.setIncludeNonShot,
     required this.setMode,
     required this.outputMode,
     required this.selectedPeople,
@@ -25,6 +27,8 @@ class _ExportScope extends StatelessWidget {
   final bool byShooter;
   final TierSelection selection;
   final ValueChanged<TierSelection> setSelection;
+  final bool includeNonShot;
+  final ValueChanged<bool> setIncludeNonShot;
   final ValueChanged<bool> setMode;
   final String outputMode;
   final Set<String>? selectedPeople;
@@ -51,13 +55,15 @@ class _ExportScope extends StatelessWidget {
                 ownerByClip.containsKey(clip['id']) &&
                 (selectedPeople == null ||
                     selectedPeople!.contains(ownerByClip[clip['id']])) &&
-                shooterEligible(clip, includeExcluded: true),
+                (shooterEligible(clip, includeExcluded: true) ||
+                    (includeNonShot && isCandidateNonShot(clip))),
           )
         : state.candidates;
     final inTiers = candidates.where(
       (clip) =>
-          !isCandidateNonShot(clip) &&
-          selection.tiers.contains(candidateTier(clip)),
+          isCandidateNonShot(clip)
+          ? includeNonShot && byShooter
+          : selection.tiers.contains(candidateTier(clip)),
     );
     final names = {
       for (final group in groups) group['id']: shooterName(context, group),
@@ -102,6 +108,7 @@ class _ExportScope extends StatelessWidget {
                     tag['name'] as String,
               ]),
             ),
+      if (byShooter && includeNonShot) context.bheText('含非投篮'),
     ];
     final colors = WidgetStateProperty.resolveWith<Color?>((states) {
       if (states.contains(WidgetState.disabled)) return c.surface;
@@ -192,6 +199,12 @@ class _ExportScope extends StatelessWidget {
                       selected: selectedPeople?.contains(group['id']) == true,
                       onSelected: (_) => selectPerson(group['id'] as String),
                     ),
+                  FilterChip(
+                    key: const Key('export-include-non-shot'),
+                    label: Text(context.bheText('含非投篮')),
+                    selected: includeNonShot,
+                    onSelected: (value) => setIncludeNonShot(value),
+                  ),
                 ],
               ),
             if (byShooter) const SizedBox(height: 12),

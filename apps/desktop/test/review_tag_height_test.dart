@@ -19,10 +19,10 @@ void main() {
     (tester) async {
       final notifier = harness.FakeProject();
       final players = [
-        {'id': 'p1', 'name': '科比'},
+        {'id': 'p1', 'name': '科比布莱恩特'},
         {'id': 'p2', 'name': '持球突破后的三分球'},
-        {'id': 'p3', 'name': '库里'},
-        {'id': 'p4', 'name': '反击快攻'},
+        {'id': 'p3', 'name': '斯蒂芬库里'},
+        {'id': 'p4', 'name': '反击快攻上篮'},
       ];
       notifier.initial = harness.fixture().copyWith(
         players: players,
@@ -89,7 +89,10 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(badge));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('科比、持球突破后的三分球、库里、反击快攻'), findsOneWidget);
+      expect(
+        find.text('科比布莱恩特、持球突破后的三分球、斯蒂芬库里、反击快攻上篮'),
+        findsOneWidget,
+      );
       await mouse.removePointer();
       await tester.pumpAndSettle();
       // Return the first row to zero tags; the rendered sample contains 0 / 1 / 4.

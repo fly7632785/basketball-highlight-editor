@@ -308,11 +308,16 @@ class _Transport implements EngineTransport {
               {'must', 'suspect'},
           tags: (payload['tags'] as List?)?.cast<String>().toSet(),
         );
+        final includeNonShot = payload['include_non_shot'] == true;
+        bool matches(JsonMap clip) => includeNonShot && clip['is_non_shot'] == true
+            ? selection.tags == null ||
+                  candidateTagIds(clip).any(selection.tags!.contains)
+            : selection.matches(clip);
         final byId = {for (final clip in candidates) clip['id']: clip};
         final clips = [
           for (final e in owners.entries)
             if ((e.value != 'a' || reincluded) &&
-                selection.matches(byId[e.key]!) &&
+                matches(byId[e.key]!) &&
                 e.value != null &&
                 (payload['player_ids'] == null ||
                     (payload['player_ids'] as List).contains(e.value)))
@@ -467,7 +472,7 @@ void main() {
         if (lang == 'en') {
           final text = t.widgetList<Text>(
             find.descendant(
-              of: find.byType(AlertDialog),
+              of: key('shooter-change-popover'),
               matching: find.byType(Text),
             ),
           );
@@ -1155,6 +1160,58 @@ void main() {
     await _tap(t, find.widgetWithText(ChoiceChip, '按筛选导出'));
     expect(find.text('合并成一个视频'), findsOneWidget);
   });
+
+  testWidgets(
+    'shooter export includes assigned non-shots only when requested',
+    (t) async {
+      final transport = _Transport()..state = 'completed';
+      transport.candidates = [
+        for (final clip in harness.fixture().candidates)
+          if (clip['id'] == 'c5') {...clip, 'is_non_shot': true} else clip,
+      ];
+      transport.owners.addAll({'c3': 'a', 'c5': 'a'});
+      final project = harness.FakeProject();
+      project.initial = project.initial.copyWith(
+        candidates: [
+          for (final clip in project.initial.candidates)
+            if (clip['id'] == 'c5') {...clip, 'is_non_shot': true} else clip,
+        ],
+      );
+      await harness.pump(
+        t,
+        project,
+        session: _session(transport),
+        path: '/export',
+        locale: const Locale('en'),
+        outputPicker: _DirectoryPicker(),
+      );
+      await _tap(t, key('shooter-export-scope'));
+      expect(find.textContaining('Will export 1 clips'), findsOneWidget);
+      var preview = transport.calls
+          .lastWhere((e) => e.$1 == 'preview_shooter_export')
+          .$2;
+      expect(preview.containsKey('include_non_shot'), isFalse);
+      await _tap(t, key('export-include-non-shot'));
+      expect(find.textContaining('Will export 2 clips'), findsOneWidget);
+      expect(find.byKey(const Key('export-include-non-shot')), findsOneWidget);
+      expect(find.textContaining('Include non-shots'), findsWidgets);
+      preview = transport.calls
+          .lastWhere((e) => e.$1 == 'preview_shooter_export')
+          .$2;
+      expect(preview['include_non_shot'], isTrue);
+      await _tap(t, key('export-start'));
+      final sent = transport.calls.lastWhere((e) => e.$1 == 'start_export').$2;
+      expect(sent['include_non_shot'], isTrue);
+      expect(sent['player_scope'], 'shooter');
+      await _tap(t, key('export-include-non-shot'));
+      expect(find.textContaining('Will export 1 clips'), findsOneWidget);
+      preview = transport.calls
+          .lastWhere((e) => e.$1 == 'preview_shooter_export')
+          .$2;
+      expect(preview.containsKey('include_non_shot'), isFalse);
+      expect(t.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'shooter scope intersects tiers and tags, including empty people and review',
@@ -3026,7 +3083,11 @@ void main() {
         expect(key('shooter-workspace-clip-c4'), findsOneWidget);
         await _tap(t, key('shooter-workspace-back'));
         expect(key('shooter-workspace-page'), findsNothing);
-        await _tap(t, key('candidate-row-c4'));
+        final reviewRow = key('candidate-row-c4');
+        await t.ensureVisible(reviewRow);
+        await t.pumpAndSettle();
+        await t.tapAt(t.getRect(reviewRow).centerLeft + const Offset(2, 0));
+        await t.pumpAndSettle();
         expect(
           t.widget<ShooterInline>(find.byType(ShooterInline)).candidateId,
           'c4',

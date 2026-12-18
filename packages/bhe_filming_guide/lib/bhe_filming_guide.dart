@@ -324,8 +324,9 @@ class _HalfCourtPage extends StatelessWidget {
     children: [
       _GuideCard(
         image: 'guide-halfcourt-good',
-        title: '最省心：架在边线外，斜着对准篮筐',
-        body: '手机架稳，镜头大约斜 30°～45°，高度尽量过肩。这样能看见篮圈和网，也更容易看清是谁在投。',
+        title: '最省心：架在边线外或 45° 侧前方，斜着对准篮筐',
+        body:
+            '手机架稳，镜头大约斜 30°～45°，高度尽量过肩；弧顶正中或两侧 45° 侧前方也一样好用，架稳过肩对准篮筐，避开篮板正后方和遮挡即可。这样能看见篮圈和网，也更容易看清是谁在投。',
       ),
       _GuideCard(
         image: 'guide-halfcourt-bad',

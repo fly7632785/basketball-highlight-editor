@@ -794,6 +794,7 @@ class ProjectSession {
     List<String>? tags,
     List<String>? excludeCandidateIds,
     bool? includeUnassigned,
+    bool? includeNonShot,
     String effect = 'none',
     String framing = 'original',
   }) {
@@ -809,6 +810,7 @@ class ProjectSession {
       tags: tags,
       excludeCandidateIds: excludeCandidateIds,
       includeUnassigned: includeUnassigned,
+      includeNonShot: includeNonShot,
       effect: effect,
       framing: framing,
     );

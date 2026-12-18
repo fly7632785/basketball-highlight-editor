@@ -12,7 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
-    show RenderAbstractViewport, ScrollCacheExtent;
+    show RenderAbstractViewport, RenderBox, ScrollCacheExtent;
 import 'package:flutter/services.dart'
     show HardwareKeyboard, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -852,18 +852,25 @@ class ShooterInline extends ConsumerWidget {
                 style: const TextStyle(fontSize: 12),
               ),
             ),
-          TextButton(
-            key: const Key('shooter-change'),
-            style: TextButton.styleFrom(
-              foregroundColor: c.textSecondary,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              minimumSize: const Size(0, 26),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          Builder(
+            builder: (buttonContext) => TextButton(
+              key: const Key('shooter-change'),
+              style: TextButton.styleFrom(
+                foregroundColor: c.textSecondary,
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                minimumSize: const Size(0, 26),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              onPressed: !canEdit
+                  ? null
+                  : () => showShooterChangeDialog(
+                      context,
+                      m,
+                      candidateId,
+                      anchorContext: buttonContext,
+                    ),
+              child: Text(s.shooterChange, style: const TextStyle(fontSize: 12)),
             ),
-            onPressed: !canEdit
-                ? null
-                : () => showShooterChangeDialog(context, m, candidateId),
-            child: Text(s.shooterChange, style: const TextStyle(fontSize: 12)),
           ),
           if (recheck)
             TextButton(
@@ -907,12 +914,19 @@ class ShooterInline extends ConsumerWidget {
             onPressed: canEdit ? () => assign(previousId) : null,
             child: Text(s.shooterKeepPrevious),
           ),
-        TextButton(
-          key: const Key('shooter-change'),
-          onPressed: !canEdit
-              ? null
-              : () => showShooterChangeDialog(context, m, candidateId),
-          child: Text(s.shooterChange),
+        Builder(
+          builder: (buttonContext) => TextButton(
+            key: const Key('shooter-change'),
+            onPressed: !canEdit
+                ? null
+                : () => showShooterChangeDialog(
+                    context,
+                    m,
+                    candidateId,
+                    anchorContext: buttonContext,
+                  ),
+            child: Text(s.shooterChange),
+          ),
         ),
         if (recheck)
           TextButton(
@@ -1178,10 +1192,11 @@ class _ShooterNameEditorState extends State<_ShooterNameEditor> {
 Future<bool> showShooterChangeDialog(
   BuildContext context,
   ShooterGrouping m,
-  String candidateId,
-) => _assign(context, m, {
+  String candidateId, {
+  BuildContext? anchorContext,
+}) => _assign(context, m, {
   'candidate_ids': [candidateId],
-});
+}, anchorContext: anchorContext);
 
 Future<bool> _assign(
   BuildContext context,
@@ -1190,6 +1205,7 @@ Future<bool> _assign(
   JsonMap? reference,
   VoidCallback? watchReference,
   String? referenceLabel,
+  BuildContext? anchorContext,
 }) async {
   final s = shooterStrings(context);
   final people = <String, JsonMap>{
@@ -1202,135 +1218,225 @@ Future<bool> _assign(
     ),
   );
   var query = '';
-  var all = false;
   var keep = false;
+  Rect? anchor;
+  if (anchorContext != null) {
+    final box = anchorContext.findRenderObject();
+    if (box is RenderBox && box.hasSize) {
+      anchor = box.localToGlobal(Offset.zero) & box.size;
+    }
+  }
+  const popoverWidth = 300.0;
+  final screen = MediaQuery.sizeOf(context);
+  final desiredHeight = (screen.height - 16).clamp(320.0, 440.0).toDouble();
+  var popoverHeight = desiredHeight;
+  double popoverLeft = 8;
+  double popoverTop = 8;
+  if (anchor != null) {
+    final belowTop = anchor.bottom + 6;
+    final aboveBottom = anchor.top - 6;
+    final spaceBelow = screen.height - 8 - belowTop;
+    final spaceAbove = aboveBottom - 8;
+    final preferBelow = spaceBelow >= spaceAbove;
+    final space = preferBelow ? spaceBelow : spaceAbove;
+    popoverHeight = space.clamp(240.0, desiredHeight);
+    popoverTop = preferBelow
+        ? belowTop
+        : aboveBottom - popoverHeight;
+    popoverTop = popoverTop.clamp(
+      8.0,
+      (screen.height - popoverHeight - 8).clamp(8.0, double.infinity),
+    );
+    popoverLeft = anchor.left.clamp(
+      8.0,
+      (screen.width - popoverWidth - 8).clamp(8.0, double.infinity),
+    );
+  }
+
+  Widget panel(BuildContext ctx, StateSetter update, {required bool popover}) {
+    final matches = people.where(
+      (p) => shooterName(
+        context,
+        p,
+      ).toLowerCase().contains(query.toLowerCase()),
+    );
+    final eligible = keep
+        ? matches.where(
+            (p) => m.members.any((member) => member['id'] == p['id']),
+          )
+        : matches;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          key: const Key('shooter-search'),
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: s.shooterSearch,
+            prefixIcon: const Icon(Icons.search),
+            isDense: popover,
+          ),
+          onChanged: (v) => update(() => query = v.trim()),
+        ),
+        if (m.members.isNotEmpty &&
+            reference?['reference_rejected'] != true &&
+            reference?['preview_path'] is String) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              ShooterPhoto(
+                path: reference!['preview_path'],
+                label: referenceLabel ?? s.shooterReviewRef,
+                strings: s,
+                width: popover ? 48 : 72,
+                height: popover ? 64 : 96,
+                onWatch: watchReference == null
+                    ? null
+                    : () {
+                        Navigator.pop(ctx);
+                        watchReference();
+                      },
+              ),
+              Expanded(
+                child: CheckboxListTile(
+                  dense: popover,
+                  contentPadding: popover ? EdgeInsets.zero : null,
+                  value: keep,
+                  onChanged: (v) => update(() => keep = v == true),
+                  title: Text(s.shooterSaveRef),
+                  subtitle: Text(s.shooterReferenceHint),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+        ],
+        Expanded(
+          child: ListView(
+            key: const Key('shooter-change-list'),
+            children: [
+              for (final p in eligible)
+                Row(
+                  children: [
+                    if (p['reference_path'] is String)
+                      ShooterPhoto(
+                        key: Key("shooter-person-photo-${p['id']}"),
+                        path: p['reference_path'],
+                        label: shooterName(ctx, p),
+                        strings: s,
+                        width: popover ? 44 : 72,
+                        height: popover ? 56 : 96,
+                      ),
+                    Expanded(
+                      child: ListTile(
+                        key: Key('shooter-person-${p['id']}'),
+                        dense: popover,
+                        visualDensity: popover ? VisualDensity.compact : null,
+                        contentPadding: popover
+                            ? const EdgeInsets.symmetric(horizontal: 4)
+                            : null,
+                        title: Text(
+                          shooterName(ctx, p),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: _ShooterKeycap(id: p['id'] as String),
+                        onTap: () => Navigator.pop(ctx, {
+                          'shooter_id': p['id'],
+                          if (keep)
+                            'reference_candidate_id': reference!['candidate_id'],
+                        }),
+                      ),
+                    ),
+                  ],
+                ),
+              if (matches.isEmpty && query.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(s.shooterNoMatches),
+                ),
+              if (!keep)
+                ListTile(
+                  key: const Key('shooter-person-pending'),
+                  dense: popover,
+                  visualDensity: popover ? VisualDensity.compact : null,
+                  contentPadding: popover
+                      ? const EdgeInsets.symmetric(horizontal: 4)
+                      : null,
+                  title: Text(s.shooterPending),
+                  trailing: const _ShooterKeycap.fixed('B'),
+                  onTap: () => Navigator.pop(ctx, {'shooter_id': null}),
+                ),
+              if (!keep)
+                ListTile(
+                  dense: popover,
+                  visualDensity: popover ? VisualDensity.compact : null,
+                  contentPadding: popover
+                      ? const EdgeInsets.symmetric(horizontal: 4)
+                      : null,
+                  title: Text(s.shooterNew),
+                  leading: const Icon(Icons.add),
+                  onTap: () async {
+                    final name = await _name(ctx, s.shooterNew, query);
+                    if (name != null && ctx.mounted) {
+                      Navigator.pop(ctx, {'name': name});
+                    }
+                  },
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   final edit = await showDialog<JsonMap>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, update) {
-        final matches = people.where(
-          (p) => shooterName(
-            context,
-            p,
-          ).toLowerCase().contains(query.toLowerCase()),
-        );
-        final eligible = keep
-            ? matches.where(
-                (p) => m.members.any((member) => member['id'] == p['id']),
-              )
-            : matches;
-        final items = query.isEmpty && !all ? eligible.take(4) : eligible;
+    barrierColor: anchor == null ? null : Colors.transparent,
+    builder: (ctx) {
+      if (anchor == null) {
         return AlertDialog(
           title: Text(s.shooterChange),
           content: SizedBox(
             width: 380,
             height: 400,
-            child: Column(
-              children: [
-                TextField(
-                  key: const Key('shooter-search'),
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    labelText: s.shooterSearch,
-                    prefixIcon: const Icon(Icons.search),
-                  ),
-                  onChanged: (v) => update(() => query = v.trim()),
-                ),
-                if (m.members.isNotEmpty &&
-                    reference?['reference_rejected'] != true &&
-                    reference?['preview_path'] is String) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      ShooterPhoto(
-                        path: reference!['preview_path'],
-                        label: referenceLabel ?? s.shooterReviewRef,
-                        strings: s,
-                        width: 72,
-                        height: 96,
-                        onWatch: watchReference == null
-                            ? null
-                            : () {
-                                Navigator.pop(ctx);
-                                watchReference();
-                              },
-                      ),
-                      Expanded(
-                        child: CheckboxListTile(
-                          value: keep,
-                          onChanged: (v) => update(() => keep = v == true),
-                          title: Text(s.shooterSaveRef),
-                          subtitle: Text(s.shooterReferenceHint),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Expanded(
-                  child: ListView(
-                    children: [
-                      for (final p in items)
-                        Row(
-                          children: [
-                            if (p['reference_path'] is String)
-                              ShooterPhoto(
-                                key: Key("shooter-person-photo-${p['id']}"),
-                                path: p['reference_path'],
-                                label: shooterName(ctx, p),
-                                strings: s,
-                                width: 72,
-                                height: 96,
-                              ),
-                            Expanded(
-                              child: ListTile(
-                                key: Key('shooter-person-${p['id']}'),
-                                title: Text(shooterName(ctx, p)),
-                                trailing: _ShooterKeycap(id: p['id'] as String),
-                                onTap: () => Navigator.pop(ctx, {
-                                  'shooter_id': p['id'],
-                                  if (keep)
-                                    'reference_candidate_id':
-                                        reference!['candidate_id'],
-                                }),
-                              ),
-                            ),
-                          ],
-                        ),
-                      if (query.isEmpty && !all && matches.length > 4)
-                        TextButton(
-                          onPressed: () => update(() => all = true),
-                          child: Text(s.shooterMore),
-                        ),
-                      if (matches.isEmpty && query.isNotEmpty)
-                        Text(s.shooterNoMatches),
-                      if (!keep)
-                        ListTile(
-                          key: const Key('shooter-person-pending'),
-                          title: Text(s.shooterPending),
-                          trailing: const _ShooterKeycap.fixed('B'),
-                          onTap: () => Navigator.pop(ctx, {'shooter_id': null}),
-                        ),
-                      if (!keep)
-                        ListTile(
-                          title: Text(s.shooterNew),
-                          leading: const Icon(Icons.add),
-                          onTap: () async {
-                            final name = await _name(ctx, s.shooterNew, query);
-                            if (name != null && ctx.mounted) {
-                              Navigator.pop(ctx, {'name': name});
-                            }
-                          },
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+            child: StatefulBuilder(
+              builder: (ctx, update) => panel(ctx, update, popover: false),
             ),
           ),
         );
-      },
-    ),
+      }
+      final c = AppColors.of(ctx);
+      return Stack(
+        children: [
+          Positioned(
+            left: popoverLeft,
+            top: popoverTop,
+            child: Material(
+              key: const Key('shooter-change-popover'),
+              elevation: 8,
+              color: c.surface,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: c.borderStrong),
+              ),
+              child: SizedBox(
+                width: popoverWidth,
+                height: popoverHeight,
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: StatefulBuilder(
+                    builder: (ctx, update) =>
+                        panel(ctx, update, popover: true),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
   );
   if (edit == null || !m.editable) return false;
   if (source['candidate_ids'] case [

@@ -177,17 +177,29 @@ def identities(db):
     return values
 
 
-def export_candidates(store, video_id, tiers, player_ids, tags=None):
+def export_candidates(store, video_id, tiers, player_ids, tags=None, include_non_shot=False):
     with session(store) as db:
         people = identities(db)
         owners = {row["candidate_id"]: row["shooter_id"] for row in effective_rows(db)}
-        candidates = filter_candidates(store.list_candidates(video_id, connection=db), tiers, tags)
+        # Validate tiers/tags with the same contract even when non-shots are included.
+        filter_candidates([], tiers, tags)
+        listed = store.list_candidates(video_id, include_non_shot=include_non_shot, connection=db)
         selected = None if player_ids is None else set(player_ids)
         allow_excluded = tiers is not None and "excluded" in tiers
+        tag_ids = None if tags is None else set(tags)
         rows = []
-        for candidate in candidates:
+        for candidate in listed:
+            if candidate.get("is_non_shot"):
+                if not include_non_shot:
+                    continue
+            elif tiers is not None and candidate["tier"] not in tiers:
+                continue
+            elif not eligible(candidate, allow_excluded=allow_excluded):
+                continue
+            if tag_ids is not None and not tag_ids.intersection(tag["id"] for tag in candidate.get("tags", [])):
+                continue
             sid = owners[candidate["id"]]
-            if eligible(candidate, allow_excluded=allow_excluded) and sid in people and (selected is None or sid in selected):
+            if sid in people and (selected is None or sid in selected):
                 name = people[sid]["name"]
                 rows.append(
                     {
@@ -216,7 +228,7 @@ def shot_image_path(store, stored):
 
 def snapshot(store, db, candidates=None):
     if candidates is None:
-        candidates = store.list_candidates(connection=db)
+        candidates = store.list_candidates(include_non_shot=True, connection=db)
     people = identities(db)
     rows = {r["candidate_id"]: r for r in effective_rows(db)}
     groups, assignments = {}, []
@@ -245,7 +257,7 @@ def snapshot(store, db, candidates=None):
         assignments.append(assignment)
         if can_use_appearance and assignment["eligible"]:
             appearance.append((candidate, row, assignment))
-        if sid and sid in people and eligible(candidate, allow_excluded=True):
+        if sid and sid in people and (eligible(candidate, allow_excluded=True) or candidate.get("is_non_shot")):
             group = groups.setdefault(
                 sid, {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "candidate_ids": []}
             )

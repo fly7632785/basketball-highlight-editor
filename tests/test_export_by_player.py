@@ -272,3 +272,59 @@ def test_shooter_export_modes_allow_explicit_excluded_without_non_shots(
         {"tier": "excluded", "review_status": "excluded", "tier_reason": "never_near_rim"},
         allow_excluded=True,
     ) is False
+
+
+@pytest.mark.parametrize("mode", ["merge", "separate", "merge_by_player"])
+def test_shooter_export_includes_assigned_non_shots_only_when_requested(
+    mode: str, tagged_project, monkeypatch, tmp_path: Path,
+):
+    service, store, project_root, _, _ = tagged_project
+    monkeypatch.setenv("BHE_PROJECTS_ROOT", str(tmp_path / "library"))
+    roster = service.handle(
+        "edit_shooters",
+        {"project_root": str(project_root), "op": "select_roster", "roster_name": "Wednesday", "members": ["Alex", "Ben"]},
+    )["rosters"][0]
+    zhang = roster["members"][0]["id"]
+    store.review_candidate("c1000", "goal")
+    store.review_candidate("c3000", "goal")
+    store.set_candidates_non_shot(["c3000"], True)
+    service.handle(
+        "edit_shooters",
+        {
+            "project_root": str(project_root),
+            "op": "assign",
+            "candidate_ids": ["c1000", "c3000"],
+            "shooter_id": zhang,
+        },
+    )
+    base = {"mode": mode, "player_scope": "shooter", "player_ids": [zhang], "tiers": ["must"]}
+    _, _, default_snapshot = service._export_candidate_snapshot(store, None, base)
+    assert [item["id"] for item in default_snapshot] == ["c1000"]
+
+    _, _, with_non_shot = service._export_candidate_snapshot(
+        store, None, {**base, "include_non_shot": True}
+    )
+    assert [item["id"] for item in with_non_shot] == ["c1000", "c3000"]
+
+    preview = service.handle("preview_shooter_export", {"project_root": str(project_root), **base})
+    assert [item["id"] for item in preview["candidates"]] == ["c1000"]
+    preview_all = service.handle(
+        "preview_shooter_export",
+        {"project_root": str(project_root), **base, "include_non_shot": True},
+    )
+    assert preview_all["candidate_count"] == 2
+    assert [item["id"] for item in preview_all["candidates"]] == ["c1000", "c3000"]
+
+    # Manual assignment is visible on non-shot clips, while automatic consumers still skip them.
+    snapshot = service.handle("list_shooters", {"project_root": str(project_root)})
+    group = next(group for group in snapshot["groups"] if group["id"] == zhang)
+    assert set(group["candidate_ids"]) == {"c1000", "c3000"}
+    assert all(c["id"] != "c3000" for c in store.list_candidates())
+    assert shooters.eligible(
+        {
+            "tier": "must",
+            "review_status": "goal",
+            "tier_reason": "r2_net_motion",
+            "is_non_shot": True,
+        }
+    ) is False

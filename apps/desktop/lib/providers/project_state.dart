@@ -3763,6 +3763,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
     List<String>? tags,
     List<String>? excludeCandidateIds,
     bool? includeUnassigned,
+    bool? includeNonShot,
     String effect = 'none',
     String framing = 'original',
   }) async {
@@ -3783,6 +3784,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
         tags: tags,
         excludeCandidateIds: excludeCandidateIds,
         includeUnassigned: includeUnassigned,
+        includeNonShot: includeNonShot,
         effect: effect,
         framing: framing,
       );
@@ -3858,6 +3860,7 @@ class ProjectNotifier extends Notifier<ProjectState> {
             tags: tags,
             excludeCandidateIds: excludeCandidateIds,
             includeUnassigned: includeUnassigned,
+            includeNonShot: includeNonShot,
             effect: effect,
             framing: framing,
           );

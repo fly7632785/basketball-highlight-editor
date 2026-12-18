@@ -5,6 +5,7 @@ import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/project_session.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
+import 'package:desktop/providers/shooter_grouping.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,13 +174,12 @@ void main() {
     }),
   );
 
-  for (final (locale, name, other, pending, change, keep, missed, nonShot, cKey, xKey, vKey) in [
+  for (final (locale, name, other, pending, keep, missed, nonShot, cKey, xKey, vKey) in [
     (
       const Locale('zh'),
       '阿杰',
       '老王',
       '待辨认',
-      '换人',
       '进球',
       '未进',
       '非投篮',
@@ -192,7 +192,6 @@ void main() {
       'Alex',
       'Blake',
       'Unidentified',
-      'Change shooter',
       'Goal',
       'Missed',
       'Non-Shot',
@@ -243,6 +242,29 @@ void main() {
           find.descendant(of: shooterButton, matching: find.text(name)),
           findsOneWidget,
         );
+        final decisionIcons = [
+          find.descendant(of: row, matching: find.byIcon(Icons.check_rounded)),
+          find.descendant(of: row, matching: find.byIcon(Icons.close_rounded)),
+          find.descendant(
+            of: row,
+            matching: find.byWidgetPredicate(
+              (w) => w is Icon && w.icon == LucideIcons.ban,
+            ),
+          ),
+        ];
+        final decisionRects = [
+          for (final finder in decisionIcons) tester.getRect(finder),
+        ];
+        expect(decisionRects[0].center.dy, decisionRects[1].center.dy);
+        expect(decisionRects[1].center.dy, decisionRects[2].center.dy);
+        expect(decisionRects[0].width, decisionRects[1].width);
+        expect(decisionRects[1].width, decisionRects[2].width);
+        expect(decisionRects[0].right, lessThan(decisionRects[1].left));
+        expect(decisionRects[1].right, lessThan(decisionRects[2].left));
+        expect(
+          decisionRects[2].right,
+          lessThanOrEqualTo(tester.getRect(row).right),
+        );
         final pendingButton = find.byKey(
           const ValueKey('candidate-shooter-c4'),
         );
@@ -255,10 +277,7 @@ void main() {
         await tester.tap(pendingButton);
         await tester.pumpAndSettle();
         expect(
-          find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text(change),
-          ),
+          find.byKey(const Key('shooter-change-popover')),
           findsOneWidget,
         );
         final pendingRow = find.byKey(const Key('shooter-person-pending'));
@@ -358,7 +377,7 @@ void main() {
       },
     );
 
-    testWidgets('non-shot card disables card shooter picker $locale', (
+    testWidgets('non-shot card allows manual shooter change and shortcuts $locale', (
       tester,
     ) async {
       final transport = _ShooterTransport(
@@ -386,13 +405,117 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('review-status-all')));
       await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('candidate-row-c3'));
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      await tester.tapAt(tester.getRect(row).centerLeft + const Offset(2, 0));
+      await tester.pumpAndSettle();
       final button = find.byKey(const ValueKey('candidate-shooter-c3'));
       expect(button, findsOneWidget);
       final ink = tester.widget<InkWell>(button);
-      expect(ink.onTap, isNull);
+      expect(ink.onTap, isNotNull);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-change-popover')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('shooter-person-alex')));
+      await tester.pumpAndSettle();
+      expect(transport.owners['c3'], 'alex');
+      expect(
+        find.descendant(of: button, matching: find.text(name)),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
+      await tester.pumpAndSettle();
+      expect(transport.owners['c3'], isNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.pumpAndSettle();
+      expect(transport.owners['c3'], 'alex');
+      await tester.tap(find.byKey(const Key('shooter-change')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-change-popover')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('shooter-person-pending')));
+      await tester.pumpAndSettle();
+      expect(transport.owners['c3'], isNull);
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets(
+    'shooter change popover anchors near the trigger and lists every player',
+    (tester) async {
+      final groups = [
+        for (var i = 1; i <= 12; i++) {'id': 'p$i', 'name': 'Player $i'},
+      ];
+      final transport = _ShooterTransport(groups: groups, owners: {'c3': null});
+      await harness.pump(
+        tester,
+        _projectWithShots(),
+        session: _session(transport),
+        size: const Size(1280, 800),
+        locale: const Locale('en'),
+      );
+      final trigger = find.byKey(const ValueKey('candidate-shooter-c3'));
+      expect(trigger, findsOneWidget);
+      await tester.ensureVisible(trigger);
+      await tester.pumpAndSettle();
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      final popover = find.byKey(const Key('shooter-change-popover'));
+      expect(popover, findsOneWidget);
+      final triggerRect = tester.getRect(trigger);
+      final popoverRect = tester.getRect(popover);
+      expect(popoverRect.width, 300);
+      expect(
+        popoverRect.bottom,
+        anyOf(
+          closeTo(triggerRect.top - 6, 1),
+          closeTo(triggerRect.top, 1),
+        ),
+      );
+      if (popoverRect.bottom < triggerRect.top) {
+        expect(popoverRect.bottom, closeTo(triggerRect.top - 6, 1));
+      } else {
+        expect(popoverRect.top, closeTo(triggerRect.bottom + 6, 1));
+      }
+      expect(popoverRect.left, greaterThanOrEqualTo(8));
+      expect(popoverRect.right, lessThanOrEqualTo(1280 - 8));
+      expect(popoverRect.bottom, lessThanOrEqualTo(800 - 8));
+      expect(find.text('Show all'), findsNothing);
+      final list = tester.widget<ListView>(
+        find.byKey(const Key('shooter-change-list')),
+      );
+      expect(list.childrenDelegate.estimatedChildCount, 14);
+      expect(find.byKey(const Key('shooter-person-p12')), findsNothing);
+      await tester.drag(
+        find.byKey(const Key('shooter-change-list')),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-person-p12')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  test('manual shooter assignment includes non-shots but not auto never-near-rim', () {
+    expect(
+      shooterManualAssignable({
+        'is_non_shot': true,
+        'tier': 'excluded',
+        'tier_reason': 'never_near_rim',
+      }),
+      isTrue,
+    );
+    expect(
+      shooterManualAssignable({
+        'tier': 'excluded',
+        'tier_source': 'algorithm',
+        'tier_reason': 'never_near_rim',
+      }),
+      isFalse,
+    );
+  });
 
   testWidgets('card shooter picker hidden when no grouping data', (
     tester,

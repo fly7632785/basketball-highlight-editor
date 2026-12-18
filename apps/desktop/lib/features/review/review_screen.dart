@@ -1550,7 +1550,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     child: videoPane,
                   );
                   final queueWidth = (constraints.maxWidth * 0.30)
-                      .clamp(360.0, 460.0)
+                      .clamp(384.0, 480.0)
                       .toDouble();
                   final queuePanel = _CandidatePanel(
                     candidates: candidates,
@@ -4952,7 +4952,7 @@ class _CandidateInspector extends StatelessWidget {
           key: _reviewGuideShooterKey,
           child: ShooterInline(
             candidateId: candidate['id'].toString(),
-            enabled: !busy && !isNonShot && shooterManualAssignable(candidate),
+            enabled: !busy && shooterManualAssignable(candidate),
             compact: true,
           ),
         ),
@@ -8569,19 +8569,22 @@ class _CandidateRowState extends State<_CandidateRow> {
                                           ),
                                         ),
                                       ),
+                                      if (adjusted || overlapsPrevious) ...[
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: CandidateStatusLabels(
+                                            candidateId:
+                                                candidate['id'].toString(),
+                                            adjusted: adjusted,
+                                            overlapsPrevious: overlapsPrevious,
+                                            statusLabel: null,
+                                            statusColor: statusColor,
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
-                                  if (adjusted || overlapsPrevious) ...[
-                                    const SizedBox(height: 2),
-                                    CandidateStatusLabels(
-                                      candidateId: candidate['id'].toString(),
-                                      adjusted: adjusted,
-                                      overlapsPrevious: overlapsPrevious,
-                                      statusLabel: null,
-                                      statusColor: statusColor,
-                                    ),
-                                  ],
-                                  const SizedBox(height: 2),
+                                  const SizedBox(height: 4),
                                   Row(
                                     children: [
                                       if (explicitPoints != null) ...[
@@ -8617,20 +8620,15 @@ class _CandidateRowState extends State<_CandidateRow> {
                                         ),
                                         const SizedBox(width: 6),
                                       ],
-                                      Expanded(
-                                        child: Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: _CandidateShooterButton(
-                                            candidate: candidate,
-                                            enabled: !busy,
-                                          ),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 110,
+                                        ),
+                                        child: _CandidateShooterButton(
+                                          candidate: candidate,
+                                          enabled: !busy,
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Row(
-                                    children: [
                                       Expanded(
                                         child: Align(
                                           alignment: Alignment.centerLeft,
@@ -8652,6 +8650,50 @@ class _CandidateRowState extends State<_CandidateRow> {
                                       ),
                                     ],
                                   ),
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      _DecisionButton(
+                                        tooltip: context.bheText(
+                                          '判为进球 (C / Enter)',
+                                        ),
+                                        icon: Icons.check_rounded,
+                                        active:
+                                            _isReviewed(candidate) &&
+                                            !excluded &&
+                                            !isNonShot,
+                                        color: c.goal,
+                                        enabled: !busy,
+                                        onPressed: onInclude,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      _DecisionButton(
+                                        tooltip: context.bheText(
+                                          '未进片段 (X / `)',
+                                        ),
+                                        icon: Icons.close_rounded,
+                                        active:
+                                            _isReviewed(candidate) &&
+                                            excluded &&
+                                            !isNonShot,
+                                        color: c.error,
+                                        enabled: !busy,
+                                        onPressed: onExclude,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      _DecisionButton(
+                                        tooltip: l10n.reviewMarkNonShotTooltip,
+                                        icon: LucideIcons.ban,
+                                        active: isNonShot,
+                                        color: c.textSecondary,
+                                        enabled: !busy,
+                                        onPressed: isNonShot
+                                            ? onRestore
+                                            : onMarkNonShot,
+                                      ),
+                                    ],
+                                  ),
                                 ],
                               ),
                             ),
@@ -8659,48 +8701,6 @@ class _CandidateRowState extends State<_CandidateRow> {
                         ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: Spacing.xs),
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: c.surface2,
-                    borderRadius: BorderRadius.circular(CsRadius.md),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _DecisionButton(
-                        tooltip: context.bheText('判为进球 (C / Enter)'),
-                        icon: Icons.check_rounded,
-                        active:
-                            _isReviewed(candidate) && !excluded && !isNonShot,
-                        color: c.goal,
-                        enabled: !busy,
-                        onPressed: onInclude,
-                      ),
-                      const SizedBox(height: 2),
-                      _DecisionButton(
-                        tooltip: context.bheText('未进片段 (X / `)'),
-                        icon: Icons.close_rounded,
-                        active:
-                            _isReviewed(candidate) && excluded && !isNonShot,
-                        color: c.error,
-                        enabled: !busy,
-                        onPressed: onExclude,
-                      ),
-                      const SizedBox(height: 2),
-                      _DecisionButton(
-                        tooltip: l10n.reviewMarkNonShotTooltip,
-                        icon: LucideIcons.ban,
-                        active: isNonShot,
-                        color: c.textSecondary,
-                        enabled: !busy,
-                        onPressed: isNonShot ? onRestore : onMarkNonShot,
-                      ),
-                    ],
                   ),
                 ),
               ],
@@ -8750,9 +8750,9 @@ class _DecisionButton extends StatelessWidget {
             onTap: enabled ? onPressed : null,
             borderRadius: BorderRadius.circular(CsRadius.sm),
             child: SizedBox(
-              width: 30,
-              height: 28,
-              child: Icon(icon, size: 17, color: foreground),
+              width: 32,
+              height: 30,
+              child: Icon(icon, size: 18, color: foreground),
             ),
           ),
         ),
@@ -8795,40 +8795,53 @@ class _CandidateShooterButton extends ConsumerWidget {
     final canEdit =
         enabled && m.editable && shooterManualAssignable(candidate);
     final foreground = canEdit ? c.textPrimary : c.textTertiary;
-    return Tooltip(
-      message: '${s.shooterTitle} · ${s.shooterChange}',
-      child: Semantics(
-        button: true,
-        enabled: canEdit,
-        label: '${s.shooterTitle} · $displayName',
-        child: Material(
-          color: c.surface3,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(CsRadius.sm),
-            side: BorderSide(color: c.borderStrong),
-          ),
-          child: InkWell(
-            key: ValueKey('candidate-shooter-$id'),
-            onTap: canEdit
-                ? () => showShooterChangeDialog(context, m, id)
-                : null,
-            borderRadius: BorderRadius.circular(CsRadius.sm),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.person_outline, size: 13, color: foreground),
-                  const SizedBox(width: 3),
-                  Flexible(
-                    child: Text(
-                      displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: themeLabel(context, foreground),
-                    ),
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Tooltip(
+        message: '${s.shooterTitle} · ${s.shooterChange}',
+        child: Semantics(
+          button: true,
+          enabled: canEdit,
+          label: '${s.shooterTitle} · $displayName',
+          child: Builder(
+            builder: (buttonContext) => Material(
+              color: c.surface3,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(CsRadius.sm),
+                side: BorderSide(color: c.borderStrong),
+              ),
+              child: InkWell(
+                key: ValueKey('candidate-shooter-$id'),
+                onTap: canEdit
+                    ? () => showShooterChangeDialog(
+                        context,
+                        m,
+                        id,
+                        anchorContext: buttonContext,
+                      )
+                    : null,
+                borderRadius: BorderRadius.circular(CsRadius.sm),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.person_outline, size: 13, color: foreground),
+                      const SizedBox(width: 3),
+                      Flexible(
+                        child: Text(
+                          displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: themeLabel(context, foreground),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

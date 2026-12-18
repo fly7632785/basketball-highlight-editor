@@ -160,6 +160,7 @@ class _SeededProjectNotifier extends ProjectNotifier {
     List<String>? tags,
     List<String>? excludeCandidateIds,
     bool? includeUnassigned,
+    bool? includeNonShot,
     String effect = 'none',
     String framing = 'original',
   }) async {

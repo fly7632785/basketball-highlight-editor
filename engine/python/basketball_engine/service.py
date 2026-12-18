@@ -1797,7 +1797,7 @@ class EngineService:
             retry_payload["output_dir"] = checkpoint["output_dir"]
         if checkpoint.get("output_path") is not None:
             retry_payload["output_path"] = checkpoint["output_path"]
-        for key in ("player_ids", "player_scope", "include_unassigned", "effect", "framing", "tiers", "tags", "tier_rule_version"):
+        for key in ("player_ids", "player_scope", "include_unassigned", "include_non_shot", "effect", "framing", "tiers", "tags", "tier_rule_version"):
             if key in checkpoint:
                 retry_payload[key] = checkpoint[key]
         previous_temp = checkpoint.get("temp_dir") if retry_payload["mode"] != "separate" else None
@@ -3470,7 +3470,12 @@ class EngineService:
             if scope == "shooter":
                 include_unassigned = False
                 candidates = shooters.export_candidates(
-                    store, video_id, payload.get("tiers"), requested_player_ids, payload.get("tags")
+                    store,
+                    video_id,
+                    payload.get("tiers"),
+                    requested_player_ids,
+                    payload.get("tags"),
+                    include_non_shot=payload.get("include_non_shot") is True,
                 )
             else:
                 candidates = filter_candidates(store.list_candidates(video_id), payload.get("tiers"), payload.get("tags"))
@@ -3479,7 +3484,7 @@ class EngineService:
         if "tiers" not in payload:
             candidates = [
                 c for c in candidates
-                if c["review_status"] != "excluded" and c["tier_reason"] != "never_near_rim"
+                if c.get("is_non_shot") or (c["review_status"] != "excluded" and c["tier_reason"] != "never_near_rim")
             ]
         if scope != "shooter" and "tags" not in payload and requested_player_ids is not None:
             candidates = [c for c in candidates if selected_players.intersection(t["id"] for t in c["tags"])
@@ -3664,6 +3669,7 @@ class EngineService:
                 "player_ids": sorted(selected_players) if requested_player_ids is not None else None,
                 "include_unassigned": include_unassigned,
                 **({"player_scope": "shooter"} if payload.get("player_scope") == "shooter" else {}),
+                **({"include_non_shot": True} if payload.get("include_non_shot") is True else {}),
                 "effect": payload.get("effect", "none"),
                 **({"tiers":payload["tiers"]} if "tiers" in payload else {}),
                 **({"tags":payload["tags"]} if "tags" in payload else {}),

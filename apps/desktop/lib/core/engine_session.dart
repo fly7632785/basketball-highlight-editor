@@ -618,6 +618,7 @@ class EngineSession {
     List<String>? playerIds,
     List<String>? tiers,
     List<String>? tags,
+    bool? includeNonShot,
   }) =>
       client.request('preview_shooter_export', {
         'project_root': root,
@@ -626,6 +627,7 @@ class EngineSession {
         ...?_optionalEntry('player_ids', playerIds),
         ...?_optionalEntry('tiers', tiers),
         ...?_optionalEntry('tags', tags),
+        ...?_optionalEntry('include_non_shot', includeNonShot),
       });
 
   Future<JsonMap> startExport({
@@ -641,6 +643,7 @@ class EngineSession {
     List<String>? tags,
     List<String>? excludeCandidateIds,
     bool? includeUnassigned,
+    bool? includeNonShot,
     String effect = 'none',
     String framing = 'original',
   }) {
@@ -661,6 +664,7 @@ class EngineSession {
       ...?_optionalEntry('player_scope', playerScope),
       ...?_optionalEntry('player_ids', playerIds),
       ...?_optionalEntry('include_unassigned', includeUnassigned),
+      ...?_optionalEntry('include_non_shot', includeNonShot),
       if (effect != 'none') 'effect': effect,
       if (framing != 'original') 'framing': framing,
     });
