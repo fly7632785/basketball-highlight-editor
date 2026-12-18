@@ -1732,6 +1732,7 @@ void main() {
             },
           ],
         ),
+        size: const Size(1280, 800),
       );
 
       await tester.tap(

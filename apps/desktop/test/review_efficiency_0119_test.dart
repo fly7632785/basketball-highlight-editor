@@ -218,6 +218,8 @@ void main() {
           size: const Size(1280, 800),
           locale: locale,
         );
+        final language = locale.languageCode;
+        await harness.screenshot(tester, 'review-$language-dark-1280');
 
         final row = find.byKey(const ValueKey('candidate-row-c3'));
         expect(row, findsOneWidget);
@@ -255,6 +257,21 @@ void main() {
         final decisionRects = [
           for (final finder in decisionIcons) tester.getRect(finder),
         ];
+        final coverRect = tester.getRect(
+          find.byKey(const ValueKey('candidate-cover-c3')),
+        );
+        final infoRect = tester.getRect(
+          find.byKey(const ValueKey('candidate-info-c3')),
+        );
+        final capsuleRect = tester.getRect(
+          find.byKey(const ValueKey('candidate-decision-capsule-c3')),
+        );
+        expect(coverRect.size, const Size(80, 50));
+        expect(coverRect.left, lessThan(infoRect.left));
+        expect(infoRect.right, lessThan(capsuleRect.left));
+        expect(capsuleRect.right, lessThanOrEqualTo(tester.getRect(row).right));
+        expect(coverRect.center.dy, closeTo(capsuleRect.center.dy, 1));
+        expect(capsuleRect.height, 38);
         expect(decisionRects[0].center.dy, decisionRects[1].center.dy);
         expect(decisionRects[1].center.dy, decisionRects[2].center.dy);
         expect(decisionRects[0].width, decisionRects[1].width);
@@ -408,6 +425,10 @@ void main() {
       final row = find.byKey(const ValueKey('candidate-row-c3'));
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
+      await harness.screenshot(
+        tester,
+        'review-non-shot-${locale.languageCode}-1280',
+      );
       await tester.tapAt(tester.getRect(row).centerLeft + const Offset(2, 0));
       await tester.pumpAndSettle();
       final button = find.byKey(const ValueKey('candidate-shooter-c3'));
@@ -438,6 +459,29 @@ void main() {
       await tester.tap(find.byKey(const Key('shooter-person-pending')));
       await tester.pumpAndSettle();
       expect(transport.owners['c3'], isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('light review screenshot $locale', (tester) async {
+      final transport = _ShooterTransport(
+        groups: [
+          {'id': 'alex', 'name': name},
+          {'id': 'blake', 'name': other},
+        ],
+        owners: {'c3': 'alex', 'c4': null, 'c5': null},
+      );
+      await harness.pump(
+        tester,
+        _projectWithShots(),
+        session: _session(transport),
+        size: const Size(1280, 800),
+        locale: locale,
+        brightness: Brightness.light,
+      );
+      await harness.screenshot(
+        tester,
+        'review-${locale.languageCode}-light-1280',
+      );
       expect(tester.takeException(), isNull);
     });
   }

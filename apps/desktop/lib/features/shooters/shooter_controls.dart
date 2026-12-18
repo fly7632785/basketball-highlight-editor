@@ -1239,7 +1239,7 @@ Future<bool> _assign(
     final spaceAbove = aboveBottom - 8;
     final preferBelow = spaceBelow >= spaceAbove;
     final space = preferBelow ? spaceBelow : spaceAbove;
-    popoverHeight = space.clamp(240.0, desiredHeight);
+    popoverHeight = space.clamp(math.min(240.0, space), desiredHeight);
     popoverTop = preferBelow
         ? belowTop
         : aboveBottom - popoverHeight;

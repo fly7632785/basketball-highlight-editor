@@ -1549,8 +1549,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     key: _guideVideoKey,
                     child: videoPane,
                   );
-                  final queueWidth = (constraints.maxWidth * 0.30)
-                      .clamp(384.0, 480.0)
+                  final queueWidth = (constraints.maxWidth * 0.31)
+                      .clamp(408.0, 480.0)
                       .toDouble();
                   final queuePanel = _CandidatePanel(
                     candidates: candidates,
@@ -8405,8 +8405,9 @@ class _CandidateRowState extends State<_CandidateRow> {
           cursor: SystemMouseCursors.click,
           onEnter: (_) => setState(() => _hovered = true),
           onExit: (_) => setState(() => _hovered = false),
-          child: AnimatedContainer(
-            height: 100,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 78),
+            child: AnimatedContainer(
             duration: DurationD.fast,
             padding: const EdgeInsets.only(right: Spacing.xs),
             clipBehavior: Clip.antiAlias,
@@ -8450,8 +8451,11 @@ class _CandidateRowState extends State<_CandidateRow> {
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             CandidateCover(
+                              key: ValueKey('candidate-cover-${candidate['id']}'),
                               future: coverFuture,
                               excluded: excluded,
+                              width: 80,
+                              height: 50,
                               durationLabel: context.bheText(
                                 _formatClipDuration(
                                   _clipEnd(candidate) - _clipStart(candidate),
@@ -8461,6 +8465,7 @@ class _CandidateRowState extends State<_CandidateRow> {
                             const SizedBox(width: Spacing.sm),
                             Expanded(
                               child: Column(
+                                key: ValueKey('candidate-info-${candidate['id']}'),
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -8650,50 +8655,7 @@ class _CandidateRowState extends State<_CandidateRow> {
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      _DecisionButton(
-                                        tooltip: context.bheText(
-                                          '判为进球 (C / Enter)',
-                                        ),
-                                        icon: Icons.check_rounded,
-                                        active:
-                                            _isReviewed(candidate) &&
-                                            !excluded &&
-                                            !isNonShot,
-                                        color: c.goal,
-                                        enabled: !busy,
-                                        onPressed: onInclude,
-                                      ),
-                                      const SizedBox(width: 2),
-                                      _DecisionButton(
-                                        tooltip: context.bheText(
-                                          '未进片段 (X / `)',
-                                        ),
-                                        icon: Icons.close_rounded,
-                                        active:
-                                            _isReviewed(candidate) &&
-                                            excluded &&
-                                            !isNonShot,
-                                        color: c.error,
-                                        enabled: !busy,
-                                        onPressed: onExclude,
-                                      ),
-                                      const SizedBox(width: 2),
-                                      _DecisionButton(
-                                        tooltip: l10n.reviewMarkNonShotTooltip,
-                                        icon: LucideIcons.ban,
-                                        active: isNonShot,
-                                        color: c.textSecondary,
-                                        enabled: !busy,
-                                        onPressed: isNonShot
-                                            ? onRestore
-                                            : onMarkNonShot,
-                                      ),
-                                    ],
-                                  ),
+
                                 ],
                               ),
                             ),
@@ -8703,8 +8665,49 @@ class _CandidateRowState extends State<_CandidateRow> {
                     ),
                   ),
                 ),
+                Container(
+                  key: ValueKey('candidate-decision-capsule-${candidate['id']}'),
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: c.surface2,
+                    borderRadius: BorderRadius.circular(CsRadius.md),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _DecisionButton(
+                        tooltip: context.bheText('判为进球 (C / Enter)'),
+                        icon: Icons.check_rounded,
+                        active: _isReviewed(candidate) && !excluded && !isNonShot,
+                        color: c.goal,
+                        enabled: !busy,
+                        onPressed: onInclude,
+                      ),
+                      const SizedBox(width: 2),
+                      _DecisionButton(
+                        tooltip: context.bheText('未进片段 (X / `)'),
+                        icon: Icons.close_rounded,
+                        active: _isReviewed(candidate) && excluded && !isNonShot,
+                        color: c.error,
+                        enabled: !busy,
+                        onPressed: onExclude,
+                      ),
+                      const SizedBox(width: 2),
+                      _DecisionButton(
+                        tooltip: l10n.reviewMarkNonShotTooltip,
+                        icon: LucideIcons.ban,
+                        active: isNonShot,
+                        color: c.textSecondary,
+                        enabled: !busy,
+                        onPressed: isNonShot ? onRestore : onMarkNonShot,
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
+          ),
           ),
         ),
       ),
@@ -8750,7 +8753,7 @@ class _DecisionButton extends StatelessWidget {
             onTap: enabled ? onPressed : null,
             borderRadius: BorderRadius.circular(CsRadius.sm),
             child: SizedBox(
-              width: 32,
+              width: 30,
               height: 30,
               child: Icon(icon, size: 18, color: foreground),
             ),

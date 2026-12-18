@@ -39,7 +39,7 @@ void main() {
       final next = find.byKey(const ValueKey('candidate-row-c4'));
       final original = tester.getSize(row).height;
       final nextTop = tester.getTopLeft(next).dy;
-      expect(original, 100);
+      expect(original, 78);
       final add = find.byKey(const ValueKey('player-tag-add-c3'));
       expect(
         find.descendant(of: add, matching: find.text('+ 标签')),
@@ -198,7 +198,7 @@ void main() {
             final rect = tester.getRect(
               find.byKey(ValueKey('candidate-row-$rowId')),
             );
-            expect(rect.height, 100);
+            expect(rect.height, 78);
             expect(
               rect,
               rects[rowId],
