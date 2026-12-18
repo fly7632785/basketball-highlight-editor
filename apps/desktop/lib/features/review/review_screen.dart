@@ -5148,25 +5148,28 @@ class _CandidateInspector extends StatelessWidget {
         alignment: Alignment.center,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final bodyWidth = constraints.maxWidth < 740
-                ? 740.0
+            // Keep the decision controls inside the visible video pane at 1280px
+            // with the expanded navigation sidebar.
+            const minBodyWidth = 600.0;
+            final bodyWidth = constraints.maxWidth < minBodyWidth
+                ? minBodyWidth
                 : constraints.maxWidth;
-            final actionsWidth = (bodyWidth * .35).clamp(282.0, 360.0);
+            final actionsWidth = (bodyWidth * .42).clamp(278.0, 356.0);
             final body = Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(child: summary),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 Container(
                   width: 1,
                   height: isNonShot ? 76 : 96,
                   color: c.border,
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 SizedBox(width: actionsWidth, child: rightActions),
               ],
             );
-            return constraints.maxWidth < 740
+            return constraints.maxWidth < minBodyWidth
                 ? SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: SizedBox(width: bodyWidth, child: body),
@@ -5253,16 +5256,19 @@ class _InspectorSecondaryButton extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: onPressed == null
-                            ? c.textTertiary
-                            : c.textPrimary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: onPressed == null
+                              ? c.textTertiary
+                              : c.textPrimary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ),

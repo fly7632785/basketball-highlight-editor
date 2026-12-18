@@ -339,6 +339,39 @@ void main() {
           );
         }
 
+        final inspectorRect = tester.getRect(
+          find.byKey(const Key('candidate-inspector')),
+        );
+        for (final keyName in ['inspector-non-shot', 'inspector-undo']) {
+          final button = find.byKey(Key(keyName));
+          final buttonRect = tester.getRect(button);
+          expect(
+            buttonRect.left,
+            greaterThanOrEqualTo(inspectorRect.left),
+            reason: '$locale $keyName starts inside candidate-inspector',
+          );
+          expect(
+            buttonRect.right,
+            lessThanOrEqualTo(inspectorRect.right),
+            reason: '$locale $keyName ends inside candidate-inspector',
+          );
+          final keyCap = find.descendant(
+            of: button,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Text &&
+                  (widget.data == vKey || widget.data?.endsWith('Z') == true),
+            ),
+          );
+          expect(keyCap, findsOneWidget);
+          expect(
+            tester.getRect(keyCap).right,
+            lessThanOrEqualTo(inspectorRect.right),
+            reason: '$locale $keyName keycap stays visible',
+          );
+        }
+        expect(tester.takeException(), isNull);
+
         final nonShotButton = find.byKey(const Key('inspector-non-shot'));
         expect(
           find.descendant(
