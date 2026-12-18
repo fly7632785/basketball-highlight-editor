@@ -21,6 +21,7 @@ const _guideAssets = [
   'net_too_small',
   'guide-halfcourt-good',
   'guide-halfcourt-bad',
+  'guide-halfcourt-45',
   'guide-fullcourt-dual',
   'guide-ball-light',
 ];

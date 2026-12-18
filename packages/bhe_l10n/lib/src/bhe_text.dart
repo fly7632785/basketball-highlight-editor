@@ -718,6 +718,10 @@ const _englishText = <String, String>{
       'Easiest setup: outside the sideline or 45° to the side, angled at the hoop',
   '手机架稳，镜头大约斜 30°～45°，高度尽量过肩；弧顶正中或两侧 45° 侧前方也一样好用，架稳过肩对准篮筐，避开篮板正后方和遮挡即可。这样能看见篮圈和网，也更容易看清是谁在投。':
       'Keep the phone steady, angled about 30°–45° and above shoulder height. Straight on from the top of the arc or 45° to either side works just as well — keep it steady above shoulder height, aim at the hoop, and avoid standing directly behind the backboard or anything blocking the view. You will see the rim and net, and players are easier to tell apart.',
+  '45° 侧前方：斜着拍，篮圈和出手都看得见':
+      '45° from the side: rim and release both in view',
+  '三脚架放在边线外，相对底线往篮筐斜约 45°，不是正对篮板、更不是篮板正后面。这个角度篮圈和投篮人的出手都能看见，比站在底线正中更容易认出是谁在投。':
+      'Put the tripod outside the sideline, about 45° from the baseline toward the hoop — not square to the backboard, and never directly behind it. This angle shows both the rim and the shooter, so telling who shot is easier than from straight on.',
   '这几种摆法容易拍不清': 'These setups often fail',
   '别站在篮板正后面，别对着太阳或刺眼的大灯，也别拿手机边走边拍；篮圈被挡、画面太暗或一直晃，都会影响识别。':
       'Do not stand directly behind the backboard, point into the sun or a harsh light, or walk while filming. A blocked rim, dark image, or shaky camera hurts detection.',
