@@ -4775,171 +4775,185 @@ class _CandidateInspector extends StatelessWidget {
     }
 
     // Row 1: 序号/时间 + 状态胶囊 + 片段范围 + 依据摘要（点击看详情） + 调整范围 + 备注
-    final row1 = Row(
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, leftBounds) {
-              final isEn = l10n.localeName.startsWith('en');
-              final textScaler = MediaQuery.textScalerOf(context);
-              final indexStyle = theme.textTheme.labelSmall?.copyWith(
-                color: c.textTertiary,
-                fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              );
-              final titleStyle = theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: c.textPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              );
-              final badgeStyle = theme.textTheme.labelSmall?.copyWith(
-                color: badgeColor,
-                fontWeight: FontWeight.w600,
-                fontSize: 11,
-              );
-              double measureText(String text, TextStyle? style) {
-                final painter = TextPainter(
-                  text: TextSpan(text: text, style: style),
-                  maxLines: 1,
-                  textDirection: TextDirection.ltr,
-                  textScaler: textScaler,
-                )..layout();
-                return painter.width;
-              }
+    final row1 = LayoutBuilder(
+      builder: (context, rowBounds) {
+        final info = LayoutBuilder(
+          builder: (context, leftBounds) {
+            final isEn = l10n.localeName.startsWith('en');
+            final textScaler = MediaQuery.textScalerOf(context);
+            final indexStyle = theme.textTheme.labelSmall?.copyWith(
+              color: c.textTertiary,
+              fontWeight: FontWeight.w600,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            );
+            final titleStyle = theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: c.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            );
+            final badgeStyle = theme.textTheme.labelSmall?.copyWith(
+              color: badgeColor,
+              fontWeight: FontWeight.w600,
+              fontSize: 11,
+            );
+            double measureText(String text, TextStyle? style) {
+              final painter = TextPainter(
+                text: TextSpan(text: text, style: style),
+                maxLines: 1,
+                textDirection: TextDirection.ltr,
+                textScaler: textScaler,
+              )..layout();
+              return painter.width;
+            }
 
-              final indexWidth = candidateIndex > 0
-                  ? measureText('#$candidateIndex', indexStyle) + 5
-                  : 0.0;
-              final titleWidth = measureText(titleText, titleStyle);
-              final badgeWidth = measureText(badgeLabel, badgeStyle) + 16;
-              final fixedLeading = indexWidth + titleWidth + 6 + badgeWidth + 8;
-              final showClipRange = isEn
-                  ? leftBounds.maxWidth >= fixedLeading + 150
-                  : leftBounds.maxWidth >= 300;
-              final fixedFits =
-                  leftBounds.maxWidth >=
-                  fixedLeading + (showClipRange ? 80 : 48);
+            final indexWidth = candidateIndex > 0
+                ? measureText('#$candidateIndex', indexStyle) + 5
+                : 0.0;
+            final titleWidth = measureText(titleText, titleStyle);
+            final badgeWidth = measureText(badgeLabel, badgeStyle) + 16;
+            final fixedLeading = indexWidth + titleWidth + 6 + badgeWidth + 8;
+            final showClipRange = isEn
+                ? leftBounds.maxWidth >= fixedLeading + 150
+                : leftBounds.maxWidth >= 300;
+            final fixedFits =
+                leftBounds.maxWidth >=
+                fixedLeading + (showClipRange ? 80 : 48);
 
-              final badgeWidget = Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: badgeColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border.all(color: badgeColor.withValues(alpha: 0.32)),
-                ),
-                child: Text(
-                  badgeLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: badgeStyle,
-                ),
-              );
+            final badgeWidget = Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: badgeColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(color: badgeColor.withValues(alpha: 0.32)),
+              ),
+              child: Text(
+                badgeLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: badgeStyle,
+              ),
+            );
 
-              return Row(
-                children: [
-                  if (candidateIndex > 0) ...[
-                    Text('#$candidateIndex', style: indexStyle),
-                    const SizedBox(width: 5),
-                  ],
-                  if (fixedFits)
-                    Text(
+            return Row(
+              children: [
+                if (candidateIndex > 0) ...[
+                  Text('#$candidateIndex', style: indexStyle),
+                  const SizedBox(width: 5),
+                ],
+                if (fixedFits)
+                  Text(
+                    titleText,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: titleStyle,
+                  )
+                else
+                  Flexible(
+                    flex: 3,
+                    fit: FlexFit.loose,
+                    child: Text(
                       titleText,
                       maxLines: 1,
-                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
                       style: titleStyle,
-                    )
-                  else
-                    Flexible(
-                      flex: 3,
-                      fit: FlexFit.loose,
-                      child: Text(
-                        titleText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: titleStyle,
+                    ),
+                  ),
+                const SizedBox(width: 6),
+                if (fixedFits)
+                  badgeWidget
+                else
+                  Flexible(flex: 2, fit: FlexFit.loose, child: badgeWidget),
+                if (showClipRange) ...[
+                  const SizedBox(width: 8),
+                  Flexible(
+                    flex: 3,
+                    fit: FlexFit.loose,
+                    child: Text(
+                      clipRangeText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: c.textSecondary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                  const SizedBox(width: 6),
-                  if (fixedFits)
-                    badgeWidget
-                  else
-                    Flexible(flex: 2, fit: FlexFit.loose, child: badgeWidget),
-                  if (showClipRange) ...[
-                    const SizedBox(width: 8),
-                    Flexible(
-                      flex: 3,
-                      fit: FlexFit.loose,
-                      child: Text(
-                        clipRangeText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: c.textSecondary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ],
+                const SizedBox(width: 6),
+                Expanded(
+                  flex: 2,
+                  child: Tooltip(
+                    message:
+                        '$clipRangeText · $reasonText · ${context.bheText('依据详情')}',
+                    child: InkWell(
+                      key: const Key('candidate-evidence-details-toggle'),
+                      onTap: onToggleDetails,
+                      borderRadius: BorderRadius.circular(4),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
                         ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(width: 6),
-                  Expanded(
-                    flex: 2,
-                    child: Tooltip(
-                      message:
-                          '$clipRangeText · $reasonText · ${context.bheText('依据详情')}',
-                      child: InkWell(
-                        key: const Key('candidate-evidence-details-toggle'),
-                        onTap: onToggleDetails,
-                        borderRadius: BorderRadius.circular(4),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 2,
-                          ),
-                          child: KeyedSubtree(
-                            key: const Key('candidate-evidence-summary'),
-                            child: Text(
-                              reasonText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: tier == 'must' && !isNonShot
-                                    ? c.goal
-                                    : c.textSecondary,
-                              ),
+                        child: KeyedSubtree(
+                          key: const Key('candidate-evidence-summary'),
+                          child: Text(
+                            reasonText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: tier == 'must' && !isNonShot
+                                  ? c.goal
+                                  : c.textSecondary,
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-        ),
-        const SizedBox(width: 8),
-        KeyedSubtree(
-          key: _reviewGuideRangeKey,
-          child: Tooltip(
-            message: context.bheText('调整片段范围'),
-            child: _InspectorAction(
-              icon: Icons.tune_rounded,
-              label: l10n.reviewAdjustRange,
-              onPressed: onEditRange,
+                ),
+              ],
+            );
+          },
+        );
+        final actions = Wrap(
+          spacing: 6,
+          children: [
+            KeyedSubtree(
+              key: _reviewGuideRangeKey,
+              child: Tooltip(
+                message: context.bheText('调整片段范围'),
+                child: _InspectorAction(
+                  icon: Icons.tune_rounded,
+                  label: l10n.reviewAdjustRange,
+                  onPressed: onEditRange,
+                ),
+              ),
             ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: context.bheText('编辑备注'),
-          child: _InspectorAction(
-            icon: Icons.edit_outlined,
-            label: l10n.reviewNote,
-            active: note.isNotEmpty,
-            onPressed: onEditNote,
-          ),
-        ),
-      ],
+            Tooltip(
+              message: context.bheText('编辑备注'),
+              child: _InspectorAction(
+                icon: Icons.edit_outlined,
+                label: l10n.reviewNote,
+                active: note.isNotEmpty,
+                onPressed: onEditNote,
+              ),
+            ),
+          ],
+        );
+        if (rowBounds.maxWidth < 340) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [info, actions],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: info),
+            const SizedBox(width: 8),
+            actions,
+          ],
+        );
+      },
     );
 
     // Row 2: 投篮人归属（如有分组） + 分值切换（仅 1分(罚球) / 3分，默认 2 分均不亮）
