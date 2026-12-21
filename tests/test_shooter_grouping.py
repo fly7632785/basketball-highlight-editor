@@ -606,3 +606,21 @@ def test_remember_group_does_not_merge_a_duplicate_name(project):
     alex = next(m for m in state["rosters"][0]["members"] if m["name"] == "Alex")
     assert alex["id"] != group["created_group_id"]
     assert alex["reference_count"] == 0
+
+
+def test_create_roster_imports_named_current_groups_and_rejects_duplicates(project):
+    call, _, store, _ = project
+    created = call("edit_shooters", op="create_group", name="Alex", candidate_ids=[])
+    unnamed = call("edit_shooters", op="create_group", name="Sam", candidate_ids=[])
+    with store.connect() as db:
+        db.execute("UPDATE shooter_identities SET anonymous=1 WHERE id=?", (unnamed["created_group_id"],))
+    state = call("edit_shooters", op="create_roster", name="Wednesday", from_current_named=True)
+    roster = next(row for row in state["rosters"] if row["id"] == state["roster_id"])
+    assert roster["name"] == "Wednesday"
+    assert [person["name"] for person in roster["members"]] == ["Alex"]
+    assert created["groups"][0]["id"] in {p["id"] for p in roster["members"]}
+    assert unnamed["created_group_id"] not in {p["id"] for p in roster["members"]}
+    with pytest.raises(ProtocolError, match="同名名单"):
+        call("edit_shooters", op="create_roster", name=" Wednesday ")
+    with pytest.raises(ProtocolError, match="名称不能为空"):
+        call("edit_shooters", op="create_roster", name="  ")

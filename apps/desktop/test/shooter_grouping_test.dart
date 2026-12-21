@@ -309,7 +309,8 @@ class _Transport implements EngineTransport {
           tags: (payload['tags'] as List?)?.cast<String>().toSet(),
         );
         final includeNonShot = payload['include_non_shot'] == true;
-        bool matches(JsonMap clip) => includeNonShot && clip['is_non_shot'] == true
+        bool matches(JsonMap clip) =>
+            includeNonShot && clip['is_non_shot'] == true
             ? selection.tags == null ||
                   candidateTagIds(clip).any(selection.tags!.contains)
             : selection.matches(clip);
@@ -2745,7 +2746,7 @@ void main() {
         const PageStorageKey('shooter-workspace-clips-a'),
       );
       expect(t.getRect(sidebar).right, lessThan(t.getRect(body).left));
-      expect(find.text('48'), findsWidgets);
+      expect(find.textContaining('48'), findsWidgets);
       expect(key('shooter-preview-close'), findsNothing);
       final gridScroll = t
           .state<ScrollableState>(
@@ -2780,10 +2781,7 @@ void main() {
       expect(body, findsOneWidget);
       expect(name, findsNothing);
       expect(find.text('2 selected'), findsOneWidget);
-      expect(
-        listScroll.pixels,
-        lessThanOrEqualTo(listScroll.maxScrollExtent),
-      );
+      expect(listScroll.pixels, lessThanOrEqualTo(listScroll.maxScrollExtent));
       expect(gridScroll.pixels, closeTo(clipBottom, .5));
       expect(
         transport.calls.where((call) => call.$1 == 'edit_shooters'),
@@ -2795,10 +2793,7 @@ void main() {
         find.text('Choose the target shooter on the left').hitTestable(),
         findsOneWidget,
       );
-      expect(
-        listScroll.pixels,
-        lessThanOrEqualTo(listScroll.maxScrollExtent),
-      );
+      expect(listScroll.pixels, lessThanOrEqualTo(listScroll.maxScrollExtent));
       expect(gridScroll.pixels, closeTo(clipBottom, .5));
       final focusedTarget = FocusManager.instance.primaryFocus?.context
           ?.findAncestorWidgetOfExactType<TextButton>();
@@ -2860,7 +2855,7 @@ void main() {
       await t.pumpAndSettle();
       await _tap(t, key('shooter-workspace-group-p18'));
       expect(key('shooter-workspace-clip-other-18'), findsOneWidget);
-      listScroll.jumpTo(0);
+      listScroll.jumpTo(listScroll.maxScrollExtent);
       await t.pumpAndSettle();
       await _tap(t, key('shooter-workspace-group-a'));
       expect(
@@ -2916,7 +2911,11 @@ void main() {
     );
   }
 
-  for (final size in [const Size(1180, 720), const Size(1440, 900)]) {
+  for (final size in [
+    const Size(1180, 720),
+    const Size(1280, 800),
+    const Size(1440, 900),
+  ]) {
     testWidgets(
       'first-use guidance, progressive controls and tall shot zoom at $size',
       (t) async {
@@ -2973,7 +2972,22 @@ void main() {
           ),
         );
         expect(key('shooter-first-help'), findsOneWidget);
+        expect(key('shooter-manual-entry'), findsOneWidget);
+        expect(
+          find.text(english ? 'Auto-ID (Goals)' : '自动识别（仅进球）'),
+          findsOneWidget,
+        );
         expect(key('shooter-roster'), findsNothing);
+        await _tap(t, key('shooter-manual-entry'));
+        expect(key('shooter-roster-create'), findsOneWidget);
+        if (size.width == 1280) {
+          await harness.screenshot(
+            t,
+            'roster-empty-1280-${english ? 'en' : 'zh'}',
+          );
+        }
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pumpAndSettle();
         final warning = find.textContaining(
           english ? 'Unclear clips go to Unidentified.' : '看不准的片段会放到待辨认。',
         );
@@ -3446,7 +3460,7 @@ void main() {
       await _tap(t, key('shooter-remember-photo-c3'));
       await t.pump(const Duration(milliseconds: 200));
       await harness.screenshot(t, 'roster-remember-zh-dark');
-      expect(find.text('同时记到常用球友名单'), findsOneWidget);
+      expect(find.text('保存到常用名单'), findsOneWidget);
       expect(find.text('确认并选择 1–2 张清晰出手参考照'), findsOneWidget);
       expect(t.takeException(), isNull);
       await _tap(t, find.text('保存'));

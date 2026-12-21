@@ -4446,7 +4446,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterRememberOption.
   ///
   /// In zh, this message translates to:
-  /// **'同时记到常用球友名单'**
+  /// **'保存到常用名单'**
   String get shooterRememberOption;
 
   /// No description provided for @shooterReferencePickHint.
@@ -4542,7 +4542,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewShooterGuide.
   ///
   /// In zh, this message translates to:
-  /// **'可按投篮人自动分组。改名时勾选「记到常用球友」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。'**
+  /// **'可只识别进球来提速，也可直接建/选名单，用快捷键手动标人。改名时勾选「保存到常用名单」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。'**
   String get reviewShooterGuide;
 
   /// No description provided for @reviewFilterGuide.
@@ -4580,6 +4580,120 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'怎么拍更准？'**
   String get filmingGuideMenu;
+
+  /// No description provided for @shooterNewRoster.
+  ///
+  /// In zh, this message translates to:
+  /// **'+ 新建名单'**
+  String get shooterNewRoster;
+
+  /// No description provided for @shooterNewRosterName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名单名称'**
+  String get shooterNewRosterName;
+
+  /// No description provided for @shooterSaveNamedAsRoster.
+  ///
+  /// In zh, this message translates to:
+  /// **'把本场已命名球友存为名单'**
+  String get shooterSaveNamedAsRoster;
+
+  /// No description provided for @shooterRosterCreateError.
+  ///
+  /// In zh, this message translates to:
+  /// **'名单名称不能为空或已存在，请修改后重试。'**
+  String get shooterRosterCreateError;
+
+  /// No description provided for @shooterNoRosterGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'选定或新建常用名单后，可跨场复用名字和快捷键。'**
+  String get shooterNoRosterGuide;
+
+  /// No description provided for @shooterOpenRoster.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开本场名单'**
+  String get shooterOpenRoster;
+
+  /// No description provided for @shooterAutoGoals.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动识别（仅进球）'**
+  String get shooterAutoGoals;
+
+  /// No description provided for @shooterManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'手动标人'**
+  String get shooterManual;
+
+  /// No description provided for @shooterAutoGoalsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'只识别进球更快；也可在选项中包含疑似片段。'**
+  String get shooterAutoGoalsHint;
+
+  /// No description provided for @shooterManualHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'选定或新建名单后即可手动标人，无需等待自动识别。'**
+  String get shooterManualHint;
+
+  /// No description provided for @shooterAutoIncludeSuspect.
+  ///
+  /// In zh, this message translates to:
+  /// **'同时包含疑似片段'**
+  String get shooterAutoIncludeSuspect;
+
+  /// No description provided for @shooterAutoSupplement.
+  ///
+  /// In zh, this message translates to:
+  /// **'补识别新增进球 / 重新分组'**
+  String get shooterAutoSupplement;
+
+  /// No description provided for @shooterGroupNamedSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'已命名（占快捷键 A–O，可拖拽调序）'**
+  String get shooterGroupNamedSection;
+
+  /// No description provided for @shooterGroupUnnamedSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'未命名分组（按片段数从多到少）'**
+  String get shooterGroupUnnamedSection;
+
+  /// No description provided for @shooterFoldSmallGroups.
+  ///
+  /// In zh, this message translates to:
+  /// **'折叠零散组（仅 1–2 段）'**
+  String get shooterFoldSmallGroups;
+
+  /// No description provided for @shooterMergeSuggestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现 {count} 个未命名分组很像 {name}（共 {clips} 段），查看并一键合并'**
+  String shooterMergeSuggestion(int count, String name, int clips);
+
+  /// No description provided for @shooterAcceptSuggestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'可能是 {name}？点此采纳'**
+  String shooterAcceptSuggestion(String name);
+
+  /// No description provided for @shooterGuideManualAuto.
+  ///
+  /// In zh, this message translates to:
+  /// **'可先只识别进球来提速，也可直接建/选名单，用快捷键手动标人。'**
+  String get shooterGuideManualAuto;
+
+  /// No description provided for @shooterNoReferenceAvailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'本组没有可用出手参考照。请先选有清晰出手画面的片段，或取消勾选仅改名。'**
+  String get shooterNoReferenceAvailable;
 }
 
 class _BheLocalizationsDelegate

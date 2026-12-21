@@ -2884,11 +2884,16 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
         return;
       }
       await matchPlayerToSourceRotation(player, rotation: widget.rotation);
+      final project = ref.read(projectProvider);
       await openLoggedMedia(
         player,
         '审核页',
         path,
-        video: ref.read(projectProvider).video,
+        video: videoMetadataForOpenedPath(
+          path,
+          currentVideo: project.video,
+          videos: project.videos,
+        ),
       );
       if (!_isCurrent(generation)) return;
       final readyWatch = _readyWatch = watchPlayerReadyTimeout('审核页');
@@ -4816,8 +4821,7 @@ class _CandidateInspector extends StatelessWidget {
                 ? leftBounds.maxWidth >= fixedLeading + 150
                 : leftBounds.maxWidth >= 300;
             final fixedFits =
-                leftBounds.maxWidth >=
-                fixedLeading + (showClipRange ? 80 : 48);
+                leftBounds.maxWidth >= fixedLeading + (showClipRange ? 80 : 48);
 
             final badgeWidget = Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -8428,306 +8432,321 @@ class _CandidateRowState extends State<_CandidateRow> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 78),
             child: AnimatedContainer(
-            duration: DurationD.fast,
-            padding: const EdgeInsets.only(right: Spacing.xs),
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: selected
-                  ? c.orange.withValues(alpha: isDark ? 0.10 : 0.08)
-                  : _hovered
-                  ? hoverFill
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(CsRadius.md),
-              border: Border.all(
+              duration: DurationD.fast,
+              padding: const EdgeInsets.only(right: Spacing.xs),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
                 color: selected
-                    ? c.orange.withValues(alpha: 0.50)
+                    ? c.orange.withValues(alpha: isDark ? 0.10 : 0.08)
                     : _hovered
-                    ? c.border
+                    ? hoverFill
                     : Colors.transparent,
+                borderRadius: BorderRadius.circular(CsRadius.md),
+                border: Border.all(
+                  color: selected
+                      ? c.orange.withValues(alpha: 0.50)
+                      : _hovered
+                      ? c.border
+                      : Colors.transparent,
+                ),
               ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: onTap,
-                      borderRadius: BorderRadius.circular(CsRadius.md),
-                      hoverColor: Colors.transparent,
-                      focusColor: Colors.transparent,
-                      highlightColor: Colors.transparent,
-                      splashFactory: NoSplash.splashFactory,
-                      child: Container(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.fromLTRB(
-                          Spacing.xs + 6,
-                          6,
-                          6,
-                          6,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            CandidateCover(
-                              key: ValueKey('candidate-cover-${candidate['id']}'),
-                              future: coverFuture,
-                              excluded: excluded,
-                              width: 80,
-                              height: 50,
-                              durationLabel: context.bheText(
-                                _formatClipDuration(
-                                  _clipEnd(candidate) - _clipStart(candidate),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: onTap,
+                        borderRadius: BorderRadius.circular(CsRadius.md),
+                        hoverColor: Colors.transparent,
+                        focusColor: Colors.transparent,
+                        highlightColor: Colors.transparent,
+                        splashFactory: NoSplash.splashFactory,
+                        child: Container(
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.fromLTRB(
+                            Spacing.xs + 6,
+                            6,
+                            6,
+                            6,
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              CandidateCover(
+                                key: ValueKey(
+                                  'candidate-cover-${candidate['id']}',
+                                ),
+                                future: coverFuture,
+                                excluded: excluded,
+                                width: 80,
+                                height: 50,
+                                durationLabel: context.bheText(
+                                  _formatClipDuration(
+                                    _clipEnd(candidate) - _clipStart(candidate),
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: Spacing.sm),
-                            Expanded(
-                              child: Column(
-                                key: ValueKey('candidate-info-${candidate['id']}'),
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      Flexible(
-                                        fit: FlexFit.loose,
-                                        child: Text.rich(
-                                          TextSpan(
-                                            children: [
-                                              TextSpan(
-                                                text: '#${index + 1} ',
-                                                style: TextStyle(
-                                                  color: c.textTertiary,
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w500,
-                                                ),
-                                              ),
-                                              if (_candidateSegment(
-                                                    candidate,
-                                                  ) >
-                                                  0)
+                              const SizedBox(width: Spacing.sm),
+                              Expanded(
+                                child: Column(
+                                  key: ValueKey(
+                                    'candidate-info-${candidate['id']}',
+                                  ),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.center,
+                                      children: [
+                                        Flexible(
+                                          fit: FlexFit.loose,
+                                          child: Text.rich(
+                                            TextSpan(
+                                              children: [
                                                 TextSpan(
-                                                  text:
-                                                      '${context.bheText('第 ${_candidateSegment(candidate)} 段')} ',
+                                                  text: '#${index + 1} ',
                                                   style: TextStyle(
-                                                    color: c.textSecondary,
+                                                    color: c.textTertiary,
                                                     fontSize: 11,
-                                                    fontWeight:
-                                                        FontWeight.w500,
+                                                    fontWeight: FontWeight.w500,
                                                   ),
                                                 ),
-                                              TextSpan(
-                                                text: _formatMs(
-                                                  _candidateTime(candidate),
+                                                if (_candidateSegment(
+                                                      candidate,
+                                                    ) >
+                                                    0)
+                                                  TextSpan(
+                                                    text:
+                                                        '${context.bheText('第 ${_candidateSegment(candidate)} 段')} ',
+                                                    style: TextStyle(
+                                                      color: c.textSecondary,
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                TextSpan(
+                                                  text: _formatMs(
+                                                    _candidateTime(candidate),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                  height: 1.2,
+                                                  color: excluded
+                                                      ? c.textTertiary
+                                                      : c.textPrimary,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Tooltip(
+                                          message: context.bheText(
+                                            statusLabel ??
+                                                tierLabels[candidateTier(
+                                                  candidate,
+                                                )]!,
+                                          ),
+                                          child: Semantics(
+                                            label: context.bheText(
+                                              '${tierLabels[candidateTier(candidate)]}${!_isReviewed(candidate) ? ' · 未审核' : ''}',
+                                            ),
+                                            child: Container(
+                                              key: ValueKey(
+                                                'tier-dot-${candidate['id']}',
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 2,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: statusColor.withValues(
+                                                  alpha: .13,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(5),
+                                                border: Border.all(
+                                                  color: statusColor.withValues(
+                                                    alpha: .35,
+                                                  ),
                                                 ),
                                               ),
-                                            ],
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.titleMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w600,
-                                                height: 1.2,
-                                                color: excluded
-                                                    ? c.textTertiary
-                                                    : c.textPrimary,
-                                                fontFeatures: const [
-                                                  FontFeature.tabularFigures(),
-                                                ],
+                                              child: Text(
+                                                context.bheText(
+                                                  statusLabel ??
+                                                      tierLabels[candidateTier(
+                                                        candidate,
+                                                      )]!,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: theme
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      color: statusColor,
+                                                      fontSize: 10,
+                                                      height: 1.2,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
                                               ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Tooltip(
-                                        message: context.bheText(
-                                          statusLabel ??
-                                              tierLabels[candidateTier(
-                                                candidate,
-                                              )]!,
-                                        ),
-                                        child: Semantics(
-                                          label: context.bheText(
-                                            '${tierLabels[candidateTier(candidate)]}${!_isReviewed(candidate) ? ' · 未审核' : ''}',
+                                            ),
                                           ),
-                                          child: Container(
+                                        ),
+                                        if (adjusted || overlapsPrevious) ...[
+                                          const SizedBox(width: 4),
+                                          Flexible(
+                                            child: CandidateStatusLabels(
+                                              candidateId: candidate['id']
+                                                  .toString(),
+                                              adjusted: adjusted,
+                                              overlapsPrevious:
+                                                  overlapsPrevious,
+                                              statusLabel: null,
+                                              statusColor: statusColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        if (explicitPoints != null) ...[
+                                          Container(
                                             key: ValueKey(
-                                              'tier-dot-${candidate['id']}',
+                                              'candidate-points-${candidate['id']}',
                                             ),
                                             padding: const EdgeInsets.symmetric(
-                                              horizontal: 6,
-                                              vertical: 2,
+                                              horizontal: 5,
+                                              vertical: 1.5,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: statusColor.withValues(
-                                                alpha: .13,
-                                              ),
+                                              color: c.surface3,
                                               borderRadius:
-                                                  BorderRadius.circular(5),
+                                                  BorderRadius.circular(4),
                                               border: Border.all(
-                                                color: statusColor.withValues(
-                                                  alpha: .35,
-                                                ),
+                                                color: c.borderStrong,
                                               ),
                                             ),
                                             child: Text(
-                                              context.bheText(
-                                                statusLabel ??
-                                                    tierLabels[candidateTier(
-                                                      candidate,
-                                                    )]!,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
+                                              explicitPoints == 1
+                                                  ? l10n.reviewPointsOneBadge
+                                                  : l10n.reviewPointsThreeBadge,
                                               style: theme.textTheme.labelSmall
                                                   ?.copyWith(
-                                                    color: statusColor,
+                                                    color: c.textSecondary,
                                                     fontSize: 10,
                                                     height: 1.2,
                                                     fontWeight: FontWeight.w600,
                                                   ),
                                             ),
                                           ),
-                                        ),
-                                      ),
-                                      if (adjusted || overlapsPrevious) ...[
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: CandidateStatusLabels(
-                                            candidateId:
-                                                candidate['id'].toString(),
-                                            adjusted: adjusted,
-                                            overlapsPrevious: overlapsPrevious,
-                                            statusLabel: null,
-                                            statusColor: statusColor,
+                                          const SizedBox(width: 6),
+                                        ],
+                                        ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 110,
                                           ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    children: [
-                                      if (explicitPoints != null) ...[
-                                        Container(
-                                          key: ValueKey(
-                                            'candidate-points-${candidate['id']}',
-                                          ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 5,
-                                            vertical: 1.5,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: c.surface3,
-                                            borderRadius: BorderRadius.circular(
-                                              4,
-                                            ),
-                                            border: Border.all(
-                                              color: c.borderStrong,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            explicitPoints == 1
-                                                ? l10n.reviewPointsOneBadge
-                                                : l10n.reviewPointsThreeBadge,
-                                            style: theme.textTheme.labelSmall
-                                                ?.copyWith(
-                                                  color: c.textSecondary,
-                                                  fontSize: 10,
-                                                  height: 1.2,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                      ],
-                                      ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          maxWidth: 110,
-                                        ),
-                                        child: _CandidateShooterButton(
-                                          candidate: candidate,
-                                          enabled: !busy,
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: _PlayerChip(
-                                            key: ValueKey(
-                                              'player-chip-${candidate['id']}',
-                                            ),
-                                            compact: true,
-                                            name: candidate['player_name']
-                                                ?.toString(),
+                                          child: _CandidateShooterButton(
                                             candidate: candidate,
-                                            color: playerColor,
-                                            players: players,
-                                            onSelected: onSetPlayer,
-                                            onCreate: onCreatePlayer,
-                                            onDelete: onDeletePlayer,
+                                            enabled: !busy,
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-
-                                ],
+                                        Expanded(
+                                          child: Align(
+                                            alignment: Alignment.centerLeft,
+                                            child: _PlayerChip(
+                                              key: ValueKey(
+                                                'player-chip-${candidate['id']}',
+                                              ),
+                                              compact: true,
+                                              name: candidate['player_name']
+                                                  ?.toString(),
+                                              candidate: candidate,
+                                              color: playerColor,
+                                              players: players,
+                                              onSelected: onSetPlayer,
+                                              onCreate: onCreatePlayer,
+                                              onDelete: onDeletePlayer,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    _CandidateShooterSuggestionBubble(
+                                      candidate: candidate,
+                                      enabled: !busy,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                Container(
-                  key: ValueKey('candidate-decision-capsule-${candidate['id']}'),
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: c.surface2,
-                    borderRadius: BorderRadius.circular(CsRadius.md),
-                    border: Border.all(color: c.border),
+                  Container(
+                    key: ValueKey(
+                      'candidate-decision-capsule-${candidate['id']}',
+                    ),
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: c.surface2,
+                      borderRadius: BorderRadius.circular(CsRadius.md),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _DecisionButton(
+                          tooltip: context.bheText('判为进球 (C / Enter)'),
+                          icon: Icons.check_rounded,
+                          active:
+                              _isReviewed(candidate) && !excluded && !isNonShot,
+                          color: c.goal,
+                          enabled: !busy,
+                          onPressed: onInclude,
+                        ),
+                        const SizedBox(width: 2),
+                        _DecisionButton(
+                          tooltip: context.bheText('未进片段 (X / `)'),
+                          icon: Icons.close_rounded,
+                          active:
+                              _isReviewed(candidate) && excluded && !isNonShot,
+                          color: c.error,
+                          enabled: !busy,
+                          onPressed: onExclude,
+                        ),
+                        const SizedBox(width: 2),
+                        _DecisionButton(
+                          tooltip: l10n.reviewMarkNonShotTooltip,
+                          icon: LucideIcons.ban,
+                          active: isNonShot,
+                          color: c.textSecondary,
+                          enabled: !busy,
+                          onPressed: isNonShot ? onRestore : onMarkNonShot,
+                        ),
+                      ],
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _DecisionButton(
-                        tooltip: context.bheText('判为进球 (C / Enter)'),
-                        icon: Icons.check_rounded,
-                        active: _isReviewed(candidate) && !excluded && !isNonShot,
-                        color: c.goal,
-                        enabled: !busy,
-                        onPressed: onInclude,
-                      ),
-                      const SizedBox(width: 2),
-                      _DecisionButton(
-                        tooltip: context.bheText('未进片段 (X / `)'),
-                        icon: Icons.close_rounded,
-                        active: _isReviewed(candidate) && excluded && !isNonShot,
-                        color: c.error,
-                        enabled: !busy,
-                        onPressed: onExclude,
-                      ),
-                      const SizedBox(width: 2),
-                      _DecisionButton(
-                        tooltip: l10n.reviewMarkNonShotTooltip,
-                        icon: LucideIcons.ban,
-                        active: isNonShot,
-                        color: c.textSecondary,
-                        enabled: !busy,
-                        onPressed: isNonShot ? onRestore : onMarkNonShot,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           ),
         ),
       ),
@@ -8815,8 +8834,7 @@ class _CandidateShooterButton extends ConsumerWidget {
     final displayName = person == null
         ? s.shooterPending
         : shooterName(context, person);
-    final canEdit =
-        enabled && m.editable && shooterManualAssignable(candidate);
+    final canEdit = enabled && m.editable && shooterManualAssignable(candidate);
     final foreground = canEdit ? c.textPrimary : c.textTertiary;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
@@ -8852,7 +8870,11 @@ class _CandidateShooterButton extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.person_outline, size: 13, color: foreground),
+                      Icon(
+                        Icons.person_outline,
+                        size: 13,
+                        color: foreground,
+                      ),
                       const SizedBox(width: 3),
                       Flexible(
                         child: Text(
@@ -8875,17 +8897,95 @@ class _CandidateShooterButton extends ConsumerWidget {
 
   TextStyle themeLabel(BuildContext context, Color color) =>
       Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: color,
-            fontSize: 11,
-            height: 1.2,
-            fontWeight: FontWeight.w600,
-          ) ??
+        color: color,
+        fontSize: 11,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+      ) ??
       TextStyle(
         color: color,
         fontSize: 11,
         height: 1.2,
         fontWeight: FontWeight.w600,
       );
+}
+
+class _CandidateShooterSuggestionBubble extends ConsumerWidget {
+  const _CandidateShooterSuggestionBubble({
+    required this.candidate,
+    required this.enabled,
+  });
+
+  final Map<String, dynamic> candidate;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final m = ref.watch(shooterGroupingProvider);
+    if (m.root == null || (!m.hasResults && m.members.isEmpty)) {
+      return const SizedBox.shrink();
+    }
+    final id = candidate['id'].toString();
+    final assignment = m.assignments
+        .where((e) => e['candidate_id'] == id)
+        .firstOrNull;
+    final suggested = shooterRows(assignment?['suggestions']).firstOrNull;
+    final suggestedScore =
+        (suggested?['score'] as num?)?.toDouble() ??
+        (suggested?['similarity'] as num?)?.toDouble() ??
+        0;
+    final suggestionId = suggested?['shooter_id'] ?? suggested?['id'];
+    if (suggested == null || suggestionId is! String || suggestedScore < .6) {
+      return const SizedBox.shrink();
+    }
+    final s = shooterStrings(context);
+    final c = AppColors.of(context);
+    final canEdit = enabled && m.editable && shooterManualAssignable(candidate);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Material(
+          color: c.orange.withValues(alpha: 0.12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(CsRadius.sm),
+            side: BorderSide(color: c.orange.withValues(alpha: 0.45)),
+          ),
+          child: InkWell(
+            key: ValueKey('candidate-shooter-suggestion-$id'),
+            onTap: canEdit
+                ? () => unawaited(m.assignClip(id, suggestionId))
+                : null,
+            borderRadius: BorderRadius.circular(CsRadius.sm),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.auto_awesome, size: 12, color: c.orange),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      s.shooterAcceptSuggestion('${suggested['name'] ?? ''}'),
+                      maxLines: 2,
+                      softWrap: true,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: c.orange,
+                        fontSize: 11,
+                        height: 1.2,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _PlayerChip extends StatefulWidget {

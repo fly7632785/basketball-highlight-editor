@@ -79,7 +79,10 @@ def _rim_check_saw_ball_near(check):
 def likely_miss(evidence):
     """Fold uncertain non-crossings without changing tiers or manual decisions."""
     check = evidence_dict(evidence_dict(evidence).get('rim_check'))
-    return (check.get('status') == 'unsure' and check.get('reason') == 'no_crossing'
+    score = evidence_dict(evidence).get('score')
+    low_score = 'score' in evidence and (not finite(score) or score <= 0)
+    return (check.get('status') in {'unsure', 'skipped'} and low_score
+            or check.get('status') == 'unsure' and check.get('reason') == 'no_crossing'
             or never_near_rim(evidence))
 
 

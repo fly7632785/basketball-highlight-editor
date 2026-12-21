@@ -262,7 +262,7 @@ def snapshot(store, db, candidates=None):
                 sid, {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "candidate_ids": []}
             )
             group["candidate_ids"].append(candidate["id"])
-    # Explicit game groups keep their creation order, including when empty.
+    # Explicit game groups and selected roster members can be used before recognition.
     for (sid,) in db.execute("SELECT shooter_id FROM shooter_local_groups ORDER BY rowid"):
         group = groups.pop(sid, None) or {**people[sid], "anonymous": False, "candidate_ids": []}
         groups[sid] = {**group, "local_group": True}
@@ -541,6 +541,8 @@ def edit(store, payload):
         op = payload.get("op")
         if op == "select_roster":
             select_roster(db, payload)
+        elif op == "create_roster":
+            change = create_roster(db, payload)
         elif op == "delete_reference":
             delete_reference(db, payload)
         elif op == "remember_group":
@@ -558,6 +560,29 @@ def edit(store, payload):
         if op == "create_group":
             result["created_group_id"] = change["created_group"]
         return result
+
+
+def create_roster(db, payload):
+    name = clean_name(payload.get("name"))
+    require(
+        db.execute("SELECT 1 FROM lib.rosters WHERE name=?", (name,)).fetchone() is None,
+        "已有同名名单，请换一个名称",
+    )
+    rid = new_id("roster")
+    db.execute("INSERT INTO lib.rosters VALUES(?,?)", (rid, name))
+    from_current_named = payload.get("from_current_named", False)
+    require(isinstance(from_current_named, bool), "导入选项无效")
+    if from_current_named:
+        for row in db.execute(
+            "SELECT id,name FROM shooter_identities WHERE anonymous=0 ORDER BY rowid"
+        ).fetchall():
+            db.execute(
+                "INSERT OR IGNORE INTO lib.members VALUES(?,?,?,?)",
+                (row["id"], rid, row["name"], row["name"]),
+            )
+    db.execute("UPDATE shooter_settings SET roster_id=?,undo_json=NULL", (rid,))
+    db.execute("INSERT OR REPLACE INTO lib.settings VALUES(1,?)", (rid,))
+    return {"roster_id": rid}
 
 
 def edit_people(store, db, op, payload):

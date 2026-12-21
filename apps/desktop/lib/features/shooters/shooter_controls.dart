@@ -139,6 +139,7 @@ class ShooterToolbar extends ConsumerStatefulWidget {
 
 class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
   bool? _showHelp;
+  bool _includeSuspects = false;
 
   Future<void> _dismissHelp() async {
     setState(() => _showHelp = false);
@@ -181,7 +182,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     final results = m.hasResults;
     final pending = results ? _pending(m, widget.candidates).length : 0;
     final canStart = m.editable && !blocked && count > 0;
-    void start() {
+    void start({String? scope}) {
       if (!mounted || !identical(ref.read(shooterGroupingProvider), m)) return;
       final project = ref.read(projectProvider);
       if (project.analysisRunning ||
@@ -189,7 +190,12 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
           project.preparationActive) {
         return;
       }
-      unawaited(m.start(ref.read(projectProvider.notifier).flushReviewQueue));
+      unawaited(
+        m.start(
+          ref.read(projectProvider.notifier).flushReviewQueue,
+          scope: scope ?? (_includeSuspects ? 'goals_and_suspect' : 'goals'),
+        ),
+      );
     }
 
     Future<void> retry() async {
@@ -259,7 +265,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         s.shooterCount(count),
         Icons.person_search_outlined,
         c.textSecondary,
-        s.shooterStart,
+        s.shooterAutoGoals,
         'shooter-start',
         canStart ? start : null,
       ),
@@ -314,29 +320,57 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Icon(icon, size: 16, color: tone),
               const SizedBox(width: 7),
               Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    color: c.textPrimary,
-                    fontSize: 13,
-                    height: 1.3,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 13,
+                        height: 1.3,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if ((actionKey != null && actionLabel != null) ||
+                        (!waiting && !m.running && !m.needsReload && !stopped))
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (actionKey != null && actionLabel != null)
+                            TextButton(
+                              key: Key(actionKey),
+                              style: compactButton,
+                              onPressed: action,
+                              child: Text(actionLabel),
+                            ),
+                          if (!waiting &&
+                              !m.running &&
+                              !m.needsReload &&
+                              !stopped)
+                            TextButton(
+                              key: const Key('shooter-manual-entry'),
+                              style: compactButton,
+                              onPressed: m.editable
+                                  ? () => _rosterPicker(context, ref, m)
+                                  : null,
+                              child: Text(s.shooterManual),
+                            ),
+                        ],
+                      ),
+                  ],
                 ),
               ),
-              if (actionKey != null && actionLabel != null) ...[
-                const SizedBox(width: 6),
-                TextButton(
-                  key: Key(actionKey),
-                  style: compactButton,
-                  onPressed: action,
-                  child: Text(actionLabel),
-                ),
-              ],
               if (!waiting && (m.editable || canShowHelp))
                 PopupMenuButton<String>(
                   key: const Key('shooter-options'),
@@ -382,6 +416,58 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                 ),
             ],
           ),
+          if (!waiting && results && !m.running && !stopped)
+            Padding(
+              padding: const EdgeInsets.only(left: 23, right: 8, top: 2),
+              child: Text(s.shooterAutoSupplement, style: secondary),
+            ),
+          if (!waiting && !results && !m.running && !stopped) ...[
+            Padding(
+              padding: const EdgeInsets.only(left: 23, right: 8, top: 2),
+              child: Text(s.shooterAutoGoalsHint, style: secondary),
+            ),
+            if (count > 0)
+              Padding(
+                padding: const EdgeInsets.only(left: 19, right: 8, top: 2),
+                child: InkWell(
+                  key: const Key('shooter-include-suspects'),
+                  borderRadius: BorderRadius.circular(CsRadius.sm),
+                  onTap: m.editable
+                      ? () =>
+                            setState(() => _includeSuspects = !_includeSuspects)
+                      : null,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Checkbox(
+                        visualDensity: const VisualDensity(
+                          horizontal: -4,
+                          vertical: -4,
+                        ),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        value: _includeSuspects,
+                        onChanged: m.editable
+                            ? (value) => setState(
+                                () => _includeSuspects = value == true,
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          s.shooterAutoIncludeSuspect,
+                          style: secondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.only(left: 23, right: 8, top: 2),
+              child: Text(s.shooterManualHint, style: secondary),
+            ),
+          ],
           if (guidance)
             _GroupingHelp(
               key: const Key('shooter-first-help'),
@@ -541,6 +627,66 @@ class _GroupingHelpState extends State<_GroupingHelp> {
       ),
     );
   }
+}
+
+Future<JsonMap?> _newRosterDialog(
+  BuildContext context,
+  BheLocalizations strings, {
+  required bool hasNamed,
+  bool fromCurrentNamed = false,
+}) async {
+  final controller = TextEditingController();
+  var saveNamed = fromCurrentNamed;
+  final result = await showDialog<JsonMap>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, update) => AlertDialog(
+        title: Text(strings.shooterNewRoster),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const Key('shooter-roster-name'),
+              controller: controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: strings.shooterNewRosterName,
+              ),
+              onSubmitted: (_) => Navigator.pop(dialogContext, {
+                'op': 'create_roster',
+                'name': controller.text,
+                'from_current_named': saveNamed,
+              }),
+            ),
+            if (hasNamed && !fromCurrentNamed)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(strings.shooterSaveNamedAsRoster),
+                value: saveNamed,
+                onChanged: (value) => update(() => saveNamed = value == true),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(strings.shooterCancel),
+          ),
+          FilledButton(
+            key: const Key('shooter-roster-create-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, {
+              'op': 'create_roster',
+              'name': controller.text,
+              'from_current_named': saveNamed,
+            }),
+            child: Text(strings.save),
+          ),
+        ],
+      ),
+    ),
+  );
+  controller.dispose();
+  return result;
 }
 
 Future<void> _rosterPicker(
@@ -740,6 +886,37 @@ Future<void> _rosterPicker(
                     ],
                   ),
                 ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  key: const Key('shooter-roster-create'),
+                  onPressed: () async {
+                    final create = await _newRosterDialog(
+                      ctx,
+                      s,
+                      hasNamed: m.groups.any((g) => g['anonymous'] != true),
+                    );
+                    if (ctx.mounted && create != null) {
+                      Navigator.pop(ctx, create);
+                    }
+                  },
+                  child: Text(s.shooterNewRoster),
+                ),
+                if (m.groups.any((g) => g['anonymous'] != true))
+                  TextButton(
+                    key: const Key('shooter-roster-save-named'),
+                    onPressed: () async {
+                      final create = await _newRosterDialog(
+                        ctx,
+                        s,
+                        hasNamed: true,
+                        fromCurrentNamed: true,
+                      );
+                      if (ctx.mounted && create != null) {
+                        Navigator.pop(ctx, create);
+                      }
+                    },
+                    child: Text(s.shooterSaveNamedAsRoster),
+                  ),
               ],
             ),
           ),
@@ -749,6 +926,12 @@ Future<void> _rosterPicker(
   );
   if (edit != null) {
     await m.edit(edit);
+    if (m.error != null && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(s.shooterRosterCreateError)));
+      return;
+    }
     final selectedName = m.roster?['name']?.toString();
     if (context.mounted && selectedName != null) {
       final hasReferences = m.members.any(
@@ -869,7 +1052,10 @@ class ShooterInline extends ConsumerWidget {
                       candidateId,
                       anchorContext: buttonContext,
                     ),
-              child: Text(s.shooterChange, style: const TextStyle(fontSize: 12)),
+              child: Text(
+                s.shooterChange,
+                style: const TextStyle(fontSize: 12),
+              ),
             ),
           ),
           if (recheck)
@@ -1240,9 +1426,7 @@ Future<bool> _assign(
     final preferBelow = spaceBelow >= spaceAbove;
     final space = preferBelow ? spaceBelow : spaceAbove;
     popoverHeight = space.clamp(math.min(240.0, space), desiredHeight);
-    popoverTop = preferBelow
-        ? belowTop
-        : aboveBottom - popoverHeight;
+    popoverTop = preferBelow ? belowTop : aboveBottom - popoverHeight;
     popoverTop = popoverTop.clamp(
       8.0,
       (screen.height - popoverHeight - 8).clamp(8.0, double.infinity),
@@ -1255,10 +1439,8 @@ Future<bool> _assign(
 
   Widget panel(BuildContext ctx, StateSetter update, {required bool popover}) {
     final matches = people.where(
-      (p) => shooterName(
-        context,
-        p,
-      ).toLowerCase().contains(query.toLowerCase()),
+      (p) =>
+          shooterName(context, p).toLowerCase().contains(query.toLowerCase()),
     );
     final eligible = keep
         ? matches.where(
@@ -1344,7 +1526,8 @@ Future<bool> _assign(
                         onTap: () => Navigator.pop(ctx, {
                           'shooter_id': p['id'],
                           if (keep)
-                            'reference_candidate_id': reference!['candidate_id'],
+                            'reference_candidate_id':
+                                reference!['candidate_id'],
                         }),
                       ),
                     ),
@@ -1427,8 +1610,7 @@ Future<bool> _assign(
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: StatefulBuilder(
-                    builder: (ctx, update) =>
-                        panel(ctx, update, popover: true),
+                    builder: (ctx, update) => panel(ctx, update, popover: true),
                   ),
                 ),
               ),

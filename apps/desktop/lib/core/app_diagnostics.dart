@@ -286,6 +286,44 @@ Future<void> applyHdrToneMapping(Player player, String where, JsonMap? video) as
   _hdrAppliedByPlayer[player] = applied;
 }
 
+String _canonicalMediaPath(String raw) {
+  final slash = raw.replaceAll('\\', '/');
+  try {
+    final file = File(raw);
+    if (file.existsSync()) {
+      return file.resolveSymbolicLinksSync().replaceAll('\\', '/');
+    }
+  } catch (_) {}
+  return slash;
+}
+
+/// 按实际打开的视频路径匹配对应原片元数据。
+///
+/// 多段项目切换视频时按 `source_path` 找到实际打开的那一段；若打开的是已转码的
+/// SDR 代理视频或其它非原片路径，返回 `null`，避免对 SDR 代理误套原片 HDR 属性并在
+/// 此前设过 HDR 属性时触发复位。
+JsonMap? videoMetadataForOpenedPath(
+  String path, {
+  JsonMap? currentVideo,
+  Iterable<JsonMap> videos = const [],
+}) {
+  if (path.isEmpty) return null;
+  String? canonicalTarget;
+  bool matches(JsonMap? candidate) {
+    final source = candidate?['source_path']?.toString();
+    if (source == null || source.isEmpty) return false;
+    if (source == path) return true;
+    canonicalTarget ??= _canonicalMediaPath(path);
+    return _canonicalMediaPath(source) == canonicalTarget;
+  }
+
+  if (matches(currentVideo)) return currentVideo;
+  for (final candidate in videos) {
+    if (matches(candidate)) return candidate;
+  }
+  return null;
+}
+
 /// 带耗时地记录打开视频：播放器 open 慢或失败时，日志里能看出是哪个文件类型、卡了多久。
 /// 传了 [video] 且是 HDR 时，打开前先按 [applyHdrToneMapping] 设色调映射。
 Future<void> openLoggedMedia(

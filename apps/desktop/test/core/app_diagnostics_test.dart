@@ -351,6 +351,56 @@ void main() {
       final calls = await run([hdr(), hdr()]);
       expect(calls.length, 4);
     });
+
+    test('按实际打开路径匹配原片元数据：切 SDR 代理或其它段时正确复位', () async {
+      final hdrVideo = {
+        ...hdr(),
+        'id': 'v1',
+        'source_path': '/clips/xiaomi_dv_hlg.mp4',
+        'color_transfer': 'arib-std-b67',
+      };
+      final sdrVideo = {
+        ...sdr(),
+        'id': 'v2',
+        'source_path': '/clips/court_sdr.mp4',
+      };
+      final videos = [hdrVideo, sdrVideo];
+
+      final openedHdr = videoMetadataForOpenedPath(
+        '/clips/xiaomi_dv_hlg.mp4',
+        currentVideo: hdrVideo,
+        videos: videos,
+      );
+      expect(isHdrVideoForPlayer(openedHdr), isTrue);
+
+      final openedProxy = videoMetadataForOpenedPath(
+        '/project/proxies/v1_proxy.mp4',
+        currentVideo: hdrVideo,
+        videos: videos,
+      );
+      expect(openedProxy, isNull);
+      expect(isHdrVideoForPlayer(openedProxy), isFalse);
+
+      final openedOtherSegment = videoMetadataForOpenedPath(
+        '/clips/court_sdr.mp4',
+        currentVideo: hdrVideo,
+        videos: videos,
+      );
+      expect(openedOtherSegment?['id'], 'v2');
+      expect(isHdrVideoForPlayer(openedOtherSegment), isFalse);
+
+      // 模拟播放器依次打开：HDR 原片 -> SDR 代理（复位）-> SDR 分段（不再调）-> HDR 原片（重新启用）
+      final calls = await run([
+        openedHdr,
+        openedProxy,
+        openedOtherSegment,
+        openedHdr,
+      ]);
+      expect(calls.length, 12);
+      expect(calls.take(4).map((c) => c[0]).toSet(), hdrToneMappingProperties.keys.toSet());
+      expect(calls.skip(4).take(4).every((c) => c[1] == 'auto'), isTrue);
+      expect(calls.skip(8).take(4).map((c) => c[0]).toSet(), hdrToneMappingProperties.keys.toSet());
+    });
   });
 
 }

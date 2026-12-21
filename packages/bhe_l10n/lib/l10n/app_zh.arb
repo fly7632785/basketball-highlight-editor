@@ -1687,33 +1687,108 @@
   "mobileDesktopOfficialSiteLabel": "电脑版官网",
   "mobileDesktopCopyUrl": "复制官网地址",
   "mobileDesktopUrlCopied": "已复制官网地址",
-  "shooterRememberOption": "同时记到常用球友名单",
+  "shooterRememberOption": "保存到常用名单",
   "shooterReferencePickHint": "确认并选择 1–2 张清晰出手参考照",
   "shooterReferenceCount": "已有 {count} 张参考照",
-  "@shooterReferenceCount": {"placeholders": {"count": {"type": "int"}}},
+  "@shooterReferenceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shooterNoReference": "仅姓名，暂无照片",
   "shooterRosterNameConflict": "该名单已有同名球友，请修改姓名或明确选择已有球友。",
   "shooterDeleteReference": "删除这张参考照",
   "shooterPrepareRosterMembers": "当前常用球友：{names}",
-  "@shooterPrepareRosterMembers": {"placeholders": {"names": {"type": "String"}}},
+  "@shooterPrepareRosterMembers": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "shooterPrepareRosterReady": "{count} 位球友已有参考照；下次同球衣出场更容易自动认出。",
-  "@shooterPrepareRosterReady": {"placeholders": {"count": {"type": "int"}}},
+  "@shooterPrepareRosterReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shooterPrepareRosterEmpty": "当前常用球友名单还没有参考照。",
   "shooterRememberCreateMember": "新建常用球友",
   "shooterReferencePhotoLabel": "参考照片 {index}",
-  "@shooterReferencePhotoLabel": {"placeholders": {"index": {"type": "int"}}},
+  "@shooterReferencePhotoLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "shooterRosterHelp": "选择本场名单用于跨场认人；改名时勾选「记到常用球友」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。",
   "shooterRosterHasReferences": "已有参考照",
   "shooterRosterNoReferences": "暂无参考照",
   "shooterRosterSwitchedWithReferences": "已切换为「{name}」；需按新名单重新识别本场可点右上「重新分组」。",
-  "@shooterRosterSwitchedWithReferences": {"placeholders": {"name": {"type": "String"}}},
+  "@shooterRosterSwitchedWithReferences": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "shooterRosterSwitchedNoReferences": "已切换为「{name}」（暂无参考照），可在分组改名时勾选「记到常用球友」保存参考照。",
-  "@shooterRosterSwitchedNoReferences": {"placeholders": {"name": {"type": "String"}}},
-  "reviewShooterGuide": "可按投篮人自动分组。改名时勾选「记到常用球友」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。",
+  "@shooterRosterSwitchedNoReferences": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewShooterGuide": "可只识别进球来提速，也可直接建/选名单，用快捷键手动标人。改名时勾选「保存到常用名单」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。",
   "reviewFilterGuide": "可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认导出仍只选进球和疑似。",
   "reviewShortcutsGuide": "C 判进球，X 判未进，V 判非投篮；Shift+P 看进筐前后，Shift+F 看完整出手。标签用 1–9，投篮人用左手单键 A–G / Q–T / H–L / Y–O，B 清除当前投篮人归属。",
   "exportModeGuide": "可合并成一个视频，或每个片段单独导出；打过标签时也可按标签各出一个。分好投篮人后，还能选择每人各出一个视频。",
   "exportPortraitGuide": "默认横屏保留完整视野；切换到「竖屏 9:16」会自动跟球居中，适合手机短视频，也可先预览再微调画面。",
   "filmingGuideButton": "拍摄指南",
-  "filmingGuideMenu": "怎么拍更准？"
+  "filmingGuideMenu": "怎么拍更准？",
+  "shooterNewRoster": "+ 新建名单",
+  "shooterNewRosterName": "名单名称",
+  "shooterSaveNamedAsRoster": "把本场已命名球友存为名单",
+  "shooterRosterCreateError": "名单名称不能为空或已存在，请修改后重试。",
+  "shooterNoRosterGuide": "选定或新建常用名单后，可跨场复用名字和快捷键。",
+  "shooterOpenRoster": "打开本场名单",
+  "shooterAutoGoals": "自动识别（仅进球）",
+  "shooterManual": "手动标人",
+  "shooterAutoGoalsHint": "只识别进球更快；也可在选项中包含疑似片段。",
+  "shooterManualHint": "选定或新建名单后即可手动标人，无需等待自动识别。",
+  "shooterAutoIncludeSuspect": "同时包含疑似片段",
+  "shooterAutoSupplement": "补识别新增进球 / 重新分组",
+  "shooterGroupNamedSection": "已命名（占快捷键 A–O，可拖拽调序）",
+  "shooterGroupUnnamedSection": "未命名分组（按片段数从多到少）",
+  "shooterFoldSmallGroups": "折叠零散组（仅 1–2 段）",
+  "shooterMergeSuggestion": "发现 {count} 个未命名分组很像 {name}（共 {clips} 段），查看并一键合并",
+  "shooterAcceptSuggestion": "可能是 {name}？点此采纳",
+  "shooterGuideManualAuto": "可先只识别进球来提速，也可直接建/选名单，用快捷键手动标人。",
+  "@shooterMergeSuggestion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      },
+      "clips": {
+        "type": "int"
+      }
+    }
+  },
+  "@shooterAcceptSuggestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterNoReferenceAvailable": "本组没有可用出手参考照。请先选有清晰出手画面的片段，或取消勾选仅改名。"
 }

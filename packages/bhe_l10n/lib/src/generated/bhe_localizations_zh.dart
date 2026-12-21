@@ -2481,7 +2481,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get mobileDesktopUrlCopied => '已复制官网地址';
 
   @override
-  String get shooterRememberOption => '同时记到常用球友名单';
+  String get shooterRememberOption => '保存到常用名单';
 
   @override
   String get shooterReferencePickHint => '确认并选择 1–2 张清晰出手参考照';
@@ -2543,7 +2543,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get reviewShooterGuide =>
-      '可按投篮人自动分组。改名时勾选「记到常用球友」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。';
+      '可只识别进球来提速，也可直接建/选名单，用快捷键手动标人。改名时勾选「保存到常用名单」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。';
 
   @override
   String get reviewFilterGuide =>
@@ -2566,4 +2566,66 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get filmingGuideMenu => '怎么拍更准？';
+
+  @override
+  String get shooterNewRoster => '+ 新建名单';
+
+  @override
+  String get shooterNewRosterName => '名单名称';
+
+  @override
+  String get shooterSaveNamedAsRoster => '把本场已命名球友存为名单';
+
+  @override
+  String get shooterRosterCreateError => '名单名称不能为空或已存在，请修改后重试。';
+
+  @override
+  String get shooterNoRosterGuide => '选定或新建常用名单后，可跨场复用名字和快捷键。';
+
+  @override
+  String get shooterOpenRoster => '打开本场名单';
+
+  @override
+  String get shooterAutoGoals => '自动识别（仅进球）';
+
+  @override
+  String get shooterManual => '手动标人';
+
+  @override
+  String get shooterAutoGoalsHint => '只识别进球更快；也可在选项中包含疑似片段。';
+
+  @override
+  String get shooterManualHint => '选定或新建名单后即可手动标人，无需等待自动识别。';
+
+  @override
+  String get shooterAutoIncludeSuspect => '同时包含疑似片段';
+
+  @override
+  String get shooterAutoSupplement => '补识别新增进球 / 重新分组';
+
+  @override
+  String get shooterGroupNamedSection => '已命名（占快捷键 A–O，可拖拽调序）';
+
+  @override
+  String get shooterGroupUnnamedSection => '未命名分组（按片段数从多到少）';
+
+  @override
+  String get shooterFoldSmallGroups => '折叠零散组（仅 1–2 段）';
+
+  @override
+  String shooterMergeSuggestion(int count, String name, int clips) {
+    return '发现 $count 个未命名分组很像 $name（共 $clips 段），查看并一键合并';
+  }
+
+  @override
+  String shooterAcceptSuggestion(String name) {
+    return '可能是 $name？点此采纳';
+  }
+
+  @override
+  String get shooterGuideManualAuto => '可先只识别进球来提速，也可直接建/选名单，用快捷键手动标人。';
+
+  @override
+  String get shooterNoReferenceAvailable =>
+      '本组没有可用出手参考照。请先选有清晰出手画面的片段，或取消勾选仅改名。';
 }

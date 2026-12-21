@@ -2716,7 +2716,7 @@ class BheLocalizationsEn extends BheLocalizations {
   String get mobileDesktopUrlCopied => 'Website copied';
 
   @override
-  String get shooterRememberOption => 'Also save to regular players';
+  String get shooterRememberOption => 'Save to regular roster';
 
   @override
   String get shooterReferencePickHint =>
@@ -2787,7 +2787,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get reviewShooterGuide =>
-      'Group clips by shooter. When renaming, select “Save to regular players” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand keys A–G / Q–T / H–L / Y–O, or match across games with a game roster.';
+      'Run recognition for goals only to save time, or choose/create a roster and assign players with shortcuts. When renaming, select “Save to regular roster” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand keys A–G / Q–T / H–L / Y–O, or match across games with a game roster.';
 
   @override
   String get reviewFilterGuide =>
@@ -2810,4 +2810,73 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get filmingGuideMenu => 'How to film better';
+
+  @override
+  String get shooterNewRoster => '+ New roster';
+
+  @override
+  String get shooterNewRosterName => 'Roster name';
+
+  @override
+  String get shooterSaveNamedAsRoster =>
+      'Save named players from this game as a roster';
+
+  @override
+  String get shooterRosterCreateError =>
+      'Enter a unique roster name and try again.';
+
+  @override
+  String get shooterNoRosterGuide =>
+      'Choose or create a regular roster to reuse names and shortcuts across games.';
+
+  @override
+  String get shooterOpenRoster => 'Open game roster';
+
+  @override
+  String get shooterAutoGoals => 'Auto-ID (Goals)';
+
+  @override
+  String get shooterManual => 'Manual';
+
+  @override
+  String get shooterAutoGoalsHint =>
+      'Goals only is faster. You can include uncertain clips from Options.';
+
+  @override
+  String get shooterManualHint =>
+      'Choose or create a roster to assign players without automatic recognition.';
+
+  @override
+  String get shooterAutoIncludeSuspect => 'Include uncertain clips too';
+
+  @override
+  String get shooterAutoSupplement => 'Find new goals / regroup';
+
+  @override
+  String get shooterGroupNamedSection =>
+      'Named (A–O shortcuts; drag to reorder)';
+
+  @override
+  String get shooterGroupUnnamedSection => 'Unnamed groups (most clips first)';
+
+  @override
+  String get shooterFoldSmallGroups => 'Collapse small groups (1–2 clips)';
+
+  @override
+  String shooterMergeSuggestion(int count, String name, int clips) {
+    return '$count unnamed groups look like $name ($clips clips). Review and merge';
+  }
+
+  @override
+  String shooterAcceptSuggestion(String name) {
+    return 'Could this be $name? Apply';
+  }
+
+  @override
+  String get shooterGuideManualAuto =>
+      'Run recognition for goals only to save time, or choose/create a roster and assign players with shortcuts.';
+
+  @override
+  String get shooterNoReferenceAvailable =>
+      'No clear shot reference is available in this group. Select a clip with a clear shot, or turn off saving to the roster.';
 }

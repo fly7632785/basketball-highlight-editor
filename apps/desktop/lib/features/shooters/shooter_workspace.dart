@@ -197,8 +197,10 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   }
 
   late final _personOrder = <String>[
-    for (final person in [...widget.model.groups, ...widget.model.members])
-      person['id'] as String,
+    ...{
+      for (final person in [...widget.model.groups, ...widget.model.members])
+        person['id'] as String,
+    },
   ];
   final _groupScroll = ScrollController();
   final _targetListFocus = FocusNode(canRequestFocus: false);
@@ -209,6 +211,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   bool _selecting = false;
   bool _choosing = false;
   bool _dragging = false;
+  bool _foldSmallGroups = false;
   bool _renaming = false;
   bool _showingOriginal = false;
   JsonMap? _target;
@@ -714,6 +717,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       null: <String, dynamic>{'id': null},
       for (final group in model.groups) group['id'] as String?: group,
     };
+    if (model.groups.isEmpty) {
+      for (final member in model.members) {
+        groups.putIfAbsent(member['id'] as String, () => member);
+      }
+    }
     // A group can disappear from the snapshot when its last clip moves away.
     // Keep the current group on screen until the user picks another one.
     if (_currentId != null) groups.putIfAbsent(_currentId, () => _current);
@@ -728,6 +736,20 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     }
     final orderedPeople = _personOrder.where(activeGroups.contains).toList();
     final people = [for (final id in orderedPeople) groups[id]!];
+    final namedPeople = people
+        .where((group) => group['anonymous'] != true)
+        .toList();
+    final unnamedPeople =
+        people.where((group) => group['anonymous'] == true).toList()..sort(
+          (a, b) => shooterRows(
+            b['candidate_ids'],
+          ).length.compareTo(shooterRows(a['candidate_ids']).length),
+        );
+    final visibleUnnamed = _foldSmallGroups
+        ? unnamedPeople
+              .where((group) => shooterRows(group['candidate_ids']).length > 2)
+              .toList()
+        : unnamedPeople;
     final current = groups[_currentId]!;
     final clips = grouped[_currentId] ?? [];
     final sections = _clipSections(clips, pending: _currentId == null);
@@ -760,6 +782,60 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                   currentId: _currentId,
                   canRerun: widget.onRerun != null,
                 ),
+                if (shooterRows(model.data['group_suggestions']).isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    color: c.orange.withValues(alpha: 0.08),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        for (final suggestion in shooterRows(
+                          model.data['group_suggestions'],
+                        ))
+                          ActionChip(
+                            key: Key(
+                              'shooter-group-suggestion-${suggestion['source_group_id']}',
+                            ),
+                            avatar: Icon(
+                              Icons.merge_type,
+                              size: 16,
+                              color: c.orange,
+                            ),
+                            backgroundColor: c.surface,
+                            side: BorderSide(
+                              color: c.orange.withValues(alpha: 0.45),
+                            ),
+                            labelStyle: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: c.textPrimary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                            label: Text(
+                              s.shooterMergeSuggestion(
+                                (suggestion['group_count'] as num?)?.toInt() ??
+                                    1,
+                                '${suggestion['target_name'] ?? ''}',
+                                (suggestion['clip_count'] as num?)?.toInt() ??
+                                    0,
+                              ),
+                            ),
+                            onPressed: model.editable
+                                ? () => model.edit({
+                                    'op': 'assign',
+                                    'group_id': suggestion['source_group_id'],
+                                    'shooter_id':
+                                        suggestion['target_shooter_id'],
+                                  })
+                                : null,
+                          ),
+                      ],
+                    ),
+                  ),
                 Container(
                   width: double.infinity,
                   color: c.surface2,
@@ -860,8 +936,24 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                 -1,
                                                 currentIds,
                                               ),
+                                              if (namedPeople.isNotEmpty)
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.fromLTRB(
+                                                        8,
+                                                        8,
+                                                        4,
+                                                        4,
+                                                      ),
+                                                  child: Text(
+                                                    s.shooterGroupNamedSection,
+                                                    style: Theme.of(
+                                                      context,
+                                                    ).textTheme.labelSmall,
+                                                  ),
+                                                ),
                                               for (final (index, group)
-                                                  in people.indexed)
+                                                  in namedPeople.indexed)
                                                 _groupRow(
                                                   group,
                                                   grouped[group['id']] ?? [],
@@ -870,6 +962,58 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                   index,
                                                   currentIds,
                                                 ),
+                                              if (unnamedPeople.isNotEmpty) ...[
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.fromLTRB(
+                                                        8,
+                                                        12,
+                                                        4,
+                                                        2,
+                                                      ),
+                                                  child: Text(
+                                                    s.shooterGroupUnnamedSection,
+                                                    style: Theme.of(
+                                                      context,
+                                                    ).textTheme.labelSmall,
+                                                  ),
+                                                ),
+                                                Material(
+                                                  type: MaterialType
+                                                      .transparency,
+                                                  child: CheckboxListTile(
+                                                    key: const Key(
+                                                      'shooter-fold-small-groups',
+                                                    ),
+                                                    dense: true,
+                                                    contentPadding:
+                                                        EdgeInsets.zero,
+                                                    title: Text(
+                                                      s.shooterFoldSmallGroups,
+                                                      style: Theme.of(
+                                                        context,
+                                                      ).textTheme.labelSmall,
+                                                    ),
+                                                    value: _foldSmallGroups,
+                                                    onChanged: (value) =>
+                                                        setState(
+                                                          () =>
+                                                              _foldSmallGroups =
+                                                                  value == true,
+                                                        ),
+                                                  ),
+                                                ),
+                                                for (final (index, group)
+                                                    in visibleUnnamed.indexed)
+                                                  _groupRow(
+                                                    group,
+                                                    grouped[group['id']] ?? [],
+                                                    enabled,
+                                                    compact,
+                                                    namedPeople.length + index,
+                                                    currentIds,
+                                                  ),
+                                              ],
                                               if (_choosing)
                                                 TextButton.icon(
                                                   onPressed: enabled
@@ -1381,21 +1525,26 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
             ),
           ),
           if (model.roster != null && _currentId != null) ...[
-            CheckboxListTile(
-              key: const Key('shooter-remember-roster'),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: Text(s.shooterRememberOption),
-              value: _rememberToRoster,
-              onChanged: (value) => setState(() {
-                _rememberToRoster = value == true;
-                _referencePicks.clear();
-              }),
+            Material(
+              type: MaterialType.transparency,
+              child: CheckboxListTile(
+                key: const Key('shooter-remember-roster'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(s.shooterRememberOption),
+                value: _rememberToRoster,
+                onChanged: (value) => setState(() {
+                  _rememberToRoster = value == true;
+                  _referencePicks.clear();
+                }),
+              ),
             ),
             if (_rememberToRoster) ...[
               Text(
-                s.shooterReferencePickHint,
+                available.isEmpty
+                    ? s.shooterNoReferenceAvailable
+                    : s.shooterReferencePickHint,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               if (model.members.isNotEmpty)

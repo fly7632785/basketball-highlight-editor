@@ -1,7 +1,10 @@
 typedef JsonMap = Map<String, dynamic>;
 
 class AnalysisPrepareOptions {
-  const AnalysisPrepareOptions({this.portraitFollow = false, this.shooterGrouping = false});
+  const AnalysisPrepareOptions({
+    this.portraitFollow = false,
+    this.shooterGrouping = false,
+  });
 
   final bool portraitFollow;
   final bool shooterGrouping;
@@ -285,8 +288,13 @@ class EngineSession {
     ...?_optionalEntry('stage', stage),
   });
 
-  Future<JsonMap> pauseAnalysisPrepare({required String projectRoot, required String jobId}) =>
-      client.request('pause_analysis_prepare', {'project_root': projectRoot, 'job_id': jobId});
+  Future<JsonMap> pauseAnalysisPrepare({
+    required String projectRoot,
+    required String jobId,
+  }) => client.request('pause_analysis_prepare', {
+    'project_root': projectRoot,
+    'job_id': jobId,
+  });
 
   Future<JsonMap> retryAnalysis({
     required String projectRoot,
@@ -609,8 +617,11 @@ class EngineSession {
   Future<JsonMap> editShooters(String root, JsonMap edit) =>
       client.request('edit_shooters', {...edit, 'project_root': root});
 
-  Future<JsonMap> startShooterGrouping(String root) =>
-      client.request('start_shooter_grouping', {'project_root': root});
+  Future<JsonMap> startShooterGrouping(String root, {String scope = 'goals'}) =>
+      client.request('start_shooter_grouping', {
+        'project_root': root,
+        'scope': scope,
+      });
 
   Future<JsonMap> previewShooterExport(
     String root, {
@@ -619,16 +630,15 @@ class EngineSession {
     List<String>? tiers,
     List<String>? tags,
     bool? includeNonShot,
-  }) =>
-      client.request('preview_shooter_export', {
-        'project_root': root,
-        'mode': mode,
-        'player_scope': 'shooter',
-        ...?_optionalEntry('player_ids', playerIds),
-        ...?_optionalEntry('tiers', tiers),
-        ...?_optionalEntry('tags', tags),
-        ...?_optionalEntry('include_non_shot', includeNonShot),
-      });
+  }) => client.request('preview_shooter_export', {
+    'project_root': root,
+    'mode': mode,
+    'player_scope': 'shooter',
+    ...?_optionalEntry('player_ids', playerIds),
+    ...?_optionalEntry('tiers', tiers),
+    ...?_optionalEntry('tags', tags),
+    ...?_optionalEntry('include_non_shot', includeNonShot),
+  });
 
   Future<JsonMap> startExport({
     required String projectRoot,

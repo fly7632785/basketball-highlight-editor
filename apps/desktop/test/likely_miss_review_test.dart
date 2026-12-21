@@ -40,7 +40,10 @@ class _BulkReviewTransport implements EngineTransport {
       case 'get_statistics':
         return {'statistics': initial.statistics};
       case 'list_candidates':
-        return {'candidates': stored.values.toList(), 'players': initial.players};
+        return {
+          'candidates': stored.values.toList(),
+          'players': initial.players,
+        };
       case 'review_candidate':
         final id = payload['candidate_id'] as String;
         final status = payload['status'] as String;
@@ -51,9 +54,13 @@ class _BulkReviewTransport implements EngineTransport {
           'review_status': status,
           'review_reason': payload['reason'],
           'note': payload['note'],
-          'selection_status': status == 'excluded' ? 'excluded' : original['selection_status'],
+          'selection_status': status == 'excluded'
+              ? 'excluded'
+              : original['selection_status'],
           'tier': status == 'excluded' ? 'excluded' : original['tier'],
-          'tier_source': status == 'excluded' ? 'user' : original['tier_source'],
+          'tier_source': status == 'excluded'
+              ? 'user'
+              : original['tier_source'],
         };
         return {'updated': true};
       default:
@@ -81,75 +88,84 @@ void main() {
     return notifier;
   }
 
-  testWidgets('bulk miss confirms the filtered count, saves and undoes one batch', (
-    tester,
-  ) async {
-    final fixture = harness.fixture();
-    final initial = fixture.copyWith(
-      candidates: [
-        for (final (index, candidate) in fixture.candidates.take(5).indexed)
-          {
-            ...candidate,
-            'tier': 'suspect',
-            'tier_source': 'algorithm',
-            'review_status': index == 2 ? 'second_review' : 'pending',
-            'review_reason': index == 2 ? 'uncertain' : null,
-            'selection_status': 'included',
-            'likely_miss': index < 4,
-            'note': 'Note $index',
-            'tags': index >= 3 ? [fixture.players.first] : <JsonMap>[],
-          },
-      ],
-    );
-    final transport = _BulkReviewTransport(initial);
-    final session = ProjectSession(EngineSession(transport));
-    session.restore(const ProjectSessionCheckpoint(
-      projectRoot: '/virtual/l505',
-      projectId: 'tiers-ui-fixture',
-    ));
-    final notifier = _BulkProject(initial);
-    final app = await harness.pump(tester, notifier, session: session);
-    const button = Key('review-bulk-miss');
-    expect(find.text('可能没进 4 段 · 没看到进筐'), findsOneWidget);
-    expect(find.byKey(button), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('review-tag-option-untagged')));
-    await tester.pumpAndSettle();
-    expect(find.text('可能没进 3 段 · 没看到进筐'), findsOneWidget);
+  testWidgets(
+    'bulk miss confirms the filtered count, saves and undoes one batch',
+    (tester) async {
+      final fixture = harness.fixture();
+      final initial = fixture.copyWith(
+        candidates: [
+          for (final (index, candidate) in fixture.candidates.take(5).indexed)
+            {
+              ...candidate,
+              'tier': 'suspect',
+              'tier_source': 'algorithm',
+              'review_status': index == 2 ? 'second_review' : 'pending',
+              'review_reason': index == 2 ? 'uncertain' : null,
+              'selection_status': 'included',
+              'likely_miss': index < 4,
+              'note': 'Note $index',
+              'tags': index >= 3 ? [fixture.players.first] : <JsonMap>[],
+            },
+        ],
+      );
+      final transport = _BulkReviewTransport(initial);
+      final session = ProjectSession(EngineSession(transport));
+      session.restore(
+        const ProjectSessionCheckpoint(
+          projectRoot: '/virtual/l505',
+          projectId: 'tiers-ui-fixture',
+        ),
+      );
+      final notifier = _BulkProject(initial);
+      final app = await harness.pump(tester, notifier, session: session);
+      const button = Key('review-bulk-miss');
+      expect(find.text('可能没进 4 段 · 没看到进筐'), findsOneWidget);
+      expect(find.byKey(button), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('review-tag-option-untagged')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('可能没进 3 段 · 没看到进筐'), findsOneWidget);
 
-    await tester.tap(find.byKey(button));
-    await tester.pumpAndSettle();
-    expect(find.text('把这 2 段还没审的片段都标为未进？可随时撤销。'), findsOneWidget);
-    await tester.tap(find.text('取消'));
-    await tester.pumpAndSettle();
-    expect(transport.writes, isEmpty);
+      await tester.tap(find.byKey(button));
+      await tester.pumpAndSettle();
+      expect(find.text('把这 2 段还没审的片段都标为未进？可随时撤销。'), findsOneWidget);
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(transport.writes, isEmpty);
 
-    await tester.tap(find.byKey(button));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('review-bulk-miss-confirm')));
-    await tester.pumpAndSettle();
-    expect(transport.writes, [('c0', 'excluded'), ('c1', 'excluded')]);
-    expect(notifier.reviewUndoDepth, 1);
-    for (final candidate in app.container.read(projectProvider).candidates.take(2)) {
-      expect(candidate['review_status'], 'excluded');
-      expect(candidate['tier_source'], 'user');
-      expect(transport.stored[candidate['id']]!['tier_source'], 'user');
-    }
-    for (final candidate in initial.candidates.skip(2)) {
-      expect(transport.stored[candidate['id']], candidate);
-    }
-    expect(tester.widget<TextButton>(find.byKey(button)).onPressed, isNull);
+      await tester.tap(find.byKey(button));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('review-bulk-miss-confirm')));
+      await tester.pumpAndSettle();
+      expect(transport.writes, [('c0', 'excluded'), ('c1', 'excluded')]);
+      expect(notifier.reviewUndoDepth, 1);
+      for (final candidate
+          in app.container.read(projectProvider).candidates.take(2)) {
+        expect(candidate['review_status'], 'excluded');
+        expect(candidate['tier_source'], 'user');
+        expect(transport.stored[candidate['id']]!['tier_source'], 'user');
+      }
+      for (final candidate in initial.candidates.skip(2)) {
+        expect(transport.stored[candidate['id']], candidate);
+      }
+      expect(tester.widget<TextButton>(find.byKey(button)).onPressed, isNull);
 
-    expect(find.byKey(const Key('inspector-undo')), findsNothing);
-    await tester.tap(find.byKey(const Key('review-empty-undo')));
-    await tester.pumpAndSettle();
-    expect(notifier.reviewUndoDepth, 0);
-    expect(transport.writes, [
-      ('c0', 'excluded'), ('c1', 'excluded'), ('c1', 'pending'), ('c0', 'pending'),
-    ]);
-    expect(transport.stored.values.toList(), initial.candidates);
-    expect(find.text('可能没进 3 段 · 没看到进筐'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.byKey(const Key('inspector-undo')), findsNothing);
+      await tester.tap(find.byKey(const Key('review-empty-undo')));
+      await tester.pumpAndSettle();
+      expect(notifier.reviewUndoDepth, 0);
+      expect(transport.writes, [
+        ('c0', 'excluded'),
+        ('c1', 'excluded'),
+        ('c1', 'pending'),
+        ('c0', 'pending'),
+      ]);
+      expect(transport.stored.values.toList(), initial.candidates);
+      expect(find.text('可能没进 3 段 · 没看到进筐'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('bulk miss control and confirmation are localized in English', (
     tester,
@@ -159,11 +175,19 @@ void main() {
     await tester.tap(find.byKey(const Key('review-bulk-miss')));
     await tester.pumpAndSettle();
     final dialog = find.byType(AlertDialog);
-    expect(find.text('Mark 1 unreviewed clip as missed? You can undo this action.'), findsOneWidget);
+    expect(
+      find.text('Mark 1 unreviewed clip as missed? You can undo this action.'),
+      findsOneWidget,
+    );
     final texts = tester.widgetList<Text>(
       find.descendant(of: dialog, matching: find.byType(Text)),
     );
-    expect(texts.every((text) => !RegExp(r'[\u3400-\u9fff]').hasMatch(text.data ?? '')), isTrue);
+    expect(
+      texts.every(
+        (text) => !RegExp(r'[\u3400-\u9fff]').hasMatch(text.data ?? ''),
+      ),
+      isTrue,
+    );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('review-status-all')));
@@ -174,19 +198,28 @@ void main() {
 
   if (const String.fromEnvironment('BHE_TIERS_SCREENSHOTS').isNotEmpty) {
     for (final hasFold in [true, false]) {
-      testWidgets('L505 screenshot ${hasFold ? 'with' : 'without'} fold', (tester) async {
+      testWidgets('L505 screenshot ${hasFold ? 'with' : 'without'} fold', (
+        tester,
+      ) async {
         final notifier = groupedProject();
         if (!hasFold) {
           notifier.initial = notifier.initial.copyWith(
             candidates: [
-              for (final c in notifier.initial.candidates) {...c, 'likely_miss': false},
+              for (final c in notifier.initial.candidates)
+                {...c, 'likely_miss': false},
             ],
           );
         }
         await harness.pump(tester, notifier, size: const Size(1428, 880));
-        expect(find.byKey(const Key('review-bulk-miss')), hasFold ? findsOneWidget : findsNothing);
+        expect(
+          find.byKey(const Key('review-bulk-miss')),
+          hasFold ? findsOneWidget : findsNothing,
+        );
         expect(tester.takeException(), isNull);
-        await harness.screenshot(tester, hasFold ? 'l505-with-fold' : 'l505-without-fold');
+        await harness.screenshot(
+          tester,
+          hasFold ? 'l505-with-fold' : 'l505-without-fold',
+        );
       });
     }
   }
@@ -309,6 +342,10 @@ void main() {
             'review_status': 'pending',
             'selection_status': 'pending',
             'likely_miss': true,
+            'evidence_json': jsonEncode({
+              'score': 0,
+              'rim_check': {'status': 'unsure'},
+            }),
             'tags': const <JsonMap>[],
           },
           {
@@ -351,6 +388,10 @@ void main() {
             'review_status': 'pending',
             'selection_status': 'pending',
             'likely_miss': true,
+            'evidence_json': jsonEncode({
+              'score': 0,
+              'rim_check': {'status': 'skipped'},
+            }),
             'tags': const <JsonMap>[],
           },
           {
@@ -385,9 +426,13 @@ void main() {
       await tester.tap(find.byKey(const Key('review-likely-miss-group')));
       await tester.pumpAndSettle();
       expect(
-        tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s1_miss'))).dy,
+        tester
+            .getTopLeft(find.byKey(const ValueKey('candidate-row-s1_miss')))
+            .dy,
         greaterThan(
-          tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s2_susp'))).dy,
+          tester
+              .getTopLeft(find.byKey(const ValueKey('candidate-row-s2_susp')))
+              .dy,
         ),
       );
       await tester.tap(find.byKey(const Key('review-likely-miss-group')));
@@ -405,7 +450,13 @@ void main() {
       );
       expect(find.byKey(const Key('review-likely-miss-group')), findsNothing);
 
-      final orderedIds = ['s1_miss', 's1_goal', 's1_susp', 's2_miss', 's2_susp'];
+      final orderedIds = [
+        's1_miss',
+        's1_goal',
+        's1_susp',
+        's2_miss',
+        's2_susp',
+      ];
       final ys = [
         for (final id in orderedIds)
           tester.getTopLeft(find.byKey(ValueKey('candidate-row-$id'))).dy,
@@ -414,9 +465,19 @@ void main() {
         expect(
           ys[i],
           greaterThan(ys[i - 1]),
-          reason: '${orderedIds[i]} must appear after ${orderedIds[i - 1]} in All tab',
+          reason:
+              '${orderedIds[i]} must appear after ${orderedIds[i - 1]} in All tab',
         );
       }
+      await tester.tap(find.byKey(const ValueKey('review-status-must')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('candidate-row-s1_goal')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('review-likely-miss-group')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('review-status-all')));
+      await tester.pumpAndSettle();
 
       // Keyboard navigation follows chronological order across segments.
       await tester.tap(find.byKey(const ValueKey('candidate-row-s1_miss')));
@@ -463,9 +524,15 @@ void main() {
       await tester.tap(find.byKey(const Key('inspector-undo')));
       await tester.pumpAndSettle();
       expect(find.text('第 2 段 · 00:05'), findsOneWidget);
-      final s1SuspY = tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s1_susp'))).dy;
-      final s2MissY = tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s2_miss'))).dy;
-      final s2SuspY = tester.getTopLeft(find.byKey(const ValueKey('candidate-row-s2_susp'))).dy;
+      final s1SuspY = tester
+          .getTopLeft(find.byKey(const ValueKey('candidate-row-s1_susp')))
+          .dy;
+      final s2MissY = tester
+          .getTopLeft(find.byKey(const ValueKey('candidate-row-s2_miss')))
+          .dy;
+      final s2SuspY = tester
+          .getTopLeft(find.byKey(const ValueKey('candidate-row-s2_susp')))
+          .dy;
       expect(s2MissY, greaterThan(s1SuspY));
       expect(s2SuspY, greaterThan(s2MissY));
 

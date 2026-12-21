@@ -427,7 +427,7 @@ def test_likely_miss_near_points_including_boundary_are_preserved(x,y):
 def test_never_near_rim_read_projection_preserves_review_and_database(project):
     import hashlib
     service,store,v,_,_=project
-    store.replace_candidates(v['id'],[row('far',500,far_unseen()),row('near',5000,far_unseen())])
+    store.replace_candidates(v['id'],[row('far',500,far_unseen()),row('near',5000,{**far_unseen(),'score':1})])
     with store.connect() as db:
         e=far_unseen();e['rim_check']['reason']='no_exit';e['overlay']['trajectory']=[dict(x=100,y=200)]
         db.execute('UPDATE candidates SET evidence_json=? WHERE id=?',(json.dumps(e),'near'))
@@ -528,7 +528,7 @@ def test_unsure_no_crossing_is_folded_even_near_rim_or_without_geometry(overlay)
     ('unsure','not_occluded'),('rejected','no_crossing'),('made','no_crossing')])
 def test_new_fold_condition_does_not_expand_other_checks(status, reason):
     from engine.python.basketball_engine.tiers import likely_miss
-    e=far_unseen();e['rim_check']=dict(status=status,reason=reason)
+    e=far_unseen();e['score']=1;e['rim_check']=dict(status=status,reason=reason)
     e['overlay']['trajectory']=[dict(x=100,y=200)]
     assert likely_miss(e) is False
 
@@ -546,3 +546,22 @@ def test_no_crossing_read_hint_preserves_manual_priority_and_db(project):
         store.review_candidate('unseen-crossing',status)
         c=store.list_candidates()[0]
         assert (c['tier'],c['tier_source'],c['likely_miss'])==(tier,'user',False)
+
+
+@pytest.mark.parametrize('status,score', [('unsure', 0), ('skipped', 0), ('unsure', None), ('skipped', -0.2)])
+def test_low_score_uncertain_or_skipped_is_folded(status, score):
+    from engine.python.basketball_engine.tiers import likely_miss
+    e = far_unseen()
+    e['score'] = score
+    e['rim_check'] = {'status': status}
+    assert likely_miss(e) is True
+    assert classify(e)['tier'] == 'suspect'
+
+
+@pytest.mark.parametrize('status,score', [('unsure', 0.01), ('skipped', 1.0), ('made', 0)])
+def test_low_score_fold_keeps_positive_scores_and_made_visible(status, score):
+    from engine.python.basketball_engine.tiers import likely_miss
+    e = far_unseen()
+    e['score'] = score
+    e['rim_check'] = {'status': status}
+    assert likely_miss(e) is False

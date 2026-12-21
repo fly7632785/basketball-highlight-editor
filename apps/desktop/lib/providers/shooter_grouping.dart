@@ -223,12 +223,15 @@ class ShooterGrouping extends ChangeNotifier {
     if (running) _schedule();
   });
 
-  Future<void> start(Future<void> Function() flushReview) async {
+  Future<void> start(
+    Future<void> Function() flushReview, {
+    String scope = 'goals',
+  }) async {
     if (!editable) return;
     await _action(() async {
       await flushReview();
       if (_closed) return;
-      final reply = await engine.startShooterGrouping(root!);
+      final reply = await engine.startShooterGrouping(root!, scope: scope);
       await _jobUpdate(reply);
     });
   }
@@ -327,7 +330,9 @@ final shooterExportScopeProvider =
       return (active: false, ids: null);
     });
 
-final shooterExportModeProvider = StateProvider<String>((ref) => 'merge_by_player');
+final shooterExportModeProvider = StateProvider<String>(
+  (ref) => 'merge_by_player',
+);
 
 final shooterIncludeNonShotProvider = StateProvider<bool>((ref) {
   ref.watch(projectProvider.select((s) => s.reviewSessionRevision));

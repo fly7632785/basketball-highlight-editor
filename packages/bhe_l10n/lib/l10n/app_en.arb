@@ -1052,33 +1052,108 @@
   "mobileDesktopOfficialSiteLabel": "Official website",
   "mobileDesktopCopyUrl": "Copy website",
   "mobileDesktopUrlCopied": "Website copied",
-  "shooterRememberOption": "Also save to regular players",
+  "shooterRememberOption": "Save to regular roster",
   "shooterReferencePickHint": "Confirm and choose 1–2 clear shot reference photos",
   "shooterReferenceCount": "{count, plural, one{{count} reference photo saved} other{{count} reference photos saved}}",
-  "@shooterReferenceCount": {"placeholders": {"count": {"type": "int"}}},
+  "@shooterReferenceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shooterNoReference": "Name only · no photos yet",
   "shooterRosterNameConflict": "This list already has a player with that name. Change the name or explicitly choose the existing player.",
   "shooterDeleteReference": "Delete this reference photo",
   "shooterPrepareRosterMembers": "Current regular players: {names}",
-  "@shooterPrepareRosterMembers": {"placeholders": {"names": {"type": "String"}}},
+  "@shooterPrepareRosterMembers": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "shooterPrepareRosterReady": "{count} players have reference photos. They are easier to recognize next time in the same jerseys.",
-  "@shooterPrepareRosterReady": {"placeholders": {"count": {"type": "int"}}},
+  "@shooterPrepareRosterReady": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "shooterPrepareRosterEmpty": "The current regular player list has no reference photos yet.",
   "shooterRememberCreateMember": "Create a regular player",
   "shooterReferencePhotoLabel": "Reference photo {index}",
-  "@shooterReferencePhotoLabel": {"placeholders": {"index": {"type": "int"}}},
+  "@shooterReferencePhotoLabel": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "shooterRosterHelp": "Choose a game roster to recognize players across games. When renaming a group, select “Save to regular players” to add reference photos; matching uses them in a new game or after you choose “Regroup”. Switching rosters does not change clips assigned manually.",
   "shooterRosterHasReferences": "Reference photos available",
   "shooterRosterNoReferences": "No reference photos yet",
   "shooterRosterSwitchedWithReferences": "Switched to “{name}”. To recognize this game with the new roster, choose “Regroup” in the top right.",
-  "@shooterRosterSwitchedWithReferences": {"placeholders": {"name": {"type": "String"}}},
+  "@shooterRosterSwitchedWithReferences": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "shooterRosterSwitchedNoReferences": "Switched to “{name}” (no reference photos yet). When renaming a group, select “Save to regular players” to add photos.",
-  "@shooterRosterSwitchedNoReferences": {"placeholders": {"name": {"type": "String"}}},
-  "reviewShooterGuide": "Group clips by shooter. When renaming, select “Save to regular players” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand keys A–G / Q–T / H–L / Y–O, or match across games with a game roster.",
+  "@shooterRosterSwitchedNoReferences": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewShooterGuide": "Run recognition for goals only to save time, or choose/create a roster and assign players with shortcuts. When renaming, select “Save to regular roster” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand keys A–G / Q–T / H–L / Y–O, or match across games with a game roster.",
   "reviewFilterGuide": "Switch between Goals, Suspect, Missed, Non-Shot, and All. All includes every status. The three decisions can be switched directly; exports still default to Goals and Suspect.",
   "reviewShortcutsGuide": "C marks Goal, X marks Missed, and V marks Non-Shot. Shift+P previews around the rim; Shift+F shows the full attempt. Tags use 1–9; shooter keys are A–G / Q–T / H–L / Y–O; B clears the shooter assignment.",
   "exportModeGuide": "Merge clips into one video or export each clip separately. Tagged clips can also be exported by tag. After grouping by shooter, you can export one video per shooter.",
   "exportPortraitGuide": "Landscape keeps the full view by default. Choose “9:16 Portrait” to keep the ball centered for phone videos; preview first to fine-tune the framing.",
   "filmingGuideButton": "Filming guide",
-  "filmingGuideMenu": "How to film better"
+  "filmingGuideMenu": "How to film better",
+  "shooterNewRoster": "+ New roster",
+  "shooterNewRosterName": "Roster name",
+  "shooterSaveNamedAsRoster": "Save named players from this game as a roster",
+  "shooterRosterCreateError": "Enter a unique roster name and try again.",
+  "shooterNoRosterGuide": "Choose or create a regular roster to reuse names and shortcuts across games.",
+  "shooterOpenRoster": "Open game roster",
+  "shooterAutoGoals": "Auto-ID (Goals)",
+  "shooterManual": "Manual",
+  "shooterAutoGoalsHint": "Goals only is faster. You can include uncertain clips from Options.",
+  "shooterManualHint": "Choose or create a roster to assign players without automatic recognition.",
+  "shooterAutoIncludeSuspect": "Include uncertain clips too",
+  "shooterAutoSupplement": "Find new goals / regroup",
+  "shooterGroupNamedSection": "Named (A–O shortcuts; drag to reorder)",
+  "shooterGroupUnnamedSection": "Unnamed groups (most clips first)",
+  "shooterFoldSmallGroups": "Collapse small groups (1–2 clips)",
+  "shooterMergeSuggestion": "{count} unnamed groups look like {name} ({clips} clips). Review and merge",
+  "shooterAcceptSuggestion": "Could this be {name}? Apply",
+  "shooterGuideManualAuto": "Run recognition for goals only to save time, or choose/create a roster and assign players with shortcuts.",
+  "@shooterMergeSuggestion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      },
+      "clips": {
+        "type": "int"
+      }
+    }
+  },
+  "@shooterAcceptSuggestion": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterNoReferenceAvailable": "No clear shot reference is available in this group. Select a clip with a clear shot, or turn off saving to the roster."
 }
