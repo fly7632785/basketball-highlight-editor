@@ -104,12 +104,6 @@ abstract class BheLocalizations {
   /// **'先看进筐前后'**
   String get reviewMomentPreview;
 
-  /// No description provided for @reviewMomentPreviewUnavailable.
-  ///
-  /// In zh, this message translates to:
-  /// **'本段无进筐瞬间定位（粗筛候选）'**
-  String get reviewMomentPreviewUnavailable;
-
   /// No description provided for @reviewFullClip.
   ///
   /// In zh, this message translates to:

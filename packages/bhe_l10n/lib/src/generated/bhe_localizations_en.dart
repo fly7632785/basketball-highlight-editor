@@ -12,10 +12,6 @@ class BheLocalizationsEn extends BheLocalizations {
   String get reviewMomentPreview => 'Moment preview';
 
   @override
-  String get reviewMomentPreviewUnavailable =>
-      'No rim moment for this clip (coarse candidate)';
-
-  @override
   String get reviewFullClip => 'Full clip';
 
   @override

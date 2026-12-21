@@ -3304,6 +3304,47 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
                           onPressed: widget.onToggleVideoSource!,
                         ),
                       ),
+                    if (!widget.isOriginalVideo &&
+                        widget.candidate != null &&
+                        momentPreviewWindow(widget.candidate!) != null)
+                      Positioned(
+                        left: Spacing.sm,
+                        bottom: Spacing.sm,
+                        child: Wrap(
+                          spacing: Spacing.xs,
+                          runSpacing: Spacing.xs,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Tooltip(
+                              message: '${l10n.reviewMomentPreview} (Shift+P)',
+                              child: _ReviewMomentAction(
+                                key: const Key('review-moment-preview'),
+                                icon: Icons.center_focus_strong_outlined,
+                                label: l10n.reviewMomentPreview,
+                                enabled: !widget.reviewLocked,
+                                active: _momentPreview,
+                                onTap: () => unawaited(
+                                  setMomentPreview(!_momentPreview),
+                                ),
+                              ),
+                            ),
+                            if (_momentPreviewActive)
+                              Tooltip(
+                                message: '${l10n.reviewFullClip} (Shift+F)',
+                                child: _ReviewMomentAction(
+                                  key: const Key('review-full-clip'),
+                                  icon: Icons.fullscreen_rounded,
+                                  label: l10n.reviewFullClip,
+                                  enabled: _ready &&
+                                      _error == null &&
+                                      !widget.reviewLocked,
+                                  active: false,
+                                  onTap: () => unawaited(showFullClip()),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     if (_detailsExpanded && widget.candidate != null)
                       Positioned(
                         top: 12,
@@ -3343,57 +3384,6 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
             ),
           ),
           Divider(height: 1, thickness: 1, color: c.border),
-          if (!widget.isOriginalVideo && widget.candidate != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Spacing.md,
-                Spacing.xs,
-                Spacing.md,
-                0,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: Spacing.sm,
-                  runSpacing: Spacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Builder(
-                      builder: (context) {
-                        final momentAvailable =
-                            momentPreviewWindow(widget.candidate!) != null;
-                        return Tooltip(
-                          message: momentAvailable
-                              ? '${l10n.reviewMomentPreview} (Shift+P)'
-                              : l10n.reviewMomentPreviewUnavailable,
-                          child: _ReviewMomentAction(
-                            key: const Key('review-moment-preview'),
-                            icon: Icons.center_focus_strong_outlined,
-                            label: l10n.reviewMomentPreview,
-                            enabled: momentAvailable && !widget.reviewLocked,
-                            active: _momentPreview && momentAvailable,
-                            onTap: () =>
-                                unawaited(setMomentPreview(!_momentPreview)),
-                          ),
-                        );
-                      },
-                    ),
-                    if (_momentPreviewActive)
-                      Tooltip(
-                        message: '${l10n.reviewFullClip} (Shift+F)',
-                        child: _ReviewMomentAction(
-                          key: const Key('review-full-clip'),
-                          icon: Icons.fullscreen_rounded,
-                          label: l10n.reviewFullClip,
-                          enabled: _ready && _error == null && !widget.reviewLocked,
-                          active: false,
-                          onTap: () => unawaited(showFullClip()),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
           _VideoControls(
             player: player,
             clipStartMs: _previewBounds(widget.candidate).startMs,
@@ -8910,12 +8900,14 @@ class _ReviewMomentAction extends StatelessWidget {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
     final foreground = !enabled
-        ? c.textTertiary
-        : (active ? c.orange : c.textSecondary);
+        ? Colors.white38
+        : (active ? Colors.white : Colors.white.withValues(alpha: .9));
     final background = active
-        ? Color.alphaBlend(c.orange.withValues(alpha: .14), c.surface2)
-        : c.surface2;
-    final border = active ? c.orange.withValues(alpha: .5) : c.borderStrong;
+        ? c.orange.withValues(alpha: .92)
+        : Colors.black.withValues(alpha: .58);
+    final border = active
+        ? Colors.transparent
+        : Colors.white.withValues(alpha: .26);
     return Material(
       color: background,
       shape: RoundedRectangleBorder(
