@@ -987,7 +987,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                     ),
                                                     dense: true,
                                                     contentPadding:
-                                                        EdgeInsets.zero,
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 8,
+                                                        ),
                                                     title: Text(
                                                       s.shooterFoldSmallGroups,
                                                       style: Theme.of(
@@ -1432,7 +1434,10 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                     childWhenDragging: const SizedBox(width: 30, height: 30),
                     child: Tooltip(
                       message: context.bheText('拖动调整投篮人顺序'),
-                      child: const Icon(Icons.drag_handle, size: 20),
+                      child: const Padding(
+                        padding: EdgeInsets.only(left: 6, right: 4),
+                        child: Icon(Icons.drag_handle, size: 18),
+                      ),
                     ),
                   ),
                   if (!compact)

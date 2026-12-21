@@ -2539,6 +2539,7 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
 
   Player? _player;
   VideoController? _controller;
+  bool _useSoftware = useSoftwareVideo();
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<bool>? _playingSubscription;
   String? _error;
@@ -2565,38 +2566,93 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
     unawaited(_loadEvidenceDetails());
     unawaited(_loadMomentPreview());
     _clipEndMs = _previewBounds(widget.candidate).endMs;
-    _ensurePlayer();
+    if (widget.playbackPlayer != null) {
+      _attachInjectedPlayer();
+    }
     unawaited(_queueOpen(widget.videoPath));
   }
 
-  void _ensurePlayer() {
+  void _attachInjectedPlayer() {
+    if (widget.playbackPlayer == null) return;
+    _player ??= widget.playbackPlayer;
+    _attachPlayerListeners(_player!);
+  }
+
+  Future<bool> _ensurePlayerForVideo(JsonMap? openedVideo, int generation) async {
     if (widget.videoPath == null || widget.videoPath!.isEmpty) {
-      return;
+      return false;
     }
-    if (_player == null || _controller == null) {
-      try {
-        if (widget.playbackPlayer != null) {
-          _player ??= widget.playbackPlayer;
-        } else {
-          MediaKit.ensureInitialized();
-          _player ??= createLoggedPlayer('审核页');
-          _controller = VideoController(
-            _player!,
-            configuration: VideoControllerConfiguration(
-              enableHardwareAcceleration: !useSoftwareVideo(),
-            ),
-          );
-        }
-      } catch (error) {
-        appLog('error', 'player', '播放器初始化失败: $error');
-        _error = error.toString();
-        return;
+    final wantSoftware = useSoftwareVideoFor(openedVideo);
+    if (widget.playbackPlayer != null) {
+      _player ??= widget.playbackPlayer;
+      _useSoftware = wantSoftware;
+      _attachPlayerListeners(_player!);
+      return true;
+    }
+    final needsRecreate =
+        _player == null || _controller == null || _useSoftware != wantSoftware;
+    if (!needsRecreate) {
+      _attachPlayerListeners(_player!);
+      return true;
+    }
+    final oldPlayer = _player;
+    if (oldPlayer != null) {
+      final posSub = _positionSubscription;
+      final playSub = _playingSubscription;
+      _positionSubscription = null;
+      _playingSubscription = null;
+      _player = null;
+      _controller = null;
+      if (mounted && !_disposed) {
+        setState(() {
+          _ready = false;
+        });
+        // 先让 Video 组件卸载旧纹理再析构原生 VideoOutput，避免 Windows 光栅线程死锁。
+        await WidgetsBinding.instance.endOfFrame;
       }
+      await posSub?.cancel();
+      await playSub?.cancel();
+      try {
+        await oldPlayer.stop();
+      } catch (error) {
+        appLog('warn', 'review_screen', '_ensurePlayerForVideo stop 忽略错误: $error');
+      }
+      try {
+        await disposeLoggedPlayer(oldPlayer, '审核页');
+      } catch (error) {
+        appLog('warn', 'review_screen', '_ensurePlayerForVideo dispose 忽略错误: $error');
+      }
+      if (!_isCurrent(generation) || _disposed) return false;
     }
+    try {
+      MediaKit.ensureInitialized();
+      final player = createLoggedPlayer('审核页');
+      final configured = await createVideoControllerForVideo(
+        player,
+        where: '审核页',
+        video: openedVideo,
+      );
+      if (!_isCurrent(generation) || _disposed) {
+        unawaited(disposeLoggedPlayer(player, '审核页'));
+        return false;
+      }
+      _player = player;
+      _controller = configured.controller;
+      _useSoftware = configured.useSoftware;
+      _attachPlayerListeners(player);
+      if (mounted && !_disposed) setState(() {});
+      return true;
+    } catch (error) {
+      appLog('error', 'player', '播放器初始化失败: $error');
+      if (mounted && !_disposed) setState(() => _error = error.toString());
+      return false;
+    }
+  }
+
+  void _attachPlayerListeners(Player player) {
     if (_positionSubscription != null) {
       return;
     }
-    final player = _player!;
     // A modal pause can be undone by a late native resume; keep the background
     // preview silent while another player owns the screen.
     _playingSubscription = player.stream.playing.listen((playing) {
@@ -2604,7 +2660,7 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
         unawaited(player.pause());
       }
     });
-    _positionSubscription = _player!.stream.position.listen((position) {
+    _positionSubscription = player.stream.position.listen((position) {
       if (_disposed || !mounted || !_mayPlay) return;
       final end = _clipEndMs;
       final clipEnded = end != null && position.inMilliseconds >= end;
@@ -2773,10 +2829,8 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
         });
         return;
       }
-      // 复用 Player/VideoController:视频纹理渲染期间调用 player.dispose
-      // 会触发原生 ~VideoOutput 析构,在 Windows 上与光栅线程死锁,
-      // 整个应用无响应。切换片源只 stop + open,不销毁。
-      _ensurePlayer();
+      // 同渲染模式（SDR↔SDR 或 HDR↔HDR）复用 Player/VideoController；
+      // 仅在 Windows SDR↔HDR 切换渲染模式时先卸载纹理再重建。
       if (recreatePlayer) {
         final player = _player;
         if (player != null) {
@@ -2869,31 +2923,42 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
     int generation, {
     bool playAfterOpen = false,
   }) async {
-    final player = _player;
     final openingPlaybackToken = _playbackToken;
-    if (player == null) return;
     if (_isCurrent(generation)) setState(() => _loading = true);
     try {
-      await player.stop();
-      if (!_isCurrent(generation)) return;
       if (path == null || path.isEmpty) {
+        await _player?.stop();
+        if (!_isCurrent(generation)) return;
         setState(() {
           _ready = false;
           _loading = false;
         });
         return;
       }
-      await matchPlayerToSourceRotation(player, rotation: widget.rotation);
       final project = ref.read(projectProvider);
+      final openedVideo = videoMetadataForOpenedPath(
+        path,
+        currentVideo: project.video,
+        videos: project.videos,
+      );
+      if (!await _ensurePlayerForVideo(openedVideo, generation)) {
+        if (_isCurrent(generation)) setState(() => _loading = false);
+        return;
+      }
+      final player = _player;
+      if (player == null) return;
+      await player.stop();
+      if (!_isCurrent(generation)) return;
+      await matchPlayerToSourceRotation(
+        player,
+        rotation: widget.rotation,
+        useSoftware: _useSoftware,
+      );
       await openLoggedMedia(
         player,
         '审核页',
         path,
-        video: videoMetadataForOpenedPath(
-          path,
-          currentVideo: project.video,
-          videos: project.videos,
-        ),
+        video: openedVideo,
       );
       if (!_isCurrent(generation)) return;
       final readyWatch = _readyWatch = watchPlayerReadyTimeout('审核页');
@@ -3180,12 +3245,14 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
                           fit: StackFit.expand,
                           children: [
                             IgnorePointer(
-                              // 带 rotation 的原视频在 Windows 上要自己转正。
+                              // 带 rotation 的原视频在软件渲染时由 OrientedVideo 转正；
+                              // 硬件渲染由 mpv GPU 自行旋转，避免二次旋转。
                               child: OrientedVideo(
                                 controller: controller,
-                                rotation: playerAppliesRotation()
-                                    ? 0
-                                    : widget.rotation,
+                                rotation: orientedVideoRotationFor(
+                                  rotation: widget.rotation,
+                                  useSoftware: _useSoftware,
+                                ),
                                 fit: BoxFit.cover,
                               ),
                             ),
@@ -5623,6 +5690,7 @@ class _ClipRangeDialogState extends State<_ClipRangeDialog> {
   final _mediaReadinessCancellation = Completer<void>();
   Player? _player;
   VideoController? _controller;
+  bool _useSoftware = useSoftwareVideo();
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<bool>? _playingSubscription;
   bool _playbackRequested = false;
@@ -5679,12 +5747,14 @@ class _ClipRangeDialogState extends State<_ClipRangeDialog> {
       MediaKit.ensureInitialized();
       final player = createLoggedPlayer('范围编辑');
       _player = player;
-      _controller = VideoController(
+      final configured = await createVideoControllerForVideo(
         player,
-        configuration: VideoControllerConfiguration(
-          enableHardwareAcceleration: !useSoftwareVideo(),
-        ),
+        where: '范围编辑',
+        video: widget.video,
       );
+      if (!mounted || !identical(player, _player)) return;
+      _controller = configured.controller;
+      _useSoftware = configured.useSoftware;
       _positionSubscription = player.stream.position.listen((position) {
         if (!mounted || !identical(player, _player)) return;
         final next = position.inMilliseconds;
@@ -5708,7 +5778,11 @@ class _ClipRangeDialogState extends State<_ClipRangeDialog> {
           unawaited(player.pause());
         }
       });
-      await matchPlayerToSourceRotation(player, rotation: widget.rotation);
+      await matchPlayerToSourceRotation(
+        player,
+        rotation: widget.rotation,
+        useSoftware: _useSoftware,
+      );
       await openLoggedMedia(player, '审核页', path, video: widget.video);
       if (!mounted || !identical(player, _player)) return;
       // 等媒体元数据就绪后再 seek:open 后立即 seek 在加载较慢时
@@ -6137,12 +6211,12 @@ class _ClipRangeDialogState extends State<_ClipRangeDialog> {
                                 cursor: SystemMouseCursors.click,
                                 child: OrientedVideo(
                                   controller: controller,
-                                  // 框已是视频比例。Windows 软件渲染的纹理比例
-                                  // 可能不对、里面带黑边,cover 正好把黑边裁掉;
-                                  // 带 rotation 的原视频在 Windows 上要自己转正。
-                                  rotation: playerAppliesRotation()
-                                      ? 0
-                                      : widget.rotation,
+                                  // 框已是视频比例。软件渲染下可能带黑边且不自动转正，
+                                  // 硬件渲染由 mpv GPU 自行旋转。
+                                  rotation: orientedVideoRotationFor(
+                                    rotation: widget.rotation,
+                                    useSoftware: _useSoftware,
+                                  ),
                                   fit: BoxFit.cover,
                                 ),
                               ),

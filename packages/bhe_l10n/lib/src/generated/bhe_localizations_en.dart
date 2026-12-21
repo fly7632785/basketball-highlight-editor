@@ -1698,17 +1698,17 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
-    return '$count selected · Drag to a group on the left or press A–G/Q–T · $nonShotKey Non-Shot';
+    return '$count selected · Drag to a group on the left or press A–G/Q–T/H–L/Y–O · $nonShotKey Non-Shot';
   }
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return 'Drag or press A–G/Q–T to group · Space play · V original video · $nonShotKey non-shot';
+    return 'Drag or press A–G/Q–T/H–L/Y–O to group · Space play · V original video · $nonShotKey non-shot';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return 'Drag to a group on the left or press A–G/Q–T · Space play · V original video · $nonShotKey non-shot · $undoKey undo';
+    return 'Drag to a group on the left or press A–G/Q–T/H–L/Y–O · Space play · V original video · $nonShotKey non-shot · $undoKey undo';
   }
 
   @override
@@ -2767,7 +2767,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterRosterHelp =>
-      'Choose a game roster to recognize players across games. When renaming a group, select “Save to regular players” to add reference photos; matching uses them in a new game or after you choose “Regroup”. Switching rosters does not change clips assigned manually.';
+      'Choose a game roster to recognize players across games. When renaming a group, select “Save to regular roster” to add reference photos; matching uses them in a new game or after you choose “Regroup”. Switching rosters does not change clips assigned manually.';
 
   @override
   String get shooterRosterHasReferences => 'Reference photos available';
@@ -2782,7 +2782,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterRosterSwitchedNoReferences(String name) {
-    return 'Switched to “$name” (no reference photos yet). When renaming a group, select “Save to regular players” to add photos.';
+    return 'Switched to “$name” (no reference photos yet). When renaming a group, select “Save to regular roster” to add photos.';
   }
 
   @override
@@ -2840,7 +2840,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterAutoGoalsHint =>
-      'Goals only is faster. You can include uncertain clips from Options.';
+      'Goals-only is faster; pick or create a roster for manual tagging.';
 
   @override
   String get shooterManualHint =>
@@ -2854,7 +2854,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterGroupNamedSection =>
-      'Named (A–O shortcuts; drag to reorder)';
+      'Named (A–G/Q–T/H–L/Y–O; drag to reorder)';
 
   @override
   String get shooterGroupUnnamedSection => 'Unnamed groups (most clips first)';

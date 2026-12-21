@@ -29,6 +29,7 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
   bool _ready = false;
   bool _failed = false;
   bool _ending = false;
+  bool _useSoftware = useSoftwareVideo();
 
   _WorkspaceClip get _clip => widget.clip;
   int get _rotation => (_clip.video?['rotation'] as num?)?.toInt() ?? 0;
@@ -47,14 +48,20 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
       }
       if (!mounted) return;
       final player = _player = createLoggedPlayer(_logContext);
-      _controller = VideoController(
+      final configured = await createVideoControllerForVideo(
         player,
-        configuration: VideoControllerConfiguration(
-          enableHardwareAcceleration: !useSoftwareVideo(),
-        ),
+        where: _logContext,
+        video: _clip.video,
       );
+      if (!mounted) return;
+      _controller = configured.controller;
+      _useSoftware = configured.useSoftware;
       _errors = player.stream.error.listen(_showError);
-      await matchPlayerToSourceRotation(player, rotation: _rotation);
+      await matchPlayerToSourceRotation(
+        player,
+        rotation: _rotation,
+        useSoftware: _useSoftware,
+      );
       if (!mounted) return;
       await openLoggedMedia(
         player,
@@ -181,7 +188,10 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
                           color: Colors.black,
                           child: OrientedVideo(
                             controller: _controller,
-                            rotation: _rotation,
+                            rotation: orientedVideoRotationFor(
+                              rotation: _rotation,
+                              useSoftware: _useSoftware,
+                            ),
                           ),
                         ),
                         StreamBuilder<bool>(

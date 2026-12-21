@@ -2375,6 +2375,7 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
 
   Player? _player;
   VideoController? _controller;
+  bool _useSoftware = useSoftwareVideo();
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<bool>? _playingSubscription;
   bool _playerReady = false;
@@ -2437,14 +2438,45 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
     setState(() => _playerReady = false);
     if (path == null || path.isEmpty || !File(path).existsSync()) return;
     try {
-      if (_player == null) {
-        _player = createLoggedPlayer('导入页');
-        _controller = VideoController(
-          _player!,
-          configuration: VideoControllerConfiguration(
-            enableHardwareAcceleration: !useSoftwareVideo(),
-          ),
+      final project = ref.read(projectProvider);
+      final video =
+          videoMetadataForOpenedPath(
+            path,
+            currentVideo: project.video,
+            videos: project.videos,
+          ) ??
+          project.video;
+      final wantSoftware = useSoftwareVideoFor(video);
+      if (_player != null && _controller != null && _useSoftware != wantSoftware) {
+        final oldPlayer = _player!;
+        _player = null;
+        _controller = null;
+        if (mounted) {
+          setState(() => _playerReady = false);
+          await WidgetsBinding.instance.endOfFrame;
+        }
+        try {
+          await oldPlayer.stop();
+        } catch (_) {}
+        try {
+          await disposeLoggedPlayer(oldPlayer, '导入页');
+        } catch (_) {}
+        if (!mounted) return;
+      }
+      if (_player == null || _controller == null) {
+        final player = createLoggedPlayer('导入页');
+        final configured = await createVideoControllerForVideo(
+          player,
+          where: '导入页',
+          video: video,
         );
+        if (!mounted) {
+          unawaited(disposeLoggedPlayer(player, '导入页'));
+          return;
+        }
+        _player = player;
+        _controller = configured.controller;
+        _useSoftware = configured.useSoftware;
       }
       _positionSubscription = _player!.stream.position.listen((position) {
         if (!mounted || !_playing) return;
@@ -2461,12 +2493,16 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
         }
         setState(() => _playing = playing);
       });
-      await matchPlayerToSourceRotation(_player!, rotation: widget.rotation);
+      await matchPlayerToSourceRotation(
+        _player!,
+        rotation: widget.rotation,
+        useSoftware: _useSoftware,
+      );
       await openLoggedMedia(
         _player!,
         '导入页',
         path,
-        video: ref.read(projectProvider).video,
+        video: video,
       );
       final readyWatch = _readyWatch = watchPlayerReadyTimeout('导入页');
       try {
@@ -2654,6 +2690,7 @@ KeyedSubtree(
                   child: _RoiCanvas(
             enabled: widget.enabled && !state.previewRefreshing,
             videoController: _playerReady ? _controller : null,
+            useSoftwareVideo: _useSoftware,
             previewPath: state.previewPath,
             aspectRatio: widget.aspectRatio,
             rotation: widget.rotation,
@@ -3637,6 +3674,7 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
 
   Player? _player;
   VideoController? _controller;
+  bool _useSoftware = useSoftwareVideo();
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<bool>? _playingSubscription;
   late int _startMs = widget.startMs;
@@ -3671,18 +3709,16 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
     final path = widget.videoPath;
     await _positionSubscription?.cancel();
     await _playingSubscription?.cancel();
-    // 复用已存在的 Player/VideoController:在 Video 纹理仍在渲染时调用
-    // player.dispose() 会触发原生 ~VideoOutput 析构,在 Windows 上与
-    // 光栅线程死锁导致整个应用无响应。仅组件卸载时才销毁。
-    if (_player == null && path != null && path.isNotEmpty) {
-      _player = createLoggedPlayer('导入页');
-      _controller = VideoController(
-        _player!,
-        configuration: VideoControllerConfiguration(
-          enableHardwareAcceleration: !useSoftwareVideo(),
-        ),
-      );
-    }
+    final project = ref.read(projectProvider);
+    final video = path == null || path.isEmpty
+        ? null
+        : (videoMetadataForOpenedPath(
+                path,
+                currentVideo: project.video,
+                videos: project.videos,
+              ) ??
+              project.video);
+    final wantSoftware = useSoftwareVideoFor(video);
     if (mounted) {
       setState(() {
         _ready = false;
@@ -3692,6 +3728,38 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
       });
     }
     if (path == null || path.isEmpty || !File(path).existsSync()) return;
+    if (_player != null && _controller != null && _useSoftware != wantSoftware) {
+      final oldPlayer = _player!;
+      _player = null;
+      _controller = null;
+      if (mounted) {
+        setState(() {});
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      try {
+        await oldPlayer.stop();
+      } catch (_) {}
+      try {
+        await disposeLoggedPlayer(oldPlayer, '导入页');
+      } catch (_) {}
+      if (!mounted || generation != _mediaGeneration) return;
+    }
+    // 同渲染模式复用已存在的 Player/VideoController，避免切换片源时与光栅线程死锁。
+    if (_player == null || _controller == null) {
+      final created = createLoggedPlayer('导入页');
+      final configured = await createVideoControllerForVideo(
+        created,
+        where: '导入页',
+        video: video,
+      );
+      if (!mounted || generation != _mediaGeneration) {
+        unawaited(disposeLoggedPlayer(created, '导入页'));
+        return;
+      }
+      _player = created;
+      _controller = configured.controller;
+      _useSoftware = configured.useSoftware;
+    }
     final player = _player!;
     _positionSubscription = player.stream.position.listen((position) {
       if (!mounted || generation != _mediaGeneration) return;
@@ -3710,12 +3778,16 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
       }
     });
     try {
-      await matchPlayerToSourceRotation(player, rotation: widget.rotation);
+      await matchPlayerToSourceRotation(
+        player,
+        rotation: widget.rotation,
+        useSoftware: _useSoftware,
+      );
       await openLoggedMedia(
         player,
         '导入页',
         path,
-        video: ref.read(projectProvider).video,
+        video: video,
       );
       _playbackRequested = false;
       await player.pause();
@@ -3850,9 +3922,10 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                             // OrientedVideo 处理。
                             child: OrientedVideo(
                               controller: controller,
-                              rotation: playerAppliesRotation()
-                                  ? 0
-                                  : widget.rotation,
+                              rotation: orientedVideoRotationFor(
+                                rotation: widget.rotation,
+                                useSoftware: _useSoftware,
+                              ),
                               fit: BoxFit.cover,
                             ),
                           ),
@@ -4574,12 +4647,14 @@ class _RoiCanvas extends StatefulWidget {
     required this.onChanged,
     required this.onEditComplete,
     this.videoController,
+    this.useSoftwareVideo = false,
     this.rotation = 0,
   });
 
   final bool enabled;
   final String? previewPath;
   final VideoController? videoController;
+  final bool useSoftwareVideo;
   final double aspectRatio;
   final int rotation;
   final Rect? roi;
@@ -4759,9 +4834,10 @@ class _RoiCanvasState extends State<_RoiCanvas> {
                                   // Windows 上不会自动转正,交给 OrientedVideo。
                                   child: OrientedVideo(
                                     controller: widget.videoController,
-                                    rotation: playerAppliesRotation()
-                                        ? 0
-                                        : widget.rotation,
+                                    rotation: orientedVideoRotationFor(
+                                      rotation: widget.rotation,
+                                      useSoftware: widget.useSoftwareVideo,
+                                    ),
                                     fit: BoxFit.cover,
                                   ),
                                 )

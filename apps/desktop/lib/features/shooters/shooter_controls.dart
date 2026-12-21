@@ -463,10 +463,6 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                   ),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.only(left: 23, right: 8, top: 2),
-              child: Text(s.shooterManualHint, style: secondary),
-            ),
           ],
           if (guidance)
             _GroupingHelp(

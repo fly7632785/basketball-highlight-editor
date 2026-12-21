@@ -680,9 +680,9 @@
   "shooterHelpPreview": "Hover over a card to zoom and loop (3s before to 1s after the shot). Press Space to play/pause, or click the top-right button to watch the original video.",
   "shooterHelpMove": "Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left or press A–G and Q–T to assign; jumps to the next clip automatically.",
   "shooterHelpBatch": "Use arrow keys to switch clips and Enter to confirm the suggested shooter (or confirm in batch). Esc clears selection, Cmd/Ctrl+A selects all, Cmd/Ctrl+Z undoes.",
-  "shooterWorkspaceHintSelected": "{count} selected · Drag to a group on the left or press A–G/Q–T · {nonShotKey} Non-Shot",
-  "shooterWorkspaceHintShort": "Drag or press A–G/Q–T to group · Space play · V original video · {nonShotKey} non-shot",
-  "shooterWorkspaceHint": "Drag to a group on the left or press A–G/Q–T · Space play · V original video · {nonShotKey} non-shot · {undoKey} undo",
+  "shooterWorkspaceHintSelected": "{count} selected · Drag to a group on the left or press A–G/Q–T/H–L/Y–O · {nonShotKey} Non-Shot",
+  "shooterWorkspaceHintShort": "Drag or press A–G/Q–T/H–L/Y–O to group · Space play · V original video · {nonShotKey} non-shot",
+  "shooterWorkspaceHint": "Drag to a group on the left or press A–G/Q–T/H–L/Y–O · Space play · V original video · {nonShotKey} non-shot · {undoKey} undo",
   "shooterSelectAll": "Select all",
   "shooterInvertSelection": "Invert selection",
   "shooterClearSelection": "Select none",
@@ -1091,7 +1091,7 @@
       }
     }
   },
-  "shooterRosterHelp": "Choose a game roster to recognize players across games. When renaming a group, select “Save to regular players” to add reference photos; matching uses them in a new game or after you choose “Regroup”. Switching rosters does not change clips assigned manually.",
+  "shooterRosterHelp": "Choose a game roster to recognize players across games. When renaming a group, select “Save to regular roster” to add reference photos; matching uses them in a new game or after you choose “Regroup”. Switching rosters does not change clips assigned manually.",
   "shooterRosterHasReferences": "Reference photos available",
   "shooterRosterNoReferences": "No reference photos yet",
   "shooterRosterSwitchedWithReferences": "Switched to “{name}”. To recognize this game with the new roster, choose “Regroup” in the top right.",
@@ -1102,7 +1102,7 @@
       }
     }
   },
-  "shooterRosterSwitchedNoReferences": "Switched to “{name}” (no reference photos yet). When renaming a group, select “Save to regular players” to add photos.",
+  "shooterRosterSwitchedNoReferences": "Switched to “{name}” (no reference photos yet). When renaming a group, select “Save to regular roster” to add photos.",
   "@shooterRosterSwitchedNoReferences": {
     "placeholders": {
       "name": {
@@ -1125,11 +1125,11 @@
   "shooterOpenRoster": "Open game roster",
   "shooterAutoGoals": "Auto-ID (Goals)",
   "shooterManual": "Manual",
-  "shooterAutoGoalsHint": "Goals only is faster. You can include uncertain clips from Options.",
+  "shooterAutoGoalsHint": "Goals-only is faster; pick or create a roster for manual tagging.",
   "shooterManualHint": "Choose or create a roster to assign players without automatic recognition.",
   "shooterAutoIncludeSuspect": "Include uncertain clips too",
   "shooterAutoSupplement": "Find new goals / regroup",
-  "shooterGroupNamedSection": "Named (A–O shortcuts; drag to reorder)",
+  "shooterGroupNamedSection": "Named (A–G/Q–T/H–L/Y–O; drag to reorder)",
   "shooterGroupUnnamedSection": "Unnamed groups (most clips first)",
   "shooterFoldSmallGroups": "Collapse small groups (1–2 clips)",
   "shooterMergeSuggestion": "{count} unnamed groups look like {name} ({clips} clips). Review and merge",

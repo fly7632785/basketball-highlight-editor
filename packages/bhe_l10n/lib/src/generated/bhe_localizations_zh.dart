@@ -1560,17 +1560,17 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
-    return '已选 $count 段 · 拖到左侧分组，或按 A–G/Q–T 分组 · $nonShotKey 非投篮';
+    return '已选 $count 段 · 拖到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · $nonShotKey 非投篮';
   }
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return '拖拽或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮';
+    return '拖拽或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return '拖拽卡片到左侧分组，或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮 · $undoKey 撤销';
+    return '拖拽卡片到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮 · $undoKey 撤销';
   }
 
   @override
@@ -2523,7 +2523,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterRosterHelp =>
-      '选择本场名单用于跨场认人；改名时勾选「记到常用球友」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。';
+      '选择本场名单用于跨场认人；改名时勾选「保存到常用名单」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。';
 
   @override
   String get shooterRosterHasReferences => '已有参考照';
@@ -2538,7 +2538,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterRosterSwitchedNoReferences(String name) {
-    return '已切换为「$name」（暂无参考照），可在分组改名时勾选「记到常用球友」保存参考照。';
+    return '已切换为「$name」（暂无参考照），可在分组改名时勾选「保存到常用名单」保存参考照。';
   }
 
   @override
@@ -2592,7 +2592,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterManual => '手动标人';
 
   @override
-  String get shooterAutoGoalsHint => '只识别进球更快；也可在选项中包含疑似片段。';
+  String get shooterAutoGoalsHint => '仅识别进球更快；选/建名单即可手动标人。';
 
   @override
   String get shooterManualHint => '选定或新建名单后即可手动标人，无需等待自动识别。';
@@ -2604,7 +2604,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterAutoSupplement => '补识别新增进球 / 重新分组';
 
   @override
-  String get shooterGroupNamedSection => '已命名（占快捷键 A–O，可拖拽调序）';
+  String get shooterGroupNamedSection => '已命名（占快捷键 A–G/Q–T/H–L/Y–O，可拖拽调序）';
 
   @override
   String get shooterGroupUnnamedSection => '未命名分组（按片段数从多到少）';

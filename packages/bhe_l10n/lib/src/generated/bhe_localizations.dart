@@ -2867,19 +2867,19 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceHintSelected.
   ///
   /// In zh, this message translates to:
-  /// **'已选 {count} 段 · 拖到左侧分组，或按 A–G/Q–T 分组 · {nonShotKey} 非投篮'**
+  /// **'已选 {count} 段 · 拖到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintSelected(int count, String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'拖拽或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮'**
+  /// **'拖拽或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintShort(String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'拖拽卡片到左侧分组，或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销'**
+  /// **'拖拽卡片到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销'**
   String shooterWorkspaceHint(String undoKey, String nonShotKey);
 
   /// No description provided for @shooterSelectAll.
@@ -4512,7 +4512,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterRosterHelp.
   ///
   /// In zh, this message translates to:
-  /// **'选择本场名单用于跨场认人；改名时勾选「记到常用球友」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。'**
+  /// **'选择本场名单用于跨场认人；改名时勾选「保存到常用名单」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。'**
   String get shooterRosterHelp;
 
   /// No description provided for @shooterRosterHasReferences.
@@ -4536,7 +4536,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterRosterSwitchedNoReferences.
   ///
   /// In zh, this message translates to:
-  /// **'已切换为「{name}」（暂无参考照），可在分组改名时勾选「记到常用球友」保存参考照。'**
+  /// **'已切换为「{name}」（暂无参考照），可在分组改名时勾选「保存到常用名单」保存参考照。'**
   String shooterRosterSwitchedNoReferences(String name);
 
   /// No description provided for @reviewShooterGuide.
@@ -4632,7 +4632,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterAutoGoalsHint.
   ///
   /// In zh, this message translates to:
-  /// **'只识别进球更快；也可在选项中包含疑似片段。'**
+  /// **'仅识别进球更快；选/建名单即可手动标人。'**
   String get shooterAutoGoalsHint;
 
   /// No description provided for @shooterManualHint.
@@ -4656,7 +4656,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterGroupNamedSection.
   ///
   /// In zh, this message translates to:
-  /// **'已命名（占快捷键 A–O，可拖拽调序）'**
+  /// **'已命名（占快捷键 A–G/Q–T/H–L/Y–O，可拖拽调序）'**
   String get shooterGroupNamedSection;
 
   /// No description provided for @shooterGroupUnnamedSection.

@@ -1,8 +1,13 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+
+import 'app_diagnostics.dart' show isHdrVideoForPlayer;
+import 'app_log.dart';
+import 'engine_session.dart' show JsonMap;
 
 /// 播放器画面的方向修正。
 ///
@@ -112,24 +117,150 @@ int rotationQuarterTurns(int rotation) {
   }
 }
 
-/// 调试用：`--dart-define=BHE_SOFTWARE_VIDEO=true` 让 Mac 也按 Windows 的方式播放
-/// （软件渲染 + 自己转画面），不用回到 Windows 就能检查带旋转角的视频。
-const _forceSoftwareVideo = bool.fromEnvironment('BHE_SOFTWARE_VIDEO');
+/// 调试用：`--dart-define=BHE_SOFTWARE_VIDEO=true`（或 `=1` / 环境变量 `BHE_SOFTWARE_VIDEO=1`）
+/// 强制所有视频（含 Windows HDR）走软件渲染 + [OrientedVideo] 转正。
+const _forceSoftwareVideoDefine = String.fromEnvironment('BHE_SOFTWARE_VIDEO');
 
-/// 播放器是否走软件渲染：Windows 上关了硬件加速。
-bool useSoftwareVideo() => Platform.isWindows || _forceSoftwareVideo;
+bool _isTruthyFlag(String? value) {
+  final normalized = value?.trim().toLowerCase();
+  return normalized == '1' || normalized == 'true';
+}
+
+/// 是否显式强制走软件渲染。
+bool isForceSoftwareVideo({String? dartDefine, String? envValue}) {
+  final define = dartDefine ?? _forceSoftwareVideoDefine;
+  if (_isTruthyFlag(define)) return true;
+  final env = envValue ?? Platform.environment['BHE_SOFTWARE_VIDEO'];
+  return _isTruthyFlag(env);
+}
+
+/// 默认播放器是否走软件渲染：Windows 普通/SDR 视频走软件渲染，非 Windows 走硬件渲染。
+bool useSoftwareVideo() => Platform.isWindows || isForceSoftwareVideo();
+
+/// 按当前打开视频决定是否走软件渲染：
+/// - 若显式设置了 `BHE_SOFTWARE_VIDEO=1/true`：始终软渲；
+/// - Windows 普通 SDR 维持软渲（零回归），Windows HDR 原片（PQ/HLG + 10bit + BT.2020）
+///   改走硬件渲染以启用 mpv GPU 色调映射；
+/// - 非 Windows 平台维持硬件渲染。
+bool useSoftwareVideoFor(
+  JsonMap? video, {
+  bool? isWindows,
+  bool? forceSoftware,
+}) {
+  if (forceSoftware ?? isForceSoftwareVideo()) return true;
+  if (!(isWindows ?? Platform.isWindows)) return false;
+  return !isHdrVideoForPlayer(video);
+}
 
 /// 播放器是否已经把画面转正。
 ///
 /// 软件渲染下 mpv 不处理旋转，要由 [OrientedVideo] 转正（见
-/// [matchPlayerToSourceRotation]）；硬件渲染交给播放器自己处理。
-bool playerAppliesRotation() => !useSoftwareVideo();
+/// [matchPlayerToSourceRotation]）；硬件渲染交给播放器 GPU 管线自己处理。
+bool playerAppliesRotation({bool? useSoftware}) =>
+    !(useSoftware ?? useSoftwareVideo());
 
-/// 打开视频之前调用（播放器会在片源之间复用，每次 open 前都要调）：软件渲染下带旋转角的
-/// 源让 mpv 按编码方向输出，交给 [OrientedVideo] 转正；没有旋转角时恢复 mpv 默认值。
-Future<void> matchPlayerToSourceRotation(Player player, {required int rotation}) async {
-  if (playerAppliesRotation()) return;
+/// 传给 [OrientedVideo] 的旋转角：硬件渲染由播放器自行旋转，传 0 避免二次旋转。
+int orientedVideoRotationFor({
+  required int rotation,
+  required bool useSoftware,
+}) => useSoftware ? rotation : 0;
+
+/// 传给 mpv `video-rotate` 的属性值：
+/// - 硬件渲染：`'0'`（mpv 按容器旋转元数据自动转正）；
+/// - 软件渲染：有旋转角时 `'no'`（按编码方向输出交给 [OrientedVideo] 转正），无旋转角时 `'0'`。
+String videoRotatePropertyFor({
+  required int rotation,
+  required bool useSoftware,
+}) {
+  if (!useSoftware) return '0';
+  return rotationQuarterTurns(rotation) == 0 ? '0' : 'no';
+}
+
+/// 打开视频之前调用（播放器会在片源之间复用，每次 open 前都要调）：按当前实际生效的
+/// [useSoftware] 设置 mpv `video-rotate`，保证软/硬渲切换后旋转状态闭环。
+Future<void> matchPlayerToSourceRotation(
+  Player player, {
+  required int rotation,
+  bool? useSoftware,
+}) async {
+  final software = useSoftware ?? useSoftwareVideo();
   final native = player.platform;
   if (native is! NativePlayer) return;
-  await native.setProperty('video-rotate', rotationQuarterTurns(rotation) == 0 ? '0' : 'no');
+  await native.setProperty(
+    'video-rotate',
+    videoRotatePropertyFor(rotation: rotation, useSoftware: software),
+  );
+}
+
+typedef VideoControllerFactory =
+    VideoController Function(
+      Player player, {
+      required bool enableHardwareAcceleration,
+    });
+
+typedef VideoControllerReadyWaiter =
+    Future<void> Function(VideoController controller);
+
+class ConfiguredVideoController {
+  const ConfiguredVideoController({
+    required this.controller,
+    required this.useSoftware,
+  });
+
+  final VideoController controller;
+  final bool useSoftware;
+}
+
+/// 创建 [VideoController]，按 [video] 决定是否启用硬件渲染；若硬件渲染创建或
+/// 初始化抛错，记 warn 日志后自动回退软件渲染，避免闪退。
+Future<ConfiguredVideoController> createVideoControllerForVideo(
+  Player player, {
+  required String where,
+  required JsonMap? video,
+  bool? isWindows,
+  bool? forceSoftware,
+  VideoControllerFactory? factory,
+  VideoControllerReadyWaiter? waitReady,
+}) async {
+  final build =
+      factory ??
+      (p, {required bool enableHardwareAcceleration}) => VideoController(
+        p,
+        configuration: VideoControllerConfiguration(
+          enableHardwareAcceleration: enableHardwareAcceleration,
+        ),
+      );
+  final wantSoftware = useSoftwareVideoFor(
+    video,
+    isWindows: isWindows,
+    forceSoftware: forceSoftware,
+  );
+  if (wantSoftware) {
+    return ConfiguredVideoController(
+      controller: build(player, enableHardwareAcceleration: false),
+      useSoftware: true,
+    );
+  }
+  try {
+    final controller = build(player, enableHardwareAcceleration: true);
+    if (waitReady != null) {
+      await waitReady(controller);
+    } else if (factory == null) {
+      await controller.platform.future;
+    }
+    return ConfiguredVideoController(
+      controller: controller,
+      useSoftware: false,
+    );
+  } catch (error) {
+    appLog('warn', 'player', '$where 硬件渲染初始化失败，自动回退软件渲染: $error');
+    final fallback = build(player, enableHardwareAcceleration: false);
+    if (factory == null) {
+      unawaited(fallback.platform.future.then<void>((_) {}, onError: (_) {}));
+    }
+    return ConfiguredVideoController(
+      controller: fallback,
+      useSoftware: true,
+    );
+  }
 }

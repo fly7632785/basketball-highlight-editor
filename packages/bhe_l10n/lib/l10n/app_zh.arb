@@ -928,7 +928,7 @@
   "shooterHelpPreview": "鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原视频。",
   "shooterHelpMove": "点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 A–G、Q–T 键归组，分完自动跳下一段。",
   "shooterHelpBatch": "方向键切段，Enter 确认推荐人选（也可整批确认）；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。",
-  "shooterWorkspaceHintSelected": "已选 {count} 段 · 拖到左侧分组，或按 A–G/Q–T 分组 · {nonShotKey} 非投篮",
+  "shooterWorkspaceHintSelected": "已选 {count} 段 · 拖到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · {nonShotKey} 非投篮",
   "@shooterWorkspaceHintSelected": {
     "placeholders": {
       "count": {
@@ -939,7 +939,7 @@
       }
     }
   },
-  "shooterWorkspaceHintShort": "拖拽或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮",
+  "shooterWorkspaceHintShort": "拖拽或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮",
   "@shooterWorkspaceHintShort": {
     "placeholders": {
       "nonShotKey": {
@@ -947,7 +947,7 @@
       }
     }
   },
-  "shooterWorkspaceHint": "拖拽卡片到左侧分组，或按 A–G/Q–T 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销",
+  "shooterWorkspaceHint": "拖拽卡片到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销",
   "@shooterWorkspaceHint": {
     "placeholders": {
       "undoKey": {
@@ -1726,7 +1726,7 @@
       }
     }
   },
-  "shooterRosterHelp": "选择本场名单用于跨场认人；改名时勾选「记到常用球友」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。",
+  "shooterRosterHelp": "选择本场名单用于跨场认人；改名时勾选「保存到常用名单」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。",
   "shooterRosterHasReferences": "已有参考照",
   "shooterRosterNoReferences": "暂无参考照",
   "shooterRosterSwitchedWithReferences": "已切换为「{name}」；需按新名单重新识别本场可点右上「重新分组」。",
@@ -1737,7 +1737,7 @@
       }
     }
   },
-  "shooterRosterSwitchedNoReferences": "已切换为「{name}」（暂无参考照），可在分组改名时勾选「记到常用球友」保存参考照。",
+  "shooterRosterSwitchedNoReferences": "已切换为「{name}」（暂无参考照），可在分组改名时勾选「保存到常用名单」保存参考照。",
   "@shooterRosterSwitchedNoReferences": {
     "placeholders": {
       "name": {
@@ -1760,11 +1760,11 @@
   "shooterOpenRoster": "打开本场名单",
   "shooterAutoGoals": "自动识别（仅进球）",
   "shooterManual": "手动标人",
-  "shooterAutoGoalsHint": "只识别进球更快；也可在选项中包含疑似片段。",
+  "shooterAutoGoalsHint": "仅识别进球更快；选/建名单即可手动标人。",
   "shooterManualHint": "选定或新建名单后即可手动标人，无需等待自动识别。",
   "shooterAutoIncludeSuspect": "同时包含疑似片段",
   "shooterAutoSupplement": "补识别新增进球 / 重新分组",
-  "shooterGroupNamedSection": "已命名（占快捷键 A–O，可拖拽调序）",
+  "shooterGroupNamedSection": "已命名（占快捷键 A–G/Q–T/H–L/Y–O，可拖拽调序）",
   "shooterGroupUnnamedSection": "未命名分组（按片段数从多到少）",
   "shooterFoldSmallGroups": "折叠零散组（仅 1–2 段）",
   "shooterMergeSuggestion": "发现 {count} 个未命名分组很像 {name}（共 {clips} 段），查看并一键合并",
