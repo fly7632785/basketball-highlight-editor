@@ -139,8 +139,8 @@ def fake_adapter(**kwargs):
     return result
 
 
-def group(call, store):
-    job = call("start_shooter_grouping")["job"]
+def group(call, store, *, scope="all_eligible"):
+    job = call("start_shooter_grouping", scope=scope)["job"]
     final = wait_job(store, job["id"])
     assert final["state"] == "completed", final
     return call("list_shooters")
@@ -203,7 +203,7 @@ def _group_in_other_process(root, messages, release):
 
     shooter_jobs.run_adapter = adapter
     try:
-        job = service.start_shooter_grouping({"project_root": root})["job"]
+        job = service.start_shooter_grouping({"project_root": root, "scope": "all_eligible"})["job"]
         messages.send(job["id"])
         messages.recv()
     finally:
@@ -345,12 +345,12 @@ def test_cancel_failure_and_concurrent_manual_edits(project, monkeypatch):
         return fake_adapter(**kwargs)
 
     monkeypatch.setattr(shooter_jobs, "run_adapter", paused)
-    jid = call("start_shooter_grouping")["job"]["id"]
+    jid = call("start_shooter_grouping", scope="all_eligible")["job"]["id"]
     try:
         assert entered.wait(4)
         assert call("get_active_jobs", job_type="shooter_grouping")["jobs"][0]["id"] == jid
         with pytest.raises(ProtocolError) as busy:
-            call("start_shooter_grouping")
+            call("start_shooter_grouping", scope="all_eligible")
         assert busy.value.code == "JOB_ALREADY_RUNNING"
         call("edit_shooters", op="assign", candidate_ids=["c1000"], shooter_id=alex)
         call("review_candidate", candidate_id="c3000", status="excluded")
@@ -366,14 +366,14 @@ def test_cancel_failure_and_concurrent_manual_edits(project, monkeypatch):
         raise ProtocolError("SHOOTER_MODEL_UNAVAILABLE", "offline model missing")
 
     monkeypatch.setattr(shooter_jobs, "run_adapter", unavailable)
-    failed = wait_job(store, call("start_shooter_grouping")["job"]["id"])
+    failed = wait_job(store, call("start_shooter_grouping", scope="all_eligible")["job"]["id"])
     assert (failed["state"], failed["error_code"]) == ("failed", "SHOOTER_MODEL_UNAVAILABLE")
     video = store.list_videos()[0]
     source = Path(video["source_path"])
     offline = source.with_suffix(".offline")
     source.rename(offline)
     try:
-        failed = wait_job(store, call("start_shooter_grouping")["job"]["id"])
+        failed = wait_job(store, call("start_shooter_grouping", scope="all_eligible")["job"]["id"])
         assert failed["error_code"] == "SHOOTER_ALL_SOURCES_FAILED"
         assert json.loads(failed["checkpoint_json"])["failed_sources"] == [video["id"]]
     finally:
@@ -469,7 +469,7 @@ def test_publication_rollback_keeps_old_previews_and_job_retryable(project, monk
         db.execute("""CREATE TRIGGER reject_publication BEFORE UPDATE ON jobs
                    WHEN NEW.type='shooter_grouping' AND NEW.state='completed'
                    BEGIN SELECT RAISE(ABORT,'test failed publication'); END""")
-    failed = wait_job(store, call("start_shooter_grouping")["job"]["id"])
+    failed = wait_job(store, call("start_shooter_grouping", scope="all_eligible")["job"]["id"])
     assert failed["state"] == "failed"
     assert call("list_shooters") == original
     assert Path(first["preview_path"]).is_file()
@@ -624,3 +624,129 @@ def test_create_roster_imports_named_current_groups_and_rejects_duplicates(proje
         call("edit_shooters", op="create_roster", name=" Wednesday ")
     with pytest.raises(ProtocolError, match="名称不能为空"):
         call("edit_shooters", op="create_roster", name="  ")
+
+
+def test_shooter_grouping_scope_defaults_to_goals_and_filters_low_evidence(project, monkeypatch):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    # Make c1000 a user-marked goal, c3000 a normal suspect (score=0.8),
+    # c5000 a low-evidence suspect (score=0, rim_check.status='unsure'), c7000 excluded.
+    with store.connect() as db:
+        db.execute(
+            "UPDATE candidates SET score=0.0, evidence_json=? WHERE id='c5000'",
+            (json.dumps({"rim_check": {"status": "unsure", "reason": "no_crossing"}}),),
+        )
+    store.review_candidate("c1000", "goal")
+    store.review_candidate("c7000", "excluded")
+
+    seen_batches = []
+    def spy_adapter(**kwargs):
+        seen_batches.append([c["id"] for c in kwargs["candidates"]])
+        return fake_adapter(**kwargs)
+
+    monkeypatch.setattr(shooter_jobs, "run_adapter", spy_adapter)
+
+    # Default scope="goals": only tier == 'must' (c1000)
+    job_default = call("start_shooter_grouping")["job"]
+    final_default = wait_job(store, job_default["id"])
+    assert final_default["state"] == "completed"
+    assert json.loads(final_default["checkpoint_json"])["scope"] == "goals"
+    assert seen_batches[-1] == ["c1000"]
+
+    # scope="goals_and_suspect": c1000 (goal) + c3000 (non-low-evidence suspect); skips c5000 & c7000
+    job_gs = call("start_shooter_grouping", scope="goals_and_suspect")["job"]
+    assert wait_job(store, job_gs["id"])["state"] == "completed"
+    assert seen_batches[-1] == ["c1000", "c3000"]
+
+    # scope="all_eligible": c1000 + c3000 + c5000 (skips excluded c7000)
+    job_all = call("start_shooter_grouping", scope="all_eligible")["job"]
+    assert wait_job(store, job_all["id"])["state"] == "completed"
+    assert seen_batches[-1] == ["c1000", "c3000", "c5000"]
+
+    # Invalid scope rejected
+    with pytest.raises(ProtocolError) as err:
+        call("start_shooter_grouping", scope="invalid_scope")
+    assert err.value.code == "INVALID_REQUEST"
+
+
+def test_incremental_cache_reuse_across_runs_and_group_suggestions_snapshot(project, monkeypatch):
+    import cv2
+    import numpy as np
+    from engine.python.basketball_engine.adapters import shooter_grouping as vision
+
+    call, _, store, _ = project
+    alex, ben = pick_roster(call)
+    store.review_candidate("c1000", "goal")
+    store.review_candidate("c5000", "goal")
+
+    crop = np.full((80, 40, 3), 120, dtype=np.uint8)
+    vec_alex = np.zeros(256, dtype=np.float32)
+    vec_alex[0] = 1.0
+    vec_near = np.zeros(256, dtype=np.float32)
+    vec_near[0], vec_near[1] = 0.68, float(np.sqrt(1 - 0.68 ** 2))
+    vec_far = np.zeros(256, dtype=np.float32)
+    vec_far[2] = 1.0
+
+    located_ids = []
+    class FakeCap:
+        def isOpened(self):
+            return True
+        def get(self, _):
+            return 30.0
+        def release(self):
+            pass
+
+    monkeypatch.setattr(vision, "_sessions", lambda: (None, None))
+    monkeypatch.setattr(cv2, "VideoCapture", lambda _: FakeCap())
+
+    def fake_locate(_cap, _fps, candidate, _det, _cancel):
+        located_ids.append(candidate["id"])
+        return {"box": (10, 10, 50, 90), "ms": candidate["event_time_ms"], "crop": crop}
+
+    # c1000 & c5000 are 4000ms apart (>3000ms independent) and share vec_near -> 2-clip anon group.
+    # c7000 has vec_alex (cos=0.68 to vec_near); c3000 has vec_far (cos=0.0 to vec_alex).
+    vecs = {"c1000": vec_near, "c5000": vec_near, "c7000": vec_alex, "c3000": vec_far}
+    def fake_describe(_enc, img):
+        cid = located_ids[-1]
+        return vecs[cid], vision.extract_palette(img)
+
+    monkeypatch.setattr(vision, "_locate", fake_locate)
+    monkeypatch.setattr(vision, "describe", fake_describe)
+
+    # First run on 2 goals: runs inference on both c1000 and c5000
+    job1 = call("start_shooter_grouping")["job"]
+    final1 = wait_job(store, job1["id"])
+    assert final1["state"] == "completed", final1
+    cp1 = json.loads(final1["checkpoint_json"])
+    assert cp1["inferred_count"] == 2 and cp1["reused_count"] == 0
+    assert located_ids == ["c1000", "c5000"]
+
+    # User marks c7000 as a new goal and re-runs -> c1000 and c5000 hit cache, only c7000 runs inference!
+    store.review_candidate("c7000", "goal")
+    job2 = call("start_shooter_grouping")["job"]
+    final2 = wait_job(store, job2["id"])
+    assert final2["state"] == "completed", final2
+    cp2 = json.loads(final2["checkpoint_json"])
+    assert cp2["reused_count"] == 2 and cp2["inferred_count"] == 1
+    assert located_ids == ["c1000", "c5000", "c7000"]
+
+    # Assign c7000 to Alex (named) and verify list_shooters emits group_suggestions for the 2-clip anon group -> Alex!
+    state = call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c7000"])
+    anon_groups = [g for g in state["groups"] if g["anonymous"]]
+    assert len(anon_groups) == 1
+    assert len(state["group_suggestions"]) == 1
+    gs = state["group_suggestions"][0]
+    assert gs["source_group_id"] == anon_groups[0]["id"]
+    assert gs["target_shooter_id"] == alex
+    assert gs["target_name"] == "Alex"
+    assert gs["score"] == pytest.approx(0.68, abs=1e-3)
+    assert gs["clip_count"] == 2
+
+    # Unassigned clip with vector < 0.55 gets no noisy suggestion
+    store.review_candidate("c3000", "goal")
+    job3 = call("start_shooter_grouping")["job"]
+    assert wait_job(store, job3["id"])["state"] == "completed"
+    state3 = call("list_shooters")
+    c3000 = next(a for a in state3["assignments"] if a["candidate_id"] == "c3000")
+    assert c3000.get("suggestions", []) == []

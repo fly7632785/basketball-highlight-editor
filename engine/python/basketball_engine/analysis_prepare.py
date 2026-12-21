@@ -288,7 +288,7 @@ def run(service, store, batch_id, owner, lease):
                                   if checkpoint["stages"].get(key, {}).get("state") == "queued"), None)
                     grouping = checkpoint["stages"].get("shooter_grouping")
                     if grouping and grouping["state"] == "queued" and phase == "portrait_follow":
-                        grouping["total"] = sum(shooters.eligible(candidate) for candidate in store.list_candidates())
+                        grouping["total"] = sum(shooters.in_scope(candidate) for candidate in store.list_candidates())
                 if phase is None:
                     failed = any(item["state"] == "failed" for item in checkpoint["stages"].values())
                     state = "failed" if failed else "completed"

@@ -12,7 +12,10 @@ from pathlib import Path
 
 from .protocol import ProtocolError
 from .storage import new_id
-from .tiers import filter_candidates
+from .tiers import evidence_dict, filter_candidates
+
+SHOOTER_SCOPES = ("goals", "goals_and_suspect", "all_eligible")
+DEFAULT_SHOOTER_SCOPE = "goals"
 
 PROJECT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS shooter_settings (
@@ -65,6 +68,44 @@ def eligible(row, *, allow_excluded=False):
         and row["tier_reason"] != "never_near_rim"
         and not row.get("is_non_shot")
     )
+
+
+def normalize_scope(scope=None):
+    if scope is None:
+        return DEFAULT_SHOOTER_SCOPE
+    if isinstance(scope, str) and scope in SHOOTER_SCOPES:
+        return scope
+    raise ProtocolError("INVALID_REQUEST", f"不支持的投篮人识别范围: {scope}")
+
+
+def is_low_evidence_suspect(row):
+    if row.get("tier") != "suspect":
+        return False
+    score = row.get("score")
+    if score is None:
+        return False
+    try:
+        if float(score) != 0.0:
+            return False
+    except (TypeError, ValueError):
+        return False
+    ev = evidence_dict(row.get("evidence_json") or row.get("evidence"))
+    rc = evidence_dict(ev.get("rim_check"))
+    return rc.get("status") in {"unsure", "skipped"}
+
+
+def in_scope(row, scope=DEFAULT_SHOOTER_SCOPE):
+    if not eligible(row):
+        return False
+    if scope == "all_eligible":
+        return True
+    if scope == "goals":
+        return row.get("tier") == "must"
+    if scope == "goals_and_suspect":
+        return row.get("tier") == "must" or (
+            row.get("tier") == "suspect" and not is_low_evidence_suspect(row)
+        )
+    raise ProtocolError("INVALID_REQUEST", f"不支持的投篮人识别范围: {scope}")
 
 
 def require(condition, message, code="INVALID_REQUEST"):
@@ -266,8 +307,7 @@ def snapshot(store, db, candidates=None):
     for (sid,) in db.execute("SELECT shooter_id FROM shooter_local_groups ORDER BY rowid"):
         group = groups.pop(sid, None) or {**people[sid], "anonymous": False, "candidate_ids": []}
         groups[sid] = {**group, "local_group": True}
-    if appearance:
-        add_suggestions(appearance, people)
+    group_suggestions = add_suggestions(appearance, people, groups) if appearance else []
     rosters = {
         r["id"]: {**dict(r), "members": []} for r in db.execute("SELECT * FROM lib.rosters ORDER BY name")
     }
@@ -291,6 +331,7 @@ def snapshot(store, db, candidates=None):
     current = settings(db)
     return {
         "groups": list(groups.values()),
+        "group_suggestions": group_suggestions,
         "assignments": assignments,
         "rosters": list(rosters.values()),
         "roster_id": current["roster_id"],
@@ -302,22 +343,42 @@ def snapshot(store, db, candidates=None):
     }
 
 
-def add_suggestions(appearance, people):
+def add_suggestions(appearance, people, groups=None):
     from numpy import frombuffer
 
-    from .adapters.shooter_identity import rank_feedback
+    from .adapters.shooter_identity import rank_feedback, suggest_group_merges
 
     gallery, pending = [], []
+    manual_named_vecs = {}
+    auto_named_vecs = {}
+    anon_groups = {}
     for candidate, row, assignment in appearance:
+        vec = frombuffer(row["vector"], dtype="<f4")
         shot = {
             "candidate_id": candidate["id"],
             "video_id": candidate["video_id"],
             "event_time_ms": candidate["event_time_ms"],
-            "appearance": frombuffer(row["vector"], dtype="<f4"),
+            "appearance": vec,
         }
         sid = assignment["shooter_id"]
-        if sid in people and row["source"] == "manual" and row["confirmed"]:
-            gallery.append({**shot, "shooter_id": sid})
+        if sid in people:
+            is_anon = bool(people[sid]["anonymous"])
+            if not is_anon and row["source"] == "manual":
+                gallery.append({**shot, "shooter_id": sid})
+                manual_named_vecs.setdefault(sid, []).append(vec)
+            elif not is_anon and row["source"] == "auto":
+                auto_named_vecs.setdefault(sid, []).append(vec)
+            elif is_anon:
+                entry = anon_groups.setdefault(
+                    sid,
+                    {
+                        "vectors": [],
+                        "clip_count": len(groups[sid]["candidate_ids"]) if groups and sid in groups else 0,
+                    },
+                )
+                entry["vectors"].append(vec)
+                if not entry["clip_count"]:
+                    entry["clip_count"] = len(entry["vectors"])
         elif sid is None:
             pending.append((shot, assignment))
     if gallery:
@@ -325,9 +386,21 @@ def add_suggestions(appearance, people):
             ranked = rank_feedback(shot, gallery)
             if ranked:
                 assignment["suggestions"] = [
-                    {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "similarity": score}
+                    {
+                        **people[sid],
+                        "shooter_id": sid,
+                        "anonymous": bool(people[sid]["anonymous"]),
+                        "similarity": float(score),
+                        "score": round(float(score), 4),
+                    }
                     for score, sid in ranked
                 ]
+    named_prototypes = {}
+    for sid in set(manual_named_vecs) | set(auto_named_vecs):
+        vecs = manual_named_vecs.get(sid) or auto_named_vecs.get(sid)
+        if vecs:
+            named_prototypes[sid] = {"name": people[sid]["name"], "vectors": vecs}
+    return suggest_group_merges(anon_groups, named_prototypes)
 
 
 def select_roster(db, payload):

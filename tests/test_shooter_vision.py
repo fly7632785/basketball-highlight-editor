@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import cv2
 import numpy as np
 import pytest
@@ -51,18 +53,174 @@ def test_real_independent_references_and_close_rival():
         assert "shooter_id" not in query
 
 
-def test_single_reference_requires_geometry(monkeypatch):
-    from engine.python.basketball_engine.adapters import shooter_identity as ident
+def test_single_reference_requires_cluster_centroid_claim():
+    # One-shot single clip is not auto-claimed from a single reference (avoids 1-to-1 false claims).
     q = row("shot")
-    ref1 = ref("other-shot", "a")
+    ref1 = ref("other-shot", "a", video_id="v", event_time_ms=1000)
     identify([q], [ref1], lambda: None)
     assert "shooter_id" not in q
-    monkeypatch.setattr(ident, "garment_agrees", lambda a, b: True)
-    identify([q], [ref1], lambda: None)
-    assert q.pop("shooter_id") == "a"
-    q["digest"] = ref1["digest"]
-    identify([q], [ref1], lambda: None)
-    assert "shooter_id" not in q
+
+    # A multi-clip cluster whose centroid strongly matches (>=0.80, margin>=0.15) is second-pass claimed.
+    c1 = row("shot1", 2, video_id="v", event_time_ms=10_000)
+    c2 = row("shot2", 6, video_id="v", event_time_ms=20_000)
+    rival_ref = ref("rival-shot", "b", 85, video_id="v", event_time_ms=2000)
+    identify([c1, c2], [ref1, rival_ref], lambda: None)
+    assert c1["shooter_id"] == "a" and c2["shooter_id"] == "a"
+    assert "group_key" not in c1 and "group_key" not in c2
+
+    # Identical digest cannot self-claim.
+    dup1 = row("dup1", 0, video_id="v", event_time_ms=10_000, digest=ref1["digest"])
+    dup2 = row("dup2", 2, video_id="v", event_time_ms=20_000, digest=ref1["digest"])
+    identify([dup1, dup2], [ref1], lambda: None)
+    assert "shooter_id" not in dup1 and "shooter_id" not in dup2
+
+
+def test_soft_hsv_penalty_preserves_lighting_shift_but_rejects_different_clothes():
+    from engine.python.basketball_engine.adapters.shooter_identity import affinity
+
+    same_lit = (np.array([1.0, 0.0]), [np.array([1.0, 0.0]), np.array([1.0, 0.0])])
+    # Slight backlight shift below 0.64 on upper garment (dot=0.55) previously hard-vetoed to -1.0.
+    backlight = (np.array([0.99, 0.141]), [np.array([0.55, 0.835]), np.array([0.85, 0.527])])
+    backlight = (backlight[0] / np.linalg.norm(backlight[0]), backlight[1])
+    score_soft = affinity(same_lit, backlight)
+    assert score_soft > 0.90
+
+    # Completely different upper and lower clothing still incurs a heavy continuous penalty (<0.60).
+    diff_clothes = (np.array([1.0, 0.0]), [np.array([0.0, 1.0]), np.array([0.0, 1.0])])
+    assert affinity(same_lit, diff_clothes) < 0.60
+
+
+def test_two_stage_centroid_merge_and_group_suggestions():
+    from engine.python.basketball_engine.adapters.shooter_identity import suggest_group_merges
+
+    # Two 2-clip fragments of the same player (centroids cos ~0.77, cross avg ~0.62) merge cleanly.
+    frag = [
+        row("a1", 0, video_id="v", event_time_ms=10_000),
+        row("a2", 5, video_id="v", event_time_ms=20_000),
+        row("b1", 40, video_id="v", event_time_ms=30_000),
+        row("b2", 44, video_id="v", event_time_ms=40_000),
+        row("x1", 150, video_id="v", event_time_ms=50_000),
+        row("x2", 154, video_id="v", event_time_ms=60_000),
+    ]
+    identify(frag, [], lambda: None)
+    assert frag[0]["group_key"] == frag[1]["group_key"] == frag[2]["group_key"] == frag[3]["group_key"]
+    assert frag[4]["group_key"] == frag[5]["group_key"] != frag[0]["group_key"]
+
+    # Medium-confidence anonymous groups emit fixed-schema group_suggestions sorted by score descending.
+    v = lambda deg: np.array([np.cos(np.deg2rad(deg)), np.sin(np.deg2rad(deg))], dtype=np.float32)
+    suggestions = suggest_group_merges(
+        anon_groups={
+            "anon_high": {"vectors": [v(40), v(44)], "clip_count": 3},
+            "anon_mid": {"vectors": [v(50), v(54)], "clip_count": 2},
+            "anon_low": {"vectors": [v(120), v(122)], "clip_count": 2},
+        },
+        named_prototypes={
+            "p_alex": {"name": "Alex", "vectors": [v(0)]},
+            "p_ben": {"name": "Ben", "vectors": [v(180)]},
+        },
+    )
+    assert [s["source_group_id"] for s in suggestions] == ["anon_high", "anon_mid"]
+    assert set(suggestions[0].keys()) == {
+        "source_group_id", "target_shooter_id", "target_name", "score", "margin", "clip_count",
+    }
+    assert suggestions[0]["target_shooter_id"] == "p_alex"
+    assert suggestions[0]["target_name"] == "Alex"
+    assert suggestions[0]["clip_count"] == 3
+    assert 0.55 <= suggestions[0]["score"] < 0.80
+    assert suggestions[0]["score"] > suggestions[1]["score"]
+
+
+def test_device_resolution_priority_and_safe_session_fallback(tmp_path, monkeypatch):
+    # Priority: CUDA > DML > CoreML > CPU
+    dev, prov = vision.resolve_shooter_device(
+        vision.DETECTOR_MODEL, "auto", ["CPUExecutionProvider", "CoreMLExecutionProvider", "DmlExecutionProvider", "CUDAExecutionProvider"],
+    )
+    assert dev == "cuda" and prov[0] == "CUDAExecutionProvider"
+
+    dev, prov = vision.resolve_shooter_device(
+        vision.DETECTOR_MODEL, "auto", ["CPUExecutionProvider", "CoreMLExecutionProvider", "DmlExecutionProvider"],
+    )
+    assert dev == "dml" and prov[0] == "DmlExecutionProvider"
+
+    monkeypatch.setattr(vision, "_coreml_auto_allowed", lambda: True)
+    dev, prov = vision.resolve_shooter_device(
+        vision.DETECTOR_MODEL, "auto", ["CPUExecutionProvider", "CoreMLExecutionProvider"],
+    )
+    assert dev == "coreml" and isinstance(prov[0], tuple)
+    assert prov[0][0] == "CoreMLExecutionProvider" and prov[0][1]["ModelFormat"] == "NeuralNetwork"
+
+    dev_r, prov_r = vision.resolve_shooter_device(
+        vision.ENCODER_MODEL, "auto", ["CPUExecutionProvider", "CoreMLExecutionProvider"],
+    )
+    assert dev_r == "coreml" and isinstance(prov_r[0], tuple)
+    assert prov_r[0][1]["ModelFormat"] == "MLProgram"
+
+    # Explicit CPU override
+    dev_c, prov_c = vision.resolve_shooter_device(
+        vision.DETECTOR_MODEL, "cpu", ["CUDAExecutionProvider", "CPUExecutionProvider"],
+    )
+    assert dev_c == "cpu" and prov_c == ["CPUExecutionProvider"]
+
+    # Runtime NaN / exception fallback to CPU in _SafeSession
+    import onnxruntime as ort
+
+    class FakeSession:
+        def __init__(self, path, sess_options=None, providers=None):
+            self._providers = ["DmlExecutionProvider"] if providers and providers[0] == "DmlExecutionProvider" else ["CPUExecutionProvider"]
+
+        def get_providers(self):
+            return list(self._providers)
+
+        def run(self, output_names, input_feed):
+            if self._providers[0] == "DmlExecutionProvider":
+                return [np.array([[np.nan] * 256], dtype=np.float32)]
+            return [np.ones((1, 256), dtype=np.float32)]
+
+    monkeypatch.setattr(ort, "get_available_providers", lambda: ["DmlExecutionProvider", "CPUExecutionProvider"])
+    monkeypatch.setattr(ort, "InferenceSession", FakeSession)
+    safe = vision._SafeSession(vision.ENCODER_MODEL, tmp_path / "dummy.onnx", requested="auto", cpu_threads=4)
+    assert safe.device == "dml" and safe.provider == "DmlExecutionProvider"
+    out = safe.run(["reid_embedding"], {"data": np.zeros((1, 3, 256, 128), dtype=np.float32)})
+    assert safe.device == "cpu" and safe.provider == "CPUExecutionProvider"
+    assert safe.fallback_reason and "non_finite" in safe.fallback_reason
+    assert np.all(np.isfinite(out[0]))
+
+
+def test_incremental_cache_reuse_skips_detector_and_encoder(tmp_path, monkeypatch):
+    # Create a valid preview image and cached 256-dim unit vector
+    cached_img = tmp_path / "prev.jpg"
+    crop = np.full((80, 40, 3), 120, dtype=np.uint8)
+    ok, jpg = cv2.imencode(".jpg", crop)
+    assert ok
+    cached_img.write_bytes(jpg.tobytes())
+    vec = np.zeros(256, dtype=np.float32)
+    vec[0] = 1.0
+
+    called_sessions = {"count": 0}
+    def fail_if_called():
+        called_sessions["count"] += 1
+        raise AssertionError("should not load ONNX sessions when 100% cached and no refs")
+
+    monkeypatch.setattr(vision, "_sessions", fail_if_called)
+    out_dir = tmp_path / "run_out"
+    meta = vision.group_shooters(
+        videos=[{"id": "v1", "source_path": "unused.mp4"}],
+        candidates=[{"id": "c1", "video_id": "v1", "event_time_ms": 5000}],
+        references=[],
+        output_dir=out_dir,
+        progress=None,
+        cancel_check=None,
+        cached={"c1": {"preview_path": str(cached_img), "vector": vec.tobytes(), "evidence": {"bbox_xyxy": [1, 2, 3, 4], "frame_time_ms": 4800}}},
+        return_meta=True,
+    )
+    assert called_sessions["count"] == 0
+    assert meta["shooter_device"] == "cached"
+    assert meta["reused_count"] == 1 and meta["inferred_count"] == 0
+    (item,) = meta["results"]
+    assert item["candidate_id"] == "c1"
+    assert item["bbox_xyxy"] == [1, 2, 3, 4] and item["frame_time_ms"] == 4800
+    assert Path(item["preview_path"]).is_relative_to(out_dir)
+    assert len(item["appearance"]) == 256 and item["appearance"][0] == pytest.approx(1.0)
 
 
 def test_distinct_time_and_no_manual_overwrite(tmp_path, monkeypatch):

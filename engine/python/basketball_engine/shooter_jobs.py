@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import shooters
 from .adapters.analysis import PipelineCancelled
+from .diagnostics import log_diagnostic
 from .protocol import ProtocolError
 from .request_control import heavy_worker_lease, set_cancel_event
 from .storage import new_id, now_iso
@@ -81,8 +82,55 @@ def pinned_previews(store, db):
     return pinned
 
 
+def _collect_cached_and_prototypes(store, db, candidates, preserved):
+    people = shooters.identities(db)
+    candidate_ids = {c["id"] for c in candidates}
+    candidate_meta = {
+        r["id"]: (r["video_id"], r["event_time_ms"])
+        for r in db.execute("SELECT id, video_id, event_time_ms FROM candidates")
+    }
+    cached = {}
+    prototypes = []
+    for row in shooters.effective_rows(db):
+        cid = row["candidate_id"]
+        vector = row["vector"]
+        if not row["preview"] or vector is None or len(vector) != 256 * 4:
+            continue
+        path = shooters.shot_image_path(store, row["preview"])
+        if path is None or not path.is_file():
+            continue
+        try:
+            evidence = json.loads(row["evidence"] or "{}")
+        except ValueError:
+            evidence = {}
+        if cid in candidate_ids and cid not in preserved:
+            cached[cid] = {
+                "preview_path": str(path),
+                "vector": bytes(vector),
+                "evidence": evidence,
+            }
+        sid = row["shooter_id"]
+        if (
+            row["source"] == "manual"
+            and sid in people
+            and not people[sid]["anonymous"]
+            and not row["rejected"]
+        ):
+            vid, event_ms = candidate_meta.get(cid, (None, None))
+            prototypes.append({
+                "shooter_id": sid,
+                "candidate_id": cid,
+                "video_id": vid,
+                "event_time_ms": event_ms,
+                "preview_path": str(path),
+                "vector": bytes(vector),
+            })
+    return cached, prototypes
+
+
 def start(service, payload):
     store = service._require_store(payload)
+    scope = shooters.normalize_scope(payload.get("scope"))
     with service._job_lock:
         identity = service._project_identity(store)
         service._require_idle_heavy_worker()
@@ -94,7 +142,7 @@ def start(service, payload):
             owner = try_owner_lock(store)
             if owner is None:
                 raise ProtocolError("JOB_ALREADY_RUNNING", "本项目正在识别投篮人")
-            return start_owned(service, store, identity, owner, lease=lease)
+            return start_owned(service, store, identity, owner, lease=lease, scope=scope)
         except BaseException:
             if owner is not None:
                 owner.close()
@@ -102,9 +150,11 @@ def start(service, payload):
             raise
 
 
-def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None):
+def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None,
+                scope=shooters.DEFAULT_SHOOTER_SCOPE):
+    scope = shooters.normalize_scope(scope)
     with shooters.session(store) as db:
-        candidates = [c for c in store.list_candidates(connection=db) if shooters.eligible(c)]
+        candidates = [c for c in store.list_candidates(connection=db) if shooters.in_scope(c, scope)]
         if not candidates:
             raise ProtocolError("NO_SHOOTER_CANDIDATES", "没有可识别的候选片段")
         preserved = pinned_previews(store, db) | {
@@ -115,6 +165,7 @@ def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None)
         for candidate in candidates:
             if candidate["id"] in preserved:
                 candidate["source"] = "manual"
+        cached, prototypes = _collect_cached_and_prototypes(store, db, candidates, preserved)
         refs = shooters.references(db)
         rid = shooters.settings(db)["roster_id"]
         active_videos = {c["video_id"] for c in candidates}
@@ -134,13 +185,18 @@ def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None)
             identity[-1],
             None,
             "shooter_grouping",
-            {"processed": 0, "total": len(candidates)},
+            {"processed": 0, "total": len(candidates), "scope": scope},
             connection=db,
             prepare_id=prepare_id,
         )
     jid = job["id"]
     try:
-        service._launch_project_worker(jid, run, (service, store, identity, jid, videos, candidates, rid, refs, owner), lease=lease)
+        service._launch_project_worker(
+            jid,
+            run,
+            (service, store, identity, jid, videos, candidates, rid, refs, owner, scope, cached, prototypes),
+            lease=lease,
+        )
     except RuntimeError as exc:
         store.update_job(
             jid, state="failed", stage="failed", error_code="SHOOTER_FAILED", error_message=str(exc)
@@ -149,10 +205,19 @@ def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None)
     return {"job": {**job, "type": "shooter_grouping"}}
 
 
-def run(service, store, identity, jid, videos, candidates, rid, refs, owner):
+def run(service, store, identity, jid, videos, candidates, rid, refs, owner,
+        scope=shooters.DEFAULT_SHOOTER_SCOPE, cached=None, prototypes=None):
+    cached = cached or {}
+    prototypes = prototypes or []
     event = service._job_cancel_events[jid]
     directory = store.root / "artifacts/shooter/runs" / jid
-    checkpoint = {"processed": 0, "total": len(candidates), "failed_sources": [], "dropped_count": 0}
+    checkpoint = {
+        "processed": 0,
+        "total": len(candidates),
+        "scope": scope,
+        "failed_sources": [],
+        "dropped_count": 0,
+    }
 
     next_poll = 0.0
 
@@ -200,10 +265,16 @@ def run(service, store, identity, jid, videos, candidates, rid, refs, owner):
             output_dir=directory,
             progress=progress,
             cancel_check=cancelled,
+            cached=cached,
+            prototypes=prototypes,
+            return_meta=True,
         )
         failed_sources = set(checkpoint["failed_sources"])
         if isinstance(results, dict):
-            failed_sources.update(results["failed_sources"])
+            failed_sources.update(results.get("failed_sources") or [])
+            for key in ("shooter_device", "shooter_providers", "reused_count", "inferred_count"):
+                if key in results:
+                    checkpoint[key] = results[key]
             results = results["results"]
         for vid, (path, old) in sources.items():
             try:
@@ -218,7 +289,13 @@ def run(service, store, identity, jid, videos, candidates, rid, refs, owner):
                 raise PipelineCancelled("JOB_CANCELLED")
             service._check_project_identity(store, identity)
             with shooters.session(store) as db:
-                stale = publish(store, db, jid, videos, items, rid, refs, results, checkpoint, directory)
+                stale = publish(store, db, jid, videos, items, rid, refs, results, checkpoint, directory,
+                                prototypes=prototypes)
+        log_diagnostic(
+            f"shooter_grouping completed job={jid} scope={scope} total={len(items)} "
+            f"reused={checkpoint.get('reused_count', 0)} inferred={checkpoint.get('inferred_count', 0)} "
+            f"shooter_device={checkpoint.get('shooter_device', 'unknown')}"
+        )
         for path in stale:
             if path.parent == directory.parent and path != directory:
                 shutil.rmtree(path, ignore_errors=True)
@@ -251,7 +328,8 @@ def run(service, store, identity, jid, videos, candidates, rid, refs, owner):
             owner.close()
 
 
-def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, directory):
+def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, directory, *, prototypes=None):
+    prototypes = prototypes or []
     current_videos = {r["id"]: r for r in db.execute("SELECT * FROM videos")}
     fields = (
         "source_fingerprint",
@@ -271,13 +349,19 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
     }
     original = {c["id"]: c for c in items}
     current = {c["id"]: c for c in store.list_candidates(connection=db) if shooters.eligible(c)}
-    known = {r["shooter_id"] for r in refs}
+    roster_known = {r["shooter_id"] for r in refs}
+    proto_known = {p["shooter_id"] for p in prototypes}
+    known = roster_known | proto_known
     roster_unchanged = shooters.settings(db)["roster_id"] == rid and shooters.references(db) == refs
     old_dirs = preview_directories(store, db)
     previous_groups = {}
     for row in db.execute("SELECT shooter_id,candidate_id FROM shooter_auto WHERE shooter_id LIKE 'anon_%'"):
         previous_groups.setdefault(row["shooter_id"], set()).add(row["candidate_id"])
     previous_ids = {frozenset(cids): sid for sid, cids in previous_groups.items()}
+    preserved_flags = {
+        row["candidate_id"]: (row["confirmed"], row["rejected"])
+        for row in db.execute("SELECT candidate_id, confirmed, rejected FROM shooter_appearance")
+    }
     # Keep the reviewed image and original machine decision under a manual
     # override, including overrides applied while inference was in progress.
     pinned = pinned_previews(store, db)
@@ -303,7 +387,7 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
         sid, key = result.get("shooter_id"), result.get("group_key")
         if sid is not None and sid not in known:
             raise ValueError("识别返回了名单外身份")
-        if not roster_unchanged and sid:
+        if not roster_unchanged and sid and sid in roster_known and sid not in proto_known:
             sid = None
         if not sid and key is not None:
             clusters.setdefault(key, []).append(cid)
@@ -336,8 +420,11 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
             "INSERT INTO shooter_auto VALUES(?,?,?,?)", (cid, sid or by_key.get(key), preview, evidence)
         )
         if preview and appearance is not None:
-            db.execute("INSERT INTO shooter_appearance(candidate_id,vector) VALUES(?,?)",
-                       (cid, struct.pack("<256f", *appearance)))
+            confirmed, rejected = preserved_flags.get(cid, (0, 0))
+            db.execute(
+                "INSERT INTO shooter_appearance(candidate_id,vector,confirmed,rejected) VALUES(?,?,?,?)",
+                (cid, struct.pack("<256f", *appearance), confirmed, rejected),
+            )
     checkpoint["processed"] = checkpoint["total"]
     updated = db.execute(
         """UPDATE jobs SET state='completed',stage='published',progress=1,
