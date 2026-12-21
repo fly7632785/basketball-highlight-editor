@@ -77,7 +77,7 @@ def test_analysis_prepare_switches(scenario, tmp_path, portrait, group):
     assert calls == [
         ("analysis", video["id"]),
         *([("portrait", "c1000"), ("portrait", "c3000")] if portrait else []),
-        *([("grouping", {"c1000", "c3000", "c5000"})] if group else []),
+        *([("grouping", {"c1000", "c3000"})] if group else []),
     ]
     if not portrait and not group:
         assert final["type"] == "analysis"
@@ -187,7 +187,7 @@ def test_batch_runs_after_last_success_and_retries_only_the_failed_stage(scenari
     assert final["checkpoint"]["stages"]["portrait_follow"]["error_code"] == "EXPORT_PREVIEW_FAILED"
     assert final["checkpoint"]["stages"]["shooter_grouping"]["state"] == "completed"
     assert calls == [("analysis", first["id"]), ("analysis", second["id"]),
-                     ("portrait", "c1000"), ("grouping", {"c1000", "c3000", "c5000"})]
+                     ("portrait", "c1000"), ("grouping", {"c1000", "c3000"})]
     call("resume_analysis_prepare", job_id=job["id"], stage="portrait_follow")
     final = _final(service, store, call, job["id"])
     assert final["state"] == "completed"
