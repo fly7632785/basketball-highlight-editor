@@ -27,7 +27,11 @@ _DEVICE_TO_PROVIDER = {
     "coreml": "CoreMLExecutionProvider",
     "cpu": "CPUExecutionProvider",
 }
-_AUTO_DEVICE_PRIORITY = ("cuda", "dml", "coreml", "cpu")
+# Windows onnxruntime-directml 1.24.4 corrupts DEIM outputs (0/10 vs 7/10 CPU)
+# and triggers Access Violation (-1073741819) when DML and CPU sessions coexist
+# in one process. Keep "dml" in SUPPORTED_SHOOTER_DEVICES only for explicit
+# BHE_SHOOTER_DEVICE=dml debugging; auto must never select DML.
+_AUTO_DEVICE_PRIORITY = ("cuda", "coreml", "cpu")
 
 
 def _cpu_threads() -> int:

@@ -131,20 +131,22 @@ def test_two_stage_centroid_merge_and_group_suggestions():
 
 
 def test_device_resolution_priority_and_safe_session_fallback(tmp_path, monkeypatch):
-    # Priority: CUDA > DML > CoreML > CPU
+    # Priority: CUDA > CoreML (arm64) > CPU; auto must never select DML.
     dev, prov = vision.resolve_shooter_device(
         vision.DETECTOR_MODEL, "auto", ["CPUExecutionProvider", "CoreMLExecutionProvider", "DmlExecutionProvider", "CUDAExecutionProvider"],
     )
     assert dev == "cuda" and prov[0] == "CUDAExecutionProvider"
 
-    dev, prov = vision.resolve_shooter_device(
-        vision.DETECTOR_MODEL, "auto", ["CPUExecutionProvider", "CoreMLExecutionProvider", "DmlExecutionProvider"],
-    )
-    assert dev == "dml" and prov[0] == "DmlExecutionProvider"
+    # When only DML and CPU are available, auto falls back to CPU for both models.
+    for model_name in (vision.DETECTOR_MODEL, vision.ENCODER_MODEL):
+        dev, prov = vision.resolve_shooter_device(
+            model_name, "auto", ["DmlExecutionProvider", "CPUExecutionProvider"],
+        )
+        assert dev == "cpu" and prov == ["CPUExecutionProvider"]
 
     monkeypatch.setattr(vision, "_coreml_auto_allowed", lambda: True)
     dev, prov = vision.resolve_shooter_device(
-        vision.DETECTOR_MODEL, "auto", ["CPUExecutionProvider", "CoreMLExecutionProvider"],
+        vision.DETECTOR_MODEL, "auto", ["CPUExecutionProvider", "CoreMLExecutionProvider", "DmlExecutionProvider"],
     )
     assert dev == "coreml" and isinstance(prov[0], tuple)
     assert prov[0][0] == "CoreMLExecutionProvider" and prov[0][1]["ModelFormat"] == "NeuralNetwork"
@@ -154,6 +156,18 @@ def test_device_resolution_priority_and_safe_session_fallback(tmp_path, monkeypa
     )
     assert dev_r == "coreml" and isinstance(prov_r[0], tuple)
     assert prov_r[0][1]["ModelFormat"] == "MLProgram"
+
+    # Explicit DML override remains available for debugging via arg or env var.
+    dev_d, prov_d = vision.resolve_shooter_device(
+        vision.DETECTOR_MODEL, "dml", ["DmlExecutionProvider", "CPUExecutionProvider"],
+    )
+    assert dev_d == "dml" and prov_d == ["DmlExecutionProvider", "CPUExecutionProvider"]
+    monkeypatch.setenv("BHE_SHOOTER_DEVICE", "dml")
+    dev_env, prov_env = vision.resolve_shooter_device(
+        vision.ENCODER_MODEL, None, ["DmlExecutionProvider", "CPUExecutionProvider"],
+    )
+    assert dev_env == "dml" and prov_env == ["DmlExecutionProvider", "CPUExecutionProvider"]
+    monkeypatch.delenv("BHE_SHOOTER_DEVICE", raising=False)
 
     # Explicit CPU override
     dev_c, prov_c = vision.resolve_shooter_device(
@@ -178,7 +192,10 @@ def test_device_resolution_priority_and_safe_session_fallback(tmp_path, monkeypa
 
     monkeypatch.setattr(ort, "get_available_providers", lambda: ["DmlExecutionProvider", "CPUExecutionProvider"])
     monkeypatch.setattr(ort, "InferenceSession", FakeSession)
-    safe = vision._SafeSession(vision.ENCODER_MODEL, tmp_path / "dummy.onnx", requested="auto", cpu_threads=4)
+    safe_auto = vision._SafeSession(vision.DETECTOR_MODEL, tmp_path / "dummy.onnx", requested="auto", cpu_threads=4)
+    assert safe_auto.device == "cpu" and safe_auto.provider == "CPUExecutionProvider"
+
+    safe = vision._SafeSession(vision.ENCODER_MODEL, tmp_path / "dummy.onnx", requested="dml", cpu_threads=4)
     assert safe.device == "dml" and safe.provider == "DmlExecutionProvider"
     out = safe.run(["reid_embedding"], {"data": np.zeros((1, 3, 256, 128), dtype=np.float32)})
     assert safe.device == "cpu" and safe.provider == "CPUExecutionProvider"
