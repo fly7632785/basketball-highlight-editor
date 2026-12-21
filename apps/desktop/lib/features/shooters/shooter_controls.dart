@@ -341,7 +341,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                       ),
                     ),
                     if ((actionKey != null && actionLabel != null) ||
-                        (!waiting && !m.running && !m.needsReload && !stopped))
+                        (!waiting && !m.needsReload && !stopped))
                       Wrap(
                         spacing: 4,
                         runSpacing: 4,
@@ -354,14 +354,11 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                               onPressed: action,
                               child: Text(actionLabel),
                             ),
-                          if (!waiting &&
-                              !m.running &&
-                              !m.needsReload &&
-                              !stopped)
+                          if (!waiting && !m.needsReload && !stopped)
                             TextButton(
                               key: const Key('shooter-manual-entry'),
                               style: compactButton,
-                              onPressed: m.editable
+                              onPressed: m.manualEditable
                                   ? () => _rosterPicker(context, ref, m)
                                   : null,
                               child: Text(s.shooterManual),
@@ -371,7 +368,9 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                   ],
                 ),
               ),
-              if (!waiting && (m.editable || canShowHelp))
+              if (!waiting &&
+                  !m.needsReload &&
+                  (m.manualEditable || canShowHelp))
                 PopupMenuButton<String>(
                   key: const Key('shooter-options'),
                   tooltip: s.shooterOptions,
@@ -401,7 +400,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                     PopupMenuItem(
                       value: 'roster',
                       key: const Key('shooter-roster'),
-                      enabled: m.editable,
+                      enabled: m.manualEditable,
                       child: Text(
                         '${s.shooterRoster} · ${m.roster?['name'] ?? s.shooterNone}',
                       ),
@@ -630,59 +629,84 @@ Future<JsonMap?> _newRosterDialog(
   BheLocalizations strings, {
   required bool hasNamed,
   bool fromCurrentNamed = false,
-}) async {
-  final controller = TextEditingController();
-  var saveNamed = fromCurrentNamed;
-  final result = await showDialog<JsonMap>(
-    context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (dialogContext, update) => AlertDialog(
-        title: Text(strings.shooterNewRoster),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              key: const Key('shooter-roster-name'),
-              controller: controller,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: strings.shooterNewRosterName,
-              ),
-              onSubmitted: (_) => Navigator.pop(dialogContext, {
-                'op': 'create_roster',
-                'name': controller.text,
-                'from_current_named': saveNamed,
-              }),
+}) => showDialog<JsonMap>(
+  context: context,
+  builder: (_) => _NewRosterDialog(
+    strings: strings,
+    hasNamed: hasNamed,
+    fromCurrentNamed: fromCurrentNamed,
+  ),
+);
+
+class _NewRosterDialog extends StatefulWidget {
+  const _NewRosterDialog({
+    required this.strings,
+    required this.hasNamed,
+    required this.fromCurrentNamed,
+  });
+
+  final BheLocalizations strings;
+  final bool hasNamed;
+  final bool fromCurrentNamed;
+
+  @override
+  State<_NewRosterDialog> createState() => _NewRosterDialogState();
+}
+
+class _NewRosterDialogState extends State<_NewRosterDialog> {
+  final _controller = TextEditingController();
+  late bool _saveNamed = widget.fromCurrentNamed;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = widget.strings;
+    Map<String, Object?> result() => {
+      'op': 'create_roster',
+      'name': _controller.text,
+      'from_current_named': _saveNamed,
+    };
+    return AlertDialog(
+      title: Text(strings.shooterNewRoster),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            key: const Key('shooter-roster-name'),
+            controller: _controller,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: strings.shooterNewRosterName,
             ),
-            if (hasNamed && !fromCurrentNamed)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(strings.shooterSaveNamedAsRoster),
-                value: saveNamed,
-                onChanged: (value) => update(() => saveNamed = value == true),
-              ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(strings.shooterCancel),
+            onSubmitted: (_) => Navigator.pop(context, result()),
           ),
-          FilledButton(
-            key: const Key('shooter-roster-create-confirm'),
-            onPressed: () => Navigator.pop(dialogContext, {
-              'op': 'create_roster',
-              'name': controller.text,
-              'from_current_named': saveNamed,
-            }),
-            child: Text(strings.save),
-          ),
+          if (widget.hasNamed && !widget.fromCurrentNamed)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(strings.shooterSaveNamedAsRoster),
+              value: _saveNamed,
+              onChanged: (value) => setState(() => _saveNamed = value == true),
+            ),
         ],
       ),
-    ),
-  );
-  controller.dispose();
-  return result;
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(strings.shooterCancel),
+        ),
+        FilledButton(
+          key: const Key('shooter-roster-create-confirm'),
+          onPressed: () => Navigator.pop(context, result()),
+          child: Text(strings.save),
+        ),
+      ],
+    );
+  }
 }
 
 Future<void> _rosterPicker(
@@ -692,7 +716,7 @@ Future<void> _rosterPicker(
 ) async {
   final legacy = ref.read(playerGroupsProvider.notifier);
   await legacy.ready;
-  if (!context.mounted || !m.editable) return;
+  if (!context.mounted || !m.manualEditable) return;
   final local = ref.read(playerGroupsProvider);
   final imports = {for (final g in local) g.name: g.players};
   final s = shooterStrings(context);
@@ -921,7 +945,7 @@ Future<void> _rosterPicker(
     ),
   );
   if (edit != null) {
-    await m.edit(edit);
+    await m.edit(edit, allowWhileRunning: true);
     if (m.error != null && context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -962,7 +986,10 @@ class ShooterInline extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(shooterGroupingProvider);
-    if (m.root == null || (!m.hasResults && m.members.isEmpty)) {
+    // A selected roster is enough to mark clips by hand, even before any
+    // automatic run; during a run the entry stays available so the reviewer
+    // does not have to wait for inference to finish.
+    if (m.root == null || (!m.hasResults && m.roster == null)) {
       return const SizedBox.shrink();
     }
     ref.watch(shooterBindingsProvider);
@@ -979,7 +1006,7 @@ class ShooterInline extends ConsumerWidget {
     final previousId = a?['previous_shooter_id'];
     final previousName = a?['previous_shooter_name'] as String?;
     Future<void> assign(String? id) => m.assignClip(candidateId, id);
-    final canEdit = enabled && m.editable;
+    final canEdit = enabled && m.manualEditable;
     final displayName = person == null
         ? s.shooterPending
         : shooterName(context, person);
@@ -1075,7 +1102,9 @@ class ShooterInline extends ConsumerWidget {
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
               visualDensity: VisualDensity.compact,
-              onPressed: !canEdit ? null : () => m.edit({'op': 'undo'}),
+              onPressed: !canEdit
+                  ? null
+                  : () => m.edit({'op': 'undo'}, allowWhileRunning: true),
               icon: Icon(Icons.undo, size: 15, color: c.textSecondary),
             ),
         ],
@@ -1120,7 +1149,9 @@ class ShooterInline extends ConsumerWidget {
           IconButton(
             key: const Key('shooter-undo'),
             tooltip: s.shooterUndo,
-            onPressed: !canEdit ? null : () => m.edit({'op': 'undo'}),
+            onPressed: !canEdit
+                ? null
+                : () => m.edit({'op': 'undo'}, allowWhileRunning: true),
             icon: const Icon(Icons.undo, size: 17),
           ),
       ],
@@ -1616,13 +1647,16 @@ Future<bool> _assign(
       );
     },
   );
-  if (edit == null || !m.editable) return false;
+  if (edit == null || !m.manualEditable) return false;
   if (source['candidate_ids'] case [
     final String id,
   ] when edit.length == 1 && edit.containsKey('shooter_id')) {
     await m.assignClip(id, edit['shooter_id'] as String?);
   } else {
-    await m.edit({'op': 'assign', ...source, ...edit});
+    await m.edit(
+      {'op': 'assign', ...source, ...edit},
+      allowWhileRunning: true,
+    );
   }
   return m.error == null;
 }

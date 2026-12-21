@@ -163,10 +163,20 @@ void main() {
   );
   testWidgets('unreliable anchor falls back quietly', (tester) async {
     final h = await launch(tester, unreliable: true);
+    expect(find.byKey(const Key('review-moment-preview')), findsOneWidget);
+    expect(find.byTooltip('本段无进筐瞬间定位（粗筛候选）'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('review-moment-preview')));
+    await tester.pumpAndSettle();
     await shift(tester, LogicalKeyboardKey.keyP);
     expect(h.player.state.position.inMilliseconds, 27000);
     expect(find.byKey(const Key('review-full-clip')), findsNothing);
     expect(h.player.state.playing, isFalse);
+    expect(
+      (await SharedPreferences.getInstance()).getBool(
+        'bhe.review.moment_preview_v1',
+      ),
+      isNot(true),
+    );
     expect(tester.takeException(), isNull);
   });
   testWidgets(

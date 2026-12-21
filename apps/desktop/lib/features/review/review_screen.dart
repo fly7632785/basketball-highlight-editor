@@ -2487,7 +2487,11 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
   }
 
   Future<void> setMomentPreview(bool enabled) async {
-    if (widget.isOriginalVideo || widget.candidate == null) return;
+    if (widget.isOriginalVideo ||
+        widget.candidate == null ||
+        momentPreviewWindow(widget.candidate!) == null) {
+      return;
+    }
     final wasPlaying = _player?.state.playing == true;
     _momentPreviewUserChanged = true;
     setState(() {
@@ -3354,30 +3358,36 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
                   runSpacing: Spacing.xs,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Tooltip(
-                      message: '${l10n.reviewMomentPreview} (Shift+P)',
-                      child: FilterChip(
-                        key: const Key('review-moment-preview'),
-                        selected: _momentPreview,
-                        label: Text(
-                          l10n.reviewMomentPreview,
-                          style: Theme.of(context).textTheme.labelSmall,
-                        ),
-                        onSelected: widget.reviewLocked
-                            ? null
-                            : (enabled) => unawaited(setMomentPreview(enabled)),
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final momentAvailable =
+                            momentPreviewWindow(widget.candidate!) != null;
+                        return Tooltip(
+                          message: momentAvailable
+                              ? '${l10n.reviewMomentPreview} (Shift+P)'
+                              : l10n.reviewMomentPreviewUnavailable,
+                          child: _ReviewMomentAction(
+                            key: const Key('review-moment-preview'),
+                            icon: Icons.center_focus_strong_outlined,
+                            label: l10n.reviewMomentPreview,
+                            enabled: momentAvailable && !widget.reviewLocked,
+                            active: _momentPreview && momentAvailable,
+                            onTap: () =>
+                                unawaited(setMomentPreview(!_momentPreview)),
+                          ),
+                        );
+                      },
                     ),
                     if (_momentPreviewActive)
                       Tooltip(
                         message: '${l10n.reviewFullClip} (Shift+F)',
-                        child: TextButton(
+                        child: _ReviewMomentAction(
                           key: const Key('review-full-clip'),
-                          onPressed:
-                              _ready && _error == null && !widget.reviewLocked
-                              ? () => unawaited(showFullClip())
-                              : null,
-                          child: Text(l10n.reviewFullClip),
+                          icon: Icons.fullscreen_rounded,
+                          label: l10n.reviewFullClip,
+                          enabled: _ready && _error == null && !widget.reviewLocked,
+                          active: false,
+                          onTap: () => unawaited(showFullClip()),
                         ),
                       ),
                   ],
@@ -8877,6 +8887,70 @@ class _DecisionButton extends StatelessWidget {
   }
 }
 
+/// Compact pill used by the review playback toolbar (moment preview and its
+/// full-clip escape hatch) so both controls read as one coherent pair.
+class _ReviewMomentAction extends StatelessWidget {
+  const _ReviewMomentAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool active;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final theme = Theme.of(context);
+    final foreground = !enabled
+        ? c.textTertiary
+        : (active ? c.orange : c.textSecondary);
+    final background = active
+        ? Color.alphaBlend(c.orange.withValues(alpha: .14), c.surface2)
+        : c.surface2;
+    final border = active ? c.orange.withValues(alpha: .5) : c.borderStrong;
+    return Material(
+      color: background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(color: border),
+      ),
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        customBorder: const StadiumBorder(),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: foreground),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: foreground,
+                  fontSize: 12,
+                  height: 1.2,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CandidateShooterButton extends ConsumerWidget {
   const _CandidateShooterButton({
     required this.candidate,
@@ -8889,7 +8963,8 @@ class _CandidateShooterButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(shooterGroupingProvider);
-    if (m.root == null || (!m.hasResults && m.members.isEmpty)) {
+    // A selected roster enables manual marking without any automatic run.
+    if (m.root == null || (!m.hasResults && m.roster == null)) {
       return const SizedBox.shrink();
     }
     final s = shooterStrings(context);
@@ -8908,7 +8983,8 @@ class _CandidateShooterButton extends ConsumerWidget {
     final displayName = person == null
         ? s.shooterPending
         : shooterName(context, person);
-    final canEdit = enabled && m.editable && shooterManualAssignable(candidate);
+    final canEdit =
+        enabled && m.manualEditable && shooterManualAssignable(candidate);
     final foreground = canEdit ? c.textPrimary : c.textTertiary;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
@@ -8996,7 +9072,7 @@ class _CandidateShooterSuggestionBubble extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(shooterGroupingProvider);
-    if (m.root == null || (!m.hasResults && m.members.isEmpty)) {
+    if (m.root == null || (!m.hasResults && m.roster == null)) {
       return const SizedBox.shrink();
     }
     final id = candidate['id'].toString();
@@ -9014,7 +9090,8 @@ class _CandidateShooterSuggestionBubble extends ConsumerWidget {
     }
     final s = shooterStrings(context);
     final c = AppColors.of(context);
-    final canEdit = enabled && m.editable && shooterManualAssignable(candidate);
+    final canEdit =
+        enabled && m.manualEditable && shooterManualAssignable(candidate);
     return Padding(
       padding: const EdgeInsets.only(top: 4),
       child: Align(

@@ -5,6 +5,7 @@ import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/project_session.dart';
 import 'package:desktop/features/review/review_screen.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
+import 'package:desktop/providers/shooter_grouping.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -531,6 +532,87 @@ void main() {
     expect(foldedRow, findsOneWidget);
     _expectNoChinese(t);
     await harness.screenshot(t, '06-low-evidence-fold-expanded-en-light');
+    expect(t.takeException(), isNull);
+  });
+
+  test('manual marking stays editable while grouping runs', () async {
+    final transport = _TriageTransport(
+      candidates: _candidates(english: false),
+    );
+    final model = ShooterGrouping(
+      EngineSession(transport),
+      '/synthetic/triage-project',
+      false,
+    )..job = {'id': 'job-1', 'state': 'running'};
+    expect(model.editable, isFalse);
+    expect(model.manualEditable, isTrue);
+    await model.assignClip('g1', 'alex');
+    expect(
+      transport.calls.any(
+        (c) =>
+            c.$1 == 'edit_shooters' &&
+            c.$2['op'] == 'assign' &&
+            c.$2['shooter_id'] == 'alex',
+      ),
+      isTrue,
+    );
+    model.dispose();
+  });
+
+  testWidgets('unidentified project marks clips by hand after creating a roster', (
+    t,
+  ) async {
+    final transport = _TriageTransport(candidates: _candidates(english: false));
+    await harness.pump(
+      t,
+      _project(english: false),
+      session: _session(transport),
+      size: _size,
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    final mustTab = find.byKey(const ValueKey('review-status-must'));
+    if (mustTab.evaluate().isNotEmpty) {
+      await t.tap(mustTab);
+      await t.pumpAndSettle();
+    }
+    expect(find.byKey(const ValueKey('candidate-shooter-g1')), findsNothing);
+    await t.tap(find.byKey(const Key('shooter-manual-entry')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('shooter-roster-create')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('shooter-roster-name')), 'ceshi');
+    await t.tap(find.byKey(const Key('shooter-roster-create-confirm')));
+    await t.pumpAndSettle();
+    final chip = find.byKey(const ValueKey('candidate-shooter-g1'));
+    expect(chip, findsOneWidget);
+    await t.ensureVisible(chip);
+    await t.tap(chip);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('shooter-change-popover')), findsOneWidget);
+    await t.tap(find.text('新建投篮人'));
+    await t.pumpAndSettle();
+    final nameField = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await t.enterText(nameField, 'AJ');
+    await t.pumpAndSettle();
+    await t.tap(find.text('完成'));
+    await t.pumpAndSettle();
+    expect(
+      transport.calls.any(
+        (c) =>
+            c.$1 == 'edit_shooters' &&
+            c.$2['op'] == 'assign' &&
+            (c.$2['candidate_ids'] as List?)?.contains('g1') == true &&
+            c.$2['name'] == 'AJ',
+      ),
+      isTrue,
+    );
     expect(t.takeException(), isNull);
   });
 }

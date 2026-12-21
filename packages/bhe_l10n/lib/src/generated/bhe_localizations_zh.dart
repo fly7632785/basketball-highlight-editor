@@ -12,6 +12,9 @@ class BheLocalizationsZh extends BheLocalizations {
   String get reviewMomentPreview => '先看进筐前后';
 
   @override
+  String get reviewMomentPreviewUnavailable => '本段无进筐瞬间定位（粗筛候选）';
+
+  @override
   String get reviewFullClip => '看完整出手';
 
   @override

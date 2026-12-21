@@ -179,6 +179,10 @@ class ShooterGrouping extends ChangeNotifier {
       assignments.any((a) => a['source'] == 'manual');
   bool get editable => !busy && !running && !needsReload && !_closed;
 
+  /// Manual clip marking stays available while a grouping run is in flight:
+  /// the engine keeps manual overrides and their pinned previews.
+  bool get manualEditable => !busy && !needsReload && !_closed;
+
   Future<void> _action(Future<void> Function() run) async {
     if (_closed || busy || root == null) return;
     busy = true;
@@ -301,15 +305,18 @@ class ShooterGrouping extends ChangeNotifier {
         )) {
       return;
     }
-    await edit({
-      'op': 'assign',
-      'candidate_ids': [candidateId],
-      'shooter_id': shooterId,
-    });
+    await edit(
+      {
+        'op': 'assign',
+        'candidate_ids': [candidateId],
+        'shooter_id': shooterId,
+      },
+      allowWhileRunning: true,
+    );
   }
 
-  Future<void> edit(JsonMap edit) async {
-    if (!editable) return;
+  Future<void> edit(JsonMap edit, {bool allowWhileRunning = false}) async {
+    if (!(allowWhileRunning ? manualEditable : editable)) return;
     await _action(
       () async => _snapshot(await engine.editShooters(root!, edit)),
     );
