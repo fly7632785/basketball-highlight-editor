@@ -16,6 +16,8 @@ from .tiers import evidence_dict, filter_candidates
 
 SHOOTER_SCOPES = ("goals", "goals_and_suspect", "all_eligible")
 DEFAULT_SHOOTER_SCOPE = "goals"
+# Bump when detector/ReID extraction changes so recorded "no clear portrait" results are retried.
+SHOOTER_EXTRACT_VERSION = 1
 
 PROJECT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS shooter_settings (
@@ -32,6 +34,11 @@ CREATE TABLE IF NOT EXISTS shooter_appearance (
 CREATE TABLE IF NOT EXISTS shooter_manual (
     candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
     shooter_id TEXT, needs_recheck INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS shooter_empty (
+    candidate_id TEXT PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
+    video_id TEXT NOT NULL, event_time_ms INTEGER NOT NULL,
+    start_ms INTEGER NOT NULL, end_ms INTEGER NOT NULL,
+    source_fingerprint TEXT, extract_version INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS shooter_orphans (
     id TEXT PRIMARY KEY, video_id TEXT NOT NULL, candidate_id TEXT NOT NULL,
     event_time_ms INTEGER NOT NULL, shooter_id TEXT NOT NULL, reason TEXT NOT NULL);
@@ -128,7 +135,46 @@ def invalidate_video(db, video_id):
             "DELETE FROM shooter_auto WHERE candidate_id IN (SELECT id FROM candidates WHERE video_id=?)",
             (video_id,),
         )
+        db.execute(
+            "DELETE FROM shooter_empty WHERE candidate_id IN (SELECT id FROM candidates WHERE video_id=?)",
+            (video_id,),
+        )
         db.execute("UPDATE shooter_settings SET undo_json=NULL")
+
+
+def clip_fingerprint(candidate, video):
+    """What a recorded 'no clear portrait' result depends on."""
+    return (
+        int(candidate["event_time_ms"]),
+        int(candidate["review_start_ms"]),
+        int(candidate["review_end_ms"]),
+        video.get("source_fingerprint") if video else None,
+        SHOOTER_EXTRACT_VERSION,
+    )
+
+
+def known_empty_ids(db, candidates, videos):
+    """Candidates already tried without a usable portrait whose clip and source are unchanged."""
+    fingerprints = {v["id"]: v for v in videos}
+    recorded = {
+        r["candidate_id"]: (
+            r["event_time_ms"], r["start_ms"], r["end_ms"], r["source_fingerprint"], r["extract_version"]
+        )
+        for r in db.execute("SELECT * FROM shooter_empty")
+    }
+    return {
+        c["id"]
+        for c in candidates
+        if recorded.get(c["id"]) == clip_fingerprint(c, fingerprints.get(c["video_id"]))
+    }
+
+
+def record_empty(db, candidate, video):
+    event, start, end, fingerprint, version = clip_fingerprint(candidate, video)
+    db.execute(
+        "INSERT OR REPLACE INTO shooter_empty VALUES(?,?,?,?,?,?,?)",
+        (candidate["id"], candidate["video_id"], event, start, end, fingerprint, version),
+    )
 
 
 def retire_decisions(db, video_id, matches, reason):
@@ -330,6 +376,7 @@ def snapshot(store, db, candidates=None):
         )
     current = settings(db)
     return {
+        "unsynced_members": unsynced_members(db, groups),
         "groups": list(groups.values()),
         "group_suggestions": group_suggestions,
         "assignments": assignments,
@@ -348,7 +395,12 @@ def add_suggestions(appearance, people, groups=None):
 
     from .adapters.shooter_identity import rank_feedback, suggest_group_merges
 
-    gallery, pending = [], []
+    # "Live prototype": the same player keeps the same clothes within one game, so the
+    # appearance of clips the user confirmed in this game (manual) is the primary evidence.
+    # Machine-matched clips of this game (auto, e.g. from roster reference photos) only fill
+    # in for players without any confirmed clip. Everything is recomputed from stored vectors,
+    # so each snapshot reflects the latest confirmation without running a model.
+    gallery, auto_gallery, pending = [], [], []
     manual_named_vecs = {}
     auto_named_vecs = {}
     anon_groups = {}
@@ -367,6 +419,7 @@ def add_suggestions(appearance, people, groups=None):
                 gallery.append({**shot, "shooter_id": sid})
                 manual_named_vecs.setdefault(sid, []).append(vec)
             elif not is_anon and row["source"] == "auto":
+                auto_gallery.append({**shot, "shooter_id": sid})
                 auto_named_vecs.setdefault(sid, []).append(vec)
             elif is_anon:
                 entry = anon_groups.setdefault(
@@ -381,6 +434,7 @@ def add_suggestions(appearance, people, groups=None):
                     entry["clip_count"] = len(entry["vectors"])
         elif sid is None:
             pending.append((shot, assignment))
+    gallery = gallery + [item for item in auto_gallery if item["shooter_id"] not in manual_named_vecs]
     if gallery:
         for shot, assignment in pending:
             ranked = rank_feedback(shot, gallery)
@@ -401,6 +455,40 @@ def add_suggestions(appearance, people, groups=None):
         if vecs:
             named_prototypes[sid] = {"name": people[sid]["name"], "vectors": vecs}
     return suggest_group_merges(anon_groups, named_prototypes)
+
+
+def unsynced_members(db, groups):
+    """Named players of this game that the selected roster does not know yet."""
+    rid = settings(db)["roster_id"]
+    if not rid:
+        return []
+    known_ids = {r[0] for r in db.execute("SELECT id FROM lib.members")}
+    roster_names = {r[0] for r in db.execute("SELECT name FROM lib.members WHERE roster_id=?", (rid,))}
+    result, seen = [], set()
+    for sid, group in groups.items():
+        if group.get("anonymous") or sid in known_ids or group["name"] in roster_names or group["name"] in seen:
+            continue
+        seen.add(group["name"])
+        result.append({"id": sid, "name": group["name"], "clip_count": len(group["candidate_ids"])})
+    return result
+
+
+def sync_roster_members(store, db, payload):
+    """Append this game's new named players to the selected roster; never touch existing members."""
+    rid = settings(db)["roster_id"]
+    require(rid, "请先选择常用球友名单")
+    wanted = payload.get("shooter_ids")
+    require(wanted is None or isinstance(wanted, list) and all(isinstance(x, str) for x in wanted), "球友列表无效")
+    added = []
+    for item in snapshot(store, db)["unsynced_members"]:
+        if wanted is not None and item["id"] not in wanted:
+            continue
+        db.execute(
+            "INSERT INTO lib.members(id,roster_id,name,import_name) VALUES(?,?,?,?)",
+            (item["id"], rid, item["name"], item["name"]),
+        )
+        added.append(item["id"])
+    return added
 
 
 def select_roster(db, payload):
@@ -618,6 +706,8 @@ def edit(store, payload):
             change = create_roster(db, payload)
         elif op == "delete_reference":
             delete_reference(db, payload)
+        elif op == "sync_roster_members":
+            synced = sync_roster_members(store, db, payload)
         elif op == "remember_group":
             change = remember_group(store, db, payload)
             db.execute("UPDATE shooter_settings SET undo_json=NULL")
@@ -632,6 +722,8 @@ def edit(store, payload):
         result = snapshot(store, db)
         if op == "create_group":
             result["created_group_id"] = change["created_group"]
+        if op == "sync_roster_members":
+            result["synced_member_ids"] = synced
         return result
 
 

@@ -376,7 +376,7 @@ def _feature_from_cached(entry):
 
 
 def group_shooters(*, videos, candidates, references, output_dir, progress, cancel_check,
-                   cached=None, prototypes=None, return_meta=False):
+                   cached=None, prototypes=None, skip_empty=None, return_meta=False):
     def check():
         if cancel_check and cancel_check():
             raise PipelineCancelled("JOB_CANCELLED")
@@ -391,10 +391,13 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
                 "shooter_providers": {},
                 "reused_count": 0,
                 "inferred_count": 0,
+                "skipped_empty_count": 0,
             }
         return []
     cached = cached or {}
     prototypes = prototypes or []
+    # Clips already tried with an unchanged clip range and source: no clear portrait last time.
+    known_empty = {c["id"] for c in candidates if c["id"] in (skip_empty or ()) and c["id"] not in cached}
     output = Path(output_dir).resolve()
     output.mkdir(parents=True, exist_ok=True)
     by_video = {v["id"]: v for v in videos}
@@ -408,7 +411,7 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
             if loaded is not None:
                 reusable[c["id"]] = (loaded, entry)
 
-    need_detector = any(c["id"] not in reusable for c in candidates)
+    need_detector = any(c["id"] not in reusable and c["id"] not in known_empty for c in candidates)
     need_encoder = need_detector or bool(references)
     detector = encoder = None
     if need_detector:
@@ -420,10 +423,10 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
             _, encoder = _sessions()
 
     rows, failed = [], set()
-    readable = processed = reused_count = inferred_count = 0
+    readable = processed = reused_count = inferred_count = skipped_empty_count = 0
     for vid in dict.fromkeys(c["video_id"] for c in candidates):
         vid_candidates = [c for c in candidates if c["video_id"] == vid]
-        need_video = any(c["id"] not in reusable for c in vid_candidates)
+        need_video = any(c["id"] not in reusable and c["id"] not in known_empty for c in vid_candidates)
         source = by_video.get(vid, {}).get("source_path")
         cap = cv2.VideoCapture(str(source)) if (need_video and source) else None
         try:
@@ -448,6 +451,9 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
                         row["frame_time_ms"] = evidence["frame_time_ms"]
                     readable += 1
                     reused_count += 1
+                elif c["id"] in known_empty:
+                    readable += 1
+                    skipped_empty_count += 1
                 elif cap is None or not cap.isOpened():
                     failed.add(vid)
                 else:
@@ -458,7 +464,9 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
                     else:
                         readable += 1
                         inferred_count += 1
-                        if best:
+                        if not best:
+                            row["no_portrait"] = True
+                        else:
                             key = hashlib.sha256(c["id"].encode()).hexdigest()
                             path = output / (key + ".jpg")
                             ok, jpg = cv2.imencode(".jpg", best["crop"])
@@ -516,5 +524,6 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
             "shooter_providers": providers,
             "reused_count": reused_count,
             "inferred_count": inferred_count,
+            "skipped_empty_count": skipped_empty_count,
         }
     return {"results": results, "failed_sources": sorted(failed)} if failed else results

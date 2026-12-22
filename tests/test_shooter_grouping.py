@@ -750,3 +750,210 @@ def test_incremental_cache_reuse_across_runs_and_group_suggestions_snapshot(proj
     state3 = call("list_shooters")
     c3000 = next(a for a in state3["assignments"] if a["candidate_id"] == "c3000")
     assert c3000.get("suggestions", []) == []
+
+
+def _stub_vision(monkeypatch, vecs, empty=()):
+    """Fake detector/encoder: candidates in `empty` have no clear portrait."""
+    import cv2
+    import numpy as np
+    from engine.python.basketball_engine.adapters import shooter_grouping as vision
+
+    crop = np.full((80, 40, 3), 120, dtype=np.uint8)
+    located = []
+
+    class FakeCap:
+        def isOpened(self):
+            return True
+
+        def get(self, _):
+            return 30.0
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(vision, "_sessions", lambda: (None, None))
+    monkeypatch.setattr(cv2, "VideoCapture", lambda _: FakeCap())
+
+    def fake_locate(_cap, _fps, candidate, _det, _cancel):
+        located.append(candidate["id"])
+        if candidate["id"] in empty:
+            return None
+        return {"box": (10, 10, 50, 90), "ms": candidate["event_time_ms"], "crop": crop}
+
+    monkeypatch.setattr(vision, "_locate", fake_locate)
+    monkeypatch.setattr(vision, "describe", lambda _e, img: (vecs[located[-1]], vision.extract_palette(img)))
+    return located
+
+
+def _vec(*pairs):
+    import numpy as np
+
+    vector = np.zeros(256, dtype=np.float32)
+    for index, value in pairs:
+        vector[index] = value
+    return vector / np.linalg.norm(vector)
+
+
+def _checkpoint(call, store, **payload):
+    job = call("start_shooter_grouping", **payload)["job"]
+    final = wait_job(store, job["id"])
+    assert final["state"] == "completed", final
+    return json.loads(final["checkpoint_json"])
+
+
+def test_clips_without_a_clear_portrait_are_skipped_until_range_source_or_force_changes(project, monkeypatch):
+    call, _, store, _ = project
+    for cid in ("c1000", "c3000"):
+        store.review_candidate(cid, "goal")
+    located = _stub_vision(monkeypatch, {"c3000": _vec((0, 1))}, empty={"c1000"})
+
+    first = _checkpoint(call, store)
+    assert (first["inferred_count"], first["reused_count"], first["skipped_empty_count"]) == (2, 0, 0)
+    assert sorted(located) == ["c1000", "c3000"]
+
+    del located[:]
+    again = _checkpoint(call, store)
+    assert (again["inferred_count"], again["reused_count"], again["skipped_empty_count"]) == (0, 1, 1)
+    assert located == []
+    assert next(a for a in call("list_shooters")["assignments"] if a["candidate_id"] == "c1000")["preview_path"] is None
+
+    with store.connect() as db:
+        db.execute("UPDATE candidates SET review_end_ms=review_end_ms+500 WHERE id='c1000'")
+    adjusted = _checkpoint(call, store)
+    assert adjusted["skipped_empty_count"] == 0 and adjusted["inferred_count"] == 1
+    assert located == ["c1000"]
+    assert _checkpoint(call, store)["skipped_empty_count"] == 1
+
+    # The record was made against another source file / an older extraction version.
+    for column, value in (("source_fingerprint", "previous-source"), ("extract_version", 0)):
+        with store.connect() as db:
+            db.execute(f"UPDATE shooter_empty SET {column}=?", (value,))
+        del located[:]
+        changed = _checkpoint(call, store)
+        assert changed["skipped_empty_count"] == 0 and located == ["c1000"], column
+
+    del located[:]
+    forced = _checkpoint(call, store, force_full=True)
+    assert forced["skipped_empty_count"] == 0 and forced["reused_count"] == 0
+    assert sorted(located) == ["c1000", "c3000"]
+    with pytest.raises(ProtocolError) as err:
+        call("start_shooter_grouping", force_full="yes")
+    assert err.value.code == "INVALID_REQUEST"
+
+
+def test_negative_cache_table_is_added_to_a_legacy_project_db(project):
+    call, _, store, _ = project
+    with store.connect() as db:
+        db.executescript("DROP TABLE IF EXISTS shooter_empty;")
+    assert call("list_shooters")["assignments"]
+    with store.connect() as db:
+        assert db.execute("SELECT 1 FROM sqlite_master WHERE name='shooter_empty'").fetchone()
+
+
+def test_naming_a_group_immediately_suggests_the_same_player_in_this_game(project, monkeypatch):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+
+    def adapter(**kwargs):
+        results = fake_adapter(**kwargs)
+        look = {"c1000": (0, None), "c5000": (0, None), "c7000": (0, .1), "c3000": (2, None)}
+        for row in results:
+            row.pop("group_key", None)
+            hue, tilt = look[row["candidate_id"]]
+            vector = _vec((hue, 1), *([(1, tilt)] if tilt else []))
+            row["appearance"] = vector.tolist()
+            if row["candidate_id"] in ("c1000", "c5000"):
+                row["group_key"] = "outfit"
+        return results
+
+    monkeypatch.setattr(shooter_jobs, "run_adapter", adapter)
+    state = group(call, store)
+    (anon,) = [g for g in state["groups"] if g["anonymous"]]
+    assert set(anon["candidate_ids"]) == {"c1000", "c5000"}
+    pending = next(a for a in state["assignments"] if a["candidate_id"] == "c7000")
+    assert pending["shooter_id"] is None and pending.get("suggestions", []) == []
+
+    renamed = call("edit_shooters", op="rename", shooter_id=anon["id"], name="Captain")
+    suggested = next(a for a in renamed["assignments"] if a["candidate_id"] == "c7000")
+    assert [s["name"] for s in suggested["suggestions"]] == ["Captain"]
+    assert suggested["shooter_id"] is None and suggested["source"] != "manual"
+    other = next(a for a in renamed["assignments"] if a["candidate_id"] == "c3000")
+    assert other.get("suggestions", []) == []
+    # Nothing was reassigned behind the user's back.
+    assert owners(renamed)["c7000"][0] is None and owners(renamed)["c1000"] == (anon["id"], "manual")
+
+
+def test_naming_one_pending_clip_suggests_unnamed_group_with_same_outfit(project, monkeypatch):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    alex, _ = pick_roster(call)
+
+    def adapter(**kwargs):
+        results = fake_adapter(**kwargs)
+        for row in results:
+            row.pop("group_key", None)
+            row["appearance"] = _vec((0, 1)).tolist() if row["candidate_id"] in ("c1000", "c3000", "c5000") \
+                else _vec((4, 1)).tolist()
+            if row["candidate_id"] in ("c3000", "c5000"):
+                row["group_key"] = "same-outfit"
+        return results
+
+    monkeypatch.setattr(shooter_jobs, "run_adapter", adapter)
+    state = group(call, store)
+    (anon,) = [g for g in state["groups"] if g["anonymous"]]
+    assert state["group_suggestions"] == []
+    named = call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c1000"])
+    (suggestion,) = named["group_suggestions"]
+    assert (suggestion["source_group_id"], suggestion["target_shooter_id"], suggestion["clip_count"]) == (
+        anon["id"], alex, 2)
+
+
+def test_machine_matched_clips_of_this_game_suggest_pending_clips_until_the_user_confirms_someone(
+    project, monkeypatch
+):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    alex, ben = pick_roster(call)
+
+    def adapter(**kwargs):
+        results = fake_adapter(**kwargs)
+        for row in results:
+            row.pop("group_key", None)
+            row["appearance"] = _vec((0, 1)).tolist() if row["candidate_id"] in ("c1000", "c7000") \
+                else _vec((4, 1)).tolist()
+        return results
+
+    monkeypatch.setattr(shooter_jobs, "run_adapter", adapter)
+    group(call, store)
+    with store.connect() as db:
+        db.execute("UPDATE shooter_auto SET shooter_id=? WHERE candidate_id='c1000'", (alex,))
+    state = call("list_shooters")
+    pending = next(a for a in state["assignments"] if a["candidate_id"] == "c7000")
+    assert [s["shooter_id"] for s in pending["suggestions"]] == [alex]
+    # A confirmed clip of the same player becomes the live prototype; the machine match steps back.
+    confirmed = call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c5000"])
+    pending = next(a for a in confirmed["assignments"] if a["candidate_id"] == "c7000")
+    assert pending.get("suggestions", []) == []
+
+
+def test_sync_roster_members_only_appends_new_named_players(project):
+    call, _, _, _ = project
+    alex, ben = pick_roster(call)
+    before = call("list_shooters")
+    assert before["unsynced_members"] == []
+    state = call("edit_shooters", op="assign", name="Cara", candidate_ids=["c1000", "c5000"])
+    call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=["c3000"])
+    state = call("edit_shooters", op="create_group", name="Dana", candidate_ids=[])
+    members = lambda s: [m["name"] for m in s["rosters"][0]["members"]]
+    assert members(state) == ["Alex", "Ben"]
+    assert [m["name"] for m in state["unsynced_members"]] == ["Cara", "Dana"]
+    assert state["unsynced_members"][0]["clip_count"] == 2
+    synced = call("edit_shooters", op="sync_roster_members")
+    assert members(synced) == ["Alex", "Ben", "Cara", "Dana"]
+    assert len(synced["synced_member_ids"]) == 2 and synced["unsynced_members"] == []
+    assert call("edit_shooters", op="sync_roster_members")["synced_member_ids"] == []
+    assert [m["id"] for m in synced["rosters"][0]["members"][:2]] == [alex, ben]
+    assert call("list_shooters")["can_undo"] == synced["can_undo"]

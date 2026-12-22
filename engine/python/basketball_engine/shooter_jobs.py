@@ -131,6 +131,9 @@ def _collect_cached_and_prototypes(store, db, candidates, preserved):
 def start(service, payload):
     store = service._require_store(payload)
     scope = shooters.normalize_scope(payload.get("scope"))
+    force_full = payload.get("force_full", False)
+    if not isinstance(force_full, bool):
+        raise ProtocolError("INVALID_REQUEST", "force_full 必须是布尔值")
     with service._job_lock:
         identity = service._project_identity(store)
         service._require_idle_heavy_worker()
@@ -142,7 +145,7 @@ def start(service, payload):
             owner = try_owner_lock(store)
             if owner is None:
                 raise ProtocolError("JOB_ALREADY_RUNNING", "本项目正在识别投篮人")
-            return start_owned(service, store, identity, owner, lease=lease, scope=scope)
+            return start_owned(service, store, identity, owner, lease=lease, scope=scope, force_full=force_full)
         except BaseException:
             if owner is not None:
                 owner.close()
@@ -151,7 +154,7 @@ def start(service, payload):
 
 
 def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None,
-                scope=shooters.DEFAULT_SHOOTER_SCOPE):
+                scope=shooters.DEFAULT_SHOOTER_SCOPE, force_full=False):
     scope = shooters.normalize_scope(scope)
     with shooters.session(store) as db:
         candidates = [c for c in store.list_candidates(connection=db) if shooters.in_scope(c, scope)]
@@ -166,6 +169,15 @@ def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None,
             if candidate["id"] in preserved:
                 candidate["source"] = "manual"
         cached, prototypes = _collect_cached_and_prototypes(store, db, candidates, preserved)
+        skip_empty = set()
+        if force_full:
+            cached = {}
+        else:
+            skip_empty = shooters.known_empty_ids(
+                db,
+                [c for c in candidates if c["id"] not in preserved and c["id"] not in cached],
+                [dict(r) for r in db.execute("SELECT id, source_fingerprint FROM videos")],
+            )
         refs = shooters.references(db)
         rid = shooters.settings(db)["roster_id"]
         active_videos = {c["video_id"] for c in candidates}
@@ -194,7 +206,8 @@ def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None,
         service._launch_project_worker(
             jid,
             run,
-            (service, store, identity, jid, videos, candidates, rid, refs, owner, scope, cached, prototypes),
+            (service, store, identity, jid, videos, candidates, rid, refs, owner, scope, cached, prototypes,
+             skip_empty),
             lease=lease,
         )
     except RuntimeError as exc:
@@ -206,8 +219,9 @@ def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None,
 
 
 def run(service, store, identity, jid, videos, candidates, rid, refs, owner,
-        scope=shooters.DEFAULT_SHOOTER_SCOPE, cached=None, prototypes=None):
+        scope=shooters.DEFAULT_SHOOTER_SCOPE, cached=None, prototypes=None, skip_empty=None):
     cached = cached or {}
+    skip_empty = skip_empty or set()
     prototypes = prototypes or []
     event = service._job_cancel_events[jid]
     directory = store.root / "artifacts/shooter/runs" / jid
@@ -217,6 +231,9 @@ def run(service, store, identity, jid, videos, candidates, rid, refs, owner,
         "scope": scope,
         "failed_sources": [],
         "dropped_count": 0,
+        "reused_count": 0,
+        "inferred_count": 0,
+        "skipped_empty_count": 0,
     }
 
     next_poll = 0.0
@@ -267,12 +284,14 @@ def run(service, store, identity, jid, videos, candidates, rid, refs, owner,
             cancel_check=cancelled,
             cached=cached,
             prototypes=prototypes,
+            skip_empty=skip_empty,
             return_meta=True,
         )
         failed_sources = set(checkpoint["failed_sources"])
         if isinstance(results, dict):
             failed_sources.update(results.get("failed_sources") or [])
-            for key in ("shooter_device", "shooter_providers", "reused_count", "inferred_count"):
+            for key in ("shooter_device", "shooter_providers", "reused_count", "inferred_count",
+                        "skipped_empty_count"):
                 if key in results:
                     checkpoint[key] = results[key]
             results = results["results"]
@@ -294,6 +313,7 @@ def run(service, store, identity, jid, videos, candidates, rid, refs, owner,
         log_diagnostic(
             f"shooter_grouping completed job={jid} scope={scope} total={len(items)} "
             f"reused={checkpoint.get('reused_count', 0)} inferred={checkpoint.get('inferred_count', 0)} "
+            f"skipped_empty={checkpoint.get('skipped_empty_count', 0)} "
             f"shooter_device={checkpoint.get('shooter_device', 'unknown')}"
         )
         for path in stale:
@@ -368,6 +388,7 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
     db.execute("""DELETE FROM shooter_auto WHERE preview IS NULL OR candidate_id NOT IN (
                SELECT candidate_id FROM shooter_manual)""")
     clusters, pending, seen = {}, [], set()
+    video_rows = {v["id"]: v for v in videos}
     for result in results:
         cid = result["candidate_id"]
         if cid in pinned:
@@ -392,6 +413,10 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
         if not sid and key is not None:
             clusters.setdefault(key, []).append(cid)
         preview = result.get("preview_path")
+        if preview:
+            db.execute("DELETE FROM shooter_empty WHERE candidate_id=?", (cid,))
+        elif result.get("no_portrait"):
+            shooters.record_empty(db, old, video_rows[old["video_id"]])
         if preview:
             path = Path(preview).resolve()
             if not path.is_relative_to(directory) or not path.is_file():
