@@ -1398,5 +1398,18 @@
     }
   },
   "shooterRosterClearSelection": "Use no roster",
-  "shooterRosterDone": "Done"
+  "shooterRosterDone": "Done",
+  "shooterZeroRegularsToggle": "Absent regulars ({count})",
+  "@shooterZeroRegularsToggle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRerunFull": "Re-run all (full)",
+  "shooterRerunFullImpact": "Skips old cached features and re-extracts every clip with the latest engine. Your clips and manual shooter assignments will be kept.",
+  "shooterErrNoCandidates": "No goal or suspect clips are ready for recognition yet. Finish detection or add clips first.",
+  "shooterErrSourcesFailed": "Could not read the source video. Check whether the file was moved or deleted.",
+  "shooterErrInterrupted": "The last recognition run was interrupted. Try again to continue."
 }

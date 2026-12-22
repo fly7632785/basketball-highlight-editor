@@ -3189,4 +3189,28 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterRosterDone => 'Done';
+
+  @override
+  String shooterZeroRegularsToggle(int count) {
+    return 'Absent regulars ($count)';
+  }
+
+  @override
+  String get shooterRerunFull => 'Re-run all (full)';
+
+  @override
+  String get shooterRerunFullImpact =>
+      'Skips old cached features and re-extracts every clip with the latest engine. Your clips and manual shooter assignments will be kept.';
+
+  @override
+  String get shooterErrNoCandidates =>
+      'No goal or suspect clips are ready for recognition yet. Finish detection or add clips first.';
+
+  @override
+  String get shooterErrSourcesFailed =>
+      'Could not read the source video. Check whether the file was moved or deleted.';
+
+  @override
+  String get shooterErrInterrupted =>
+      'The last recognition run was interrupted. Try again to continue.';
 }

@@ -617,11 +617,15 @@ class EngineSession {
   Future<JsonMap> editShooters(String root, JsonMap edit) =>
       client.request('edit_shooters', {...edit, 'project_root': root});
 
-  Future<JsonMap> startShooterGrouping(String root, {String scope = 'goals'}) =>
-      client.request('start_shooter_grouping', {
-        'project_root': root,
-        'scope': scope,
-      });
+  Future<JsonMap> startShooterGrouping(
+    String root, {
+    String scope = 'goals',
+    bool forceFull = false,
+  }) => client.request('start_shooter_grouping', {
+    'project_root': root,
+    'scope': scope,
+    if (forceFull) 'force_full': true,
+  });
 
   Future<JsonMap> previewShooterExport(
     String root, {

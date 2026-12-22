@@ -7,6 +7,7 @@ class _ShooterWorkspace extends ConsumerStatefulWidget {
     required this.onPause,
     required this.onLoadCover,
     required this.onRerun,
+    this.onRerunFull,
   });
 
   final ShooterGrouping model;
@@ -14,6 +15,7 @@ class _ShooterWorkspace extends ConsumerStatefulWidget {
   final Future<void> Function() onPause;
   final Future<String?> Function(String, int)? onLoadCover;
   final VoidCallback? onRerun;
+  final VoidCallback? onRerunFull;
 
   @override
   ConsumerState<_ShooterWorkspace> createState() => _ShooterWorkspaceState();
@@ -242,6 +244,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   bool _choosing = false;
   bool _dragging = false;
   bool _foldSmallGroups = false;
+  bool _expandZeroRegulars = false;
   bool _renaming = false;
   bool _showingOriginal = false;
   JsonMap? _target;
@@ -814,8 +817,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     // Keep the current group on screen until the user picks another one.
     if (_currentId != null) groups.putIfAbsent(_currentId, () => _current);
     final activeGroups = groups.keys.toSet();
-    // Regulars without clips stay out of the sidebar. They appear only while
-    // the user is choosing a target or dragging, and always have their keys.
+    // Zero-clip regulars stay visible (muted) when <= 5, and collapse behind
+    // one toggle row when > 5 (auto-expanding while choosing or dragging).
     final hiddenMembers = [
       for (final member in model.members)
         if (!activeGroups.contains(member['id'])) member,
@@ -828,7 +831,18 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     }
     final orderedPeople = _personOrder.where(activeGroups.contains).toList();
     final people = [for (final id in orderedPeople) groups[id]!];
-    _visibleIds = activeGroups.whereType<String>().toSet();
+    final zeroRegularsAlwaysVisible = hiddenMembers.length <= 5;
+    final showZeroRegulars =
+        hiddenMembers.isNotEmpty &&
+        (zeroRegularsAlwaysVisible ||
+            _expandZeroRegulars ||
+            _choosing ||
+            _dragging);
+    _visibleIds = {
+      ...activeGroups.whereType<String>(),
+      if (showZeroRegulars)
+        for (final m in hiddenMembers) m['id'] as String,
+    };
     // Regulars first, then this game's other named players: the same order in
     // which the keys are dealt out.
     final regularIds = {for (final m in model.members) m['id']};
@@ -1081,7 +1095,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                 showNudge: showNudge,
                                               ),
                                               if (namedPeople.isNotEmpty ||
-                                                  keptKeys.isNotEmpty)
+                                                  hiddenMembers.isNotEmpty)
                                                 Padding(
                                                   padding:
                                                       const EdgeInsets.fromLTRB(
@@ -1097,9 +1111,39 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                     ).textTheme.labelSmall,
                                                   ),
                                                 ),
-                                              if (keptKeys.isNotEmpty)
+                                              if (hiddenMembers.length > 5 &&
+                                                  !showZeroRegulars &&
+                                                  keptKeys.isNotEmpty)
                                                 _keptKeysHint(keptKeys),
-                                              for (final group in namedPeople)
+                                              for (final group in namedPeople.where(
+                                                (g) =>
+                                                    regularIds.contains(g['id']),
+                                              ))
+                                                _groupRow(
+                                                  group,
+                                                  grouped[group['id']] ?? [],
+                                                  enabled,
+                                                  compact,
+                                                  currentIds,
+                                                  showNudge: showNudge,
+                                                ),
+                                              if (zeroRegularsAlwaysVisible &&
+                                                  hiddenMembers.isNotEmpty)
+                                                for (final member
+                                                    in hiddenMembers)
+                                                  _groupRow(
+                                                    member,
+                                                    const [],
+                                                    enabled,
+                                                    compact,
+                                                    currentIds,
+                                                    showNudge: showNudge,
+                                                    muted: true,
+                                                  ),
+                                              for (final group in namedPeople.where(
+                                                (g) =>
+                                                    !regularIds.contains(g['id']),
+                                              ))
                                                 _groupRow(
                                                   group,
                                                   grouped[group['id']] ?? [],
@@ -1162,58 +1206,78 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                     showNudge: showNudge,
                                                   ),
                                               ],
-                                              if ((_choosing || _dragging) &&
-                                                  hiddenMembers.isNotEmpty) ...[
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.fromLTRB(
-                                                        8,
-                                                        12,
-                                                        4,
-                                                        4,
-                                                      ),
-                                                  child: Text(
-                                                    s.shooterRosterRegulars,
-                                                    style: Theme.of(
-                                                      context,
-                                                    ).textTheme.labelSmall,
-                                                  ),
-                                                ),
-                                                for (final member
-                                                    in hiddenMembers)
-                                                  _groupRow(
-                                                    member,
-                                                    const [],
-                                                    enabled,
-                                                    compact,
-                                                    currentIds,
-                                                    showNudge: showNudge,
-                                                  ),
-                                              ] else if (!_choosing &&
-                                                  hiddenMembers.isNotEmpty)
-                                                Padding(
-                                                  key: const Key(
-                                                    'shooter-roster-hidden-hint',
-                                                  ),
-                                                  padding:
-                                                      const EdgeInsets.fromLTRB(
-                                                        8,
-                                                        10,
-                                                        4,
-                                                        4,
-                                                      ),
-                                                  child: Text(
-                                                    s.shooterRosterHiddenHint(
-                                                      hiddenMembers.length,
+                                              if (hiddenMembers.length > 5) ...[
+                                                Material(
+                                                  type:
+                                                      MaterialType.transparency,
+                                                  child: InkWell(
+                                                    key: const Key(
+                                                      'shooter-zero-regulars-toggle',
                                                     ),
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .labelSmall
-                                                        ?.copyWith(
-                                                          color: c.textTertiary,
-                                                        ),
+                                                    borderRadius:
+                                                        shooterActionRadius,
+                                                    onTap: () => setState(
+                                                      () =>
+                                                          _expandZeroRegulars =
+                                                              !_expandZeroRegulars,
+                                                    ),
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.fromLTRB(
+                                                            8,
+                                                            8,
+                                                            6,
+                                                            6,
+                                                          ),
+                                                      child: Row(
+                                                        children: [
+                                                          Expanded(
+                                                            child: Text(
+                                                              s.shooterZeroRegularsToggle(
+                                                                hiddenMembers
+                                                                    .length,
+                                                              ),
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style: Theme.of(context)
+                                                                  .textTheme
+                                                                  .labelSmall
+                                                                  ?.copyWith(
+                                                                    color: c
+                                                                        .textTertiary,
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                          Icon(
+                                                            showZeroRegulars
+                                                                ? Icons
+                                                                      .keyboard_arrow_up
+                                                                : Icons
+                                                                      .keyboard_arrow_down,
+                                                            size: 16,
+                                                            color:
+                                                                c.textTertiary,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
                                                   ),
                                                 ),
+                                                if (showZeroRegulars)
+                                                  for (final member
+                                                      in hiddenMembers)
+                                                    _groupRow(
+                                                      member,
+                                                      const [],
+                                                      enabled,
+                                                      compact,
+                                                      currentIds,
+                                                      showNudge: showNudge,
+                                                      muted: true,
+                                                    ),
+                                              ],
                                               if (_choosing)
                                                 TextButton.icon(
                                                   onPressed: enabled
@@ -1477,6 +1541,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     bool compact,
     Set<String> currentIds, {
     bool showNudge = false,
+    bool muted = false,
   }) {
     final s = shooterStrings(context);
     final c = AppColors.of(context);
@@ -1518,7 +1583,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                 ),
               ).copyWith(
                 foregroundColor: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.disabled)
+                  (states) => states.contains(WidgetState.disabled) || muted
                       ? c.textSecondary
                       : c.textPrimary,
                 ),
@@ -1597,12 +1662,15 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
               const SizedBox(width: 4),
               if (clips.isNotEmpty ||
                   personId == null ||
+                  muted ||
                   widget.model.groups.any((g) => g['id'] == personId))
                 Tooltip(
                   message: s.shooterClips(clips.length),
                   child: Text(
                     '${clips.length}',
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: muted ? c.textTertiary : null,
+                    ),
                   ),
                 ),
             ],
@@ -2476,6 +2544,14 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           return;
         }
         widget.onRerun?.call();
+      case 'rerun-full':
+        if (!await _confirmShooterRerun(context, forceFull: true) ||
+            !mounted ||
+            !identical(ref.read(shooterGroupingProvider), model) ||
+            !model.editable) {
+          return;
+        }
+        (widget.onRerunFull ?? widget.onRerun)?.call();
       case 'undo':
         await _undo(model);
       case 'remove-group':
@@ -2682,12 +2758,18 @@ class _WorkspaceHeader extends StatelessWidget {
                   value: 'remove-group',
                   child: Text(s.shooterRemoveFromGame),
                 ),
-              if (canRerun)
+              if (canRerun) ...[
                 PopupMenuItem(
                   key: const Key('shooter-rerun'),
                   value: 'rerun',
                   child: Text(s.shooterRerun),
                 ),
+                PopupMenuItem(
+                  key: const Key('shooter-rerun-full'),
+                  value: 'rerun-full',
+                  child: Text(s.shooterRerunFull),
+                ),
+              ],
               if (model.data['can_undo'] == true)
                 PopupMenuItem(value: 'undo', child: Text(s.shooterUndo)),
             ],

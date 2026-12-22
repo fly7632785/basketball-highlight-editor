@@ -1133,3 +1133,88 @@ def test_remove_member_and_delete_roster_preserve_project_assignments(project):
     assert groups_by_id2[alex]["name"] == "Alex"
     assert groups_by_id2[ben]["name"] == "Ben"
     assert groups_by_id2[ben]["anonymous"] is False
+
+
+def test_sync_roster_members_auto_saves_best_reference_photo(project):
+    call, _, store, _ = project
+    pick_roster(call)
+    c1, c2 = [c["id"] for c in store.list_candidates()[:2]]
+
+    img_dir = store.root / "artifacts/shooter/runs/job_sync_ref"
+    img_dir.mkdir(parents=True, exist_ok=True)
+    preview_file = img_dir / "clear.jpg"
+    preview_file.write_bytes(b"\xff\xd8\xff\xe0sync-clear-jpeg")
+    rel_preview = preview_file.relative_to(store.root).as_posix()
+
+    # Create local named player Leo (with a usable preview + vector) and Mia (no preview).
+    leo = call("edit_shooters", op="create_group", name="Leo", candidate_ids=[c1])["created_group_id"]
+    call("edit_shooters", op="create_group", name="Mia", candidate_ids=[c2])
+    with store.connect() as db:
+        db.execute(
+            "INSERT OR REPLACE INTO shooter_auto VALUES (?, ?, ?, NULL)",
+            (c1, leo, rel_preview),
+        )
+        db.execute(
+            "INSERT OR REPLACE INTO shooter_appearance(candidate_id, vector, confirmed, rejected) "
+            "VALUES (?, ?, 1, 0)",
+            (c1, b"\x01" * (256 * 4)),
+        )
+
+    synced = call("edit_shooters", op="sync_roster_members")
+    assert synced["unsynced_members"] == []
+    active = next(r for r in synced["rosters"] if r["id"] == synced["roster_id"])
+    by_name = {m["name"]: m for m in active["members"]}
+    assert by_name["Leo"]["reference_count"] == 1
+    assert by_name["Leo"]["reference_path"] is not None
+    # Mia has no preview; sync silently keeps name only without failing.
+    assert by_name["Mia"]["reference_count"] == 0
+
+
+def test_add_roster_member_and_select_roster_merge_same_name_local_group(project):
+    call, _, store, _ = project
+    pick_roster(call)
+    snap = call("list_shooters")
+    rid = snap["roster_id"]
+    c1, c2 = [c["id"] for c in store.list_candidates()[:2]]
+
+    # Local player named "灰色" (with trailing space on add_roster_member).
+    gray_local = call("edit_shooters", op="create_group", name="灰色", candidate_ids=[c1])["created_group_id"]
+    after_add = call("edit_shooters", op="add_roster_member", roster_id=rid, name=" 灰色 ")
+    assert after_add["added_member_id"] == gray_local
+    active = next(r for r in after_add["rosters"] if r["id"] == rid)
+    gray_members = [m for m in active["members"] if m["name"].strip() == "灰色"]
+    assert len(gray_members) == 1
+    gray_groups = [g for g in after_add["groups"] if g["name"].strip() == "灰色"]
+    assert len(gray_groups) == 1
+    assert gray_groups[0]["id"] == gray_local
+    assert c1 in gray_groups[0]["candidate_ids"]
+
+    # Also verify select_roster merges an unlinked local group with a pre-existing regular.
+    other = call("edit_shooters", op="create_roster", name="周六球局")["roster_id"]
+    target_sid = call("edit_shooters", op="add_roster_member", roster_id=other, name="老陈")["added_member_id"]
+    call("edit_shooters", op="select_roster", roster_id=rid)
+    call("edit_shooters", op="create_group", name="老陈", candidate_ids=[c2])
+    switched = call("edit_shooters", op="select_roster", roster_id=other)
+    chen_groups = [g for g in switched["groups"] if g["name"] == "老陈"]
+    assert len(chen_groups) == 1
+    assert chen_groups[0]["id"] == target_sid
+    assert c2 in chen_groups[0]["candidate_ids"]
+
+
+def test_start_shooter_grouping_goals_falls_back_to_suspects_when_no_goals(project, monkeypatch):
+    call, _, store, _ = project
+    # Candidates in the fixture start as pending suspects with 0 confirmed goals.
+    all_ids = {c["id"] for c in store.list_candidates()}
+    _stub_vision(monkeypatch, {}, empty=all_ids)
+
+    # Default scope="goals" must fall back to all_eligible instead of raising NO_SHOOTER_CANDIDATES.
+    cp = _checkpoint(call, store, scope="goals")
+    assert cp["scope"] == "all_eligible"
+    assert cp["total"] == len(all_ids)
+
+    # When truly zero eligible candidates exist, NO_SHOOTER_CANDIDATES is still raised.
+    for cid in all_ids:
+        store.review_candidate(cid, "excluded")
+    with pytest.raises(ProtocolError) as err:
+        call("start_shooter_grouping", scope="goals")
+    assert err.value.code == "NO_SHOOTER_CANDIDATES"

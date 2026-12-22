@@ -2851,4 +2851,25 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterRosterDone => '完成';
+
+  @override
+  String shooterZeroRegularsToggle(int count) {
+    return '未出场常客（$count 位）';
+  }
+
+  @override
+  String get shooterRerunFull => '全部重新识别';
+
+  @override
+  String get shooterRerunFullImpact =>
+      '会跳过旧缓存，用新版引擎重新提取所有片段并自动分组；你手动标好的人和片段都会保留。';
+
+  @override
+  String get shooterErrNoCandidates => '当前项目还没有可识别的进球或疑似片段，请先完成检测或手动添加片段。';
+
+  @override
+  String get shooterErrSourcesFailed => '无法读取原视频，请检查视频文件是否已移动或删除。';
+
+  @override
+  String get shooterErrInterrupted => '上次识别已中断，可点重试继续。';
 }

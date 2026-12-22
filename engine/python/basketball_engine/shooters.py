@@ -475,6 +475,76 @@ def unsynced_members(db, groups):
     return result
 
 
+def _pick_best_reference_candidate(store, db, sid):
+    """Pick the clearest non-rejected clip for a player to auto-save as reference."""
+    rows = db.execute(
+        """SELECT c.id, a.preview, f.vector, f.confirmed, f.rejected, m.candidate_id manual_id
+           FROM candidates c
+           LEFT JOIN shooter_manual m ON m.candidate_id=c.id AND m.needs_recheck=0
+           LEFT JOIN shooter_auto a ON a.candidate_id=c.id
+           LEFT JOIN shooter_appearance f ON f.candidate_id=c.id
+           WHERE (CASE WHEN m.candidate_id IS NOT NULL THEN m.shooter_id ELSE a.shooter_id END)=?
+             AND a.preview IS NOT NULL
+             AND coalesce(f.rejected, 0)=0
+           ORDER BY
+             (f.vector IS NOT NULL AND length(f.vector) > 0) DESC,
+             coalesce(f.confirmed, 0) DESC,
+             (m.candidate_id IS NOT NULL) DESC,
+             c.event_time_ms ASC""",
+        (sid,),
+    ).fetchall()
+    for row in rows:
+        path = shot_image_path(store, row["preview"])
+        if path is not None and path.is_file() and path.stat().st_size > 0:
+            return row["id"]
+    return None
+
+
+def _local_named_matches(db, name):
+    """Return unlinked project-local named identity IDs matching stripped name."""
+    norm = name.strip()
+    if not norm:
+        return []
+    rows = db.execute(
+        """SELECT id, name FROM shooter_identities
+           WHERE anonymous=0 AND id NOT IN (SELECT id FROM lib.members)
+           ORDER BY rowid"""
+    ).fetchall()
+    matched = []
+    for row in rows:
+        if row["name"].strip() != norm:
+            continue
+        sid = row["id"]
+        used = db.execute(
+            "SELECT 1 FROM shooter_manual WHERE shooter_id=? "
+            "UNION ALL SELECT 1 FROM shooter_auto WHERE shooter_id=? "
+            "UNION ALL SELECT 1 FROM shooter_local_groups WHERE shooter_id=? "
+            "UNION ALL SELECT 1 FROM shooter_orphans WHERE shooter_id=? "
+            "LIMIT 1",
+            (sid, sid, sid, sid),
+        ).fetchone()
+        if used:
+            matched.append(sid)
+    return matched
+
+
+def _repoint_identity(db, old_sid, new_sid):
+    if old_sid == new_sid:
+        return
+    db.execute("UPDATE shooter_manual SET shooter_id=? WHERE shooter_id=?", (new_sid, old_sid))
+    db.execute("UPDATE shooter_auto SET shooter_id=? WHERE shooter_id=?", (new_sid, old_sid))
+    db.execute("UPDATE shooter_orphans SET shooter_id=? WHERE shooter_id=?", (new_sid, old_sid))
+    db.execute("DELETE FROM shooter_local_groups WHERE shooter_id=?", (old_sid,))
+    db.execute("DELETE FROM shooter_identities WHERE id=?", (old_sid,))
+
+
+def _merge_local_groups_into_active_roster(db, rid):
+    for member in db.execute("SELECT id, name FROM lib.members WHERE roster_id=?", (rid,)).fetchall():
+        for local_sid in _local_named_matches(db, member["name"]):
+            _repoint_identity(db, local_sid, member["id"])
+            remember_identity(db, member["id"], member["name"], False)
+
+
 def sync_roster_members(store, db, payload):
     """Append this game's new named players to the selected roster; never touch existing members."""
     rid = settings(db)["roster_id"]
@@ -490,6 +560,12 @@ def sync_roster_members(store, db, payload):
             "INSERT INTO lib.members(id,roster_id,name,import_name) VALUES(?,?,?,NULL)",
             (item["id"], rid, item["name"]),
         )
+        best_cid = _pick_best_reference_candidate(store, db, item["id"])
+        if best_cid is not None:
+            try:
+                save_reference(store, db, best_cid, item["id"])
+            except ProtocolError:
+                pass
         added.append(item["id"])
     return added
 
@@ -524,6 +600,8 @@ def select_roster(db, payload):
         )
     db.execute("UPDATE shooter_settings SET roster_id=?,undo_json=NULL", (rid,))
     db.execute("INSERT OR REPLACE INTO lib.settings VALUES(1,?)", (rid,))
+    if rid is not None:
+        _merge_local_groups_into_active_roster(db, rid)
 
 
 def remember_identity(db, sid, name, anonymous=False):
@@ -815,7 +893,8 @@ def add_roster_member(db, payload):
         "该名单已有同名球友，请修改姓名或选择已有球友。",
         "ROSTER_NAME_CONFLICT",
     )
-    sid = new_id("person")
+    matches = _local_named_matches(db, name) if rid == settings(db)["roster_id"] else []
+    sid = matches[0] if matches else new_id("person")
     try:
         db.execute(
             "INSERT INTO lib.members(id,roster_id,name,import_name) VALUES(?,?,?,NULL)",
@@ -825,6 +904,10 @@ def add_roster_member(db, payload):
         raise ProtocolError(
             "ROSTER_NAME_CONFLICT", "该名单已有同名球友，请修改姓名或选择已有球友。"
         ) from exc
+    if matches:
+        for extra_sid in matches[1:]:
+            _repoint_identity(db, extra_sid, sid)
+        remember_identity(db, sid, name, False)
     return {"member_id": sid}
 
 

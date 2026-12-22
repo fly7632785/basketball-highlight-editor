@@ -156,8 +156,16 @@ def start(service, payload):
 def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None,
                 scope=shooters.DEFAULT_SHOOTER_SCOPE, force_full=False):
     scope = shooters.normalize_scope(scope)
+    effective_scope = scope
     with shooters.session(store) as db:
-        candidates = [c for c in store.list_candidates(connection=db) if shooters.in_scope(c, scope)]
+        candidates = [c for c in store.list_candidates(connection=db) if shooters.in_scope(c, effective_scope)]
+        if not candidates and scope == "goals":
+            fallback = [
+                c for c in store.list_candidates(connection=db) if shooters.in_scope(c, "all_eligible")
+            ]
+            if fallback:
+                effective_scope = "all_eligible"
+                candidates = fallback
         if not candidates:
             raise ProtocolError("NO_SHOOTER_CANDIDATES", "没有可识别的候选片段")
         preserved = pinned_previews(store, db) | {
@@ -197,7 +205,7 @@ def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None,
             identity[-1],
             None,
             "shooter_grouping",
-            {"processed": 0, "total": len(candidates), "scope": scope},
+            {"processed": 0, "total": len(candidates), "scope": effective_scope},
             connection=db,
             prepare_id=prepare_id,
         )
@@ -206,8 +214,8 @@ def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None,
         service._launch_project_worker(
             jid,
             run,
-            (service, store, identity, jid, videos, candidates, rid, refs, owner, scope, cached, prototypes,
-             skip_empty),
+            (service, store, identity, jid, videos, candidates, rid, refs, owner, effective_scope, cached,
+             prototypes, skip_empty),
             lease=lease,
         )
     except RuntimeError as exc:
@@ -423,6 +431,7 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
                 raise ValueError("识别返回了无效的出手图")
             preview = path.relative_to(store.root).as_posix()
         evidence = {k: result[k] for k in ("bbox_xyxy", "frame_time_ms", "reason") if k in result}
+        evidence["extract_version"] = shooters.SHOOTER_EXTRACT_VERSION
         pending.append((cid, sid, key, preview, json.dumps(evidence), result.get("appearance")))
     by_key = {}
     count = db.execute("SELECT COUNT(*) FROM shooter_identities WHERE id LIKE 'anon_%'").fetchone()[0]

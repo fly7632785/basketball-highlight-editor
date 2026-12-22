@@ -385,13 +385,15 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: 32,
+            height: 36,
             child: TextField(
               key: const Key('shooter-roster-search'),
               controller: _searchController,
+              maxLines: 1,
+              textAlignVertical: TextAlignVertical.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: c.textPrimary,
-                fontSize: 12,
+                fontSize: 12.5,
               ),
               decoration: InputDecoration(
                 hintText: s.shooterRosterSearchPlaceholder,
@@ -399,12 +401,11 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
                   color: c.textTertiary,
                   fontSize: 12,
                 ),
-                isDense: true,
                 filled: true,
                 fillColor: c.surface2,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 8,
+                  vertical: 0,
                 ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(6),
@@ -945,13 +946,15 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
                 children: [
                   Expanded(
                     child: SizedBox(
-                      height: 32,
+                      height: 36,
                       child: TextField(
                         key: const Key('shooter-roster-add-input'),
                         controller: _addMemberController,
+                        maxLines: 1,
+                        textAlignVertical: TextAlignVertical.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: c.textPrimary,
-                          fontSize: 12,
+                          fontSize: 12.5,
                         ),
                         decoration: InputDecoration(
                           hintText: s.shooterRosterAddPlaceholder(rosterName),
@@ -959,12 +962,11 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
                             color: c.textTertiary,
                             fontSize: 12,
                           ),
-                          isDense: true,
                           filled: true,
                           fillColor: c.background,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 10,
-                            vertical: 6,
+                            vertical: 0,
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(6),
@@ -985,19 +987,19 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
                   ),
                   const SizedBox(width: 8),
                   SizedBox(
-                    height: 32,
+                    height: 36,
                     child: OutlinedButton(
                       key: const Key('shooter-roster-add-button'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: c.textPrimary,
                         backgroundColor: c.surface2,
                         side: BorderSide(color: c.borderStrong),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(6),
                         ),
                         textStyle: theme.textTheme.labelMedium?.copyWith(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w500,
                         ),
                       ),

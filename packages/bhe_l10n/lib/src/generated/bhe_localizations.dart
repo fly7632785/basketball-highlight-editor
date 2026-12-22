@@ -5048,6 +5048,42 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'完成'**
   String get shooterRosterDone;
+
+  /// No description provided for @shooterZeroRegularsToggle.
+  ///
+  /// In zh, this message translates to:
+  /// **'未出场常客（{count} 位）'**
+  String shooterZeroRegularsToggle(int count);
+
+  /// No description provided for @shooterRerunFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部重新识别'**
+  String get shooterRerunFull;
+
+  /// No description provided for @shooterRerunFullImpact.
+  ///
+  /// In zh, this message translates to:
+  /// **'会跳过旧缓存，用新版引擎重新提取所有片段并自动分组；你手动标好的人和片段都会保留。'**
+  String get shooterRerunFullImpact;
+
+  /// No description provided for @shooterErrNoCandidates.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前项目还没有可识别的进球或疑似片段，请先完成检测或手动添加片段。'**
+  String get shooterErrNoCandidates;
+
+  /// No description provided for @shooterErrSourcesFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法读取原视频，请检查视频文件是否已移动或删除。'**
+  String get shooterErrSourcesFailed;
+
+  /// No description provided for @shooterErrInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次识别已中断，可点重试继续。'**
+  String get shooterErrInterrupted;
 }
 
 class _BheLocalizationsDelegate

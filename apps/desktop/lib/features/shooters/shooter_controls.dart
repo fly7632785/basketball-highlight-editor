@@ -50,14 +50,21 @@ BheLocalizations shooterStrings(BuildContext context) =>
     Localizations.of<BheLocalizations>(context, BheLocalizations) ??
     lookupBheLocalizations(Localizations.localeOf(context));
 
-Future<bool> _confirmShooterRerun(BuildContext context) async {
+Future<bool> _confirmShooterRerun(
+  BuildContext context, {
+  bool forceFull = false,
+}) async {
   final s = shooterStrings(context);
   return await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Row(
             children: [
-              Expanded(child: Text(s.shooterRerunTitle)),
+              Expanded(
+                child: Text(
+                  forceFull ? s.shooterRerunFull : s.shooterRerunTitle,
+                ),
+              ),
               IconButton(
                 key: const Key('shooter-rerun-close'),
                 tooltip: s.shooterClose,
@@ -66,7 +73,9 @@ Future<bool> _confirmShooterRerun(BuildContext context) async {
               ),
             ],
           ),
-          content: Text(s.shooterRerunImpact),
+          content: Text(
+            forceFull ? s.shooterRerunFullImpact : s.shooterRerunImpact,
+          ),
           actions: [
             TextButton(
               key: const Key('shooter-rerun-cancel'),
@@ -83,6 +92,23 @@ Future<bool> _confirmShooterRerun(BuildContext context) async {
         ),
       ) ??
       false;
+}
+
+String _friendlyShooterError(
+  BheLocalizations s,
+  BuildContext context,
+  String raw, {
+  String? code,
+}) {
+  final effectiveCode =
+      code ?? RegExp(r'^([A-Z][A-Z0-9_]+):').firstMatch(raw.trim())?.group(1);
+  return switch (effectiveCode) {
+    'NO_SHOOTER_CANDIDATES' => s.shooterErrNoCandidates,
+    'SHOOTER_ALL_SOURCES_FAILED' => s.shooterErrSourcesFailed,
+    'SHOOTER_INTERRUPTED' => s.shooterErrInterrupted,
+    'JOB_ALREADY_RUNNING' || 'PROJECT_BUSY' => s.shooterBusy,
+    _ => context.bheText(raw),
+  };
 }
 
 String shooterName(BuildContext context, JsonMap person) {
@@ -180,11 +206,14 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         ? null
         : m.error?.toString() ??
               (failed ? (m.job?['error_message']?.toString()) : null);
+    final problemCode = !waiting && m.error == null && failed
+        ? (m.job?['error_code']?.toString())
+        : null;
     final stopped = failed || cancelled;
     final results = m.hasResults;
     final pending = results ? _pending(m, widget.candidates).length : 0;
     final canStart = m.editable && !blocked && count > 0;
-    void start({String? scope}) {
+    void start({String? scope, bool forceFull = false}) {
       if (!mounted || !identical(ref.read(shooterGroupingProvider), m)) return;
       final project = ref.read(projectProvider);
       if (project.analysisRunning ||
@@ -196,12 +225,15 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         m.start(
           ref.read(projectProvider.notifier).flushReviewQueue,
           scope: scope ?? (_includeSuspects ? 'goals_and_suspect' : 'goals'),
+          forceFull: forceFull,
         ),
       );
     }
 
-    Future<void> retry() async {
-      if (!results || await _confirmShooterRerun(context)) start();
+    Future<void> retry({bool forceFull = false}) async {
+      if (!results || await _confirmShooterRerun(context, forceFull: forceFull)) {
+        start(forceFull: forceFull);
+      }
     }
 
     void groups() => context.push(
@@ -212,6 +244,9 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         onPause: widget.onPause,
         onLoadCover: widget.onLoadCover,
         onRerun: blocked || count == 0 ? null : start,
+        onRerunFull: blocked || count == 0
+            ? null
+            : () => start(forceFull: true),
       ),
     );
     final c = AppColors.of(context);
@@ -303,7 +338,9 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
       ),
     );
     final guidance = canShowHelp && showHelp && !blocked && count > 0;
-    final detail = problem == null ? null : context.bheText(problem);
+    final detail = problem == null
+        ? null
+        : _friendlyShooterError(s, context, problem, code: problemCode);
     final note = waiting
         ? s.shooterWaitForRefresh
         : [
@@ -392,6 +429,10 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                     if (value == 'roster') _rosterPicker(context, ref, m);
                     if (value == 'help') setState(() => _showHelp = true);
                     if (value == 'groups') groups();
+                    if (value == 'rerun') unawaited(retry());
+                    if (value == 'rerun-full') {
+                      unawaited(retry(forceFull: true));
+                    }
                   },
                   itemBuilder: (_) => [
                     if (stopped && results && !m.needsReload)
@@ -399,6 +440,18 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                         value: 'groups',
                         child: Text(s.shooterGroups),
                       ),
+                    if (results && canStart) ...[
+                      PopupMenuItem(
+                        value: 'rerun',
+                        key: const Key('shooter-toolbar-rerun'),
+                        child: Text(s.shooterRerun),
+                      ),
+                      PopupMenuItem(
+                        value: 'rerun-full',
+                        key: const Key('shooter-toolbar-rerun-full'),
+                        child: Text(s.shooterRerunFull),
+                      ),
+                    ],
                     PopupMenuItem(
                       value: 'roster',
                       key: const Key('shooter-roster'),

@@ -234,12 +234,17 @@ class ShooterGrouping extends ChangeNotifier {
   Future<void> start(
     Future<void> Function() flushReview, {
     String scope = 'goals',
+    bool forceFull = false,
   }) async {
     if (!editable) return;
     await _action(() async {
       await flushReview();
       if (_closed) return;
-      final reply = await engine.startShooterGrouping(root!, scope: scope);
+      final reply = await engine.startShooterGrouping(
+        root!,
+        scope: scope,
+        forceFull: forceFull,
+      );
       await _jobUpdate(reply);
     });
   }
