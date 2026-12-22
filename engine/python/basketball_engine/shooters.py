@@ -17,7 +17,7 @@ from .tiers import evidence_dict, filter_candidates
 SHOOTER_SCOPES = ("goals", "goals_and_suspect", "all_eligible")
 DEFAULT_SHOOTER_SCOPE = "goals"
 # Bump when detector/ReID extraction changes so recorded "no clear portrait" results are retried.
-SHOOTER_EXTRACT_VERSION = 1
+SHOOTER_EXTRACT_VERSION = 2
 
 PROJECT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS shooter_settings (

@@ -385,3 +385,189 @@ def test_recovered_shots_cannot_bridge_incompatible_members(monkeypatch):
     missing, first, second, third = rows
     assert "group_key" not in missing
     assert first["group_key"] == second["group_key"] == third["group_key"]
+
+
+def test_vertical_court_band_crop_coordinate_restore_and_no_hoop_fallback():
+    hoop = (855.0, 757.0, 922.0, 828.0)
+    crop = vision._vertical_court_band_crop(1080, 1920, hoop)
+    assert crop is not None
+    cx1, cy1, cx2, cy2 = crop
+    assert (cx1, cx2) == (0, 1080) and (cy2 - cy1) == 1080
+    assert abs(((cy1 + cy2) / 2.0) - (hoop[3] + 0.14 * 1920)) <= 1.0
+
+    # Safe fallback to full frame when hoop_bbox is missing or video is horizontal.
+    assert vision._vertical_court_band_crop(1080, 1920, None) is None
+    assert vision._vertical_court_band_crop(1920, 1080, hoop) is None
+
+    # Coordinates returned from crop-space DEIM must be restored to full-frame display space.
+    frame = np.zeros((1920, 1080, 3), dtype=np.uint8)
+    frame[cy1 + 200:cy1 + 420, 300:390] = (40, 180, 220)
+
+    class CropDetector:
+        def run(self, _outputs, feed):
+            assert feed["orig_target_sizes"].tolist() == [[1080, 1080]]
+            return (
+                np.array([[6, 1]]),
+                np.array([[[300, 200, 390, 420], [340, 210, 360, 230]]]),
+                np.array([[0.85, 0.90]]),
+            )
+
+    (obs,) = vision._observations(CropDetector(), frame, 500, [], crop_box=crop)
+    assert obs["box"] == (300, cy1 + 200, 390, cy1 + 420)
+    assert obs["near"]
+    assert obs["crop"].shape == (220, 90, 3)
+    assert np.all(obs["crop"] == np.array([40, 180, 220], dtype=np.uint8))
+
+
+def test_local_hd_fallback_triggers_only_on_primary_miss_and_filters_crop_edge(monkeypatch):
+    frames = [np.zeros((1080, 1920, 3), dtype=np.uint8) for _ in range(3)]
+    monkeypatch.setattr(
+        vision.PortraitTracker,
+        "_sample_frames",
+        staticmethod(lambda _cap, _start, _count, _fps, _cancel: list(enumerate(frames))),
+    )
+
+    class FakeCap:
+        def get(self, _prop):
+            return float("nan")
+
+    hoop = [905.0, 373.0, 954.0, 452.0]
+    traj = [{"x": 650.0, "y": 420.0, "time": 9.0}, {"x": 750.0, "y": 380.0, "time": 9.1}, {"x": 850.0, "y": 360.0, "time": 9.2}]
+    hd_roi = vision._local_hd_roi(1920, 1080, hoop, traj)
+    assert hd_roi is not None
+    hx1, hy1, hx2, hy2 = hd_roi
+    assert (hx2 - hx1, hy2 - hy1) == (960, 724)
+    # Crop top sits well above rim top (373px) so jumping arms are not clipped.
+    assert hy1 < 280
+
+    candidate = {
+        "id": "c_hd",
+        "event_time_ms": 10_000,
+        "hoop_bbox": hoop,
+        "evidence": {"overlay": {"trajectory": traj}},
+    }
+
+    # Case 1: Primary full-frame pass succeeds -> fallback HD pass must NOT run.
+    primary_sizes = []
+
+    class PrimaryHitDetector:
+        def run(self, _outputs, feed):
+            size = feed["orig_target_sizes"].tolist()[0]
+            primary_sizes.append(size)
+            return (
+                np.array([[6, 1]]),
+                np.array([[[500, 400, 600, 660], [540, 410, 560, 430]]]),
+                np.array([[0.85, 0.90]]),
+            )
+
+    hit = vision._locate(FakeCap(), 30.0, candidate, PrimaryHitDetector(), None)
+    assert hit is not None and hit["box"] == (500, 400, 600, 660)
+    assert primary_sizes == [[1920, 1080]] * 3
+
+    # Case 2: Primary pass misses -> HD fallback runs, filters +/-3px edge boxes, and rescues interior shooter.
+    fallback_sizes = []
+
+    class FallbackOnlyDetector:
+        def run(self, _outputs, feed):
+            size = feed["orig_target_sizes"].tolist()[0]
+            fallback_sizes.append(size)
+            if size == [1920, 1080]:
+                return np.zeros((1, 0), dtype=np.int64), np.zeros((1, 0, 4), dtype=np.float32), np.zeros((1, 0), dtype=np.float32)
+            # Inside HD crop: left-edge box (x1=2), right-edge box (x2=958), and clean interior box (x=220..320)
+            return (
+                np.array([[6, 6, 6, 1]]),
+                np.array([[
+                    [2, 200, 90, 460],
+                    [870, 200, 958, 460],
+                    [220, 200, 320, 460],
+                    [265, 210, 285, 230],
+                ]], dtype=np.float32),
+                np.array([[0.95, 0.92, 0.72, 0.90]], dtype=np.float32),
+            )
+
+    rescued = vision._locate(FakeCap(), 30.0, candidate, FallbackOnlyDetector(), None)
+    assert rescued is not None
+    assert rescued["box"] == (hx1 + 220, hy1 + 200, hx1 + 320, hy1 + 460)
+    assert fallback_sizes == [[1920, 1080]] * 3 + [[960, 724]] * 3
+
+
+def test_multiframe_fusion_anti_drift_guard_and_clearest_preview_selection(monkeypatch):
+    def make_crop(tag_val, sharp=False):
+        img = np.full((180, 80, 3), tag_val, dtype=np.uint8)
+        if sharp:
+            # High-contrast alternating stripes inside torso/head ROI for high Laplacian variance.
+            img[20:150:2, 10:70] = min(255, tag_val + 90)
+            img[21:150:2, 10:70] = max(0, tag_val - 60)
+        return img
+
+    crop_anchor = make_crop(100, sharp=False)   # blurry anchor
+    crop_clean1 = make_crop(120, sharp=True)    # clearest unoccluded same player
+    crop_clean2 = make_crop(125, sharp=True)    # second clean same player
+    crop_drift = make_crop(140, sharp=True)     # different player (cos=0.30 < 0.60)
+    crop_occ = make_crop(160, sharp=True)       # heavily occluded (IoU > 0.25)
+
+    def uvec(arr):
+        v = np.zeros(256, dtype=np.float32)
+        for idx, val in arr:
+            v[idx] = val
+        return v / np.linalg.norm(v)
+
+    vec_map = {
+        int(crop_anchor[0, 0, 0]): uvec([(0, 1.0)]),
+        int(crop_clean1[0, 0, 0]): uvec([(0, 0.85), (1, 0.5268)]),
+        int(crop_clean2[0, 0, 0]): uvec([(0, 0.80), (1, 0.60)]),
+        int(crop_drift[0, 0, 0]): uvec([(0, 0.30), (2, 0.9539)]),   # dim 2 must never leak
+        int(crop_occ[0, 0, 0]): uvec([(0, 0.90), (3, 0.4359)]),     # dim 3 must never leak
+    }
+    pal = [np.array([1.0] + [0.0] * 15, dtype=np.float32), np.array([1.0] + [0.0] * 15, dtype=np.float32)]
+    monkeypatch.setattr(vision, "describe", lambda _enc, crop: (vec_map[int(crop[0, 0, 0])], pal))
+
+    base_box = (400, 300, 480, 480)
+    occ_neighbor = (430, 305, 510, 485)  # IoU ~0.44 > 0.25 with base_box
+    best = {
+        "ms": 1000,
+        "box": base_box,
+        "score": 0.70,
+        "crop": crop_anchor,
+        "_track_frames": [
+            {"ms": 600, "frame_w": 1920, "frame_h": 1080, "people": [{"box": base_box, "score": 0.95, "crop": crop_drift}]},
+            {"ms": 800, "frame_w": 1920, "frame_h": 1080, "people": [{"box": base_box, "score": 0.90, "crop": crop_clean1}]},
+            {"ms": 1000, "frame_w": 1920, "frame_h": 1080, "people": [
+                {"box": base_box, "score": 0.70, "crop": crop_anchor},
+                {"box": occ_neighbor, "score": 0.80, "crop": crop_occ},
+            ]},
+            {"ms": 1200, "frame_w": 1920, "frame_h": 1080, "people": [{"box": base_box, "score": 0.88, "crop": crop_clean2}]},
+            {"ms": 1400, "frame_w": 1920, "frame_h": 1080, "people": [
+                {"box": base_box, "score": 0.95, "crop": crop_occ},
+                {"box": occ_neighbor, "score": 0.90, "crop": crop_drift},
+            ]},
+        ],
+    }
+
+    feat, preview_crop, preview_box, preview_ms = vision._fuse_multiframe_portrait(object(), best)
+    assert feat is not None
+    fused_vec = feat[0]
+    assert float(np.linalg.norm(fused_vec)) == pytest.approx(1.0, abs=1e-5)
+    # Drifted (dim 2) and heavily occluded (dim 3) frames must be excluded.
+    assert fused_vec[2] == pytest.approx(0.0, abs=1e-6)
+    assert fused_vec[3] == pytest.approx(0.0, abs=1e-6)
+    # Clean tracked frames (dim 1) must contribute to the fused embedding.
+    assert fused_vec[1] > 0.25
+    # Clearest unoccluded frame (ms=800 or 1200) replaces blurry occluded anchor as preview.
+    assert preview_ms in (800, 1200)
+    assert int(preview_crop[0, 0, 0]) in (120, 125)
+    assert preview_box == base_box
+
+
+def test_calibrated_thresholds_guard_against_borderline_merges():
+    # Direct 2-ref match requires >= 0.69 (rejects 0.66 = cos(48.7 deg), accepts 0.72 = cos(43.9 deg)).
+    args = {"video_id": "v", "event_time_ms": 20_000}
+    refs = [ref("r1", "a", 0, video_id="v", event_time_ms=3000),
+            ref("r2", "a", 0, video_id="v", event_time_ms=9000)]
+    borderline = row("q_border", 49, **args)  # cos(49 deg) ~ 0.656
+    identify([borderline], refs, lambda: None)
+    assert "shooter_id" not in borderline
+
+    clean = row("q_clean", 43, **args)  # cos(43 deg) ~ 0.731
+    identify([clean], refs, lambda: None)
+    assert clean["shooter_id"] == "a"

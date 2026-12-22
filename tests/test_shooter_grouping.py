@@ -980,3 +980,69 @@ def test_sync_roster_members_survives_a_renamed_member_leaving_a_stale_import_na
     synced = call("edit_shooters", op="sync_roster_members")
     assert [m["name"] for m in synced["rosters"][0]["members"]] == ["Alexander", "Ben", "Alex"]
     assert synced["unsynced_members"] == []
+
+
+def test_extract_version_bump_invalidates_v1_empty_cache_and_forwards_hoop_bbox(project, monkeypatch):
+    import cv2
+    import numpy as np
+    from engine.python.basketball_engine import shooters
+    from engine.python.basketball_engine.adapters import shooter_grouping as vision
+
+    assert shooters.SHOOTER_EXTRACT_VERSION >= 2
+    call, _, store, _ = project
+    store.review_candidate("c1000", "goal")
+    video = store.list_videos()[0]
+    expected_hoop = [905.0, 373.0, 954.0, 452.0]
+    with store.connect() as db:
+        db.execute("UPDATE rois SET is_active=0 WHERE video_id=?", (video["id"],))
+        db.execute(
+            "INSERT INTO rois(id, video_id, name, x1, y1, x2, y2, calibration_json, is_active, created_at, updated_at) "
+            "VALUES (?, ?, ?, 905, 373, 954, 452, ?, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+            ("roi_hoop_test", video["id"], "hoop", json.dumps({"hoop_bbox": expected_hoop})),
+        )
+
+    # Seed legacy v1 shooter_empty record for c1000 matching clip range and source fingerprint.
+    call("list_shooters")
+    c1000 = next(c for c in store.list_candidates() if c["id"] == "c1000")
+    with store.connect() as db:
+        db.execute(
+            "INSERT OR REPLACE INTO shooter_empty VALUES (?,?,?,?,?,?,?)",
+            (
+                c1000["id"],
+                c1000["video_id"],
+                int(c1000["event_time_ms"]),
+                int(c1000["review_start_ms"]),
+                int(c1000["review_end_ms"]),
+                video.get("source_fingerprint"),
+                1,
+            ),
+        )
+
+    seen_hoops = []
+    crop = np.full((80, 40, 3), 120, dtype=np.uint8)
+
+    class FakeCap:
+        def isOpened(self):
+            return True
+
+        def get(self, _):
+            return 30.0
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(vision, "_sessions", lambda: (None, None))
+    monkeypatch.setattr(cv2, "VideoCapture", lambda _: FakeCap())
+
+    def fake_locate(_cap, _fps, candidate, _det, _cancel):
+        seen_hoops.append((candidate["id"], candidate.get("hoop_bbox")))
+        return {"box": (10, 10, 50, 90), "ms": candidate["event_time_ms"], "crop": crop}
+
+    monkeypatch.setattr(vision, "_locate", fake_locate)
+    monkeypatch.setattr(vision, "describe", lambda _e, img: (_vec((0, 1)), vision.extract_palette(img)))
+
+    cp = _checkpoint(call, store)
+    assert cp["skipped_empty_count"] == 0 and cp["inferred_count"] == 1
+    assert seen_hoops == [("c1000", tuple(expected_hoop))]
+    with store.connect() as db:
+        assert db.execute("SELECT 1 FROM shooter_empty WHERE candidate_id='c1000'").fetchone() is None

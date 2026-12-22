@@ -9,21 +9,26 @@ import numpy as np
 _HSV_SOFT_THRESHOLD = 0.64
 _HSV_PENALTY_WEIGHT = 0.35
 
-_SEED_THRESHOLD = 0.70
-_AVG_LINK_THRESHOLD = 0.67
-_AVG_LINK_FLOOR = 0.58
-_GROUP_AGREEMENT = 0.60
+# Thresholds calibrated (+0.04; +0.02 on group claim) for 3-frame fused ReID embeddings
+# so multi-frame mean-pooling variance shrinkage does not increase cross-player merges.
+_SEED_THRESHOLD = 0.74
+_AVG_LINK_THRESHOLD = 0.71
+_AVG_LINK_FLOOR = 0.62
+_GROUP_AGREEMENT = 0.64
 _RIVAL_MARGIN = 0.08
 
-_CENTROID_MERGE_COS = 0.67
+_DIRECT_MATCH_MIN = 0.69
+_DIRECT_MATCH_SECOND_MIN = 0.59
+
+_CENTROID_MERGE_COS = 0.71
 _CENTROID_MERGE_AVG = 0.46
 _CENTROID_MERGE_FLOOR = 0.30
 _CENTROID_MERGE_MARGIN = 0.08
-_CENTROID_COMPAT_COS = 0.62
+_CENTROID_COMPAT_COS = 0.66
 
-GROUP_CLAIM_MIN_SCORE = 0.80
+GROUP_CLAIM_MIN_SCORE = 0.82
 GROUP_CLAIM_MIN_MARGIN = 0.15
-GROUP_CLAIM_MIN_SOFT = 0.72
+GROUP_CLAIM_MIN_SOFT = 0.74
 SUGGESTION_MIN_SCORE = 0.55
 GROUP_SUGGESTION_MIN_MARGIN = 0.06
 
@@ -325,7 +330,7 @@ def identify(rows, refs, check, *, prototypes=None):
         for who, matches in scores.items():
             matches.sort(key=lambda m: -m[0])
             for first, second in combinations(matches, 2):
-                if second[0] < .55:
+                if second[0] < _DIRECT_MATCH_SECOND_MIN:
                     continue
                 if independent(first[1], second[1]) and first[1].get("digest") != second[1].get("digest"):
                     candidates.append(((first[0] + second[0]) / 2, who))
@@ -333,7 +338,7 @@ def identify(rows, refs, check, *, prototypes=None):
         if candidates:
             score, who = max(candidates)
             rival = max((m[0] for other, seq in scores.items() if other != who for m in seq), default=-1)
-            if score >= .65 and score - rival >= .10:
+            if score >= _DIRECT_MATCH_MIN and score - rival >= .10:
                 row["shooter_id"] = who
                 matched.append(row)
                 continue
