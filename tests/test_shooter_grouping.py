@@ -957,3 +957,26 @@ def test_sync_roster_members_only_appends_new_named_players(project):
     assert call("edit_shooters", op="sync_roster_members")["synced_member_ids"] == []
     assert [m["id"] for m in synced["rosters"][0]["members"][:2]] == [alex, ben]
     assert call("list_shooters")["can_undo"] == synced["can_undo"]
+
+
+def test_rotation_and_relink_do_not_crash_on_a_project_without_the_empty_cache_table(project):
+    call, _, store, _ = project
+    call("list_shooters")
+    with store.connect() as db:
+        db.execute("DROP TABLE shooter_empty")
+    video_id = store.list_candidates()[0]["video_id"]
+    store.set_video_rotation(video_id, 90)
+    with store.connect() as db:
+        assert db.execute("SELECT 1 FROM sqlite_master WHERE name='shooter_empty'").fetchone() is None
+    assert call("list_shooters")["assignments"]
+
+
+def test_sync_roster_members_survives_a_renamed_member_leaving_a_stale_import_name(project):
+    call, _, _, _ = project
+    alex, _ = pick_roster(call)
+    call("edit_shooters", op="rename", shooter_id=alex, name="Alexander")
+    state = call("edit_shooters", op="create_group", name="Alex", candidate_ids=["c1000"])
+    assert [m["name"] for m in state["unsynced_members"]] == ["Alex"]
+    synced = call("edit_shooters", op="sync_roster_members")
+    assert [m["name"] for m in synced["rosters"][0]["members"]] == ["Alexander", "Ben", "Alex"]
+    assert synced["unsynced_members"] == []

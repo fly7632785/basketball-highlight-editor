@@ -135,10 +135,12 @@ def invalidate_video(db, video_id):
             "DELETE FROM shooter_auto WHERE candidate_id IN (SELECT id FROM candidates WHERE video_id=?)",
             (video_id,),
         )
-        db.execute(
-            "DELETE FROM shooter_empty WHERE candidate_id IN (SELECT id FROM candidates WHERE video_id=?)",
-            (video_id,),
-        )
+        # Projects last opened before this table existed only get it from shooters.session().
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='shooter_empty'").fetchone():
+            db.execute(
+                "DELETE FROM shooter_empty WHERE candidate_id IN (SELECT id FROM candidates WHERE video_id=?)",
+                (video_id,),
+            )
         db.execute("UPDATE shooter_settings SET undo_json=NULL")
 
 
@@ -484,8 +486,9 @@ def sync_roster_members(store, db, payload):
         if wanted is not None and item["id"] not in wanted:
             continue
         db.execute(
-            "INSERT INTO lib.members(id,roster_id,name,import_name) VALUES(?,?,?,?)",
-            (item["id"], rid, item["name"], item["name"]),
+            # No import name: an old member's stale import_name must not collide with it.
+            "INSERT INTO lib.members(id,roster_id,name,import_name) VALUES(?,?,?,NULL)",
+            (item["id"], rid, item["name"]),
         )
         added.append(item["id"])
     return added
