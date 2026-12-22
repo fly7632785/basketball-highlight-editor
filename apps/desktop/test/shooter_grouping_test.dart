@@ -3329,6 +3329,7 @@ void main() {
       await t.enterText(find.byType(TextField), '#22');
       await t.pumpAndSettle();
       await _tap(t, find.text('Wednesday'));
+      await _tap(t, key('shooter-roster-apply'));
       expect(transport.roster.length, 23);
       await _tap(t, key('shooter-start'));
       await _finish(t);

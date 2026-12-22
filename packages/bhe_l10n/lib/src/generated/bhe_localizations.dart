@@ -4850,6 +4850,204 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'、'**
   String get shooterKeptKeysSeparator;
+
+  /// No description provided for @shooterRosterDialogTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场球友名单'**
+  String get shooterRosterDialogTitle;
+
+  /// No description provided for @shooterRosterDialogSubtitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'选好名单后，常客固定快捷键直接生效；存过参考照的球友，新场会自动优先匹配'**
+  String get shooterRosterDialogSubtitle;
+
+  /// No description provided for @shooterRosterSearchPlaceholder.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜名单名或球友名字...'**
+  String get shooterRosterSearchPlaceholder;
+
+  /// No description provided for @shooterRosterSavedSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'常用名单'**
+  String get shooterRosterSavedSection;
+
+  /// No description provided for @shooterRosterCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个'**
+  String shooterRosterCount(int count);
+
+  /// No description provided for @shooterRosterActiveBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场在用'**
+  String get shooterRosterActiveBadge;
+
+  /// No description provided for @shooterRosterMetaWithRefs.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 位球友 · {refs} 人有参考照'**
+  String shooterRosterMetaWithRefs(int count, int refs);
+
+  /// No description provided for @shooterRosterMetaNoRefs.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 位球友 · 暂无参考照'**
+  String shooterRosterMetaNoRefs(int count);
+
+  /// No description provided for @shooterRosterSearchEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'没搜到匹配的名单或球友'**
+  String get shooterRosterSearchEmpty;
+
+  /// No description provided for @shooterRosterNoneTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场不用名单'**
+  String get shooterRosterNoneTitle;
+
+  /// No description provided for @shooterRosterNoneMeta.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅按本场临时名字分组'**
+  String get shooterRosterNoneMeta;
+
+  /// No description provided for @shooterRosterNewButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'+ 新建常用名单'**
+  String get shooterRosterNewButton;
+
+  /// No description provided for @shooterRosterCreateEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建空白名单'**
+  String get shooterRosterCreateEmpty;
+
+  /// No description provided for @shooterRosterDetailCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 位常客 · {refs} 人有参考照'**
+  String shooterRosterDetailCount(int count, int refs);
+
+  /// No description provided for @shooterRosterManage.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理'**
+  String get shooterRosterManage;
+
+  /// No description provided for @shooterRosterRename.
+  ///
+  /// In zh, this message translates to:
+  /// **'重命名名单'**
+  String get shooterRosterRename;
+
+  /// No description provided for @shooterRosterDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除名单'**
+  String get shooterRosterDelete;
+
+  /// No description provided for @shooterRosterDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除「{name}」后，该名单及已存参考照将被移除；本场已经手动标好的片段不会改动。'**
+  String shooterRosterDeleteBody(String name);
+
+  /// No description provided for @shooterRosterUnsyncedBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场有 {count} 位已命名球友还没收进「{name}」'**
+  String shooterRosterUnsyncedBanner(int count, String name);
+
+  /// No description provided for @shooterRosterSyncOneClick.
+  ///
+  /// In zh, this message translates to:
+  /// **'一键补进名单'**
+  String get shooterRosterSyncOneClick;
+
+  /// No description provided for @shooterRosterRemoveMember.
+  ///
+  /// In zh, this message translates to:
+  /// **'从名单移出'**
+  String get shooterRosterRemoveMember;
+
+  /// No description provided for @shooterRosterMembersEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'名单里还没有球友，可在下方直接添加'**
+  String get shooterRosterMembersEmpty;
+
+  /// No description provided for @shooterRosterAddPlaceholder.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入球友名字直接添加到「{name}」...'**
+  String shooterRosterAddPlaceholder(String name);
+
+  /// No description provided for @shooterRosterAddButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'+ 加人'**
+  String get shooterRosterAddButton;
+
+  /// No description provided for @shooterRosterDuplicateMember.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{name}」已经在这个名单里了'**
+  String shooterRosterDuplicateMember(String name);
+
+  /// No description provided for @shooterRosterNoneDetailTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场不用常用名单'**
+  String get shooterRosterNoneDetailTitle;
+
+  /// No description provided for @shooterRosterNoneLead.
+  ///
+  /// In zh, this message translates to:
+  /// **'适合偶尔拍一场陌生球局'**
+  String get shooterRosterNoneLead;
+
+  /// No description provided for @shooterRosterNoneBody1.
+  ///
+  /// In zh, this message translates to:
+  /// **'只记录你在这场里起的名字，不会套用任何常客快捷键，也不会把这场的人写进常用名单。'**
+  String get shooterRosterNoneBody1;
+
+  /// No description provided for @shooterRosterNoneBody2.
+  ///
+  /// In zh, this message translates to:
+  /// **'如果这场球友以后还会一起打，随时可以把他们存成新名单。'**
+  String get shooterRosterNoneBody2;
+
+  /// No description provided for @shooterRosterFooterTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换名单不会改动你已经手动标好的片段'**
+  String get shooterRosterFooterTip;
+
+  /// No description provided for @shooterRosterSwitchTo.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到「{name}」'**
+  String shooterRosterSwitchTo(String name);
+
+  /// No description provided for @shooterRosterClearSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场不套用名单'**
+  String get shooterRosterClearSelection;
+
+  /// No description provided for @shooterRosterDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成'**
+  String get shooterRosterDone;
 }
 
 class _BheLocalizationsDelegate

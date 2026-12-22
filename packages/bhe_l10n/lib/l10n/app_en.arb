@@ -1293,5 +1293,110 @@
       }
     }
   },
-  "shooterKeptKeysSeparator": ", "
+  "shooterKeptKeysSeparator": ", ",
+  "shooterRosterDialogTitle": "Game Roster",
+  "shooterRosterDialogSubtitle": "Regulars get fixed shortcuts right away. Players with saved photos match first in new games.",
+  "shooterRosterSearchPlaceholder": "Search rosters or players...",
+  "shooterRosterSavedSection": "Saved rosters",
+  "shooterRosterCount": "{count}",
+  "@shooterRosterCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterActiveBadge": "Active",
+  "shooterRosterMetaWithRefs": "{count, plural, one{1 player} other{{count} players}} · {refs} with photo",
+  "@shooterRosterMetaWithRefs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "refs": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterMetaNoRefs": "{count, plural, one{1 player} other{{count} players}} · No photos",
+  "@shooterRosterMetaNoRefs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterSearchEmpty": "No matching rosters or players",
+  "shooterRosterNoneTitle": "No roster for this game",
+  "shooterRosterNoneMeta": "Temporary names for this game",
+  "shooterRosterNewButton": "+ New roster",
+  "shooterRosterCreateEmpty": "Create empty roster",
+  "shooterRosterDetailCount": "{count, plural, one{1 regular} other{{count} regulars}} · {refs} with photo",
+  "@shooterRosterDetailCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "refs": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterManage": "Manage",
+  "shooterRosterRename": "Rename roster",
+  "shooterRosterDelete": "Delete roster",
+  "shooterRosterDeleteBody": "Deleting “{name}” removes this roster and its saved reference photos. Clips already labeled in this game stay unchanged.",
+  "@shooterRosterDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterUnsyncedBanner": "{count, plural, one{1 named player isn''t in “{name}” yet} other{{count} named players aren''t in “{name}” yet}}",
+  "@shooterRosterUnsyncedBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterSyncOneClick": "Add to roster",
+  "shooterRosterRemoveMember": "Remove from roster",
+  "shooterRosterMembersEmpty": "No players yet. Add one below.",
+  "shooterRosterAddPlaceholder": "Add a player to “{name}”...",
+  "@shooterRosterAddPlaceholder": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterAddButton": "+ Add",
+  "shooterRosterDuplicateMember": "“{name}” is already in this roster.",
+  "@shooterRosterDuplicateMember": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterNoneDetailTitle": "No roster selected",
+  "shooterRosterNoneLead": "Best for one-off pickup games",
+  "shooterRosterNoneBody1": "Names stay in this game only. No regular shortcuts apply, and players won''t be added to any saved roster.",
+  "shooterRosterNoneBody2": "If you''ll play together again, save them as a new roster anytime.",
+  "shooterRosterFooterTip": "Switching rosters won''t change clips you already labeled",
+  "shooterRosterSwitchTo": "Switch to “{name}”",
+  "@shooterRosterSwitchTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterClearSelection": "Use no roster",
+  "shooterRosterDone": "Done"
 }

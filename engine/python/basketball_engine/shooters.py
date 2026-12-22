@@ -707,6 +707,14 @@ def edit(store, payload):
             select_roster(db, payload)
         elif op == "create_roster":
             change = create_roster(db, payload)
+        elif op == "rename_roster":
+            change = rename_roster(db, payload)
+        elif op == "delete_roster":
+            change = delete_roster(db, payload)
+        elif op == "add_roster_member":
+            change = add_roster_member(db, payload)
+        elif op == "remove_roster_member":
+            change = remove_roster_member(db, payload)
         elif op == "delete_reference":
             delete_reference(db, payload)
         elif op == "sync_roster_members":
@@ -727,7 +735,99 @@ def edit(store, payload):
             result["created_group_id"] = change["created_group"]
         if op == "sync_roster_members":
             result["synced_member_ids"] = synced
+        if op == "add_roster_member":
+            result["added_member_id"] = change["member_id"]
         return result
+
+
+def rename_roster(db, payload):
+    rid = payload.get("roster_id")
+    require(
+        isinstance(rid, str)
+        and db.execute("SELECT 1 FROM lib.rosters WHERE id=?", (rid,)).fetchone(),
+        "名单不存在",
+    )
+    name = clean_name(payload.get("name"))
+    require(
+        db.execute(
+            "SELECT 1 FROM lib.rosters WHERE name=? AND id!=?", (name, rid)
+        ).fetchone()
+        is None,
+        "已有同名名单，请换一个名称",
+    )
+    db.execute("UPDATE lib.rosters SET name=? WHERE id=?", (name, rid))
+    return {"roster_id": rid}
+
+
+def delete_roster(db, payload):
+    rid = payload.get("roster_id")
+    require(
+        isinstance(rid, str)
+        and db.execute("SELECT 1 FROM lib.rosters WHERE id=?", (rid,)).fetchone(),
+        "名单不存在",
+    )
+    db.execute(
+        "UPDATE shooter_auto SET shooter_id=NULL "
+        "WHERE shooter_id IN (SELECT id FROM lib.members WHERE roster_id=?)",
+        (rid,),
+    )
+    db.execute(
+        "DELETE FROM lib.refs "
+        "WHERE shooter_id IN (SELECT id FROM lib.members WHERE roster_id=?)",
+        (rid,),
+    )
+    db.execute("DELETE FROM lib.members WHERE roster_id=?", (rid,))
+    db.execute("DELETE FROM lib.rosters WHERE id=?", (rid,))
+    if settings(db)["roster_id"] == rid:
+        db.execute("UPDATE shooter_settings SET roster_id=NULL,undo_json=NULL")
+        db.execute("INSERT OR REPLACE INTO lib.settings VALUES(1,NULL)")
+    return {"roster_id": rid}
+
+
+def add_roster_member(db, payload):
+    rid = payload.get("roster_id")
+    require(
+        isinstance(rid, str)
+        and db.execute("SELECT 1 FROM lib.rosters WHERE id=?", (rid,)).fetchone(),
+        "名单不存在",
+    )
+    name = clean_name(payload.get("name"))
+    require(
+        db.execute(
+            "SELECT 1 FROM lib.members WHERE roster_id=? AND name=?", (rid, name)
+        ).fetchone()
+        is None,
+        "该名单已有同名球友，请修改姓名或选择已有球友。",
+        "ROSTER_NAME_CONFLICT",
+    )
+    sid = new_id("person")
+    try:
+        db.execute(
+            "INSERT INTO lib.members(id,roster_id,name,import_name) VALUES(?,?,?,NULL)",
+            (sid, rid, name),
+        )
+    except sqlite3.IntegrityError as exc:
+        raise ProtocolError(
+            "ROSTER_NAME_CONFLICT", "该名单已有同名球友，请修改姓名或选择已有球友。"
+        ) from exc
+    return {"member_id": sid}
+
+
+def remove_roster_member(db, payload):
+    rid = payload.get("roster_id")
+    sid = payload.get("shooter_id")
+    require(
+        isinstance(rid, str)
+        and isinstance(sid, str)
+        and db.execute(
+            "SELECT 1 FROM lib.members WHERE id=? AND roster_id=?", (sid, rid)
+        ).fetchone(),
+        "球友不在这个名单中",
+    )
+    db.execute("UPDATE shooter_auto SET shooter_id=NULL WHERE shooter_id=?", (sid,))
+    db.execute("DELETE FROM lib.refs WHERE shooter_id=?", (sid,))
+    db.execute("DELETE FROM lib.members WHERE id=? AND roster_id=?", (sid, rid))
+    return {"member_id": sid}
 
 
 def create_roster(db, payload):

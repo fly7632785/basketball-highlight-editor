@@ -112,6 +112,57 @@ class _TriageTransport implements EngineTransport {
             ...rosters,
             {'id': id, 'name': payload['name'], 'members': const <JsonMap>[]},
           ];
+        } else if (op == 'select_roster') {
+          rosterId = payload['roster_id'] as String?;
+        } else if (op == 'add_roster_member') {
+          final targetId = payload['roster_id'];
+          final name = payload['name'] as String;
+          rosters = [
+            for (final r in rosters)
+              if (r['id'] == targetId)
+                {
+                  ...r,
+                  'members': [
+                    ...shooterRows(r['members']),
+                    {
+                      'id': 'm-${shooterRows(r['members']).length + 1}-$name',
+                      'name': name,
+                      'reference_count': 0,
+                    },
+                  ],
+                }
+              else
+                r,
+          ];
+        } else if (op == 'remove_roster_member') {
+          final targetId = payload['roster_id'];
+          final sid = payload['shooter_id'];
+          rosters = [
+            for (final r in rosters)
+              if (r['id'] == targetId)
+                {
+                  ...r,
+                  'members': [
+                    for (final m in shooterRows(r['members']))
+                      if (m['id'] != sid) m,
+                  ],
+                }
+              else
+                r,
+          ];
+        } else if (op == 'rename_roster') {
+          final targetId = payload['roster_id'];
+          rosters = [
+            for (final r in rosters)
+              if (r['id'] == targetId) {...r, 'name': payload['name']} else r,
+          ];
+        } else if (op == 'delete_roster') {
+          final targetId = payload['roster_id'];
+          rosters = [
+            for (final r in rosters)
+              if (r['id'] != targetId) r,
+          ];
+          if (rosterId == targetId) rosterId = null;
         } else if (op == 'sync_roster_members') {
           syncedIds = [for (final m in unsynced) m['id'] as String];
           rosters = [
@@ -333,7 +384,7 @@ void main() {
       await t.tap(find.byKey(const Key('shooter-manual-entry')));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('shooter-roster-create')), findsOneWidget);
-      expect(find.text(english ? '+ New roster' : '+ 新建名单'), findsOneWidget);
+      expect(find.text(english ? '+ New roster' : '+ 新建常用名单'), findsOneWidget);
       if (english) _expectNoChinese(t);
       await harness.screenshot(t, '02-roster-empty-dialog-$lang-$themeTag');
       expect(t.takeException(), isNull);
@@ -670,6 +721,7 @@ void main() {
 
   _likenessTests();
   _mixedShortcutTests();
+  _rosterDialogTests();
 }
 
 // ---------------------------------------------------------------------------
@@ -1159,6 +1211,16 @@ void _likenessTests() {
         await t.pumpAndSettle();
         await t.tap(find.text('周五球局'));
         await t.pumpAndSettle();
+        // Clicking only previews; active roster is unchanged until applying.
+        expect(
+          transport.calls.where(
+            (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'select_roster',
+          ),
+          isEmpty,
+        );
+        expect(find.text('切换到「周五球局」'), findsOneWidget);
+        await t.tap(find.byKey(const Key('shooter-roster-apply')));
+        await t.pumpAndSettle();
         expect(
           find.textContaining(recognized ? '已有分组保持不变' : '不必先识别'),
           findsOneWidget,
@@ -1594,6 +1656,255 @@ void _mixedShortcutTests() {
     );
     expect(assign.$2['shooter_id'], 'cara');
     expect(assign.$2['candidate_ids'], ['s1']);
+    expect(t.takeException(), isNull);
+  });
+}
+
+void _rosterDialogTests() {
+  Future<_TriageTransport> rosterTransport({required bool english}) async =>
+      _TriageTransport(
+        candidates: _candidates(english: english),
+        jobState: 'completed',
+        rosterId: 'wed',
+        rosters: [
+          {
+            'id': 'wed',
+            'name': english ? 'Wednesday Run' : '测试分组',
+            'members': [
+              {
+                'id': 'p1',
+                'name': english ? 'Alex' : '老王',
+                'reference_count': 2,
+              },
+              {
+                'id': 'p2',
+                'name': english ? 'Ben' : '阿强',
+                'reference_count': 1,
+              },
+              {
+                'id': 'p3',
+                'name': english ? 'Carl' : '小李',
+                'reference_count': 1,
+              },
+              {
+                'id': 'p4',
+                'name': english ? 'Dan' : '大飞',
+                'reference_count': 0,
+              },
+            ],
+          },
+          {
+            'id': 'fri',
+            'name': english ? 'Friday Crew' : '深圳组',
+            'members': [
+              {
+                'id': 'f1',
+                'name': english ? 'Owen' : '老于',
+                'reference_count': 0,
+              },
+              {
+                'id': 'f2',
+                'name': english ? 'Zach' : '老张',
+                'reference_count': 0,
+              },
+            ],
+          },
+        ],
+        groups: [
+          {
+            'id': 'p1',
+            'name': english ? 'Alex' : '老王',
+            'anonymous': false,
+            'candidate_ids': const ['g1'],
+          },
+        ],
+        assignments: const [
+          {
+            'candidate_id': 'g1',
+            'shooter_id': 'p1',
+            'source': 'manual',
+            'eligible': true,
+          },
+        ],
+        unsynced: [
+          {'id': 'u-new1', 'name': english ? 'Leo' : '小夏', 'clip_count': 2},
+          {'id': 'u-new2', 'name': english ? 'Max' : '老姚', 'clip_count': 1},
+        ],
+      );
+
+  for (final english in [false, true]) {
+    final lang = english ? 'en' : 'zh';
+    final tag = english ? 'en-light' : 'zh-dark';
+
+    testWidgets(
+      'two-column roster dialog preview, search, sync, add, switch ($lang)',
+      (t) async {
+        final transport = await rosterTransport(english: english);
+        await _openWorkspace(t, transport, english);
+        await t.tap(find.byKey(const Key('shooter-workspace-roster')));
+        await t.pumpAndSettle();
+
+        expect(find.byKey(const Key('shooter-roster-dialog')), findsOneWidget);
+        expect(
+          find.byKey(const Key('shooter-roster-sync-banner')),
+          findsOneWidget,
+        );
+        // Active roster shows neutral Done button.
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('shooter-roster-apply')),
+            matching: find.text(english ? 'Done' : '完成'),
+          ),
+          findsOneWidget,
+        );
+        // Member keycaps A/S/D/F visible on the right pane.
+        for (final keycap in ['A', 'S', 'D', 'F']) {
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('shooter-roster-dialog')),
+              matching: find.text(keycap),
+            ),
+            findsWidgets,
+          );
+        }
+        if (english) _expectNoChinese(t);
+        await harness.screenshot(
+          t,
+          english
+              ? '10-roster-dialog-$tag'
+              : '09-roster-dialog-$tag',
+        );
+
+        // One-click sync adds unsynced players into the active roster in place.
+        await t.tap(find.byKey(const Key('shooter-roster-dialog-sync')));
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const Key('shooter-roster-sync-banner')),
+          findsNothing,
+        );
+
+        // Search by player name filters left roster list.
+        await t.enterText(
+          find.byKey(const Key('shooter-roster-search')),
+          english ? 'Owen' : '老于',
+        );
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const Key('shooter-roster-item-wed')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('shooter-roster-item-fri')),
+          findsOneWidget,
+        );
+
+        // Tap non-active roster: previews only, does NOT close or switch.
+        await t.tap(find.byKey(const Key('shooter-roster-item-fri')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('shooter-roster-dialog')), findsOneWidget);
+        expect(
+          transport.calls.where(
+            (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'select_roster',
+          ),
+          isEmpty,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('shooter-roster-apply')),
+            matching: find.text(
+              english ? 'Switch to “Friday Crew”' : '切换到「深圳组」',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        // Adding a duplicate member shows inline error.
+        await t.enterText(
+          find.byKey(const Key('shooter-roster-add-input')),
+          english ? 'Owen' : '老于',
+        );
+        await t.tap(find.byKey(const Key('shooter-roster-add-button')));
+        await t.pumpAndSettle();
+        expect(
+          find.text(
+            english ? '“Owen” is already in this roster.' : '「老于」已经在这个名单里了',
+          ),
+          findsOneWidget,
+        );
+
+        // Adding a new member directly appends to non-active roster without switching.
+        await t.enterText(
+          find.byKey(const Key('shooter-roster-add-input')),
+          english ? 'Nora' : '老谢',
+        );
+        await t.tap(find.byKey(const Key('shooter-roster-add-button')));
+        await t.pumpAndSettle();
+        expect(
+          transport.calls.any(
+            (c) =>
+                c.$1 == 'edit_shooters' &&
+                c.$2['op'] == 'add_roster_member' &&
+                c.$2['roster_id'] == 'fri' &&
+                c.$2['name'] == (english ? 'Nora' : '老谢'),
+          ),
+          isTrue,
+        );
+        expect(transport.rosterId, 'wed');
+
+        // Confirm switching applies select_roster for 'fri'.
+        await t.tap(find.byKey(const Key('shooter-roster-apply')));
+        await t.pumpAndSettle();
+        expect(transport.rosterId, 'fri');
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('roster dialog switches to no roster and fits narrow windows', (
+    t,
+  ) async {
+    final transport = await rosterTransport(english: false);
+    await harness.pump(
+      t,
+      _project(english: false),
+      session: _session(transport),
+      size: _size,
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    await t.tap(find.byKey(const Key('shooter-show-groups')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('shooter-workspace-roster')));
+    await t.pumpAndSettle();
+
+    // Resize to a narrow window while the dialog is open to verify stacked layout.
+    final errors = <FlutterErrorDetails>[];
+    final prevOnError = FlutterError.onError;
+    FlutterError.onError = (d) => errors.add(d);
+    t.view.physicalSize = const Size(500, 640);
+    t.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      FlutterError.onError = prevOnError;
+      t.view.resetPhysicalSize();
+      t.view.resetDevicePixelRatio();
+    });
+    await t.pumpAndSettle();
+
+    await t.tap(find.byKey(const Key('shooter-roster-item-none')));
+    await t.pumpAndSettle();
+    expect(find.text('本场不套用名单'), findsOneWidget);
+    await t.tap(find.byKey(const Key('shooter-roster-apply')));
+    await t.pumpAndSettle();
+    FlutterError.onError = prevOnError;
+    expect(transport.rosterId, isNull);
+    final dialogOverflows = [
+      for (final e in errors)
+        if (e.toString().contains('shooter_roster_dialog.dart')) e.toString(),
+    ];
+    expect(dialogOverflows, isEmpty);
     expect(t.takeException(), isNull);
   });
 }

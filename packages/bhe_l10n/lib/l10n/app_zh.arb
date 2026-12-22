@@ -1928,5 +1928,110 @@
       }
     }
   },
-  "shooterKeptKeysSeparator": "、"
+  "shooterKeptKeysSeparator": "、",
+  "shooterRosterDialogTitle": "本场球友名单",
+  "shooterRosterDialogSubtitle": "选好名单后，常客固定快捷键直接生效；存过参考照的球友，新场会自动优先匹配",
+  "shooterRosterSearchPlaceholder": "搜名单名或球友名字...",
+  "shooterRosterSavedSection": "常用名单",
+  "shooterRosterCount": "{count} 个",
+  "@shooterRosterCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterActiveBadge": "本场在用",
+  "shooterRosterMetaWithRefs": "{count} 位球友 · {refs} 人有参考照",
+  "@shooterRosterMetaWithRefs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "refs": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterMetaNoRefs": "{count} 位球友 · 暂无参考照",
+  "@shooterRosterMetaNoRefs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterSearchEmpty": "没搜到匹配的名单或球友",
+  "shooterRosterNoneTitle": "本场不用名单",
+  "shooterRosterNoneMeta": "仅按本场临时名字分组",
+  "shooterRosterNewButton": "+ 新建常用名单",
+  "shooterRosterCreateEmpty": "新建空白名单",
+  "shooterRosterDetailCount": "{count} 位常客 · {refs} 人有参考照",
+  "@shooterRosterDetailCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "refs": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterManage": "管理",
+  "shooterRosterRename": "重命名名单",
+  "shooterRosterDelete": "删除名单",
+  "shooterRosterDeleteBody": "删除「{name}」后，该名单及已存参考照将被移除；本场已经手动标好的片段不会改动。",
+  "@shooterRosterDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterUnsyncedBanner": "本场有 {count} 位已命名球友还没收进「{name}」",
+  "@shooterRosterUnsyncedBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterSyncOneClick": "一键补进名单",
+  "shooterRosterRemoveMember": "从名单移出",
+  "shooterRosterMembersEmpty": "名单里还没有球友，可在下方直接添加",
+  "shooterRosterAddPlaceholder": "输入球友名字直接添加到「{name}」...",
+  "@shooterRosterAddPlaceholder": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterAddButton": "+ 加人",
+  "shooterRosterDuplicateMember": "「{name}」已经在这个名单里了",
+  "@shooterRosterDuplicateMember": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterNoneDetailTitle": "本场不用常用名单",
+  "shooterRosterNoneLead": "适合偶尔拍一场陌生球局",
+  "shooterRosterNoneBody1": "只记录你在这场里起的名字，不会套用任何常客快捷键，也不会把这场的人写进常用名单。",
+  "shooterRosterNoneBody2": "如果这场球友以后还会一起打，随时可以把他们存成新名单。",
+  "shooterRosterFooterTip": "切换名单不会改动你已经手动标好的片段",
+  "shooterRosterSwitchTo": "切换到「{name}」",
+  "@shooterRosterSwitchTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterClearSelection": "本场不套用名单",
+  "shooterRosterDone": "完成"
 }

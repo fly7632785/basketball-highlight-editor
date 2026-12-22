@@ -1046,3 +1046,42 @@ def test_extract_version_bump_invalidates_v1_empty_cache_and_forwards_hoop_bbox(
     assert seen_hoops == [("c1000", tuple(expected_hoop))]
     with store.connect() as db:
         assert db.execute("SELECT 1 FROM shooter_empty WHERE candidate_id='c1000'").fetchone() is None
+
+
+def test_roster_crud_ops_for_preview_dialog(project):
+    from engine.python.basketball_engine.protocol import ProtocolError
+
+    call, _, _, _ = project
+
+    first = call("edit_shooters", op="create_roster", name="周三球局")
+    wed = first["roster_id"]
+    second = call("edit_shooters", op="create_roster", name="周五球局")
+    fri = second["roster_id"]
+    assert wed != fri
+
+    # Can add members to non-active roster without switching active roster.
+    added = call("edit_shooters", op="add_roster_member", roster_id=wed, name="老王")
+    wang_id = added["added_member_id"]
+    assert added["roster_id"] == fri
+    wed_row = next(r for r in added["rosters"] if r["id"] == wed)
+    assert [m["name"] for m in wed_row["members"]] == ["老王"]
+
+    # Duplicate member name in the same roster is rejected cleanly.
+    with pytest.raises(ProtocolError) as exc:
+        call("edit_shooters", op="add_roster_member", roster_id=wed, name="老王")
+    assert exc.value.code == "ROSTER_NAME_CONFLICT"
+
+    # Rename non-active roster succeeds and rejects collision with existing name.
+    renamed = call("edit_shooters", op="rename_roster", roster_id=wed, name="周三夜场")
+    assert next(r for r in renamed["rosters"] if r["id"] == wed)["name"] == "周三夜场"
+    with pytest.raises(ProtocolError):
+        call("edit_shooters", op="rename_roster", roster_id=wed, name="周五球局")
+
+    # Remove member from roster keeps snapshot valid.
+    removed = call("edit_shooters", op="remove_roster_member", roster_id=wed, shooter_id=wang_id)
+    assert next(r for r in removed["rosters"] if r["id"] == wed)["members"] == []
+
+    # Deleting the active roster clears roster_id without affecting other rosters.
+    after_del = call("edit_shooters", op="delete_roster", roster_id=fri)
+    assert after_del["roster_id"] is None
+    assert [r["id"] for r in after_del["rosters"]] == [wed]

@@ -2732,4 +2732,123 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterKeptKeysSeparator => '、';
+
+  @override
+  String get shooterRosterDialogTitle => '本场球友名单';
+
+  @override
+  String get shooterRosterDialogSubtitle =>
+      '选好名单后，常客固定快捷键直接生效；存过参考照的球友，新场会自动优先匹配';
+
+  @override
+  String get shooterRosterSearchPlaceholder => '搜名单名或球友名字...';
+
+  @override
+  String get shooterRosterSavedSection => '常用名单';
+
+  @override
+  String shooterRosterCount(int count) {
+    return '$count 个';
+  }
+
+  @override
+  String get shooterRosterActiveBadge => '本场在用';
+
+  @override
+  String shooterRosterMetaWithRefs(int count, int refs) {
+    return '$count 位球友 · $refs 人有参考照';
+  }
+
+  @override
+  String shooterRosterMetaNoRefs(int count) {
+    return '$count 位球友 · 暂无参考照';
+  }
+
+  @override
+  String get shooterRosterSearchEmpty => '没搜到匹配的名单或球友';
+
+  @override
+  String get shooterRosterNoneTitle => '本场不用名单';
+
+  @override
+  String get shooterRosterNoneMeta => '仅按本场临时名字分组';
+
+  @override
+  String get shooterRosterNewButton => '+ 新建常用名单';
+
+  @override
+  String get shooterRosterCreateEmpty => '新建空白名单';
+
+  @override
+  String shooterRosterDetailCount(int count, int refs) {
+    return '$count 位常客 · $refs 人有参考照';
+  }
+
+  @override
+  String get shooterRosterManage => '管理';
+
+  @override
+  String get shooterRosterRename => '重命名名单';
+
+  @override
+  String get shooterRosterDelete => '删除名单';
+
+  @override
+  String shooterRosterDeleteBody(String name) {
+    return '删除「$name」后，该名单及已存参考照将被移除；本场已经手动标好的片段不会改动。';
+  }
+
+  @override
+  String shooterRosterUnsyncedBanner(int count, String name) {
+    return '本场有 $count 位已命名球友还没收进「$name」';
+  }
+
+  @override
+  String get shooterRosterSyncOneClick => '一键补进名单';
+
+  @override
+  String get shooterRosterRemoveMember => '从名单移出';
+
+  @override
+  String get shooterRosterMembersEmpty => '名单里还没有球友，可在下方直接添加';
+
+  @override
+  String shooterRosterAddPlaceholder(String name) {
+    return '输入球友名字直接添加到「$name」...';
+  }
+
+  @override
+  String get shooterRosterAddButton => '+ 加人';
+
+  @override
+  String shooterRosterDuplicateMember(String name) {
+    return '「$name」已经在这个名单里了';
+  }
+
+  @override
+  String get shooterRosterNoneDetailTitle => '本场不用常用名单';
+
+  @override
+  String get shooterRosterNoneLead => '适合偶尔拍一场陌生球局';
+
+  @override
+  String get shooterRosterNoneBody1 =>
+      '只记录你在这场里起的名字，不会套用任何常客快捷键，也不会把这场的人写进常用名单。';
+
+  @override
+  String get shooterRosterNoneBody2 => '如果这场球友以后还会一起打，随时可以把他们存成新名单。';
+
+  @override
+  String get shooterRosterFooterTip => '切换名单不会改动你已经手动标好的片段';
+
+  @override
+  String shooterRosterSwitchTo(String name) {
+    return '切换到「$name」';
+  }
+
+  @override
+  String get shooterRosterClearSelection => '本场不套用名单';
+
+  @override
+  String get shooterRosterDone => '完成';
 }

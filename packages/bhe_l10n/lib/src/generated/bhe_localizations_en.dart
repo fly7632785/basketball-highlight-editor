@@ -3044,4 +3044,149 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterKeptKeysSeparator => ', ';
+
+  @override
+  String get shooterRosterDialogTitle => 'Game Roster';
+
+  @override
+  String get shooterRosterDialogSubtitle =>
+      'Regulars get fixed shortcuts right away. Players with saved photos match first in new games.';
+
+  @override
+  String get shooterRosterSearchPlaceholder => 'Search rosters or players...';
+
+  @override
+  String get shooterRosterSavedSection => 'Saved rosters';
+
+  @override
+  String shooterRosterCount(int count) {
+    return '$count';
+  }
+
+  @override
+  String get shooterRosterActiveBadge => 'Active';
+
+  @override
+  String shooterRosterMetaWithRefs(int count, int refs) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count players',
+      one: '1 player',
+    );
+    return '$_temp0 · $refs with photo';
+  }
+
+  @override
+  String shooterRosterMetaNoRefs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count players',
+      one: '1 player',
+    );
+    return '$_temp0 · No photos';
+  }
+
+  @override
+  String get shooterRosterSearchEmpty => 'No matching rosters or players';
+
+  @override
+  String get shooterRosterNoneTitle => 'No roster for this game';
+
+  @override
+  String get shooterRosterNoneMeta => 'Temporary names for this game';
+
+  @override
+  String get shooterRosterNewButton => '+ New roster';
+
+  @override
+  String get shooterRosterCreateEmpty => 'Create empty roster';
+
+  @override
+  String shooterRosterDetailCount(int count, int refs) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count regulars',
+      one: '1 regular',
+    );
+    return '$_temp0 · $refs with photo';
+  }
+
+  @override
+  String get shooterRosterManage => 'Manage';
+
+  @override
+  String get shooterRosterRename => 'Rename roster';
+
+  @override
+  String get shooterRosterDelete => 'Delete roster';
+
+  @override
+  String shooterRosterDeleteBody(String name) {
+    return 'Deleting “$name” removes this roster and its saved reference photos. Clips already labeled in this game stay unchanged.';
+  }
+
+  @override
+  String shooterRosterUnsyncedBanner(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count named players aren\'\'t in “$name” yet',
+      one: '1 named player isn\'\'t in “$name” yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shooterRosterSyncOneClick => 'Add to roster';
+
+  @override
+  String get shooterRosterRemoveMember => 'Remove from roster';
+
+  @override
+  String get shooterRosterMembersEmpty => 'No players yet. Add one below.';
+
+  @override
+  String shooterRosterAddPlaceholder(String name) {
+    return 'Add a player to “$name”...';
+  }
+
+  @override
+  String get shooterRosterAddButton => '+ Add';
+
+  @override
+  String shooterRosterDuplicateMember(String name) {
+    return '“$name” is already in this roster.';
+  }
+
+  @override
+  String get shooterRosterNoneDetailTitle => 'No roster selected';
+
+  @override
+  String get shooterRosterNoneLead => 'Best for one-off pickup games';
+
+  @override
+  String get shooterRosterNoneBody1 =>
+      'Names stay in this game only. No regular shortcuts apply, and players won\'\'t be added to any saved roster.';
+
+  @override
+  String get shooterRosterNoneBody2 =>
+      'If you\'\'ll play together again, save them as a new roster anytime.';
+
+  @override
+  String get shooterRosterFooterTip =>
+      'Switching rosters won\'\'t change clips you already labeled';
+
+  @override
+  String shooterRosterSwitchTo(String name) {
+    return 'Switch to “$name”';
+  }
+
+  @override
+  String get shooterRosterClearSelection => 'Use no roster';
+
+  @override
+  String get shooterRosterDone => 'Done';
 }
