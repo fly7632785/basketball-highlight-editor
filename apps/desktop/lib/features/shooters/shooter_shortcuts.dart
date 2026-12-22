@@ -53,12 +53,24 @@ final shooterBindingsProvider = FutureProvider<Map<String, int?>>((ref) async {
   );
   final roster = model.roster;
   final project = ref.watch(projectSessionProvider).projectId ?? model.root;
+  // With a roster selected, its regulars own the front slots for good. Named
+  // players of this game that are not on the roster follow, in memory only:
+  // they belong to this game, so they never reserve slots in the roster's
+  // saved map. Unnamed groups hold no key.
   final people = roster == null ? model.groups : model.members;
   final ids = {for (final person in people) person['id'] as String};
+  final guests = roster == null
+      ? const <String>[]
+      : [
+          for (final group in model.groups)
+            if (group['anonymous'] != true &&
+                !ids.contains(group['id'] as String))
+              group['id'] as String,
+        ];
   final key = roster == null
       ? 'bhe.shooter_keys.project.$project'
       : 'bhe.shooter_keys.roster.${roster['id']}';
-  if (ids.isEmpty) return {};
+  if (ids.isEmpty && guests.isEmpty) return {};
   // Capture this snapshot before awaiting; switching projects starts a new build.
   final prefs = await SharedPreferences.getInstance();
   final savedOrder = prefs.getStringList(shooterOrderPreferenceKey(model));
@@ -72,7 +84,16 @@ final shooterBindingsProvider = FutureProvider<Map<String, int?>>((ref) async {
         id: index,
     };
     await prefs.setString(key, jsonEncode(orderedSlots));
-    return orderedSlots;
+    final taken = orderedIds.length.clamp(0, _keycaps.length);
+    final guestOrder = [
+      ...savedOrder.where(guests.contains),
+      ...guests.where((id) => !savedOrder.contains(id)),
+    ];
+    return {
+      ...orderedSlots,
+      for (final (index, id) in guestOrder.indexed)
+        id: taken + index < _keycaps.length ? taken + index : null,
+    };
   }
   final raw = prefs.getString(key);
   final slots = raw == null
@@ -105,5 +126,9 @@ final shooterBindingsProvider = FutureProvider<Map<String, int?>>((ref) async {
     }
     await prefs.setString(key, jsonEncode(slots));
   }
-  return {for (final id in ids) id: slots[id]};
+  final spare = (free.toList()..sort()).iterator;
+  return {
+    for (final id in ids) id: slots[id],
+    for (final id in guests) id: spare.moveNext() ? spare.current : null,
+  };
 });

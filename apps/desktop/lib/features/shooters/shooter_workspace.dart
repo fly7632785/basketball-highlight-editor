@@ -75,8 +75,43 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     ref.invalidate(shooterBindingsProvider);
   }
 
+  // Order groups: 0 = roster regulars, 1 = other named players of this game,
+  // 2 = unnamed groups (they hold no key with a roster and are never moved).
+  // Keys follow the order inside a class, so people never cross classes.
+  int _orderClass(String id) {
+    final model = widget.model;
+    final anonymous = id == _currentId
+        ? _current['anonymous'] == true
+        : model.groups.any((g) => g['id'] == id && g['anonymous'] == true);
+    if (model.roster == null) return anonymous ? 1 : 0;
+    if (model.members.any((m) => m['id'] == id)) return 0;
+    return anonymous ? 2 : 1;
+  }
+
+  List<String> _visiblePeers(String id) {
+    final kind = _orderClass(id);
+    return [
+      for (final other in _personOrder)
+        if (_visibleIds.contains(other) && _orderClass(other) == kind) other,
+    ];
+  }
+
+  (bool up, bool down) _nudgeState(String id) {
+    if (widget.model.roster != null && _orderClass(id) == 2) {
+      return (false, false);
+    }
+    final peers = _visiblePeers(id);
+    final index = peers.indexOf(id);
+    return (index > 0, index >= 0 && index < peers.length - 1);
+  }
+
   void _reorderPerson(String draggedId, String targetId) {
     if (draggedId == targetId) return;
+    final kind = _orderClass(draggedId);
+    if (kind != _orderClass(targetId) ||
+        (widget.model.roster != null && kind == 2)) {
+      return;
+    }
     setState(() {
       final from = _personOrder.indexOf(draggedId);
       final to = _personOrder.indexOf(targetId);
@@ -88,16 +123,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   }
 
   void _nudgePerson(String id, int delta) {
-    final index = _personOrder.indexOf(id);
-    final destination = index + delta;
-    if (index < 0 || destination < 0 || destination >= _personOrder.length) {
-      return;
-    }
-    setState(() {
-      _personOrder.removeAt(index);
-      _personOrder.insert(destination, id);
-    });
-    unawaited(_savePersonOrder());
+    final peers = _visiblePeers(id);
+    final index = peers.indexOf(id);
+    final to = index + delta;
+    if (index < 0 || to < 0 || to >= peers.length) return;
+    _reorderPerson(id, peers[to]);
   }
 
   Future<void> _help() {
@@ -218,6 +248,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   String? _notice;
   bool _canUndoMove = false;
   bool _lastActionWasNonShot = false;
+  Set<String> _visibleIds = {};
   String? _dismissedLikeSignature;
   bool _likeOpen = false;
 
@@ -797,9 +828,25 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     }
     final orderedPeople = _personOrder.where(activeGroups.contains).toList();
     final people = [for (final id in orderedPeople) groups[id]!];
-    final namedPeople = people
+    _visibleIds = activeGroups.whereType<String>().toSet();
+    // Regulars first, then this game's other named players: the same order in
+    // which the keys are dealt out.
+    final regularIds = {for (final m in model.members) m['id']};
+    final namedAll = people
         .where((group) => group['anonymous'] != true)
         .toList();
+    final namedPeople = model.roster == null
+        ? namedAll
+        : [
+            ...namedAll.where((g) => regularIds.contains(g['id'])),
+            ...namedAll.where((g) => !regularIds.contains(g['id'])),
+          ];
+    final bindingSlots = ref.watch(shooterBindingsProvider).asData?.value;
+    final keptKeys = [
+      for (final member in hiddenMembers)
+        if (bindingSlots?[member['id']] case final slot?)
+          (slot: slot, name: shooterName(context, member)),
+    ]..sort((a, b) => a.slot.compareTo(b.slot));
     final unnamedPeople =
         people.where((group) => group['anonymous'] == true).toList()..sort(
           (a, b) => ((b['candidate_ids'] as List?)?.length ?? 0).compareTo(
@@ -814,7 +861,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
               .toList()
         : unnamedPeople;
     final shortcutPeople = [...people, ...hiddenMembers];
-    final quickPeople = [
+    final quickAll = [
       for (final id in _personOrder)
         if (id != _currentId &&
             groups[id] != null &&
@@ -823,6 +870,12 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                 hiddenMembers.any((m) => m['id'] == id)))
           groups[id]!,
     ];
+    final quickPeople = model.roster == null
+        ? quickAll
+        : [
+            ...quickAll.where((g) => regularIds.contains(g['id'])),
+            ...quickAll.where((g) => !regularIds.contains(g['id'])),
+          ];
     final current = groups[_currentId]!;
     final clips = grouped[_currentId] ?? [];
     final sections = _clipSections(clips, pending: _currentId == null);
@@ -879,6 +932,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           builder: (context, bounds) {
             final sidebarWidth = (bounds.maxWidth * .21).clamp(108.0, 242.0);
             final compact = sidebarWidth - 76 < 210;
+            final showNudge = sidebarWidth >= 220;
             return Column(
               children: [
                 _WorkspaceHeader(
@@ -1023,10 +1077,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                 grouped[null] ?? [],
                                                 enabled,
                                                 compact,
-                                                -1,
                                                 currentIds,
+                                                showNudge: showNudge,
                                               ),
-                                              if (namedPeople.isNotEmpty)
+                                              if (namedPeople.isNotEmpty ||
+                                                  keptKeys.isNotEmpty)
                                                 Padding(
                                                   padding:
                                                       const EdgeInsets.fromLTRB(
@@ -1042,15 +1097,16 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                     ).textTheme.labelSmall,
                                                   ),
                                                 ),
-                                              for (final (index, group)
-                                                  in namedPeople.indexed)
+                                              if (keptKeys.isNotEmpty)
+                                                _keptKeysHint(keptKeys),
+                                              for (final group in namedPeople)
                                                 _groupRow(
                                                   group,
                                                   grouped[group['id']] ?? [],
                                                   enabled,
                                                   compact,
-                                                  index,
                                                   currentIds,
+                                                  showNudge: showNudge,
                                                 ),
                                               if (unnamedPeople.isNotEmpty) ...[
                                                 Padding(
@@ -1095,15 +1151,15 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                         ),
                                                   ),
                                                 ),
-                                                for (final (index, group)
-                                                    in visibleUnnamed.indexed)
+                                                for (final group
+                                                    in visibleUnnamed)
                                                   _groupRow(
                                                     group,
                                                     grouped[group['id']] ?? [],
                                                     enabled,
                                                     compact,
-                                                    namedPeople.length + index,
                                                     currentIds,
+                                                    showNudge: showNudge,
                                                   ),
                                               ],
                                               if ((_choosing || _dragging) &&
@@ -1130,8 +1186,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                                     const [],
                                                     enabled,
                                                     compact,
-                                                    -1,
                                                     currentIds,
+                                                    showNudge: showNudge,
                                                   ),
                                               ] else if (!_choosing &&
                                                   hiddenMembers.isNotEmpty)
@@ -1388,18 +1444,47 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     );
   }
 
+  Widget _keptKeysHint(List<({int slot, String name})> kept) {
+    final s = shooterStrings(context);
+    final c = AppColors.of(context);
+    final isMac = Theme.of(context).platform == TargetPlatform.macOS;
+    final text = s.shooterKeptKeysHint(
+      kept
+          .map((k) => '${shooterKeyLabel(k.slot, isMac: isMac)} ${k.name}')
+          .join(s.shooterKeptKeysSeparator),
+    );
+    return Tooltip(
+      message: text,
+      child: Padding(
+        key: const Key('shooter-kept-keys-hint'),
+        padding: const EdgeInsets.fromLTRB(8, 0, 4, 6),
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: c.textTertiary),
+        ),
+      ),
+    );
+  }
+
   Widget _groupRow(
     JsonMap group,
     List<_WorkspaceClip> clips,
     bool enabled,
     bool compact,
-    int slot,
-    Set<String> currentIds,
-  ) {
+    Set<String> currentIds, {
+    bool showNudge = false,
+  }) {
     final s = shooterStrings(context);
     final c = AppColors.of(context);
     final id = group['id'];
     final personId = id as String?;
+    final (canUp, canDown) = personId == null
+        ? (false, false)
+        : _nudgeState(personId);
     final keySlot = personId == null
         ? null
         : ref.read(shooterBindingsProvider).asData?.value[personId];
@@ -1544,6 +1629,8 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           onWillAcceptWithDetails: (details) =>
               personId != null &&
               details.data != personId &&
+              _orderClass(details.data) == _orderClass(personId) &&
+              !(widget.model.roster != null && _orderClass(personId) == 2) &&
               enabled &&
               !_choosing,
           onAcceptWithDetails: (details) =>
@@ -1577,7 +1664,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                       ),
                     ),
                   ),
-                  if (!compact)
+                  if (showNudge)
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1592,7 +1679,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                             width: 24,
                             height: 20,
                           ),
-                          onPressed: slot > 0
+                          onPressed: canUp
                               ? () => _nudgePerson(personId, -1)
                               : null,
                           icon: const Icon(Icons.keyboard_arrow_up, size: 16),
@@ -1608,7 +1695,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                             width: 24,
                             height: 20,
                           ),
-                          onPressed: slot < _personOrder.length - 1
+                          onPressed: canDown
                               ? () => _nudgePerson(personId, 1)
                               : null,
                           icon: const Icon(Icons.keyboard_arrow_down, size: 16),

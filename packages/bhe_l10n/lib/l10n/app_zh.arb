@@ -1919,5 +1919,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "shooterKeptKeysHint": "未出场常客保留键位：{keys}",
+  "@shooterKeptKeysHint": {
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterKeptKeysSeparator": "、"
 }

@@ -3036,4 +3036,12 @@ class BheLocalizationsEn extends BheLocalizations {
   String shooterRosterSwitchedKeep(String name) {
     return 'Switched to “$name”. Existing groups stay as they are. Choose “Regroup” to match again with the new roster.';
   }
+
+  @override
+  String shooterKeptKeysHint(String keys) {
+    return 'Kept keys: $keys';
+  }
+
+  @override
+  String get shooterKeptKeysSeparator => ', ';
 }

@@ -4838,6 +4838,18 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'已切换为「{name}」。已有分组保持不变；想按新名单重新配对，可点「重新分组」。'**
   String shooterRosterSwitchedKeep(String name);
+
+  /// No description provided for @shooterKeptKeysHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'未出场常客保留键位：{keys}'**
+  String shooterKeptKeysHint(String keys);
+
+  /// No description provided for @shooterKeptKeysSeparator.
+  ///
+  /// In zh, this message translates to:
+  /// **'、'**
+  String get shooterKeptKeysSeparator;
 }
 
 class _BheLocalizationsDelegate

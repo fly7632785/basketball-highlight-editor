@@ -669,6 +669,7 @@ void main() {
   );
 
   _likenessTests();
+  _mixedShortcutTests();
 }
 
 // ---------------------------------------------------------------------------
@@ -813,11 +814,12 @@ Future<_TriageTransport> _likenessTransport(
 Future<void> _openWorkspace(
   WidgetTester t,
   _TriageTransport transport,
-  bool english,
-) async {
+  bool english, {
+  harness.FakeProject? project,
+}) async {
   await harness.pump(
     t,
-    _project(english: english),
+    project ?? _project(english: english),
     session: _session(transport),
     size: _size,
     locale: Locale(english ? 'en' : 'zh'),
@@ -1165,4 +1167,433 @@ void _likenessTests() {
       },
     );
   }
+}
+
+Future<_TriageTransport> _mixedShortcutTransport(
+  WidgetTester t, {
+  required bool english,
+  bool longHiddenNames = false,
+}) async {
+  final dir = Directory.systemTemp.createTempSync('bhe-mixed-');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final carlPhoto = await _cropPng(t, dir, 'carl', const Color(0xFF3E6B8F));
+  final caraPhoto = await _cropPng(t, dir, 'cara', const Color(0xFF8F4E3E));
+  final danPhoto = await _cropPng(t, dir, 'dan', const Color(0xFF5D4E8F));
+  final eliPhoto = await _cropPng(t, dir, 'eli', const Color(0xFF4E8F7B));
+  final anonPhoto = await _cropPng(t, dir, 'u1', const Color(0xFF7A5C3E));
+  final pendingPhoto = await _cropPng(
+    t,
+    dir,
+    'pending',
+    const Color(0xFF4F7A55),
+  );
+  final alexName = longHiddenNames
+      ? 'Alexandro-With-A-Very-Long-Name-For-Ellipsis'
+      : (english ? 'Alex' : '阿力');
+  final benName = longHiddenNames
+      ? 'Bartholomew-Long-Regular-Name-Check'
+      : (english ? 'Ben' : '大本');
+  return _TriageTransport(
+    candidates: [
+      ..._candidates(english: english),
+      {
+        'id': 'g3',
+        'video_id': 'v1',
+        'event_time_ms': 18000,
+        'default_start_ms': 16000,
+        'default_end_ms': 21000,
+        'tier': 'must',
+        'tier_source': 'algorithm',
+        'tier_reason': 'r2_net_motion',
+        'review_status': 'included',
+        'player_ids': const ['t1'],
+        'player_names': [english ? '3PT' : '三分'],
+      },
+      {
+        'id': 'g4',
+        'video_id': 'v1',
+        'event_time_ms': 32000,
+        'default_start_ms': 30000,
+        'default_end_ms': 35000,
+        'tier': 'must',
+        'tier_source': 'algorithm',
+        'tier_reason': 'r2_net_motion',
+        'review_status': 'included',
+        'player_ids': const ['t2'],
+        'player_names': [english ? 'Layup' : '上篮'],
+      },
+      {
+        'id': 'g5',
+        'video_id': 'v1',
+        'event_time_ms': 46000,
+        'default_start_ms': 44000,
+        'default_end_ms': 49000,
+        'tier': 'must',
+        'tier_source': 'algorithm',
+        'tier_reason': 'r2_net_motion',
+        'review_status': 'included',
+        'player_ids': const ['t2'],
+        'player_names': [english ? 'Layup' : '上篮'],
+      },
+    ],
+    jobState: 'completed',
+    rosterId: 'wed',
+    rosters: [
+      {
+        'id': 'wed',
+        'name': english ? 'Wednesday Run' : '周三球局',
+        'members': [
+          {'id': 'alex', 'name': alexName, 'reference_count': 1},
+          {'id': 'ben', 'name': benName, 'reference_count': 1},
+          {
+            'id': 'carl',
+            'name': english ? 'Carl' : '老陈',
+            'reference_count': 1,
+          },
+        ],
+      },
+    ],
+    groups: [
+      {
+        'id': 'carl',
+        'name': english ? 'Carl' : '老陈',
+        'anonymous': false,
+        'candidate_ids': const ['g1'],
+      },
+      {
+        'id': 'cara',
+        'name': english ? 'Cara' : '小嘉',
+        'anonymous': false,
+        'candidate_ids': const ['g2'],
+      },
+      {
+        'id': 'dan',
+        'name': english ? 'Dan' : '大丹',
+        'anonymous': false,
+        'candidate_ids': const ['g3'],
+      },
+      {
+        'id': 'eli',
+        'name': english ? 'Eli' : '小易',
+        'anonymous': false,
+        'candidate_ids': const ['g4'],
+      },
+      {
+        'id': 'u1',
+        'name': english ? 'Player 1' : '球员 1',
+        'anonymous': true,
+        'candidate_ids': const ['g5'],
+      },
+    ],
+    assignments: [
+      {
+        'candidate_id': 'g1',
+        'shooter_id': 'carl',
+        'source': 'manual',
+        'eligible': true,
+        'preview_path': carlPhoto,
+      },
+      {
+        'candidate_id': 'g2',
+        'shooter_id': 'cara',
+        'source': 'manual',
+        'eligible': true,
+        'preview_path': caraPhoto,
+      },
+      {
+        'candidate_id': 'g3',
+        'shooter_id': 'dan',
+        'source': 'manual',
+        'eligible': true,
+        'preview_path': danPhoto,
+      },
+      {
+        'candidate_id': 'g4',
+        'shooter_id': 'eli',
+        'source': 'manual',
+        'eligible': true,
+        'preview_path': eliPhoto,
+      },
+      {
+        'candidate_id': 'g5',
+        'shooter_id': 'u1',
+        'source': 'auto',
+        'eligible': true,
+        'preview_path': anonPhoto,
+      },
+      {
+        'candidate_id': 's1',
+        'shooter_id': null,
+        'source': 'unknown',
+        'eligible': true,
+        'preview_path': pendingPhoto,
+      },
+      {
+        'candidate_id': 's_fold_1',
+        'shooter_id': null,
+        'source': 'unknown',
+        'eligible': true,
+        'preview_path': pendingPhoto,
+      },
+      {
+        'candidate_id': 's_fold_2',
+        'shooter_id': null,
+        'source': 'unknown',
+        'eligible': true,
+        'preview_path': pendingPhoto,
+      },
+    ],
+    unsynced: [
+      {'id': 'cara', 'name': english ? 'Cara' : '小嘉', 'clip_count': 1},
+      {'id': 'dan', 'name': english ? 'Dan' : '大丹', 'clip_count': 1},
+      {'id': 'eli', 'name': english ? 'Eli' : '小易', 'clip_count': 1},
+    ],
+  );
+}
+
+IconButton _nudgeButton(WidgetTester t, String id, IconData icon) {
+  final row = find.ancestor(
+    of: find.byKey(Key('shooter-workspace-group-$id')),
+    matching: find.byType(DragTarget<String>),
+  );
+  return t.widget<IconButton>(
+    find.descendant(
+      of: row,
+      matching: find.widgetWithIcon(IconButton, icon),
+    ),
+  );
+}
+
+void _mixedShortcutTests() {
+  for (final english in [false, true]) {
+    final lang = english ? 'en' : 'zh';
+    final tag = english ? 'en-light' : 'zh-dark';
+
+    testWidgets(
+      'mixed roster & guest keys, kept-keys hint, nudge bounds, cross-section guard ($lang)',
+      (t) async {
+        final transport = await _mixedShortcutTransport(t, english: english);
+        final proj = _project(english: english);
+        proj.initial = proj.initial.copyWith(candidates: transport.candidates);
+        await _openWorkspace(t, transport, english, project: proj);
+
+        final hint = find.byKey(const Key('shooter-kept-keys-hint'));
+        expect(hint, findsOneWidget);
+        expect(
+          find.descendant(
+            of: hint,
+            matching: find.textContaining(
+              english ? 'A Alex, S Ben' : 'A 阿力、S 大本',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        // Key labels on sidebar rows: Carl=D, Cara=F, Dan=G, Eli=Q, u1=none.
+        for (final (id, label) in [
+          ('carl', 'D'),
+          ('cara', 'F'),
+          ('dan', 'G'),
+          ('eli', 'Q'),
+        ]) {
+          expect(
+            find.descendant(
+              of: find.byKey(Key('shooter-workspace-group-$id')),
+              matching: find.text(label),
+            ),
+            findsOneWidget,
+          );
+        }
+        // Regular appears above guests regardless of initial group order.
+        final carlY = t
+            .getTopLeft(find.byKey(const Key('shooter-workspace-group-carl')))
+            .dy;
+        final caraY = t
+            .getTopLeft(find.byKey(const Key('shooter-workspace-group-cara')))
+            .dy;
+        final danY = t
+            .getTopLeft(find.byKey(const Key('shooter-workspace-group-dan')))
+            .dy;
+        final eliY = t
+            .getTopLeft(find.byKey(const Key('shooter-workspace-group-eli')))
+            .dy;
+        expect(carlY, lessThan(caraY));
+        expect(caraY, lessThan(danY));
+        expect(danY, lessThan(eliY));
+
+        // ▲▼ section boundary disabled states.
+        expect(
+          _nudgeButton(t, 'carl', Icons.keyboard_arrow_up).onPressed,
+          isNull,
+        );
+        expect(
+          _nudgeButton(t, 'carl', Icons.keyboard_arrow_down).onPressed,
+          isNull,
+        );
+        expect(
+          _nudgeButton(t, 'cara', Icons.keyboard_arrow_up).onPressed,
+          isNull,
+        );
+        expect(
+          _nudgeButton(t, 'cara', Icons.keyboard_arrow_down).onPressed,
+          isNotNull,
+        );
+        expect(
+          _nudgeButton(t, 'dan', Icons.keyboard_arrow_up).onPressed,
+          isNotNull,
+        );
+        expect(
+          _nudgeButton(t, 'dan', Icons.keyboard_arrow_down).onPressed,
+          isNotNull,
+        );
+        expect(
+          _nudgeButton(t, 'eli', Icons.keyboard_arrow_up).onPressed,
+          isNotNull,
+        );
+        expect(
+          _nudgeButton(t, 'eli', Icons.keyboard_arrow_down).onPressed,
+          isNull,
+        );
+
+        // Check unnamed group nudge buttons are disabled when a roster is active.
+        expect(
+          _nudgeButton(t, 'u1', Icons.keyboard_arrow_up).onPressed,
+          isNull,
+        );
+        expect(
+          _nudgeButton(t, 'u1', Icons.keyboard_arrow_down).onPressed,
+          isNull,
+        );
+        // Verify u1 has no keycap badge.
+        for (final keycap in ['A', 'S', 'D', 'F', 'G', 'Q']) {
+          expect(
+            find.descendant(
+              of: find.byKey(const Key('shooter-workspace-group-u1')),
+              matching: find.text(keycap),
+            ),
+            findsNothing,
+          );
+        }
+
+        // Cross-section drag (Cara -> Carl) is rejected.
+        final caraTarget = find.ancestor(
+          of: find.byKey(const Key('shooter-workspace-group-cara')),
+          matching: find.byType(DragTarget<String>),
+        );
+        final carlTarget = find.ancestor(
+          of: find.byKey(const Key('shooter-workspace-group-carl')),
+          matching: find.byType(DragTarget<String>),
+        );
+        final caraDrag = t.widget<DragTarget<String>>(caraTarget);
+        final carlDrag = t.widget<DragTarget<String>>(carlTarget);
+        expect(
+          carlDrag.onWillAcceptWithDetails!(
+            DragTargetDetails<String>(data: 'cara', offset: Offset.zero),
+          ),
+          isFalse,
+        );
+        expect(
+          caraDrag.onWillAcceptWithDetails!(
+            DragTargetDetails<String>(data: 'u1', offset: Offset.zero),
+          ),
+          isFalse,
+        );
+        final u1Target = find.ancestor(
+          of: find.byKey(const Key('shooter-workspace-group-u1')),
+          matching: find.byType(DragTarget<String>),
+        );
+        expect(
+          t.widget<DragTarget<String>>(u1Target).onWillAcceptWithDetails!(
+            DragTargetDetails<String>(data: 'cara', offset: Offset.zero),
+          ),
+          isFalse,
+        );
+        // Also check anonymous-to-anonymous rejected when roster is selected.
+        expect(
+          t.widget<DragTarget<String>>(u1Target).onWillAcceptWithDetails!(
+            DragTargetDetails<String>(data: 'u2', offset: Offset.zero),
+          ),
+          isFalse,
+        );
+
+        // Wait for images & capture screenshots with fold re-closed? Leave unfolded
+        // so reviewers can see regulars, guests, AND unnamed group with no key.
+        if (english) _expectNoChinese(t);
+        await _settleImages(t);
+        await harness.screenshot(t, '07-mixed-shortcuts-$tag'.replaceAll('07-mixed-shortcuts-en-light', '08-mixed-shortcuts-en-light'));
+
+        // Pressing F in workspace assigns selected clip s1 to non-roster guest Cara.
+        await t.tap(find.byKey(const Key('shooter-workspace-clip-s1')));
+        await t.pumpAndSettle();
+        await t.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await t.pumpAndSettle();
+        final assign = transport.calls.lastWhere(
+          (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
+        );
+        expect(assign.$2['shooter_id'], 'cara');
+        expect(assign.$2['candidate_ids'], ['s1']);
+
+        // Guest IDs never enter persisted roster key map.
+        final prefs = await SharedPreferences.getInstance();
+        final saved =
+            jsonDecode(prefs.getString('bhe.shooter_keys.roster.wed')!) as Map;
+        expect(saved.keys.toSet(), {'alex', 'ben', 'carl'});
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('kept-keys hint truncates gracefully with Tooltip on long names', (
+    t,
+  ) async {
+    final transport = await _mixedShortcutTransport(
+      t,
+      english: true,
+      longHiddenNames: true,
+    );
+    await _openWorkspace(t, transport, true);
+    final hintText = t.widget<Text>(
+      find.descendant(
+        of: find.byKey(const Key('shooter-kept-keys-hint')),
+        matching: find.byType(Text),
+      ),
+    );
+    expect(hintText.maxLines, 1);
+    expect(hintText.overflow, TextOverflow.ellipsis);
+    expect(
+      find.byTooltip(
+        'Kept keys: '
+        'A Alexandro-With-A-Very-Long-Name-For-Ellipsis, '
+        'S Bartholomew-Long-Regular-Name-Check',
+      ),
+      findsOneWidget,
+    );
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('review screen pressing F assigns directly to non-roster guest Cara', (
+    t,
+  ) async {
+    final transport = await _mixedShortcutTransport(t, english: false);
+    await harness.pump(
+      t,
+      _project(english: false),
+      session: _session(transport),
+      size: _size,
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await t.pumpAndSettle();
+    final assign = transport.calls.lastWhere(
+      (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
+    );
+    expect(assign.$2['shooter_id'], 'cara');
+    expect(assign.$2['candidate_ids'], ['s1']);
+    expect(t.takeException(), isNull);
+  });
 }

@@ -1284,5 +1284,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "shooterKeptKeysHint": "Kept keys: {keys}",
+  "@shooterKeptKeysHint": {
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterKeptKeysSeparator": ", "
 }

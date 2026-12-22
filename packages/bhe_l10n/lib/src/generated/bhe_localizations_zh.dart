@@ -2724,4 +2724,12 @@ class BheLocalizationsZh extends BheLocalizations {
   String shooterRosterSwitchedKeep(String name) {
     return '已切换为「$name」。已有分组保持不变；想按新名单重新配对，可点「重新分组」。';
   }
+
+  @override
+  String shooterKeptKeysHint(String keys) {
+    return '未出场常客保留键位：$keys';
+  }
+
+  @override
+  String get shooterKeptKeysSeparator => '、';
 }
