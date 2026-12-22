@@ -6,8 +6,11 @@ import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/project_session.dart';
 import 'package:desktop/features/review/review_screen.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
+import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:desktop/providers/shooter_grouping.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
+import 'package:go_router/go_router.dart' show GoRouter;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,6 +73,7 @@ class _TriageTransport implements EngineTransport {
   });
 
   final List<JsonMap> candidates;
+  double? jobProgress;
   String? jobState;
   String? rosterId;
   List<JsonMap> rosters;
@@ -100,8 +104,15 @@ class _TriageTransport implements EngineTransport {
       case 'list_shooters':
         return _snapshot();
       case 'get_latest_job':
+      case 'get_job':
         return {
-          'job': jobState == null ? null : {'id': 'job-1', 'state': jobState},
+          'job': jobState == null
+              ? null
+              : {
+                  'id': 'job-1',
+                  'state': jobState,
+                  if (jobProgress != null) 'progress': jobProgress,
+                },
         };
       case 'edit_shooters':
         final op = payload['op'];
@@ -681,7 +692,12 @@ void main() {
         await t.tap(mustTab);
         await t.pumpAndSettle();
       }
-      expect(find.byKey(const ValueKey('candidate-shooter-g1')), findsNothing);
+      // No roster and no recognition yet: the clip row already offers the
+      // shooter button, so a one-off game can be marked right away.
+      expect(
+        find.byKey(const ValueKey('candidate-shooter-g1')),
+        findsOneWidget,
+      );
       await t.tap(find.byKey(const Key('shooter-manual-entry')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('shooter-roster-create')));
@@ -722,6 +738,7 @@ void main() {
   _likenessTests();
   _mixedShortcutTests();
   _rosterDialogTests();
+  _sidebarAndFlowTests();
 }
 
 // ---------------------------------------------------------------------------
@@ -976,10 +993,7 @@ void _likenessTests() {
         find.byKey(const Key('shooter-workspace-group-ben')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const Key('shooter-roster-hidden-hint')),
-        findsNothing,
-      );
+      expect(find.byKey(const Key('shooter-roster-hidden-hint')), findsNothing);
       await t.tap(find.byKey(const Key('shooter-workspace-clip-s1')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('shooter-workspace-clip-s_fold_1')));
@@ -1222,7 +1236,7 @@ void _likenessTests() {
         await t.tap(find.byKey(const Key('shooter-roster-apply')));
         await t.pumpAndSettle();
         expect(
-          find.textContaining(recognized ? '已有分组保持不变' : '不必先识别'),
+          find.textContaining(recognized ? '手动标好的片段已保留' : '不必先识别'),
           findsOneWidget,
         );
         expect(t.takeException(), isNull);
@@ -1307,11 +1321,7 @@ Future<_TriageTransport> _mixedShortcutTransport(
         'members': [
           {'id': 'alex', 'name': alexName, 'reference_count': 1},
           {'id': 'ben', 'name': benName, 'reference_count': 1},
-          {
-            'id': 'carl',
-            'name': english ? 'Carl' : '老陈',
-            'reference_count': 1,
-          },
+          {'id': 'carl', 'name': english ? 'Carl' : '老陈', 'reference_count': 1},
         ],
       },
     ],
@@ -1413,17 +1423,23 @@ Future<_TriageTransport> _mixedShortcutTransport(
   );
 }
 
-IconButton _nudgeButton(WidgetTester t, String id, IconData icon) {
-  final row = find.ancestor(
-    of: find.byKey(Key('shooter-workspace-group-$id')),
-    matching: find.byType(DragTarget<String>),
+/// Group rows of the workspace sidebar from top to bottom.
+List<String> _sidebarOrder(WidgetTester t) {
+  const prefix = 'shooter-workspace-group-';
+  final rows = <(double, String)>[];
+  final matches = find.byWidgetPredicate(
+    (w) =>
+        w.key is ValueKey<String> &&
+        (w.key! as ValueKey<String>).value.startsWith(prefix),
   );
-  return t.widget<IconButton>(
-    find.descendant(
-      of: row,
-      matching: find.widgetWithIcon(IconButton, icon),
-    ),
-  );
+  for (final element in matches.evaluate()) {
+    final id = (element.widget.key! as ValueKey<String>).value.substring(
+      prefix.length,
+    );
+    rows.add((t.getTopLeft(find.byWidget(element.widget)).dy, id));
+  }
+  rows.sort((a, b) => a.$1.compareTo(b.$1));
+  return [for (final row in rows) row.$2];
 }
 
 void _mixedShortcutTests() {
@@ -1432,7 +1448,7 @@ void _mixedShortcutTests() {
     final tag = english ? 'en-light' : 'zh-dark';
 
     testWidgets(
-      'mixed roster & guest keys, kept-keys hint, nudge bounds, cross-section guard ($lang)',
+      'mixed roster & guest keys, fixed row order, drag reorder, cross-section guard ($lang)',
       (t) async {
         final transport = await _mixedShortcutTransport(t, english: english);
         final proj = _project(english: english);
@@ -1485,57 +1501,41 @@ void _mixedShortcutTests() {
         expect(caraY, lessThan(danY));
         expect(danY, lessThan(eliY));
 
-        // ▲▼ section boundary disabled states (regulars: carl, alex, ben; guests: cara, dan, eli).
+        // The sidebar order is the key order: regulars A→S→D, then this game's
+        // other named players F→G→Q, then unnamed groups without keys.
+        expect(_sidebarOrder(t), [
+          'pending',
+          'alex',
+          'ben',
+          'carl',
+          'cara',
+          'dan',
+          'eli',
+          'u1',
+        ]);
+        // No permanent = or ▲▼ icons; only rows that can be dragged carry the
+        // (hover-only) grip, and unnamed groups never do.
+        expect(find.byIcon(Icons.keyboard_arrow_up), findsNothing);
+        expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+        expect(find.byIcon(Icons.drag_handle), findsNothing);
+        for (final id in ['alex', 'ben', 'carl', 'cara', 'dan', 'eli']) {
+          expect(
+            find.descendant(
+              of: find.byKey(Key('shooter-workspace-group-$id')),
+              matching: find.byIcon(Icons.drag_indicator),
+            ),
+            findsOneWidget,
+            reason: id,
+          );
+        }
         expect(
-          _nudgeButton(t, 'carl', Icons.keyboard_arrow_up).onPressed,
-          isNull,
-        );
-        expect(
-          _nudgeButton(t, 'carl', Icons.keyboard_arrow_down).onPressed,
-          isNotNull,
-        );
-        expect(
-          _nudgeButton(t, 'ben', Icons.keyboard_arrow_up).onPressed,
-          isNotNull,
-        );
-        expect(
-          _nudgeButton(t, 'ben', Icons.keyboard_arrow_down).onPressed,
-          isNull,
-        );
-        expect(
-          _nudgeButton(t, 'cara', Icons.keyboard_arrow_up).onPressed,
-          isNull,
-        );
-        expect(
-          _nudgeButton(t, 'cara', Icons.keyboard_arrow_down).onPressed,
-          isNotNull,
-        );
-        expect(
-          _nudgeButton(t, 'dan', Icons.keyboard_arrow_up).onPressed,
-          isNotNull,
-        );
-        expect(
-          _nudgeButton(t, 'dan', Icons.keyboard_arrow_down).onPressed,
-          isNotNull,
-        );
-        expect(
-          _nudgeButton(t, 'eli', Icons.keyboard_arrow_up).onPressed,
-          isNotNull,
-        );
-        expect(
-          _nudgeButton(t, 'eli', Icons.keyboard_arrow_down).onPressed,
-          isNull,
+          find.descendant(
+            of: find.byKey(const Key('shooter-workspace-group-u1')),
+            matching: find.byIcon(Icons.drag_indicator),
+          ),
+          findsNothing,
         );
 
-        // Check unnamed group nudge buttons are disabled when a roster is active.
-        expect(
-          _nudgeButton(t, 'u1', Icons.keyboard_arrow_up).onPressed,
-          isNull,
-        );
-        expect(
-          _nudgeButton(t, 'u1', Icons.keyboard_arrow_down).onPressed,
-          isNull,
-        );
         // Verify u1 has no keycap badge.
         for (final keycap in ['A', 'S', 'D', 'F', 'G', 'Q']) {
           expect(
@@ -1592,7 +1592,50 @@ void _mixedShortcutTests() {
         // so reviewers can see regulars, guests, AND unnamed group with no key.
         if (english) _expectNoChinese(t);
         await _settleImages(t);
-        await harness.screenshot(t, '07-mixed-shortcuts-$tag'.replaceAll('07-mixed-shortcuts-en-light', '08-mixed-shortcuts-en-light'));
+        await harness.screenshot(
+          t,
+          '07-mixed-shortcuts-$tag'.replaceAll(
+            '07-mixed-shortcuts-en-light',
+            '08-mixed-shortcuts-en-light',
+          ),
+        );
+
+        // Dropping Alex on Carl reorders the regulars and the keys follow.
+        final carlRow = find.ancestor(
+          of: find.byKey(const Key('shooter-workspace-group-carl')),
+          matching: find.byType(DragTarget<String>),
+        );
+        t.widget<DragTarget<String>>(carlRow).onAcceptWithDetails!(
+          DragTargetDetails<String>(data: 'alex', offset: Offset.zero),
+        );
+        await t.pumpAndSettle();
+        expect(_sidebarOrder(t), [
+          'pending',
+          'ben',
+          'carl',
+          'alex',
+          'cara',
+          'dan',
+          'eli',
+          'u1',
+        ]);
+        for (final (id, label) in [
+          ('ben', 'A'),
+          ('carl', 'S'),
+          ('alex', 'D'),
+        ]) {
+          expect(
+            find.descendant(
+              of: find.byKey(Key('shooter-workspace-group-$id')),
+              matching: find.text(label),
+            ),
+            findsOneWidget,
+            reason: id,
+          );
+        }
+        final savedOrder = (await SharedPreferences.getInstance())
+            .getStringList('bhe.shooter_order.roster.wed')!;
+        expect(savedOrder.take(3), ['ben', 'carl', 'alex']);
 
         // Pressing F in workspace assigns selected clip s1 to non-roster guest Cara.
         await t.tap(find.byKey(const Key('shooter-workspace-clip-s1')));
@@ -1615,147 +1658,130 @@ void _mixedShortcutTests() {
     );
   }
 
-  testWidgets('kept-keys hint truncates gracefully with Tooltip when >5 absent regulars', (
-    t,
-  ) async {
-    final transport = await _mixedShortcutTransport(
-      t,
-      english: true,
-      longHiddenNames: true,
-    );
-    transport.rosters = [
-      {
-        ...transport.rosters.first,
-        'members': [
-          ...shooterRows(transport.rosters.first['members']),
-          for (var i = 3; i <= 6; i++)
-            {'id': 'extra$i', 'name': 'Extra Regular $i', 'reference_count': 0},
-        ],
-      },
-    ];
-    await _openWorkspace(t, transport, true);
-    expect(
-      find.byKey(const Key('shooter-zero-regulars-toggle')),
-      findsOneWidget,
-    );
-    final hintText = t.widget<Text>(
-      find.descendant(
-        of: find.byKey(const Key('shooter-kept-keys-hint')),
-        matching: find.byType(Text),
-      ),
-    );
-    expect(hintText.maxLines, 1);
-    expect(hintText.overflow, TextOverflow.ellipsis);
-    expect(
-      find.byTooltip(
-        'Kept keys: '
-        'A Alexandro-With-A-Very-Long-Name-For-Ellipsis, '
-        'S Bartholomew-Long-Regular-Name-Check, '
-        'F Extra Regular 3, G Extra Regular 4, Q Extra Regular 5, W Extra Regular 6',
-      ),
-      findsOneWidget,
-    );
-    expect(t.takeException(), isNull);
-  });
+  testWidgets(
+    'kept-keys hint truncates gracefully with Tooltip when >5 absent regulars',
+    (t) async {
+      final transport = await _mixedShortcutTransport(
+        t,
+        english: true,
+        longHiddenNames: true,
+      );
+      transport.rosters = [
+        {
+          ...transport.rosters.first,
+          'members': [
+            ...shooterRows(transport.rosters.first['members']),
+            for (var i = 3; i <= 6; i++)
+              {
+                'id': 'extra$i',
+                'name': 'Extra Regular $i',
+                'reference_count': 0,
+              },
+          ],
+        },
+      ];
+      await _openWorkspace(t, transport, true);
+      expect(
+        find.byKey(const Key('shooter-zero-regulars-toggle')),
+        findsOneWidget,
+      );
+      final hintText = t.widget<Text>(
+        find.descendant(
+          of: find.byKey(const Key('shooter-kept-keys-hint')),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(hintText.maxLines, 1);
+      expect(hintText.overflow, TextOverflow.ellipsis);
+      expect(
+        find.byTooltip(
+          'Kept keys: '
+          'A Alexandro-With-A-Very-Long-Name-For-Ellipsis, '
+          'S Bartholomew-Long-Regular-Name-Check, '
+          'F Extra Regular 3, G Extra Regular 4, Q Extra Regular 5, W Extra Regular 6',
+        ),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
 
-  testWidgets('review screen pressing F assigns directly to non-roster guest Cara', (
-    t,
-  ) async {
-    final transport = await _mixedShortcutTransport(t, english: false);
-    await harness.pump(
-      t,
-      _project(english: false),
-      session: _session(transport),
-      size: _size,
-      locale: const Locale('zh'),
-      brightness: Brightness.dark,
-      reviewScreen: ReviewScreen(
-        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
-      ),
-    );
-    await t.pumpAndSettle();
-    await t.sendKeyEvent(LogicalKeyboardKey.keyF);
-    await t.pumpAndSettle();
-    final assign = transport.calls.lastWhere(
-      (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
-    );
-    expect(assign.$2['shooter_id'], 'cara');
-    expect(assign.$2['candidate_ids'], ['s1']);
-    expect(t.takeException(), isNull);
-  });
+  testWidgets(
+    'review screen pressing F assigns directly to non-roster guest Cara',
+    (t) async {
+      final transport = await _mixedShortcutTransport(t, english: false);
+      await harness.pump(
+        t,
+        _project(english: false),
+        session: _session(transport),
+        size: _size,
+        locale: const Locale('zh'),
+        brightness: Brightness.dark,
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await t.pumpAndSettle();
+      final assign = transport.calls.lastWhere(
+        (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
+      );
+      expect(assign.$2['shooter_id'], 'cara');
+      expect(assign.$2['candidate_ids'], ['s1']);
+      expect(t.takeException(), isNull);
+    },
+  );
 }
 
 void _rosterDialogTests() {
-  Future<_TriageTransport> rosterTransport({required bool english}) async =>
-      _TriageTransport(
-        candidates: _candidates(english: english),
-        jobState: 'completed',
-        rosterId: 'wed',
-        rosters: [
-          {
-            'id': 'wed',
-            'name': english ? 'Wednesday Run' : '测试分组',
-            'members': [
-              {
-                'id': 'p1',
-                'name': english ? 'Alex' : '老王',
-                'reference_count': 2,
-              },
-              {
-                'id': 'p2',
-                'name': english ? 'Ben' : '阿强',
-                'reference_count': 1,
-              },
-              {
-                'id': 'p3',
-                'name': english ? 'Carl' : '小李',
-                'reference_count': 1,
-              },
-              {
-                'id': 'p4',
-                'name': english ? 'Dan' : '大飞',
-                'reference_count': 0,
-              },
-            ],
-          },
-          {
-            'id': 'fri',
-            'name': english ? 'Friday Crew' : '深圳组',
-            'members': [
-              {
-                'id': 'f1',
-                'name': english ? 'Owen' : '老于',
-                'reference_count': 0,
-              },
-              {
-                'id': 'f2',
-                'name': english ? 'Zach' : '老张',
-                'reference_count': 0,
-              },
-            ],
-          },
+  Future<_TriageTransport> rosterTransport({
+    required bool english,
+  }) async => _TriageTransport(
+    candidates: _candidates(english: english),
+    jobState: 'completed',
+    rosterId: 'wed',
+    rosters: [
+      {
+        'id': 'wed',
+        'name': english ? 'Wednesday Run' : '测试分组',
+        'members': [
+          {'id': 'p1', 'name': english ? 'Alex' : '老王', 'reference_count': 2},
+          {'id': 'p2', 'name': english ? 'Ben' : '阿强', 'reference_count': 1},
+          {'id': 'p3', 'name': english ? 'Carl' : '小李', 'reference_count': 1},
+          {'id': 'p4', 'name': english ? 'Dan' : '大飞', 'reference_count': 0},
         ],
-        groups: [
-          {
-            'id': 'p1',
-            'name': english ? 'Alex' : '老王',
-            'anonymous': false,
-            'candidate_ids': const ['g1'],
-          },
+      },
+      {
+        'id': 'fri',
+        'name': english ? 'Friday Crew' : '深圳组',
+        'members': [
+          {'id': 'f1', 'name': english ? 'Owen' : '老于', 'reference_count': 0},
+          {'id': 'f2', 'name': english ? 'Zach' : '老张', 'reference_count': 0},
         ],
-        assignments: const [
-          {
-            'candidate_id': 'g1',
-            'shooter_id': 'p1',
-            'source': 'manual',
-            'eligible': true,
-          },
-        ],
-        unsynced: [
-          {'id': 'u-new1', 'name': english ? 'Leo' : '小夏', 'clip_count': 2},
-          {'id': 'u-new2', 'name': english ? 'Max' : '老姚', 'clip_count': 1},
-        ],
-      );
+      },
+    ],
+    groups: [
+      {
+        'id': 'p1',
+        'name': english ? 'Alex' : '老王',
+        'anonymous': false,
+        'candidate_ids': const ['g1'],
+      },
+    ],
+    assignments: const [
+      {
+        'candidate_id': 'g1',
+        'shooter_id': 'p1',
+        'source': 'manual',
+        'eligible': true,
+      },
+    ],
+    unsynced: [
+      {'id': 'u-new1', 'name': english ? 'Leo' : '小夏', 'clip_count': 2},
+      {'id': 'u-new2', 'name': english ? 'Max' : '老姚', 'clip_count': 1},
+    ],
+  );
 
   for (final english in [false, true]) {
     final lang = english ? 'en' : 'zh';
@@ -1795,9 +1821,7 @@ void _rosterDialogTests() {
         if (english) _expectNoChinese(t);
         await harness.screenshot(
           t,
-          english
-              ? '10-roster-dialog-$tag'
-              : '09-roster-dialog-$tag',
+          english ? '10-roster-dialog-$tag' : '09-roster-dialog-$tag',
         );
 
         // One-click sync adds unsynced players into the active roster in place.
@@ -1814,10 +1838,7 @@ void _rosterDialogTests() {
           english ? 'Owen' : '老于',
         );
         await t.pumpAndSettle();
-        expect(
-          find.byKey(const Key('shooter-roster-item-wed')),
-          findsNothing,
-        );
+        expect(find.byKey(const Key('shooter-roster-item-wed')), findsNothing);
         expect(
           find.byKey(const Key('shooter-roster-item-fri')),
           findsOneWidget,
@@ -1933,160 +1954,202 @@ void _rosterDialogTests() {
     expect(t.takeException(), isNull);
   });
 
-  testWidgets('11-13 screenshots, input height parity, zero-clip collapse, and rerun full', (
-    t,
-  ) async {
-    final dir = Directory.systemTemp.createTempSync('bhe-v3-');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final refPhoto = await _cropPng(t, dir, 'gray', const Color(0xFF546E7A));
+  testWidgets(
+    '11-13 screenshots, input height parity, zero-clip collapse, and rerun full',
+    (t) async {
+      final dir = Directory.systemTemp.createTempSync('bhe-v3-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final refPhoto = await _cropPng(t, dir, 'gray', const Color(0xFF546E7A));
 
-    // Screenshot 11: roster dialog with equal 36px input/+Add button + reference photo after sync.
-    final t11 = await rosterTransport(english: false);
-    t11.rosters = [
-      {
-        'id': 'wed',
-        'name': '测试分组',
-        'members': [
-          {
-            'id': 'p1',
-            'name': '灰色',
-            'reference_count': 1,
-            'reference_path': refPhoto,
-            'references': [
-              {'project_id': 'p-triage', 'candidate_id': 'g1', 'path': refPhoto},
-            ],
-          },
-          {'id': 'p2', 'name': '阿强', 'reference_count': 0},
-        ],
-      },
-    ];
-    t11.groups = [
-      {'id': 'p1', 'name': '灰色', 'anonymous': false, 'candidate_ids': const ['g1']},
-    ];
-    t11.unsynced = const [];
-    await _openWorkspace(t, t11, false);
-    await t.tap(find.byKey(const Key('shooter-workspace-roster')));
-    await t.pumpAndSettle();
-    await _settleImages(t);
-    final inputSize = t.getSize(find.byKey(const Key('shooter-roster-add-input')));
-    final addBtnSize = t.getSize(find.byKey(const Key('shooter-roster-add-button')));
-    expect(inputSize.height, addBtnSize.height);
-    await harness.screenshot(t, '11-roster-input-aligned-zh-dark');
-    await t.tap(find.byKey(const Key('shooter-roster-close')));
-    await t.pumpAndSettle();
+      // Screenshot 11: roster dialog with equal 36px input/+Add button + reference photo after sync.
+      final t11 = await rosterTransport(english: false);
+      t11.rosters = [
+        {
+          'id': 'wed',
+          'name': '测试分组',
+          'members': [
+            {
+              'id': 'p1',
+              'name': '灰色',
+              'reference_count': 1,
+              'reference_path': refPhoto,
+              'references': [
+                {
+                  'project_id': 'p-triage',
+                  'candidate_id': 'g1',
+                  'path': refPhoto,
+                },
+              ],
+            },
+            {'id': 'p2', 'name': '阿强', 'reference_count': 0},
+          ],
+        },
+      ];
+      t11.groups = [
+        {
+          'id': 'p1',
+          'name': '灰色',
+          'anonymous': false,
+          'candidate_ids': const ['g1'],
+        },
+      ];
+      t11.unsynced = const [];
+      await _openWorkspace(t, t11, false);
+      await t.tap(find.byKey(const Key('shooter-workspace-roster')));
+      await t.pumpAndSettle();
+      await _settleImages(t);
+      final inputSize = t.getSize(
+        find.byKey(const Key('shooter-roster-add-input')),
+      );
+      final addBtnSize = t.getSize(
+        find.byKey(const Key('shooter-roster-add-button')),
+      );
+      expect(inputSize.height, addBtnSize.height);
+      await harness.screenshot(t, '11-roster-input-aligned-zh-dark');
+      await t.tap(find.byKey(const Key('shooter-roster-close')));
+      await t.pumpAndSettle();
 
-    // Screenshot 12: <=5 zero-clip regulars always visible in sidebar, single 灰色.
-    final t12 = await rosterTransport(english: false);
-    t12.rosters = [
-      {
-        'id': 'wed',
-        'name': '周三球局',
-        'members': [
-          {'id': 'p1', 'name': '灰色', 'reference_count': 1},
-          {'id': 'p2', 'name': '阿强', 'reference_count': 0},
-          {'id': 'p3', 'name': '小李', 'reference_count': 0},
-          {'id': 'p4', 'name': '大飞', 'reference_count': 0},
-        ],
-      },
-    ];
-    t12.groups = [
-      {'id': 'p1', 'name': '灰色', 'anonymous': false, 'candidate_ids': const ['g1']},
-    ];
-    t12.unsynced = const [];
-    await _openWorkspace(t, t12, false);
-    expect(find.byKey(const Key('shooter-workspace-group-p1')), findsOneWidget);
-    expect(find.text('灰色'), findsOneWidget);
-    for (final id in ['p2', 'p3', 'p4']) {
-      expect(find.byKey(Key('shooter-workspace-group-$id')), findsOneWidget);
-    }
-    expect(find.byKey(const Key('shooter-zero-regulars-toggle')), findsNothing);
-    expect(find.byKey(const Key('shooter-kept-keys-hint')), findsNothing);
-    await harness.screenshot(t, '12-sidebar-zero-clip-regulars-zh-dark');
+      // Screenshot 12: <=5 zero-clip regulars always visible in sidebar, single 灰色.
+      final t12 = await rosterTransport(english: false);
+      t12.rosters = [
+        {
+          'id': 'wed',
+          'name': '周三球局',
+          'members': [
+            {'id': 'p1', 'name': '灰色', 'reference_count': 1},
+            {'id': 'p2', 'name': '阿强', 'reference_count': 0},
+            {'id': 'p3', 'name': '小李', 'reference_count': 0},
+            {'id': 'p4', 'name': '大飞', 'reference_count': 0},
+          ],
+        },
+      ];
+      t12.groups = [
+        {
+          'id': 'p1',
+          'name': '灰色',
+          'anonymous': false,
+          'candidate_ids': const ['g1'],
+        },
+      ];
+      t12.unsynced = const [];
+      await _openWorkspace(t, t12, false);
+      expect(
+        find.byKey(const Key('shooter-workspace-group-p1')),
+        findsOneWidget,
+      );
+      expect(find.text('灰色'), findsOneWidget);
+      for (final id in ['p2', 'p3', 'p4']) {
+        expect(find.byKey(Key('shooter-workspace-group-$id')), findsOneWidget);
+      }
+      expect(
+        find.byKey(const Key('shooter-zero-regulars-toggle')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('shooter-kept-keys-hint')), findsNothing);
+      await harness.screenshot(t, '12-sidebar-zero-clip-regulars-zh-dark');
 
-    // Screenshot 13: >5 zero-clip regulars collapsed (en-light) + workspace rerun menu visible.
-    final t13 = await rosterTransport(english: true);
-    t13.rosters = [
-      {
-        'id': 'wed',
-        'name': 'Wednesday Run',
-        'members': [
-          {'id': 'p1', 'name': 'Alex', 'reference_count': 1},
-          for (var i = 2; i <= 7; i++)
-            {'id': 'p$i', 'name': 'Regular $i', 'reference_count': 0},
-        ],
-      },
-    ];
-    t13.groups = [
-      {'id': 'p1', 'name': 'Alex', 'anonymous': false, 'candidate_ids': const ['g1']},
-    ];
-    t13.unsynced = const [];
-    await _openWorkspace(t, t13, true);
-    expect(find.byKey(const Key('shooter-zero-regulars-toggle')), findsOneWidget);
-    expect(find.byKey(const Key('shooter-workspace-group-p2')), findsNothing);
-    expect(find.byKey(const Key('shooter-kept-keys-hint')), findsOneWidget);
-    await t.tap(find.byKey(const Key('shooter-workspace-more')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('shooter-rerun')), findsOneWidget);
-    expect(find.byKey(const Key('shooter-rerun-full')), findsOneWidget);
-    _expectNoChinese(t);
-    await harness.screenshot(t, '13-sidebar-zero-clip-collapsed-en-light');
+      // Screenshot 13: >5 zero-clip regulars collapsed (en-light) + workspace rerun menu visible.
+      final t13 = await rosterTransport(english: true);
+      t13.rosters = [
+        {
+          'id': 'wed',
+          'name': 'Wednesday Run',
+          'members': [
+            {'id': 'p1', 'name': 'Alex', 'reference_count': 1},
+            for (var i = 2; i <= 7; i++)
+              {'id': 'p$i', 'name': 'Regular $i', 'reference_count': 0},
+          ],
+        },
+      ];
+      t13.groups = [
+        {
+          'id': 'p1',
+          'name': 'Alex',
+          'anonymous': false,
+          'candidate_ids': const ['g1'],
+        },
+      ];
+      t13.unsynced = const [];
+      await _openWorkspace(t, t13, true);
+      expect(
+        find.byKey(const Key('shooter-zero-regulars-toggle')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('shooter-workspace-group-p2')), findsNothing);
+      expect(find.byKey(const Key('shooter-kept-keys-hint')), findsOneWidget);
+      await t.tap(find.byKey(const Key('shooter-workspace-more')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-rerun')), findsOneWidget);
+      expect(find.byKey(const Key('shooter-rerun-full')), findsOneWidget);
+      _expectNoChinese(t);
+      await harness.screenshot(t, '13-sidebar-zero-clip-collapsed-en-light');
 
-    // Expanding the toggle reveals the 6 absent regulars.
-    await t.sendKeyEvent(LogicalKeyboardKey.escape);
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('shooter-zero-regulars-toggle')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('shooter-workspace-group-p2')), findsOneWidget);
-    expect(t.takeException(), isNull);
-  });
+      // Expanding the toggle reveals the 6 absent regulars.
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-zero-regulars-toggle')));
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('shooter-workspace-group-p2')),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
 
-  testWidgets('NO_SHOOTER_CANDIDATES renders friendly message and review toolbar supports full rerun', (
-    t,
-  ) async {
-    final transport = await rosterTransport(english: false);
-    await harness.pump(
-      t,
-      _project(english: false),
-      session: _session(transport),
-      size: _size,
-      locale: const Locale('zh'),
-      brightness: Brightness.dark,
-      reviewScreen: ReviewScreen(
-        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
-      ),
-    );
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('shooter-options')));
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('shooter-toolbar-rerun')), findsOneWidget);
-    expect(find.byKey(const Key('shooter-toolbar-rerun-full')), findsOneWidget);
-    await t.tap(find.byKey(const Key('shooter-toolbar-rerun-full')));
-    await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('shooter-rerun-confirm')));
-    await t.pumpAndSettle();
-    final rerun = transport.calls.lastWhere(
-      (c) => c.$1 == 'start_shooter_grouping',
-    );
-    expect(rerun.$2['force_full'], isTrue);
+  testWidgets(
+    'NO_SHOOTER_CANDIDATES renders friendly message and review toolbar supports full rerun',
+    (t) async {
+      final transport = await rosterTransport(english: false);
+      await harness.pump(
+        t,
+        _project(english: false),
+        session: _session(transport),
+        size: _size,
+        locale: const Locale('zh'),
+        brightness: Brightness.dark,
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-options')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-toolbar-rerun')), findsOneWidget);
+      expect(
+        find.byKey(const Key('shooter-toolbar-rerun-full')),
+        findsOneWidget,
+      );
+      await t.tap(find.byKey(const Key('shooter-toolbar-rerun-full')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-rerun-confirm')));
+      await t.pumpAndSettle();
+      final rerun = transport.calls.lastWhere(
+        (c) => c.$1 == 'start_shooter_grouping',
+      );
+      expect(rerun.$2['force_full'], isTrue);
 
-    // Verify raw NO_SHOOTER_CANDIDATES error code is never displayed directly.
-    final errTransport = _ErrorShooterTransport(candidates: _candidates(english: false));
-    await harness.pump(
-      t,
-      _project(english: false),
-      session: _session(errTransport),
-      size: _size,
-      locale: const Locale('zh'),
-      brightness: Brightness.dark,
-      reviewScreen: ReviewScreen(
-        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
-      ),
-    );
-    await t.pumpAndSettle();
-    expect(find.textContaining('NO_SHOOTER_CANDIDATES'), findsNothing);
-    expect(find.textContaining('当前项目还没有可识别的进球或疑似片段'), findsOneWidget);
-    expect(t.takeException(), isNull);
-  });
+      // Verify raw NO_SHOOTER_CANDIDATES error code is never displayed directly.
+      final errTransport = _ErrorShooterTransport(
+        candidates: _candidates(english: false),
+      );
+      await harness.pump(
+        t,
+        _project(english: false),
+        session: _session(errTransport),
+        size: _size,
+        locale: const Locale('zh'),
+        brightness: Brightness.dark,
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining('NO_SHOOTER_CANDIDATES'), findsNothing);
+      expect(find.textContaining('当前项目还没有可识别的进球或疑似片段'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
 }
 
 class _ErrorShooterTransport extends _TriageTransport {
@@ -2106,4 +2169,625 @@ class _ErrorShooterTransport extends _TriageTransport {
     }
     return super.request(command, payload);
   }
+}
+
+// ---------------------------------------------------------------------------
+// 0.1.20: fixed sidebar order and the A1-A9 flow fixes.
+// ---------------------------------------------------------------------------
+
+Future<({GoRouter router, ProviderContainer container})> _pumpReview(
+  WidgetTester t,
+  _TriageTransport transport,
+  bool english, {
+  Size? size,
+  String path = '/review',
+}) => harness.pump(
+  t,
+  _project(english: english),
+  session: _session(transport),
+  size: size ?? _size,
+  locale: Locale(english ? 'en' : 'zh'),
+  brightness: english ? Brightness.light : Brightness.dark,
+  path: path,
+  reviewScreen: ReviewScreen(
+    playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+  ),
+);
+
+/// Unmounts the page and lets the job poller's last timer fire.
+Future<void> _unmount(WidgetTester t, _TriageTransport transport) async {
+  transport.jobState = 'completed';
+  await t.pumpWidget(const SizedBox());
+  await t.pump(const Duration(seconds: 2));
+  await t.pumpAndSettle();
+}
+
+Finder _row(String id) => find.byKey(Key('shooter-workspace-group-$id'));
+
+void _sidebarAndFlowTests() {
+  for (final english in [false, true]) {
+    final lang = english ? 'en' : 'zh';
+    final cara = english ? 'Cara' : '小嘉';
+    final alex = english ? 'Alex' : '阿力';
+
+    testWidgets('selecting rows never moves any row and keeps the 0 ($lang)', (
+      t,
+    ) async {
+      final transport = await _mixedShortcutTransport(t, english: english);
+      await _openWorkspace(t, transport, english);
+      final order = _sidebarOrder(t);
+      expect(order, [
+        'pending',
+        'alex',
+        'ben',
+        'carl',
+        'cara',
+        'dan',
+        'eli',
+        'u1',
+      ]);
+      final tops = {for (final id in order) id: t.getTopLeft(_row(id)).dy};
+      for (final id in [
+        'ben',
+        'alex',
+        'carl',
+        'cara',
+        'pending',
+        'u1',
+        'ben',
+      ]) {
+        await t.tap(_row(id));
+        await t.pumpAndSettle();
+        expect(_sidebarOrder(t), order, reason: 'after selecting $id');
+        for (final other in order) {
+          expect(
+            t.getTopLeft(_row(other)).dy,
+            tops[other],
+            reason: '$other moved after selecting $id',
+          );
+        }
+        if (id == 'ben' || id == 'alex') {
+          expect(
+            find.descendant(of: _row(id), matching: find.text('0')),
+            findsOneWidget,
+            reason: 'the 0 of $id must stay visible while it is selected',
+          );
+        }
+      }
+      // Every row is one full-width bar: its name and count sit inside it.
+      final width = t.getSize(_row('ben')).width;
+      for (final id in order) {
+        expect(t.getSize(_row(id)).width, width, reason: id);
+      }
+      await t.tap(_row(english ? 'alex' : 'ben'));
+      await t.pumpAndSettle();
+      await _settleImages(t);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(
+        t,
+        english
+            ? '15-sidebar-redesign-en-light'
+            : '14-sidebar-redesign-zh-dark',
+      );
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('renaming into an existing name asks to merge ($lang)', (
+      t,
+    ) async {
+      final transport = await _mixedShortcutTransport(t, english: english);
+      await _openWorkspace(t, transport, english);
+      final nameField = find.byKey(const Key('shooter-workspace-name'));
+      final save = find.widgetWithText(TextButton, english ? 'Save' : '保存');
+      Iterable<JsonMap> edits(String op) => [
+        for (final c in transport.calls)
+          if (c.$1 == 'edit_shooters' && c.$2['op'] == op) c.$2,
+      ];
+
+      await t.tap(_row('u1'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-workspace-rename')));
+      await t.pumpAndSettle();
+      await t.enterText(nameField, cara);
+      await t.pumpAndSettle();
+      await t.tap(save);
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('shooter-merge-rename-confirm')),
+        findsOneWidget,
+      );
+      expect(
+        find.text(english ? 'Merge into existing “Cara”?' : '合并到已有的「小嘉」？'),
+        findsOneWidget,
+      );
+      if (english) _expectNoChinese(t);
+      // Backing out keeps the form open and writes nothing.
+      await t.tap(find.byKey(const Key('shooter-merge-rename-cancel')));
+      await t.pumpAndSettle();
+      expect(nameField, findsOneWidget);
+      expect(edits('rename'), isEmpty);
+      expect(edits('assign'), isEmpty);
+
+      await t.tap(save);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-merge-rename-confirm')));
+      await t.pumpAndSettle();
+      final merge = edits('assign').single;
+      expect(merge['group_id'], 'u1');
+      expect(merge['shooter_id'], 'cara');
+      expect(edits('rename'), isEmpty);
+      expect(nameField, findsNothing);
+
+      // A roster regular counts as an existing name too.
+      await t.tap(_row('u1'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-workspace-rename')));
+      await t.pumpAndSettle();
+      await t.enterText(nameField, alex);
+      await t.tap(save);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-merge-rename-confirm')));
+      await t.pumpAndSettle();
+      expect(edits('assign').last['shooter_id'], 'alex');
+
+      // A new name is a plain rename.
+      await t.tap(_row('u1'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-workspace-rename')));
+      await t.pumpAndSettle();
+      await t.enterText(nameField, 'Zed');
+      await t.tap(save);
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('shooter-merge-rename-confirm')),
+        findsNothing,
+      );
+      expect(edits('rename').single['name'], 'Zed');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets(
+      'per-shooter export starts at goals, warns about pending clips ($lang)',
+      (t) async {
+        final transport = await _mixedShortcutTransport(t, english: english);
+        final app = await _pumpReview(t, transport, english, path: '/export');
+        await t.tap(find.byKey(const Key('shooter-export-scope')));
+        await t.pumpAndSettle();
+        bool selected(String tier) =>
+            t.widget<FilterChip>(find.byKey(Key('export-tier-$tier'))).selected;
+        expect(selected('must'), isTrue);
+        expect(selected('suspect'), isFalse);
+        expect(
+          find.byKey(const Key('export-shooter-pending-notice')),
+          findsNothing,
+        );
+
+        await t.tap(find.byKey(const Key('export-tier-suspect')));
+        await t.pumpAndSettle();
+        expect(
+          find.byKey(const Key('export-shooter-pending-notice')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            english
+                ? '3 more clips are unidentified and will not be exported'
+                : '另有 3 段待辨认，不会导出',
+          ),
+          findsOneWidget,
+        );
+        if (english) _expectNoChinese(t);
+        await t.tap(find.byKey(const Key('export-shooter-organize')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('shooter-workspace-page')), findsOneWidget);
+        expect(app.container.read(shooterOpenWorkspaceProvider), isFalse);
+        expect(t.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'failed and cancelled runs keep manual marking and old groups ($lang)',
+      (t) async {
+        // Failed first run: no results, but the manual route stays open.
+        final failed = _TriageTransport(
+          candidates: _candidates(english: english),
+          jobState: 'failed',
+        );
+        await _pumpReview(t, failed, english);
+        expect(find.byKey(const Key('shooter-manual-entry')), findsOneWidget);
+        expect(find.byKey(const Key('shooter-start')), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+
+        // Cancelled re-run with earlier groups: they stay one click away.
+        final cancelled = await _mixedShortcutTransport(t, english: english);
+        cancelled.jobState = 'cancelled';
+        await _pumpReview(t, cancelled, english);
+        expect(
+          find.text(
+            english
+                ? 'Recognition cancelled. Your earlier groups are kept.'
+                : '识别已取消，之前的分组仍保留',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('shooter-manual-entry')), findsOneWidget);
+        await t.tap(find.byKey(const Key('shooter-show-groups')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('shooter-workspace-page')), findsOneWidget);
+        await t.pumpWidget(const SizedBox());
+
+        // Cancelled first run: nothing to show, so only the retry is offered.
+        final empty = _TriageTransport(
+          candidates: _candidates(english: english),
+          jobState: 'cancelled',
+        );
+        await _pumpReview(t, empty, english);
+        expect(
+          find.text(english ? 'Recognition cancelled' : '识别已取消'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('shooter-show-groups')), findsNothing);
+        expect(find.byKey(const Key('shooter-start')), findsOneWidget);
+        expect(t.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'toolbar shows the game roster and opens the roster dialog ($lang)',
+      (t) async {
+        final transport = await _mixedShortcutTransport(t, english: english);
+        await _pumpReview(t, transport, english);
+        final chip = find.byKey(const Key('shooter-toolbar-roster-chip'));
+        expect(
+          find.descendant(
+            of: chip,
+            matching: find.text(
+              english ? 'Roster · Wednesday Run' : '名单 · 周三球局',
+            ),
+          ),
+          findsOneWidget,
+        );
+        await t.tap(chip);
+        await t.pumpAndSettle();
+        expect(find.byKey(const Key('shooter-roster-dialog')), findsOneWidget);
+        await t.tap(find.byKey(const Key('shooter-roster-close')));
+        await t.pumpAndSettle();
+        await t.pumpWidget(const SizedBox());
+
+        final bare = _TriageTransport(
+          candidates: _candidates(english: english),
+        );
+        await _pumpReview(t, bare, english);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('shooter-toolbar-roster-chip')),
+            matching: find.text(english ? 'Pick roster' : '选名单'),
+          ),
+          findsOneWidget,
+        );
+        expect(t.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'rerun action has one name from menu to confirm button ($lang)',
+      (t) async {
+        final transport = await _mixedShortcutTransport(t, english: english);
+        await _pumpReview(t, transport, english);
+        await t.tap(find.byKey(const Key('shooter-options')));
+        await t.pumpAndSettle();
+        final name = english ? 'Re-run shooter recognition' : '重新识别投篮人';
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('shooter-toolbar-rerun')),
+            matching: find.text(name),
+          ),
+          findsOneWidget,
+        );
+        await t.tap(find.byKey(const Key('shooter-toolbar-rerun')));
+        await t.pumpAndSettle();
+        expect(find.text(english ? '$name?' : '$name？'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('shooter-rerun-confirm')),
+            matching: find.text(name),
+          ),
+          findsOneWidget,
+        );
+        if (english) _expectNoChinese(t);
+        expect(find.text(english ? 'Analyze again' : '重新分析'), findsNothing);
+      },
+    );
+
+    testWidgets('removing a regular or a reference photo asks first ($lang)', (
+      t,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('bhe-ref-confirm-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final photo = await _cropPng(t, dir, 'ref', const Color(0xFF546E7A));
+      final transport = await _mixedShortcutTransport(t, english: english);
+      transport.rosters = [
+        {
+          ...transport.rosters.first,
+          'members': [
+            {
+              'id': 'alex',
+              'name': alex,
+              'reference_count': 1,
+              'references': [
+                {'project_id': 'p-triage', 'candidate_id': 'g1', 'path': photo},
+              ],
+            },
+            ...shooterRows(transport.rosters.first['members']).skip(1),
+          ],
+        },
+      ];
+      await _pumpReview(t, transport, english);
+      await t.tap(find.byKey(const Key('shooter-toolbar-roster-chip')));
+      await t.pumpAndSettle();
+      Iterable<String> ops() => [
+        for (final c in transport.calls)
+          if (c.$1 == 'edit_shooters') c.$2['op'] as String,
+      ];
+      final cancel = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(english ? 'Cancel' : '取消'),
+      );
+
+      await t.tap(find.byKey(const Key('shooter-roster-remove-ben')));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          english
+              ? 'Reference photos shared across games are deleted too. Clips already labeled in this game stay.'
+              : '跨场参考照将一并删除；本场已标的片段仍保留。',
+        ),
+        findsOneWidget,
+      );
+      if (english) _expectNoChinese(t);
+      await t.tap(cancel);
+      await t.pumpAndSettle();
+      expect(ops(), isNot(contains('remove_roster_member')));
+      await t.tap(find.byKey(const Key('shooter-roster-remove-ben')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-roster-remove-confirm')));
+      await t.pumpAndSettle();
+      expect(ops(), contains('remove_roster_member'));
+
+      await t.tap(find.byKey(const Key('shooter-delete-reference-alex-g1')));
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('shooter-delete-reference-confirm')),
+        findsOneWidget,
+      );
+      await t.tap(cancel);
+      await t.pumpAndSettle();
+      expect(ops(), isNot(contains('delete_reference')));
+      await t.tap(find.byKey(const Key('shooter-delete-reference-alex-g1')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-delete-reference-confirm')));
+      await t.pumpAndSettle();
+      expect(ops(), contains('delete_reference'));
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets(
+      'empty roster list explains itself and search copy has no numbers ($lang)',
+      (t) async {
+        final transport = _TriageTransport(
+          candidates: _candidates(english: english),
+        );
+        await _pumpReview(t, transport, english);
+        await t.tap(find.byKey(const Key('shooter-manual-entry')));
+        await t.pumpAndSettle();
+        final empty = find.byKey(const Key('shooter-roster-list-empty'));
+        expect(
+          find.descendant(
+            of: empty,
+            matching: find.textContaining(
+              english ? 'No saved rosters yet' : '还没有常用名单',
+            ),
+          ),
+          findsNothing,
+        );
+        expect(
+          t.widget<Text>(empty).data,
+          contains(english ? 'No saved rosters yet' : '还没有常用名单'),
+        );
+        await t.enterText(
+          find.byKey(const Key('shooter-roster-search')),
+          'zzz',
+        );
+        await t.pumpAndSettle();
+        expect(
+          t.widget<Text>(empty).data,
+          english ? 'No matching rosters or players' : '没搜到匹配的名单或球友',
+        );
+      },
+    );
+  }
+
+  testWidgets('more than five zero-clip regulars fold in place', (t) async {
+    final transport = await _mixedShortcutTransport(t, english: true);
+    transport.rosters = [
+      {
+        ...transport.rosters.first,
+        'members': [
+          ...shooterRows(transport.rosters.first['members']),
+          for (var i = 3; i <= 6; i++)
+            {'id': 'extra$i', 'name': 'Extra $i', 'reference_count': 0},
+        ],
+      },
+    ];
+    await _openWorkspace(t, transport, true);
+    // Six regulars without clips fold; Carl (with clips) stays at his key.
+    expect(_sidebarOrder(t), ['pending', 'carl', 'cara', 'dan', 'eli', 'u1']);
+    expect(
+      find.byKey(const Key('shooter-zero-regulars-toggle')),
+      findsOneWidget,
+    );
+    await t.tap(find.byKey(const Key('shooter-zero-regulars-toggle')));
+    await t.pumpAndSettle();
+    final expanded = [
+      'pending',
+      'alex',
+      'ben',
+      'carl',
+      'extra3',
+      'extra4',
+      'extra5',
+      'extra6',
+      'cara',
+      'dan',
+      'eli',
+      'u1',
+    ];
+    expect(_sidebarOrder(t), expanded);
+    final tops = {for (final id in expanded) id: t.getTopLeft(_row(id)).dy};
+    await t.tap(_row('extra4'));
+    await t.pumpAndSettle();
+    expect(_sidebarOrder(t), expanded);
+    for (final id in expanded) {
+      expect(t.getTopLeft(_row(id)).dy, tops[id], reason: id);
+    }
+    expect(
+      find.descendant(of: _row('extra4'), matching: find.text('0')),
+      findsOneWidget,
+    );
+    // Folding again keeps the opened regular listed, also after clicking away.
+    await t.tap(find.byKey(const Key('shooter-zero-regulars-toggle')));
+    await t.pumpAndSettle();
+    expect(_sidebarOrder(t), [
+      'pending',
+      'carl',
+      'extra4',
+      'cara',
+      'dan',
+      'eli',
+      'u1',
+    ]);
+    await t.tap(_row('carl'));
+    await t.pumpAndSettle();
+    expect(_sidebarOrder(t), [
+      'pending',
+      'carl',
+      'extra4',
+      'cara',
+      'dan',
+      'eli',
+      'u1',
+    ]);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('running toolbar shows the roster chip without overflow', (
+    t,
+  ) async {
+    final transport = await _mixedShortcutTransport(t, english: false);
+    transport.jobState = 'running';
+    transport.jobProgress = .42;
+    await _pumpReview(t, transport, false);
+    expect(find.byKey(const Key('shooter-cancel')), findsOneWidget);
+    expect(find.text('正在识别 · 42%'), findsOneWidget);
+    expect(
+      find.byKey(const Key('shooter-toolbar-roster-chip')),
+      findsOneWidget,
+    );
+    await _settleImages(t);
+    await harness.screenshot(t, '16-review-toolbar-roster-chip-zh-dark');
+    expect(t.takeException(), isNull);
+    await _unmount(t, transport);
+
+    // Narrow review windows: running and cancelled states must not overflow.
+    for (final state in ['running', 'cancelled', 'failed']) {
+      final narrow = await _mixedShortcutTransport(t, english: true);
+      narrow.jobState = state;
+      narrow.jobProgress = .42;
+      await _pumpReview(t, narrow, true, size: const Size(900, 700));
+      expect(
+        find.byKey(const Key('shooter-toolbar-roster-chip')),
+        findsOneWidget,
+      );
+      expect(t.takeException(), isNull, reason: state);
+      await _unmount(t, narrow);
+    }
+  });
+
+  testWidgets('keys keep marking clips while recognition runs', (t) async {
+    final transport = await _mixedShortcutTransport(t, english: false);
+    transport.jobState = 'running';
+    transport.jobProgress = .3;
+    await _pumpReview(t, transport, false);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await t.pumpAndSettle();
+    final assign = transport.calls.lastWhere(
+      (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
+    );
+    expect(assign.$2['shooter_id'], 'cara');
+    await t.sendKeyEvent(LogicalKeyboardKey.keyB);
+    await t.pumpAndSettle();
+    final pending = transport.calls.lastWhere(
+      (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
+    );
+    expect(pending.$2['shooter_id'], isNull);
+    await _unmount(t, transport);
+  });
+
+  testWidgets('manual marking works with no roster and no recognition', (
+    t,
+  ) async {
+    final transport = _TriageTransport(candidates: _candidates(english: true));
+    await _pumpReview(t, transport, true);
+    final mustTab = find.byKey(const ValueKey('review-status-must'));
+    if (mustTab.evaluate().isNotEmpty) {
+      await t.tap(mustTab);
+      await t.pumpAndSettle();
+    }
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('candidate-shooter-g1')), findsOneWidget);
+    // The inspector row of the selected clip offers the same menu.
+    final change = find.byKey(const Key('shooter-change'));
+    expect(change, findsOneWidget);
+    await t.ensureVisible(change);
+    await t.tap(change);
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('shooter-change-popover')), findsOneWidget);
+    // The search box names what it matches: names only, there are no numbers.
+    expect(find.text('Search by name'), findsOneWidget);
+    await t.tap(find.text('New shooter'));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      'AJ',
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+    final assign = transport.calls.lastWhere(
+      (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
+    );
+    expect(assign.$2['name'], 'AJ');
+    expect(assign.$2['candidate_ids'], hasLength(1));
+  });
+
+  test('shooter copy matches what the app does', () {
+    for (final locale in [const Locale('zh'), const Locale('en')]) {
+      final s = lookupBheLocalizations(locale);
+      expect(s.shooterSearch, isNot(contains('号码')));
+      expect(s.shooterSearch.toLowerCase(), isNot(contains('number')));
+      expect(s.shortcutsShooterAssign, contains('1–18'));
+      expect(s.shortcutsShooterAssign, isNot(contains('19')));
+      expect(s.prepareShooterDescription, isNot(contains('疑似')));
+      expect(
+        s.prepareShooterDescription.toLowerCase(),
+        isNot(contains('uncertain')),
+      );
+      expect(s.shooterRosterSwitchedKeep('X'), isNot(contains('保持不变')));
+      expect(s.shooterRosterSwitchedKeep('X'), isNot(contains('Regroup')));
+      expect(s.shooterRerunConfirm, s.shooterRerun);
+    }
+  });
 }

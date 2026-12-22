@@ -47,7 +47,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get preparePortraitDescription => '分析完顺便生成 9:16 竖屏预览，会增加分析时间';
 
   @override
-  String get prepareShooterDescription => '自动把进球和疑似片段按投篮人分组，会增加分析时间';
+  String get prepareShooterDescription => '自动把进球片段按投篮人分组（默认只识别进球），会增加分析时间';
 
   @override
   String get prepareExportLocked => '等分析与后台处理完即可导出';
@@ -1283,10 +1283,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterTitle => '投篮人';
 
   @override
-  String get shooterSearch => '搜索姓名或号码';
+  String get shooterSearch => '搜索姓名';
 
   @override
-  String get shooterSearchRoster => '搜索名单、姓名或号码';
+  String get shooterSearchRoster => '搜索名单或姓名';
 
   @override
   String get shooterNew => '新建投篮人';
@@ -1307,10 +1307,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterReferenceHint => '确认是本人再保存，方便下次自动认出他。';
 
   @override
-  String get shooterRerun => '重新分析投篮人';
+  String get shooterRerun => '重新识别投篮人';
 
   @override
-  String get shooterRerunTitle => '重新分析投篮人？';
+  String get shooterRerunTitle => '重新识别投篮人？';
 
   @override
   String get shooterRerunImpact => '会重新自动分组，你手动分好的人和片段都会保留。';
@@ -1552,7 +1552,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterHelpMove =>
-      '点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名、点底部的名单球友，或按 A–G、Q–T 等键归组，分完自动跳下一段。';
+      '点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名、点底部的名单球友，或按分组前的字母键归组，分完自动跳下一段。';
 
   @override
   String get shooterHelpBatch =>
@@ -1560,17 +1560,17 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
-    return '已选 $count 段 · 拖到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · $nonShotKey 非投篮';
+    return '已选 $count 段 · 拖到左侧分组，或按分组前的字母键 · $nonShotKey 非投篮';
   }
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return '拖拽或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮';
+    return '拖拽或按分组前的字母键 · 空格播放 · V 看原视频 · $nonShotKey 非投篮';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return '拖拽卡片到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · $nonShotKey 非投篮 · $undoKey 撤销';
+    return '拖拽卡片到左侧分组，或按分组前的字母键 · 空格播放 · V 看原视频 · $nonShotKey 非投篮 · $undoKey 撤销';
   }
 
   @override
@@ -1601,9 +1601,6 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterDropCreateGroup => '松手新建分组';
-
-  @override
-  String get shooterWorkspaceGroups => '分组';
 
   @override
   String get shooterWorkspaceTarget => '目标投篮人';
@@ -1967,7 +1964,8 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shortcutsShooterConfirm => '按推荐归组';
 
   @override
-  String get shortcutsShooterAssign => '快速归入第 1–19 个投篮人分组';
+  String get shortcutsShooterAssign =>
+      '按分组前的字母键，快速归入第 1–18 个投篮人（A S D F G · Q W E R T · H J K L · Y U I O）';
 
   @override
   String get shortcutsShooterNonShot => '标为非投篮（不算投篮，不删原视频）';
@@ -2533,7 +2531,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get reviewShooterGuide =>
-      '先选好「本场名单」，就能用快捷键 A–G / Q–T / H–L / Y–O 给片段手动标人，不必先跑自动识别。标完一段，系统会按这场的衣着提示还有哪些很像，可勾选核对后一键归入；改名时勾选「保存到常用名单」可保存参考照，新场认人更准。';
+      '点「换人」，或直接按键盘字母键（键位见「换人」列表），就能给片段标投篮人，不必先识别，也不必先选名单。跑过自动识别后，系统会按这场的衣着提示还有哪些片段很像，可勾选核对后一键归入；想把球友存进常用名单并保存参考照，请到「查看分组」里改名并勾选「保存到常用名单」。';
 
   @override
   String get reviewFilterGuide =>
@@ -2582,7 +2580,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterManual => '手动标人';
 
   @override
-  String get shooterAutoGoalsHint => '仅识别进球更快；选/建名单即可手动标人。';
+  String get shooterAutoGoalsHint => '仅识别进球更快；也可以不识别，直接点片段上的「换人」手动标人。';
 
   @override
   String get shooterManualHint => '选定或新建名单后即可手动标人，无需等待自动识别。';
@@ -2591,16 +2589,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterAutoIncludeSuspect => '同时包含疑似片段';
 
   @override
-  String get shooterAutoSupplement => '补识别新增进球 / 重新分组';
+  String get shooterAutoSupplement => '新增进球后，点右侧 ⋯ →「重新识别投篮人」补识别';
 
   @override
-  String get shooterGroupNamedSection => '已命名（占快捷键 A–G/Q–T/H–L/Y–O，可拖拽调序）';
-
-  @override
-  String get shooterGroupUnnamedSection => '未命名分组（按片段数从多到少）';
-
-  @override
-  String get shooterFoldSmallGroups => '折叠零散组（仅 1–2 段）';
+  String get shooterFoldSmallGroups => '折叠零散';
 
   @override
   String shooterAcceptSuggestion(String name) {
@@ -2608,7 +2600,7 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get shooterGuideManualAuto => '可先只识别进球来提速，也可直接建/选名单，用快捷键手动标人。';
+  String get shooterGuideManualAuto => '可先只识别进球来提速，也可以不识别，直接点「换人」或按字母键手动标人。';
 
   @override
   String get shooterNoReferenceAvailable =>
@@ -2717,12 +2709,12 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String shooterRosterSwitchedManual(String name) {
-    return '已切换为「$name」。现在就能用 A–G 等快捷键给片段标人，不必先识别。';
+    return '已切换为「$name」。现在就能按键盘字母键（如 A、S、D）给片段标人，不必先识别。';
   }
 
   @override
   String shooterRosterSwitchedKeep(String name) {
-    return '已切换为「$name」。已有分组保持不变；想按新名单重新配对，可点「重新分组」。';
+    return '已切换为「$name」。手动标好的片段已保留，原先自动认出的名字已清空；想按新名单自动匹配，请点「重新识别投篮人」。';
   }
 
   @override
@@ -2872,4 +2864,87 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterErrInterrupted => '上次识别已中断，可点重试继续。';
+
+  @override
+  String get shooterSectionPending => '待处理';
+
+  @override
+  String shooterSectionRoster(String name) {
+    return '常客名单 · $name';
+  }
+
+  @override
+  String get shooterSectionReorderHint => '拖动调序';
+
+  @override
+  String get shooterSectionNamed => '已命名球友';
+
+  @override
+  String get shooterSectionGuests => '本场其他球友';
+
+  @override
+  String get shooterSectionGuestsHint => '自动补键';
+
+  @override
+  String get shooterSectionUnnamed => '未命名分组';
+
+  @override
+  String shooterMergeRenameTitle(String name) {
+    return '合并到已有的「$name」？';
+  }
+
+  @override
+  String shooterMergeRenameBody(int count, String name) {
+    return '已经有一位叫「$name」的球友。合并后，当前分组的 $count 段会归到「$name」名下，这个分组不再单独保留。';
+  }
+
+  @override
+  String get shooterMergeAction => '合并';
+
+  @override
+  String get shooterRerunConfirm => '重新识别投篮人';
+
+  @override
+  String shooterExportPendingSkipped(int count) {
+    return '另有 $count 段待辨认，不会导出';
+  }
+
+  @override
+  String get shooterExportOrganize => '去整理';
+
+  @override
+  String get shooterRosterEmptyList =>
+      '还没有常用名单。点下方「+ 新建常用名单」，把常一起打球的朋友存下来，下次直接用。';
+
+  @override
+  String shooterRosterRemoveMemberTitle(String name) {
+    return '把「$name」移出名单？';
+  }
+
+  @override
+  String get shooterRosterRemoveMemberBody => '跨场参考照将一并删除；本场已标的片段仍保留。';
+
+  @override
+  String get shooterRosterRemoveAction => '移出';
+
+  @override
+  String get shooterDeleteReferenceTitle => '删除这张参考照？';
+
+  @override
+  String get shooterDeleteReferenceBody =>
+      '参考照跨场共用，删除后之后的比赛不再用它自动认人；本场已标的片段仍保留。';
+
+  @override
+  String get shooterDeleteAction => '删除';
+
+  @override
+  String get shooterCancelledKeep => '识别已取消，之前的分组仍保留';
+
+  @override
+  String shooterRosterChipNamed(String name) {
+    return '名单 · $name';
+  }
+
+  @override
+  String get shooterRosterChipEmpty => '选名单';
 }

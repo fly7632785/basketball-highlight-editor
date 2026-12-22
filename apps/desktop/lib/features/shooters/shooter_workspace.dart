@@ -77,59 +77,58 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     ref.invalidate(shooterBindingsProvider);
   }
 
-  // Order groups: 0 = roster regulars, 1 = other named players of this game,
-  // 2 = unnamed groups (they hold no key with a roster and are never moved).
-  // Keys follow the order inside a class, so people never cross classes.
+  // Order classes: 0 = roster regulars (or named players when no roster is
+  // chosen), 1 = other named players of this game, 2 = unnamed groups. Unnamed
+  // groups are listed by clip count and never dragged. Keys follow the order
+  // inside a class, so people never cross classes.
   int _orderClass(String id) {
     final model = widget.model;
     final anonymous = id == _currentId
         ? _current['anonymous'] == true
         : model.groups.any((g) => g['id'] == id && g['anonymous'] == true);
-    if (model.roster == null) return anonymous ? 1 : 0;
-    if (model.members.any((m) => m['id'] == id)) return 0;
-    return anonymous ? 2 : 1;
+    if (anonymous) return 2;
+    if (model.roster == null) return 0;
+    return model.members.any((m) => m['id'] == id) ? 0 : 1;
   }
 
-  List<String> _visiblePeers(String id) {
-    final kind = _orderClass(id);
-    return [
-      for (final other in _personOrder)
-        if (_visibleIds.contains(other) && _orderClass(other) == kind) other,
-    ];
-  }
-
-  (bool up, bool down) _nudgeState(String id) {
-    if (widget.model.roster != null && _orderClass(id) == 2) {
-      return (false, false);
-    }
-    final peers = _visiblePeers(id);
-    final index = peers.indexOf(id);
-    return (index > 0, index >= 0 && index < peers.length - 1);
+  // People in the order their keys are dealt out: key slot first, then the
+  // saved order for everyone without a key. The sidebar lists by this order.
+  List<JsonMap> _bySlot(Iterable<JsonMap> people, Map<String, int?>? slots) {
+    final index = {for (final (i, id) in _personOrder.indexed) id: i};
+    int rank(JsonMap person) => index[person['id']] ?? 1 << 30;
+    return people.toList()..sort((a, b) {
+      final left = slots?[a['id']], right = slots?[b['id']];
+      if (left != null && right != null) return left.compareTo(right);
+      if (left != null) return -1;
+      if (right != null) return 1;
+      return rank(a).compareTo(rank(b));
+    });
   }
 
   void _reorderPerson(String draggedId, String targetId) {
     if (draggedId == targetId) return;
     final kind = _orderClass(draggedId);
-    if (kind != _orderClass(targetId) ||
-        (widget.model.roster != null && kind == 2)) {
-      return;
-    }
+    if (kind == 2 || kind != _orderClass(targetId)) return;
+    final slots = ref.read(shooterBindingsProvider).asData?.value;
+    // Start from what the sidebar shows, so a drag never reshuffles keys of
+    // people who were not part of it.
+    final order = [
+      for (final person in _bySlot([
+        for (final id in _personOrder) {'id': id},
+      ], slots))
+        person['id'] as String,
+    ];
+    final from = order.indexOf(draggedId);
+    final to = order.indexOf(targetId);
+    if (from < 0 || to < 0) return;
     setState(() {
-      final from = _personOrder.indexOf(draggedId);
-      final to = _personOrder.indexOf(targetId);
-      if (from < 0 || to < 0) return;
-      _personOrder.removeAt(from);
-      _personOrder.insert(to, draggedId);
+      order.removeAt(from);
+      order.insert(to, draggedId);
+      _personOrder
+        ..clear()
+        ..addAll(order);
     });
     unawaited(_savePersonOrder());
-  }
-
-  void _nudgePerson(String id, int delta) {
-    final peers = _visiblePeers(id);
-    final index = peers.indexOf(id);
-    final to = index + delta;
-    if (index < 0 || to < 0 || to >= peers.length) return;
-    _reorderPerson(id, peers[to]);
   }
 
   Future<void> _help() {
@@ -245,13 +244,15 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   bool _dragging = false;
   bool _foldSmallGroups = false;
   bool _expandZeroRegulars = false;
+  // A zero-clip regular the user opened stays listed when the fold closes, so
+  // clicking another row never makes it vanish.
+  String? _pinnedZero;
   bool _renaming = false;
   bool _showingOriginal = false;
   JsonMap? _target;
   String? _notice;
   bool _canUndoMove = false;
   bool _lastActionWasNonShot = false;
-  Set<String> _visibleIds = {};
   String? _dismissedLikeSignature;
   bool _likeOpen = false;
 
@@ -311,6 +312,15 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     } else if (group['id'] != _currentId) {
       setState(() {
         _current = group;
+        final withClips = widget.model.groups.any(
+          (g) =>
+              g['id'] == group['id'] &&
+              (g['candidate_ids'] as List?)?.isNotEmpty == true,
+        );
+        if (!withClips &&
+            widget.model.members.any((m) => m['id'] == group['id'])) {
+          _pinnedZero = group['id'] as String?;
+        }
         // A removed group's clips can enter the new sliver in the same frame.
         // Its focus keys belong to the previous grid's render tree.
         _cardKeys.clear();
@@ -400,6 +410,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     if (!model.editable) return;
     final id = _currentId;
     if (id == null) return;
+    final same = _sameNamePerson(model, id, name);
+    if (same != null) {
+      await _mergeInto(model, id, same);
+      return;
+    }
     if (_rememberToRoster) {
       final rosterMembers = model.members;
       final duplicate =
@@ -435,6 +450,78 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       _rememberToRoster = false;
       _referencePicks.clear();
       _existingRosterMemberId = null;
+    });
+  }
+
+  // Someone else in this game who already has exactly this name. Naming a
+  // second group the same would split one player into two files at export.
+  // Picking an existing roster member on purpose, or the roster-name conflict
+  // notice of the "save to roster" form, keep their own handling.
+  JsonMap? _sameNamePerson(ShooterGrouping model, String id, String name) {
+    final regularIds = {for (final m in model.members) m['id']};
+    for (final person in [...model.groups, ...model.members]) {
+      if (person['id'] == id || person['anonymous'] == true) continue;
+      if (shooterName(context, person) != name) continue;
+      if (_rememberToRoster &&
+          (_existingRosterMemberId != null ||
+              regularIds.contains(person['id']))) {
+        continue;
+      }
+      return person;
+    }
+    return null;
+  }
+
+  Future<void> _mergeInto(
+    ShooterGrouping model,
+    String id,
+    JsonMap target,
+  ) async {
+    final s = shooterStrings(context);
+    final name = shooterName(context, target);
+    final source = model.groups.where((g) => g['id'] == id).firstOrNull;
+    final count = (source?['candidate_ids'] as List?)?.length ?? 0;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.shooterMergeRenameTitle(name)),
+        content: Text(s.shooterMergeRenameBody(count, name)),
+        actions: [
+          TextButton(
+            key: const Key('shooter-merge-rename-cancel'),
+            autofocus: true,
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(s.shooterCancel),
+          ),
+          FilledButton(
+            key: const Key('shooter-merge-rename-confirm'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(s.shooterMergeAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true ||
+        !mounted ||
+        _currentId != id ||
+        !model.editable ||
+        !identical(ref.read(shooterGroupingProvider), model)) {
+      return;
+    }
+    await model.edit({
+      'op': 'assign',
+      'group_id': id,
+      'shooter_id': target['id'],
+    });
+    if (!mounted || model.error != null) return;
+    _chooseGroup(target);
+    setState(() {
+      _rememberToRoster = false;
+      _referencePicks.clear();
+      _existingRosterMemberId = null;
+      _notice = s.shooterWorkspaceMoved(count, name);
+      _canUndoMove = true;
+      _lastActionWasNonShot = false;
     });
   }
 
@@ -809,60 +896,65 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       );
       (grouped[assignment?['shooter_id'] as String?] ??= []).add(clip);
     }
-    final groups = {
+    final memberById = {
+      for (final member in model.members) member['id'] as String: member,
+    };
+    final groups = <String?, JsonMap>{
       null: <String, dynamic>{'id': null},
       for (final group in model.groups) group['id'] as String?: group,
     };
     // A group can disappear from the snapshot when its last clip moves away.
     // Keep the current group on screen until the user picks another one.
-    if (_currentId != null) groups.putIfAbsent(_currentId, () => _current);
-    final activeGroups = groups.keys.toSet();
-    // Zero-clip regulars stay visible (muted) when <= 5, and collapse behind
-    // one toggle row when > 5 (auto-expanding while choosing or dragging).
-    final hiddenMembers = [
-      for (final member in model.members)
-        if (!activeGroups.contains(member['id'])) member,
-    ];
-    for (final member in hiddenMembers) {
-      groups.putIfAbsent(member['id'] as String, () => member);
+    // Roster regulars always keep their own row, so they never need this.
+    if (_currentId != null && !memberById.containsKey(_currentId)) {
+      groups.putIfAbsent(_currentId, () => _current);
     }
-    for (final id in groups.keys.nonNulls) {
+    for (final id in [...groups.keys.nonNulls, ...memberById.keys]) {
       if (!_personOrder.contains(id)) _personOrder.add(id);
     }
-    final orderedPeople = _personOrder.where(activeGroups.contains).toList();
-    final people = [for (final id in orderedPeople) groups[id]!];
-    final zeroRegularsAlwaysVisible = hiddenMembers.length <= 5;
-    final showZeroRegulars =
-        hiddenMembers.isNotEmpty &&
-        (zeroRegularsAlwaysVisible ||
-            _expandZeroRegulars ||
-            _choosing ||
-            _dragging);
-    _visibleIds = {
-      ...activeGroups.whereType<String>(),
-      if (showZeroRegulars)
-        for (final m in hiddenMembers) m['id'] as String,
-    };
-    // Regulars first, then this game's other named players: the same order in
-    // which the keys are dealt out.
-    final regularIds = {for (final m in model.members) m['id']};
-    final namedAll = people
-        .where((group) => group['anonymous'] != true)
-        .toList();
-    final namedPeople = model.roster == null
-        ? namedAll
-        : [
-            ...namedAll.where((g) => regularIds.contains(g['id'])),
-            ...namedAll.where((g) => !regularIds.contains(g['id'])),
-          ];
     final bindingSlots = ref.watch(shooterBindingsProvider).asData?.value;
+    int clipCount(JsonMap person) => grouped[person['id']]?.length ?? 0;
+    // Fixed section order: the row order is the key order, and selecting a
+    // row never moves it. Regulars first, then this game's other named
+    // players, then unnamed groups (no keys).
+    final regulars = _bySlot([
+      for (final member in model.members) groups[member['id']] ?? member,
+    ], bindingSlots);
+    // Zero-clip regulars stay visible (muted) when <= 5, and fold behind one
+    // toggle row when > 5 (expanding while choosing a target or dragging).
+    final zeroRegulars = [
+      for (final person in regulars)
+        if (clipCount(person) == 0) person,
+    ];
+    final foldZero = zeroRegulars.length > 5;
+    final showZeroRegulars =
+        !foldZero || _expandZeroRegulars || _choosing || _dragging;
+    final shownRegulars = [
+      for (final person in regulars)
+        if (showZeroRegulars ||
+            clipCount(person) > 0 ||
+            person['id'] == _currentId ||
+            person['id'] == _pinnedZero)
+          person,
+    ];
     final keptKeys = [
-      for (final member in hiddenMembers)
-        if (bindingSlots?[member['id']] case final slot?)
-          (slot: slot, name: shooterName(context, member)),
+      for (final person in regulars)
+        if (!shownRegulars.contains(person))
+          if (bindingSlots?[person['id']] case final slot?)
+            (slot: slot, name: shooterName(context, person)),
     ]..sort((a, b) => a.slot.compareTo(b.slot));
+    final guests = _bySlot([
+      for (final group in groups.values)
+        if (group['id'] != null &&
+            group['anonymous'] != true &&
+            !memberById.containsKey(group['id']))
+          group,
+    ], bindingSlots);
     final unnamedPeople =
-        people.where((group) => group['anonymous'] == true).toList()..sort(
+        [
+          for (final group in groups.values)
+            if (group['id'] != null && group['anonymous'] == true) group,
+        ]..sort(
           (a, b) => ((b['candidate_ids'] as List?)?.length ?? 0).compareTo(
             (a['candidate_ids'] as List?)?.length ?? 0,
           ),
@@ -874,23 +966,14 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
               )
               .toList()
         : unnamedPeople;
-    final shortcutPeople = [...people, ...hiddenMembers];
-    final quickAll = [
-      for (final id in _personOrder)
-        if (id != _currentId &&
-            groups[id] != null &&
-            groups[id]!['anonymous'] != true &&
-            (activeGroups.contains(id) ||
-                hiddenMembers.any((m) => m['id'] == id)))
-          groups[id]!,
+    final shortcutPeople = [...regulars, ...guests, ...unnamedPeople];
+    final quickPeople = [
+      for (final person in [...regulars, ...guests])
+        if (person['id'] != _currentId) person,
     ];
-    final quickPeople = model.roster == null
-        ? quickAll
-        : [
-            ...quickAll.where((g) => regularIds.contains(g['id'])),
-            ...quickAll.where((g) => !regularIds.contains(g['id'])),
-          ];
-    final current = groups[_currentId]!;
+    final current = _currentId == null
+        ? groups[null]!
+        : (groups[_currentId] ?? memberById[_currentId]!);
     final clips = grouped[_currentId] ?? [];
     final sections = _clipSections(clips, pending: _currentId == null);
     final currentIds = {for (final clip in clips) clip.id};
@@ -945,8 +1028,76 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         child: LayoutBuilder(
           builder: (context, bounds) {
             final sidebarWidth = (bounds.maxWidth * .21).clamp(108.0, 242.0);
-            final compact = sidebarWidth - 76 < 210;
-            final showNudge = sidebarWidth >= 220;
+            final compact = sidebarWidth < 170;
+            Widget row(JsonMap person, {bool reorderable = false}) => _groupRow(
+              person,
+              grouped[person['id']] ?? const [],
+              enabled,
+              compact,
+              currentIds,
+              reorderable: reorderable,
+            );
+            final noRoster = model.roster == null;
+            final sidebarRows = <Widget>[
+              _SidebarHead(
+                title: _choosing
+                    ? s.shooterWorkspaceTarget
+                    : s.shooterSectionPending,
+                accent: _choosing,
+                first: true,
+              ),
+              row(groups[null]!),
+              if (!noRoster && regulars.isNotEmpty) ...[
+                const _SidebarDivider(),
+                _SidebarHead(
+                  title: s.shooterSectionRoster('${model.roster?['name']}'),
+                  hint: s.shooterSectionReorderHint,
+                ),
+                for (final person in shownRegulars)
+                  row(person, reorderable: true),
+                if (foldZero) ...[
+                  if (!showZeroRegulars && keptKeys.isNotEmpty)
+                    _keptKeysHint(keptKeys),
+                  _zeroRegularsToggle(zeroRegulars.length, showZeroRegulars),
+                ],
+              ],
+              if (guests.isNotEmpty) ...[
+                const _SidebarDivider(),
+                _SidebarHead(
+                  title: noRoster
+                      ? s.shooterSectionNamed
+                      : s.shooterSectionGuests,
+                  hint: noRoster
+                      ? s.shooterSectionReorderHint
+                      : s.shooterSectionGuestsHint,
+                ),
+                for (final person in guests) row(person, reorderable: true),
+              ],
+              if (unnamedPeople.isNotEmpty) ...[
+                const _SidebarDivider(),
+                _SidebarHead(
+                  title: s.shooterSectionUnnamed,
+                  trailing: _SidebarFoldSwitch(
+                    label: s.shooterFoldSmallGroups,
+                    value: _foldSmallGroups,
+                    onChanged: (value) =>
+                        setState(() => _foldSmallGroups = value),
+                  ),
+                ),
+                for (final person in visibleUnnamed) row(person),
+              ],
+              if (_choosing)
+                TextButton.icon(
+                  onPressed: enabled ? _chooseNewPerson : null,
+                  icon: const Icon(Icons.person_add_alt_outlined, size: 16),
+                  label: Text(
+                    s.shooterNew,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  style: style,
+                ),
+            ];
             return Column(
               children: [
                 _WorkspaceHeader(
@@ -1045,26 +1196,6 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  16,
-                                  12,
-                                  10,
-                                ),
-                                child: Text(
-                                  _choosing
-                                      ? s.shooterWorkspaceTarget
-                                      : s.shooterWorkspaceGroups,
-                                  style: Theme.of(context).textTheme.labelLarge
-                                      ?.copyWith(
-                                        color: _choosing ? c.orange : null,
-                                        fontWeight: _choosing
-                                            ? FontWeight.w700
-                                            : null,
-                                      ),
-                                ),
-                              ),
                               Expanded(
                                 child: Focus(
                                   focusNode: _targetListFocus,
@@ -1079,224 +1210,13 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                       slivers: [
                                         SliverPadding(
                                           padding: EdgeInsets.fromLTRB(
-                                            compact ? 8 : 12,
-                                            4,
-                                            compact ? 8 : 12,
+                                            compact ? 6 : 10,
+                                            8,
+                                            compact ? 6 : 10,
                                             0,
                                           ),
                                           sliver: SliverList.list(
-                                            children: [
-                                              _groupRow(
-                                                groups[null]!,
-                                                grouped[null] ?? [],
-                                                enabled,
-                                                compact,
-                                                currentIds,
-                                                showNudge: showNudge,
-                                              ),
-                                              if (namedPeople.isNotEmpty ||
-                                                  hiddenMembers.isNotEmpty)
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.fromLTRB(
-                                                        8,
-                                                        8,
-                                                        4,
-                                                        4,
-                                                      ),
-                                                  child: Text(
-                                                    s.shooterGroupNamedSection,
-                                                    style: Theme.of(
-                                                      context,
-                                                    ).textTheme.labelSmall,
-                                                  ),
-                                                ),
-                                              if (hiddenMembers.length > 5 &&
-                                                  !showZeroRegulars &&
-                                                  keptKeys.isNotEmpty)
-                                                _keptKeysHint(keptKeys),
-                                              for (final group in namedPeople.where(
-                                                (g) =>
-                                                    regularIds.contains(g['id']),
-                                              ))
-                                                _groupRow(
-                                                  group,
-                                                  grouped[group['id']] ?? [],
-                                                  enabled,
-                                                  compact,
-                                                  currentIds,
-                                                  showNudge: showNudge,
-                                                ),
-                                              if (zeroRegularsAlwaysVisible &&
-                                                  hiddenMembers.isNotEmpty)
-                                                for (final member
-                                                    in hiddenMembers)
-                                                  _groupRow(
-                                                    member,
-                                                    const [],
-                                                    enabled,
-                                                    compact,
-                                                    currentIds,
-                                                    showNudge: showNudge,
-                                                    muted: true,
-                                                  ),
-                                              for (final group in namedPeople.where(
-                                                (g) =>
-                                                    !regularIds.contains(g['id']),
-                                              ))
-                                                _groupRow(
-                                                  group,
-                                                  grouped[group['id']] ?? [],
-                                                  enabled,
-                                                  compact,
-                                                  currentIds,
-                                                  showNudge: showNudge,
-                                                ),
-                                              if (unnamedPeople.isNotEmpty) ...[
-                                                Padding(
-                                                  padding:
-                                                      const EdgeInsets.fromLTRB(
-                                                        8,
-                                                        12,
-                                                        4,
-                                                        2,
-                                                      ),
-                                                  child: Text(
-                                                    s.shooterGroupUnnamedSection,
-                                                    style: Theme.of(
-                                                      context,
-                                                    ).textTheme.labelSmall,
-                                                  ),
-                                                ),
-                                                Material(
-                                                  type:
-                                                      MaterialType.transparency,
-                                                  child: CheckboxListTile(
-                                                    key: const Key(
-                                                      'shooter-fold-small-groups',
-                                                    ),
-                                                    dense: true,
-                                                    contentPadding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 8,
-                                                        ),
-                                                    title: Text(
-                                                      s.shooterFoldSmallGroups,
-                                                      style: Theme.of(
-                                                        context,
-                                                      ).textTheme.labelSmall,
-                                                    ),
-                                                    value: _foldSmallGroups,
-                                                    onChanged: (value) =>
-                                                        setState(
-                                                          () =>
-                                                              _foldSmallGroups =
-                                                                  value == true,
-                                                        ),
-                                                  ),
-                                                ),
-                                                for (final group
-                                                    in visibleUnnamed)
-                                                  _groupRow(
-                                                    group,
-                                                    grouped[group['id']] ?? [],
-                                                    enabled,
-                                                    compact,
-                                                    currentIds,
-                                                    showNudge: showNudge,
-                                                  ),
-                                              ],
-                                              if (hiddenMembers.length > 5) ...[
-                                                Material(
-                                                  type:
-                                                      MaterialType.transparency,
-                                                  child: InkWell(
-                                                    key: const Key(
-                                                      'shooter-zero-regulars-toggle',
-                                                    ),
-                                                    borderRadius:
-                                                        shooterActionRadius,
-                                                    onTap: () => setState(
-                                                      () =>
-                                                          _expandZeroRegulars =
-                                                              !_expandZeroRegulars,
-                                                    ),
-                                                    child: Padding(
-                                                      padding:
-                                                          const EdgeInsets.fromLTRB(
-                                                            8,
-                                                            8,
-                                                            6,
-                                                            6,
-                                                          ),
-                                                      child: Row(
-                                                        children: [
-                                                          Expanded(
-                                                            child: Text(
-                                                              s.shooterZeroRegularsToggle(
-                                                                hiddenMembers
-                                                                    .length,
-                                                              ),
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                              style: Theme.of(context)
-                                                                  .textTheme
-                                                                  .labelSmall
-                                                                  ?.copyWith(
-                                                                    color: c
-                                                                        .textTertiary,
-                                                                  ),
-                                                            ),
-                                                          ),
-                                                          Icon(
-                                                            showZeroRegulars
-                                                                ? Icons
-                                                                      .keyboard_arrow_up
-                                                                : Icons
-                                                                      .keyboard_arrow_down,
-                                                            size: 16,
-                                                            color:
-                                                                c.textTertiary,
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (showZeroRegulars)
-                                                  for (final member
-                                                      in hiddenMembers)
-                                                    _groupRow(
-                                                      member,
-                                                      const [],
-                                                      enabled,
-                                                      compact,
-                                                      currentIds,
-                                                      showNudge: showNudge,
-                                                      muted: true,
-                                                    ),
-                                              ],
-                                              if (_choosing)
-                                                TextButton.icon(
-                                                  onPressed: enabled
-                                                      ? _chooseNewPerson
-                                                      : null,
-                                                  icon: const Icon(
-                                                    Icons
-                                                        .person_add_alt_outlined,
-                                                    size: 16,
-                                                  ),
-                                                  label: Text(
-                                                    s.shooterNew,
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                  style: style,
-                                                ),
-                                            ],
+                                            children: sidebarRows,
                                           ),
                                         ),
                                         if (!_choosing)
@@ -1534,150 +1454,99 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     );
   }
 
+  Widget _zeroRegularsToggle(int count, bool expanded) {
+    final s = shooterStrings(context);
+    final c = AppColors.of(context);
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: const Key('shooter-zero-regulars-toggle'),
+        borderRadius: BorderRadius.circular(8),
+        onTap: () => setState(() => _expandZeroRegulars = !_expandZeroRegulars),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 7, 6, 7),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.shooterZeroRegularsToggle(count),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 11.5,
+                    color: c.textTertiary,
+                  ),
+                ),
+              ),
+              Icon(
+                expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                size: 16,
+                color: c.textTertiary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _groupRow(
     JsonMap group,
     List<_WorkspaceClip> clips,
     bool enabled,
     bool compact,
     Set<String> currentIds, {
-    bool showNudge = false,
-    bool muted = false,
+    bool reorderable = false,
   }) {
-    final s = shooterStrings(context);
     final c = AppColors.of(context);
     final id = group['id'];
     final personId = id as String?;
-    final (canUp, canDown) = personId == null
-        ? (false, false)
-        : _nudgeState(personId);
     final keySlot = personId == null
         ? null
         : ref.read(shooterBindingsProvider).asData?.value[personId];
+    final keyLabel = keySlot == null
+        ? null
+        : shooterKeyLabel(
+            keySlot,
+            isMac: Theme.of(context).platform == TargetPlatform.macOS,
+          );
     final current = id == _currentId;
     final target = _choosing && _target != null && _target!['id'] == id;
     final canTarget = _choosing && enabled && !current;
-    final picture = id == null
-        ? null
-        : clips
-                  .where((clip) => !clip.referenceRejected)
-                  .map((clip) => clip.crop)
-                  .whereType<String>()
-                  .firstOrNull ??
-              group['reference_path'] as String?;
-    final avatar = Icon(
-      id == null ? Icons.person_search_outlined : Icons.person_outline,
-      size: 16,
+    final canReorder =
+        reorderable &&
+        personId != null &&
+        !_choosing &&
+        enabled &&
+        _orderClass(personId) != 2;
+    Widget row = _SidebarRow(
+      key: Key('shooter-workspace-group-${id ?? 'pending'}'),
+      title: _groupName(group),
+      count: clips.length,
+      countTooltip: shooterStrings(context).shooterClips(clips.length),
+      selected: current || target,
+      pending: personId == null,
+      muted: personId != null && clips.isEmpty,
+      keyLabel: keyLabel == null || keyLabel.isEmpty ? null : keyLabel,
+      compact: compact,
+      showGrip: canReorder,
+      radio: canTarget ? target : null,
+      onTap: _choosing && (current || !enabled)
+          ? null
+          : () => _chooseGroup(group),
     );
-    final row = Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Semantics(
-        selected: _choosing ? target : current,
-        child: TextButton(
-          key: Key('shooter-workspace-group-${id ?? 'pending'}'),
-          style:
-              shooterActionStyle(
-                context,
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 6 : 10,
-                  vertical: 6,
-                ),
-              ).copyWith(
-                foregroundColor: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.disabled) || muted
-                      ? c.textSecondary
-                      : c.textPrimary,
-                ),
-                minimumSize: WidgetStatePropertyAll(Size(0, compact ? 40 : 48)),
-                backgroundColor: WidgetStatePropertyAll(
-                  current || target
-                      ? c.orange.withValues(alpha: .11)
-                      : Colors.transparent,
-                ),
-                side: WidgetStatePropertyAll(
-                  BorderSide(
-                    color: target
-                        ? c.orange
-                        : current
-                        ? c.orange.withValues(alpha: .55)
-                        : Colors.transparent,
-                  ),
-                ),
-              ),
-          onPressed: _choosing && (current || !enabled)
-              ? null
-              : () => _chooseGroup(group),
-          child: Row(
-            children: [
-              if (canTarget) ...[
-                SizedBox.square(
-                  dimension: compact ? 18 : 25,
-                  child: Icon(
-                    target ? Icons.check_circle : Icons.radio_button_unchecked,
-                    color: target ? c.orange : c.textSecondary,
-                    size: 16,
-                  ),
-                ),
-                SizedBox(width: compact ? 2 : 7),
-              ] else if (!compact) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(5),
-                  child: ColoredBox(
-                    color: c.surface3,
-                    child: SizedBox.square(
-                      dimension: 40,
-                      child: picture == null
-                          ? avatar
-                          : Image.file(
-                              File(picture),
-                              cacheWidth: 120,
-                              fit: BoxFit.cover,
-                              alignment: const Alignment(0, -.35),
-                              gaplessPlayback: true,
-                              errorBuilder: (_, _, _) => avatar,
-                            ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 7),
-              ],
-              if (keySlot != null) ...[
-                Text(
-                  shooterKeyLabel(
-                    keySlot,
-                    isMac: Theme.of(context).platform == TargetPlatform.macOS,
-                  ),
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: c.textSecondary),
-                ),
-                const SizedBox(width: 5),
-              ],
-              Expanded(
-                child: Text(
-                  _groupName(group),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 4),
-              if (clips.isNotEmpty ||
-                  personId == null ||
-                  muted ||
-                  widget.model.groups.any((g) => g['id'] == personId))
-                Tooltip(
-                  message: s.shooterClips(clips.length),
-                  child: Text(
-                    '${clips.length}',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: muted ? c.textTertiary : null,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+    if (canReorder) {
+      row = Draggable<String>(
+        data: personId,
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: Material(
+          color: Colors.transparent,
+          child: Chip(label: Text(_groupName(group))),
         ),
-      ),
-    );
+        childWhenDragging: Opacity(opacity: .4, child: row),
+        child: row,
+      );
+    }
     return CallbackShortcuts(
       bindings: {
         if (target && enabled)
@@ -1697,82 +1566,25 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           onWillAcceptWithDetails: (details) =>
               personId != null &&
               details.data != personId &&
+              _orderClass(personId) != 2 &&
               _orderClass(details.data) == _orderClass(personId) &&
-              !(widget.model.roster != null && _orderClass(personId) == 2) &&
               enabled &&
               !_choosing,
           onAcceptWithDetails: (details) =>
               _reorderPerson(details.data, personId!),
-          builder: (_, orderAccepted, _) => DecoratedBox(
-            decoration: BoxDecoration(
-              color: accepted.isNotEmpty || orderAccepted.isNotEmpty
-                  ? c.orange.withValues(alpha: .19)
-                  : null,
-              border: accepted.isNotEmpty || orderAccepted.isNotEmpty
-                  ? Border.all(color: c.orange, width: 2)
-                  : null,
-              borderRadius: shooterActionRadius,
-            ),
-            child: Row(
-              children: [
-                if (personId != null && !_choosing && enabled) ...[
-                  Draggable<String>(
-                    data: personId,
-                    dragAnchorStrategy: pointerDragAnchorStrategy,
-                    feedback: Material(
-                      color: Colors.transparent,
-                      child: Chip(label: Text(_groupName(group))),
-                    ),
-                    childWhenDragging: const SizedBox(width: 30, height: 30),
-                    child: Tooltip(
-                      message: context.bheText('拖动调整投篮人顺序'),
-                      child: const Padding(
-                        padding: EdgeInsets.only(left: 6, right: 4),
-                        child: Icon(Icons.drag_handle, size: 18),
-                      ),
-                    ),
-                  ),
-                  if (showNudge)
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          style: const ButtonStyle(
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          padding: EdgeInsets.zero,
-                          tooltip: context.bheText('上移'),
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 24,
-                            height: 20,
-                          ),
-                          onPressed: canUp
-                              ? () => _nudgePerson(personId, -1)
-                              : null,
-                          icon: const Icon(Icons.keyboard_arrow_up, size: 16),
-                        ),
-                        IconButton(
-                          style: const ButtonStyle(
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          padding: EdgeInsets.zero,
-                          tooltip: context.bheText('下移'),
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 24,
-                            height: 20,
-                          ),
-                          onPressed: canDown
-                              ? () => _nudgePerson(personId, 1)
-                              : null,
-                          icon: const Icon(Icons.keyboard_arrow_down, size: 16),
-                        ),
-                      ],
-                    ),
-                ],
-                Expanded(child: row),
-              ],
+          builder: (_, orderAccepted, _) => Padding(
+            padding: const EdgeInsets.only(bottom: 3),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: accepted.isNotEmpty || orderAccepted.isNotEmpty
+                    ? c.orange.withValues(alpha: .19)
+                    : null,
+                border: accepted.isNotEmpty || orderAccepted.isNotEmpty
+                    ? Border.all(color: c.orange, width: 2)
+                    : null,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: row,
             ),
           ),
         ),

@@ -20,6 +20,7 @@ class _ExportScope extends StatelessWidget {
     required this.fileCount,
     required this.retry,
     required this.review,
+    required this.organize,
   });
 
   final ProjectState state;
@@ -36,7 +37,7 @@ class _ExportScope extends StatelessWidget {
   final AsyncValue<List<Map<String, dynamic>>>? preview;
   final List<Map<String, dynamic>> clips;
   final int reviewCount, durationMs, fileCount;
-  final VoidCallback retry, review;
+  final VoidCallback retry, review, organize;
 
   @override
   Widget build(BuildContext context) {
@@ -60,8 +61,7 @@ class _ExportScope extends StatelessWidget {
           )
         : state.candidates;
     final inTiers = candidates.where(
-      (clip) =>
-          isCandidateNonShot(clip)
+      (clip) => isCandidateNonShot(clip)
           ? includeNonShot && byShooter
           : selection.tiers.contains(candidateTier(clip)),
     );
@@ -73,6 +73,20 @@ class _ExportScope extends StatelessWidget {
       for (final entry in grouping.assignments)
         if (entry['shooter_id'] != null) entry['candidate_id'],
     };
+    // Per-player export never includes clips without an owner.
+    final pendingSkipped = !byShooter
+        ? 0
+        : state.candidates
+              .where(
+                (clip) =>
+                    !isCandidateNonShot(clip) &&
+                    shooterEligible(clip) &&
+                    selection.tiers.contains(candidateTier(clip)) &&
+                    (selection.tags == null ||
+                        candidateTagIds(clip).any(selection.tags!.contains)) &&
+                    !assignedIds.contains(clip['id']),
+              )
+              .length;
     final hasOwnership = grouping.data.isNotEmpty && !grouping.needsReload;
     final assignedCount = clips
         .where((clip) => assignedIds.contains(clip['id']))
@@ -289,7 +303,8 @@ class _ExportScope extends StatelessWidget {
                 SizedBox(
                   height: 20,
                   child: Text(
-                    l10n?.exportPreviewFileCount(fileCount) ?? '$fileCount 个 MP4',
+                    l10n?.exportPreviewFileCount(fileCount) ??
+                        '$fileCount 个 MP4',
                     style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
                 ),
@@ -315,15 +330,51 @@ class _ExportScope extends StatelessWidget {
                     child: Text(
                       outputMode == 'merge_by_player'
                           ? strings.exportScopeShooterFiles(fileCount)
-                          : l10n?.exportPreviewFileCount(fileCount) ?? '$fileCount 个 MP4',
+                          : l10n?.exportPreviewFileCount(fileCount) ??
+                                '$fileCount 个 MP4',
                       style: text.bodySmall?.copyWith(color: c.textSecondary),
                     ),
                   ),
-                if (byShooter && fileCount > 0 && outputMode == 'merge_by_player')
+                if (byShooter &&
+                    fileCount > 0 &&
+                    outputMode == 'merge_by_player')
                   Text(
                     strings.exportScopeFilename,
                     style: text.bodySmall?.copyWith(color: c.textSecondary),
                   ),
+                if (byShooter &&
+                    pendingSkipped > 0 &&
+                    !grouping.needsReload) ...[
+                  const SizedBox(height: Spacing.sm),
+                  Container(
+                    key: const Key('export-shooter-pending-notice'),
+                    padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+                    decoration: BoxDecoration(
+                      color: c.amber.withValues(alpha: .10),
+                      borderRadius: BorderRadius.circular(CsRadius.sm),
+                      border: Border.all(color: c.amber.withValues(alpha: .35)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.info_outline, size: 16, color: c.amber),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            strings.shooterExportPendingSkipped(pendingSkipped),
+                            style: text.bodySmall?.copyWith(
+                              color: c.textPrimary,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          key: const Key('export-shooter-organize'),
+                          onPressed: organize,
+                          child: Text(strings.shooterExportOrganize),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ],
           ],

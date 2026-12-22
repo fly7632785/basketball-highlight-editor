@@ -204,7 +204,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final selection = ref.watch(
       byShooter ? shooterSelectionProvider : exportSelectionProvider,
     );
-    final includeNonShot = byShooter && ref.watch(shooterIncludeNonShotProvider);
+    final includeNonShot =
+        byShooter && ref.watch(shooterIncludeNonShotProvider);
     final preview = byShooter ? ref.watch(shooterPreviewProvider) : null;
     final scopeCandidates = preview == null
         ? selection.apply(state.candidates)
@@ -406,6 +407,14 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           durationMs: plan.durationMs,
           fileCount: plan.fileCount,
           retry: () => ref.invalidate(shooterPreviewProvider),
+          organize: () {
+            if (widget.fromShooterGroups) {
+              Navigator.pop(context);
+              return;
+            }
+            ref.read(shooterOpenWorkspaceProvider.notifier).state = true;
+            context.go('/review');
+          },
           review: () {
             ref
                 .read(exportReviewProvider.notifier)

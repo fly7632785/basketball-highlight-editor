@@ -50,7 +50,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get prepareShooterDescription =>
-      'Automatically group made and uncertain clips by shooter. Adds extra processing time.';
+      'Automatically group made shots by shooter (goals only by default). Adds extra processing time.';
 
   @override
   String get prepareExportLocked =>
@@ -1397,10 +1397,10 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterTitle => 'Shooter';
 
   @override
-  String get shooterSearch => 'Search name or number';
+  String get shooterSearch => 'Search by name';
 
   @override
-  String get shooterSearchRoster => 'Search rosters, names or numbers';
+  String get shooterSearchRoster => 'Search rosters or names';
 
   @override
   String get shooterNew => 'New shooter';
@@ -1422,10 +1422,10 @@ class BheLocalizationsEn extends BheLocalizations {
       'Save only when you\'re sure it\'s them, so future games recognize them automatically.';
 
   @override
-  String get shooterRerun => 'Run shooter recognition again';
+  String get shooterRerun => 'Re-run shooter recognition';
 
   @override
-  String get shooterRerunTitle => 'Run shooter recognition again?';
+  String get shooterRerunTitle => 'Re-run shooter recognition?';
 
   @override
   String get shooterRerunImpact =>
@@ -1690,7 +1690,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpMove =>
-      'Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left, click a roster player at the bottom, or press keys like A–G and Q–T to assign; jumps to the next clip automatically.';
+      'Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left, click a roster player at the bottom, or press the letter shown on a row to assign; jumps to the next clip automatically.';
 
   @override
   String get shooterHelpBatch =>
@@ -1698,17 +1698,17 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
-    return '$count selected · Drag to a group on the left or press A–G/Q–T/H–L/Y–O · $nonShotKey Non-Shot';
+    return '$count selected · Drag to a group on the left or press the letter on its row · $nonShotKey Non-Shot';
   }
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return 'Drag or press A–G/Q–T/H–L/Y–O to group · Space play · V original video · $nonShotKey non-shot';
+    return 'Drag or press a row letter · Space play · V original video · $nonShotKey non-shot';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return 'Drag to a group on the left or press A–G/Q–T/H–L/Y–O · Space play · V original video · $nonShotKey non-shot · $undoKey undo';
+    return 'Drag to a group on the left or press the letter on its row · Space play · V original video · $nonShotKey non-shot · $undoKey undo';
   }
 
   @override
@@ -1739,9 +1739,6 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterDropCreateGroup => 'Drop to create a group';
-
-  @override
-  String get shooterWorkspaceGroups => 'Groups';
 
   @override
   String get shooterWorkspaceTarget => 'Target shooter';
@@ -2146,7 +2143,8 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shortcutsShooterConfirm => 'Confirm suggested group';
 
   @override
-  String get shortcutsShooterAssign => 'Assign to shooter group 1–19';
+  String get shortcutsShooterAssign =>
+      'Press the letter on a group to assign to shooter 1–18 (A S D F G · Q W E R T · H J K L · Y U I O)';
 
   @override
   String get shortcutsShooterNonShot =>
@@ -2777,7 +2775,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get reviewShooterGuide =>
-      'Choose a game roster and you can assign players with the keys A–G / Q–T / H–L / Y–O right away, without running recognition first. After you label a clip, similar clips from this game are suggested so you can check and assign them in one step. When renaming, select “Save to regular roster” to keep reference photos for matching in a new game.';
+      'Tap “Change shooter”, or just press a letter key (the keys are listed in the Change shooter menu), to label a clip, with no recognition or roster needed first. After automatic recognition, similar clips from this game are suggested so you can check and assign them in one step. To save a player to your regular roster with reference photos, open “View groups”, rename the group and select “Save to regular roster”.';
 
   @override
   String get reviewFilterGuide =>
@@ -2830,7 +2828,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterAutoGoalsHint =>
-      'Goals-only is faster; pick or create a roster for manual tagging.';
+      'Goals-only is faster. You can also skip recognition and use Change shooter on a clip to label players by hand.';
 
   @override
   String get shooterManualHint =>
@@ -2840,17 +2838,11 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterAutoIncludeSuspect => 'Include uncertain clips too';
 
   @override
-  String get shooterAutoSupplement => 'Find new goals / regroup';
+  String get shooterAutoSupplement =>
+      'Added goals? Open ⋯ → “Re-run shooter recognition” to cover them.';
 
   @override
-  String get shooterGroupNamedSection =>
-      'Named (A–G/Q–T/H–L/Y–O; drag to reorder)';
-
-  @override
-  String get shooterGroupUnnamedSection => 'Unnamed groups (most clips first)';
-
-  @override
-  String get shooterFoldSmallGroups => 'Collapse small groups (1–2 clips)';
+  String get shooterFoldSmallGroups => 'Fold small';
 
   @override
   String shooterAcceptSuggestion(String name) {
@@ -2859,7 +2851,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterGuideManualAuto =>
-      'Run recognition for goals only to save time, or choose/create a roster and assign players with shortcuts.';
+      'Run recognition for goals only to save time, or skip it and label players by hand with Change shooter or letter keys.';
 
   @override
   String get shooterNoReferenceAvailable =>
@@ -3029,12 +3021,12 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String shooterRosterSwitchedManual(String name) {
-    return 'Switched to “$name”. You can already assign players with shortcuts like A–G, no recognition needed.';
+    return 'Switched to “$name”. You can already assign players with letter keys such as A, S, D, no recognition needed.';
   }
 
   @override
   String shooterRosterSwitchedKeep(String name) {
-    return 'Switched to “$name”. Existing groups stay as they are. Choose “Regroup” to match again with the new roster.';
+    return 'Switched to “$name”. Clips you labeled by hand are kept and automatic names are cleared. To auto-match with the new roster, choose “Re-run shooter recognition”.';
   }
 
   @override
@@ -3213,4 +3205,101 @@ class BheLocalizationsEn extends BheLocalizations {
   @override
   String get shooterErrInterrupted =>
       'The last recognition run was interrupted. Try again to continue.';
+
+  @override
+  String get shooterSectionPending => 'To review';
+
+  @override
+  String shooterSectionRoster(String name) {
+    return 'Regulars · $name';
+  }
+
+  @override
+  String get shooterSectionReorderHint => 'Drag to reorder';
+
+  @override
+  String get shooterSectionNamed => 'Named players';
+
+  @override
+  String get shooterSectionGuests => 'Other players';
+
+  @override
+  String get shooterSectionGuestsHint => 'Auto keys';
+
+  @override
+  String get shooterSectionUnnamed => 'Unnamed groups';
+
+  @override
+  String shooterMergeRenameTitle(String name) {
+    return 'Merge into existing “$name”?';
+  }
+
+  @override
+  String shooterMergeRenameBody(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips',
+      one: '1 clip',
+    );
+    return '“$name” already exists. If you merge, the $_temp0 in this group move to “$name” and this group is removed.';
+  }
+
+  @override
+  String get shooterMergeAction => 'Merge';
+
+  @override
+  String get shooterRerunConfirm => 'Re-run shooter recognition';
+
+  @override
+  String shooterExportPendingSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more clips are unidentified and will not be exported',
+      one: '1 more clip is unidentified and will not be exported',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shooterExportOrganize => 'Organize';
+
+  @override
+  String get shooterRosterEmptyList =>
+      'No saved rosters yet. Tap “+ New roster” below to save the people you play with, then reuse them next time.';
+
+  @override
+  String shooterRosterRemoveMemberTitle(String name) {
+    return 'Remove “$name” from the roster?';
+  }
+
+  @override
+  String get shooterRosterRemoveMemberBody =>
+      'Reference photos shared across games are deleted too. Clips already labeled in this game stay.';
+
+  @override
+  String get shooterRosterRemoveAction => 'Remove';
+
+  @override
+  String get shooterDeleteReferenceTitle => 'Delete this reference photo?';
+
+  @override
+  String get shooterDeleteReferenceBody =>
+      'This photo is shared across games and will no longer be used to recognize them automatically. Clips already labeled in this game stay.';
+
+  @override
+  String get shooterDeleteAction => 'Delete';
+
+  @override
+  String get shooterCancelledKeep =>
+      'Recognition cancelled. Your earlier groups are kept.';
+
+  @override
+  String shooterRosterChipNamed(String name) {
+    return 'Roster · $name';
+  }
+
+  @override
+  String get shooterRosterChipEmpty => 'Pick roster';
 }

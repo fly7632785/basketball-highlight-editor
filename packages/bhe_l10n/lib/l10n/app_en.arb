@@ -19,7 +19,7 @@
   "preparePortrait": "Portrait ball tracking",
   "prepareShooter": "Shooter grouping",
   "preparePortraitDescription": "Generate 9:16 portrait previews right after analysis. Adds extra processing time.",
-  "prepareShooterDescription": "Automatically group made and uncertain clips by shooter. Adds extra processing time.",
+  "prepareShooterDescription": "Automatically group made shots by shooter (goals only by default). Adds extra processing time.",
   "prepareExportLocked": "Export unlocks once analysis and background tasks finish.",
   "prepareBackground": "Processing in background",
   "prepareDetails": "Preparation details",
@@ -599,16 +599,16 @@
   "shooterChange": "Change shooter",
   "shooterUndo": "Undo correction",
   "shooterTitle": "Shooter",
-  "shooterSearch": "Search name or number",
-  "shooterSearchRoster": "Search rosters, names or numbers",
+  "shooterSearch": "Search by name",
+  "shooterSearchRoster": "Search rosters or names",
   "shooterNew": "New shooter",
   "shooterName": "Shooter name",
   "shooterRename": "Rename",
   "shooterMerge": "Reassign or merge group",
   "shooterSaveRef": "Save reference image",
   "shooterReferenceHint": "Save only when you're sure it's them, so future games recognize them automatically.",
-  "shooterRerun": "Run shooter recognition again",
-  "shooterRerunTitle": "Run shooter recognition again?",
+  "shooterRerun": "Re-run shooter recognition",
+  "shooterRerunTitle": "Re-run shooter recognition?",
   "shooterRerunImpact": "Automatic grouping will run again. Your clips and manual shooter assignments will be kept.",
   "shooterRetry": "Retry",
   "shooterCancel": "Cancel",
@@ -678,11 +678,11 @@
   "shooterLeaveSelection": "Discard this selection and go back?",
   "shooterKeepEditing": "Keep editing",
   "shooterHelpPreview": "Hover over a card to zoom and loop (3s before to 1s after the shot). Press Space to play/pause, or use the top-right button to watch the original video. The magnifier at the bottom left enlarges the shooter close-up.",
-  "shooterHelpMove": "Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left, click a roster player at the bottom, or press keys like A–G and Q–T to assign; jumps to the next clip automatically.",
+  "shooterHelpMove": "Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left, click a roster player at the bottom, or press the letter shown on a row to assign; jumps to the next clip automatically.",
   "shooterHelpBatch": "Use arrow keys to switch clips and Enter to confirm the suggested shooter. When the top bar says some clips look like a player, check them and assign in one step. Esc clears selection, Cmd/Ctrl+A selects all, Cmd/Ctrl+Z undoes.",
-  "shooterWorkspaceHintSelected": "{count} selected · Drag to a group on the left or press A–G/Q–T/H–L/Y–O · {nonShotKey} Non-Shot",
-  "shooterWorkspaceHintShort": "Drag or press A–G/Q–T/H–L/Y–O to group · Space play · V original video · {nonShotKey} non-shot",
-  "shooterWorkspaceHint": "Drag to a group on the left or press A–G/Q–T/H–L/Y–O · Space play · V original video · {nonShotKey} non-shot · {undoKey} undo",
+  "shooterWorkspaceHintSelected": "{count} selected · Drag to a group on the left or press the letter on its row · {nonShotKey} Non-Shot",
+  "shooterWorkspaceHintShort": "Drag or press a row letter · Space play · V original video · {nonShotKey} non-shot",
+  "shooterWorkspaceHint": "Drag to a group on the left or press the letter on its row · Space play · V original video · {nonShotKey} non-shot · {undoKey} undo",
   "shooterSelectAll": "Select all",
   "shooterInvertSelection": "Invert selection",
   "shooterClearSelection": "Select none",
@@ -692,7 +692,6 @@
   "shooterCreateGroup": "New group",
   "shooterDefaultGroupName": "New group {number}",
   "shooterDropCreateGroup": "Drop to create a group",
-  "shooterWorkspaceGroups": "Groups",
   "shooterWorkspaceTarget": "Target shooter",
   "shooterWorkspaceSelect": "Select clips",
   "shooterWorkspaceChange": "Change shooter",
@@ -869,7 +868,7 @@
   "shortcutsShooterPlay": "Play / pause current clip",
   "shortcutsShooterOriginal": "Watch original video",
   "shortcutsShooterConfirm": "Confirm suggested group",
-  "shortcutsShooterAssign": "Assign to shooter group 1–19",
+  "shortcutsShooterAssign": "Press the letter on a group to assign to shooter 1–18 (A S D F G · Q W E R T · H J K L · Y U I O)",
   "shortcutsShooterNonShot": "Mark as Non-Shot (not counted as a shot, keeps original video)",
   "shortcutsShooterSelectAll": "Select all in current group",
   "shortcutsShooterUndo": "Undo last action",
@@ -1094,7 +1093,7 @@
   "shooterRosterHelp": "Choose a game roster to recognize players across games. When renaming a group, select “Save to regular roster” to add reference photos; matching uses them in a new game or after you choose “Regroup”. Switching rosters does not change clips assigned manually.",
   "shooterRosterHasReferences": "Reference photos available",
   "shooterRosterNoReferences": "No reference photos yet",
-  "reviewShooterGuide": "Choose a game roster and you can assign players with the keys A–G / Q–T / H–L / Y–O right away, without running recognition first. After you label a clip, similar clips from this game are suggested so you can check and assign them in one step. When renaming, select “Save to regular roster” to keep reference photos for matching in a new game.",
+  "reviewShooterGuide": "Tap “Change shooter”, or just press a letter key (the keys are listed in the Change shooter menu), to label a clip, with no recognition or roster needed first. After automatic recognition, similar clips from this game are suggested so you can check and assign them in one step. To save a player to your regular roster with reference photos, open “View groups”, rename the group and select “Save to regular roster”.",
   "reviewFilterGuide": "Switch between Goals, Suspect, Missed, Non-Shot, and All. All includes every status. The three decisions can be switched directly; exports still default to Goals and Suspect.",
   "reviewShortcutsGuide": "C marks Goal, X marks Missed, and V marks Non-Shot. Shift+P previews around the rim; Shift+F shows the full attempt. Tags use 1–9; shooter keys are A–G / Q–T / H–L / Y–O; B clears the shooter assignment.",
   "exportModeGuide": "Merge clips into one video or export each clip separately. Tagged clips can also be exported by tag. After grouping by shooter, you can export one video per shooter.",
@@ -1109,15 +1108,13 @@
   "shooterOpenRoster": "Open game roster",
   "shooterAutoGoals": "Auto-ID (Goals)",
   "shooterManual": "Manual",
-  "shooterAutoGoalsHint": "Goals-only is faster; pick or create a roster for manual tagging.",
+  "shooterAutoGoalsHint": "Goals-only is faster. You can also skip recognition and use Change shooter on a clip to label players by hand.",
   "shooterManualHint": "Choose or create a roster to assign players without automatic recognition.",
   "shooterAutoIncludeSuspect": "Include uncertain clips too",
-  "shooterAutoSupplement": "Find new goals / regroup",
-  "shooterGroupNamedSection": "Named (A–G/Q–T/H–L/Y–O; drag to reorder)",
-  "shooterGroupUnnamedSection": "Unnamed groups (most clips first)",
-  "shooterFoldSmallGroups": "Collapse small groups (1–2 clips)",
+  "shooterAutoSupplement": "Added goals? Open ⋯ → “Re-run shooter recognition” to cover them.",
+  "shooterFoldSmallGroups": "Fold small",
   "shooterAcceptSuggestion": "Could this be {name}? Apply",
-  "shooterGuideManualAuto": "Run recognition for goals only to save time, or choose/create a roster and assign players with shortcuts.",
+  "shooterGuideManualAuto": "Run recognition for goals only to save time, or skip it and label players by hand with Change shooter or letter keys.",
   "@shooterAcceptSuggestion": {
     "placeholders": {
       "name": {
@@ -1269,7 +1266,7 @@
       }
     }
   },
-  "shooterRosterSwitchedManual": "Switched to “{name}”. You can already assign players with shortcuts like A–G, no recognition needed.",
+  "shooterRosterSwitchedManual": "Switched to “{name}”. You can already assign players with letter keys such as A, S, D, no recognition needed.",
   "@shooterRosterSwitchedManual": {
     "placeholders": {
       "name": {
@@ -1277,7 +1274,7 @@
       }
     }
   },
-  "shooterRosterSwitchedKeep": "Switched to “{name}”. Existing groups stay as they are. Choose “Regroup” to match again with the new roster.",
+  "shooterRosterSwitchedKeep": "Switched to “{name}”. Clips you labeled by hand are kept and automatic names are cleared. To auto-match with the new roster, choose “Re-run shooter recognition”.",
   "@shooterRosterSwitchedKeep": {
     "placeholders": {
       "name": {
@@ -1411,5 +1408,73 @@
   "shooterRerunFullImpact": "Skips old cached features and re-extracts every clip with the latest engine. Your clips and manual shooter assignments will be kept.",
   "shooterErrNoCandidates": "No goal or suspect clips are ready for recognition yet. Finish detection or add clips first.",
   "shooterErrSourcesFailed": "Could not read the source video. Check whether the file was moved or deleted.",
-  "shooterErrInterrupted": "The last recognition run was interrupted. Try again to continue."
+  "shooterErrInterrupted": "The last recognition run was interrupted. Try again to continue.",
+  "shooterSectionPending": "To review",
+  "shooterSectionRoster": "Regulars · {name}",
+  "@shooterSectionRoster": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterSectionReorderHint": "Drag to reorder",
+  "shooterSectionNamed": "Named players",
+  "shooterSectionGuests": "Other players",
+  "shooterSectionGuestsHint": "Auto keys",
+  "shooterSectionUnnamed": "Unnamed groups",
+  "shooterMergeRenameTitle": "Merge into existing “{name}”?",
+  "@shooterMergeRenameTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterMergeRenameBody": "“{name}” already exists. If you merge, the {count, plural, one{1 clip} other{{count} clips}} in this group move to “{name}” and this group is removed.",
+  "@shooterMergeRenameBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterMergeAction": "Merge",
+  "shooterRerunConfirm": "Re-run shooter recognition",
+  "shooterExportPendingSkipped": "{count, plural, one{1 more clip is unidentified and will not be exported} other{{count} more clips are unidentified and will not be exported}}",
+  "@shooterExportPendingSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterExportOrganize": "Organize",
+  "shooterRosterEmptyList": "No saved rosters yet. Tap “+ New roster” below to save the people you play with, then reuse them next time.",
+  "shooterRosterRemoveMemberTitle": "Remove “{name}” from the roster?",
+  "@shooterRosterRemoveMemberTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterRemoveMemberBody": "Reference photos shared across games are deleted too. Clips already labeled in this game stay.",
+  "shooterRosterRemoveAction": "Remove",
+  "shooterDeleteReferenceTitle": "Delete this reference photo?",
+  "shooterDeleteReferenceBody": "This photo is shared across games and will no longer be used to recognize them automatically. Clips already labeled in this game stay.",
+  "shooterDeleteAction": "Delete",
+  "shooterCancelledKeep": "Recognition cancelled. Your earlier groups are kept.",
+  "shooterRosterChipNamed": "Roster · {name}",
+  "@shooterRosterChipNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterChipEmpty": "Pick roster"
 }

@@ -785,8 +785,10 @@ void main() {
     transport.state = 'running';
     await model.reload();
     await t.pump();
+    // Manual marking stays available while recognition runs, by key as well.
     await t.sendKeyEvent(LogicalKeyboardKey.keyS);
-    expect(transport.owners['c3'], 'a');
+    await t.pumpAndSettle();
+    expect(transport.owners['c3'], 'b');
     await t.pumpWidget(const SizedBox());
     await _finish(t);
   });
@@ -815,6 +817,9 @@ void main() {
       await _tap(t, find.text('查看分组'));
       await _tap(t, key('shooter-workspace-more'));
       await _tap(t, find.text('按投篮人导出'));
+      // Per-shooter export starts from confirmed goals only, like the filter.
+      expect(find.text('去审核页看这 0 段 →'), findsOneWidget);
+      await _tap(t, key('export-tier-suspect'));
       expect(find.text('去审核页看这 3 段 →'), findsOneWidget);
       expect(find.textContaining('c3'), findsNothing);
       await _tap(t, find.widgetWithText(FilterChip, 'A'));
@@ -911,6 +916,7 @@ void main() {
     app.router.go('/export');
     await t.pumpAndSettle();
     await _tap(t, key('shooter-export-scope'));
+    await _tap(t, key('export-tier-suspect'));
     expect(find.text('去审核页看这 2 段 →'), findsOneWidget);
     expect(find.textContaining('c3'), findsNothing);
     expect(find.widgetWithText(FilterChip, 'B'), findsOneWidget);
@@ -1048,7 +1054,6 @@ void main() {
       await _tap(t, key('export-tier-must'));
       await checkReview([]);
       await _tap(t, key('shooter-export-scope'));
-      await _tap(t, key('export-tier-suspect'));
       await _tap(t, find.widgetWithText(FilterChip, '科比'));
       await _tap(t, key('export-person-a'));
       expect(find.textContaining('共导出 1 个 MP4'), findsOneWidget);
@@ -1187,6 +1192,7 @@ void main() {
         outputPicker: _DirectoryPicker(),
       );
       await _tap(t, key('shooter-export-scope'));
+      await _tap(t, key('export-tier-suspect'));
       expect(find.textContaining('Will export 1 clips'), findsOneWidget);
       var preview = transport.calls
           .lastWhere((e) => e.$1 == 'preview_shooter_export')
@@ -1240,7 +1246,6 @@ void main() {
       await _tap(t, key('export-setting-mode'));
       await _tap(t, find.text('每人各合成一个视频（按投篮人）').first);
       await _tap(t, key('export-tier-excluded'));
-      await _tap(t, key('export-tier-suspect'));
       await _tap(t, find.widgetWithText(FilterChip, '科比'));
       await _tap(t, key('export-person-a'));
       expect(find.text('去审核页看这 1 段 →'), findsOneWidget);
@@ -1305,6 +1310,9 @@ void main() {
           app.router.go('/export');
           await t.pumpAndSettle();
           await _tap(t, key('shooter-export-scope'));
+          // These clips are suspects: widen the default goals-only range.
+          app.container.read(shooterSelectionProvider.notifier).state =
+              TierSelection(tiers: const {'must', 'suspect'});
           final preview = await app.container.read(
             shooterPreviewProvider.future,
           );
@@ -1702,9 +1710,10 @@ void main() {
         ),
       );
       expect(extra, findsOneWidget);
+      // Name, the quiet dot that stands in for a missing key, and the count.
       expect(
         find.descendant(of: extra, matching: find.byType(Text)),
-        findsNWidgets(2),
+        findsNWidgets(3),
       );
     },
   );
@@ -2797,13 +2806,16 @@ void main() {
       );
       expect(listScroll.pixels, lessThanOrEqualTo(listScroll.maxScrollExtent));
       expect(gridScroll.pixels, closeTo(clipBottom, .5));
-      final focusedTarget = FocusManager.instance.primaryFocus?.context
-          ?.findAncestorWidgetOfExactType<TextButton>();
-      expect(
-        focusedTarget?.key.toString(),
-        contains('shooter-workspace-group-p'),
-      );
-      expect(find.byKey(focusedTarget!.key!).hitTestable(), findsOneWidget);
+      Key? focusedTarget;
+      FocusManager.instance.primaryFocus?.context?.visitAncestorElements((e) {
+        if (e.widget.key.toString().contains('shooter-workspace-group-')) {
+          focusedTarget = e.widget.key;
+          return false;
+        }
+        return true;
+      });
+      expect(focusedTarget.toString(), contains('shooter-workspace-group-p'));
+      expect(find.byKey(focusedTarget!).hitTestable(), findsOneWidget);
       await t.sendKeyEvent(LogicalKeyboardKey.enter);
       await t.pumpAndSettle();
       expect(
@@ -2822,7 +2834,7 @@ void main() {
         await _tap(t, key('shooter-workspace-more'));
         await _tap(t, key('shooter-rerun'));
         expect(
-          find.text('Run shooter recognition again?').hitTestable(),
+          find.text('Re-run shooter recognition?').hitTestable(),
           findsOneWidget,
         );
         if (dismissal == 'escape') {
@@ -3370,6 +3382,26 @@ void main() {
       await _tap(t, key('shooter-workspace-clip-c3'));
       await _tap(t, key('shooter-workspace-clip-c4'));
       await _tap(t, key('shooter-move'));
+      // Unnamed groups follow the 23 regulars, which are all listed while a
+      // target is being chosen.
+      await t.scrollUntilVisible(
+        key('shooter-workspace-group-b'),
+        200,
+        scrollable: find.descendant(
+          of: key('shooter-workspace-groups'),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      final list = t
+          .state<ScrollableState>(
+            find.descendant(
+              of: key('shooter-workspace-groups'),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      list.jumpTo(list.maxScrollExtent);
+      await t.pumpAndSettle();
       await _tap(t, key('shooter-workspace-group-b'));
       await _tap(t, key('shooter-move'));
       expect(transport.owners.values.toSet(), {'b'});

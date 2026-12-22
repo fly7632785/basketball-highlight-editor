@@ -36,6 +36,7 @@ import '../../providers/shooter_grouping.dart';
 
 part 'shooter_workspace.dart';
 part 'shooter_roster_dialog.dart';
+part 'shooter_sidebar.dart';
 part 'shooter_clip_preview.dart';
 part 'shooter_hover_preview.dart';
 part 'shooter_suggestions.dart';
@@ -86,7 +87,9 @@ Future<bool> _confirmShooterRerun(
             FilledButton(
               key: const Key('shooter-rerun-confirm'),
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(s.redoAnalysis),
+              child: Text(
+                forceFull ? s.shooterRerunFull : s.shooterRerunConfirm,
+              ),
             ),
           ],
         ),
@@ -231,7 +234,8 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     }
 
     Future<void> retry({bool forceFull = false}) async {
-      if (!results || await _confirmShooterRerun(context, forceFull: forceFull)) {
+      if (!results ||
+          await _confirmShooterRerun(context, forceFull: forceFull)) {
         start(forceFull: forceFull);
       }
     }
@@ -249,6 +253,16 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
             : () => start(forceFull: true),
       ),
     );
+    // The export page can ask for the group workspace; open it once this
+    // toolbar is on the visible tab.
+    if (ref.watch(shooterOpenWorkspaceProvider) &&
+        TickerMode.valuesOf(context).enabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !ref.read(shooterOpenWorkspaceProvider)) return;
+        ref.read(shooterOpenWorkspaceProvider.notifier).state = false;
+        groups();
+      });
+    }
     final c = AppColors.of(context);
     final (
       title,
@@ -281,6 +295,14 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         s.shooterCancel,
         'shooter-cancel',
         m.busy ? null : m.cancel,
+      ),
+      _ when stopped && cancelled && results => (
+        s.shooterCancelledKeep,
+        Icons.groups_outlined,
+        c.textSecondary,
+        s.shooterGroups,
+        'shooter-show-groups',
+        groups,
       ),
       _ when stopped => (
         failed ? s.shooterFailed : s.shooterCancelled,
@@ -370,17 +392,36 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   alignment: WrapAlignment.spaceBetween,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: c.textPrimary,
-                        fontSize: 13,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 13,
+                            height: 1.3,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (!waiting && !m.needsReload)
+                          _ShooterRosterChip(
+                            label: m.roster == null
+                                ? s.shooterRosterChipEmpty
+                                : s.shooterRosterChipNamed(
+                                    '${m.roster!['name']}',
+                                  ),
+                            tooltip: s.shooterRosterChipTip,
+                            onPressed: m.manualEditable
+                                ? () => _rosterPicker(context, ref, m)
+                                : null,
+                          ),
+                      ],
                     ),
                     if ((actionKey != null && actionLabel != null) ||
-                        (!waiting && !m.needsReload && !stopped))
+                        (!waiting && !m.needsReload))
                       Wrap(
                         spacing: 4,
                         runSpacing: 4,
@@ -393,7 +434,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                               onPressed: action,
                               child: Text(actionLabel),
                             ),
-                          if (!waiting && !m.needsReload && !stopped)
+                          if (!waiting && !m.needsReload)
                             TextButton(
                               key: const Key('shooter-manual-entry'),
                               style: compactButton,
@@ -435,7 +476,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
                     }
                   },
                   itemBuilder: (_) => [
-                    if (stopped && results && !m.needsReload)
+                    if (stopped && results && !m.needsReload && !cancelled)
                       PopupMenuItem(
                         value: 'groups',
                         child: Text(s.shooterGroups),
@@ -816,6 +857,68 @@ Future<void> _rosterPicker(
   }
 }
 
+/// Current game roster, always visible in the review toolbar. Opens the same
+/// two-pane roster dialog as the options menu.
+class _ShooterRosterChip extends StatelessWidget {
+  const _ShooterRosterChip({
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final color = onPressed == null ? c.textTertiary : c.textSecondary;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: c.surface3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CsRadius.sm),
+          side: BorderSide(color: c.borderStrong),
+        ),
+        child: InkWell(
+          key: const Key('shooter-toolbar-roster-chip'),
+          borderRadius: BorderRadius.circular(CsRadius.sm),
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 150, minHeight: 24),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.groups_outlined, size: 13, color: color),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontSize: 11.5,
+                        height: 1.2,
+                        fontWeight: FontWeight.w600,
+                        color: color,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.arrow_drop_down, size: 15, color: color),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class ShooterInline extends ConsumerWidget {
   const ShooterInline({
     super.key,
@@ -829,10 +932,10 @@ class ShooterInline extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(shooterGroupingProvider);
-    // A selected roster is enough to mark clips by hand, even before any
-    // automatic run; during a run the entry stays available so the reviewer
-    // does not have to wait for inference to finish.
-    if (m.root == null || (!m.hasResults && m.roster == null)) {
+    // Neither a roster nor an automatic run is needed to mark clips by hand;
+    // during a run the entry stays available so the reviewer does not have to
+    // wait for inference to finish.
+    if (m.root == null) {
       return const SizedBox.shrink();
     }
     ref.watch(shooterBindingsProvider);

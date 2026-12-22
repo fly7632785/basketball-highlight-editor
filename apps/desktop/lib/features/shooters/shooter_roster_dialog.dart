@@ -44,8 +44,7 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
   String get _activeKey =>
       widget.model.data['roster_id']?.toString() ?? _kNoRosterId;
 
-  bool get _hasNamed =>
-      widget.model.groups.any((g) => g['anonymous'] != true);
+  bool get _hasNamed => widget.model.groups.any((g) => g['anonymous'] != true);
 
   List<JsonMap> _buildRosters() => [
     ...widget.model.rosters,
@@ -205,6 +204,70 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
     await _applyEdit({'op': 'delete_roster', 'roster_id': rid});
   }
 
+  Future<bool> _confirmDestructive({
+    required String title,
+    required String body,
+    required String action,
+    required Key confirmKey,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(widget.strings.shooterCancel),
+          ),
+          FilledButton(
+            key: confirmKey,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.of(ctx).error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return mounted && confirmed == true;
+  }
+
+  Future<void> _removeMember(String rid, JsonMap person) async {
+    final s = widget.strings;
+    final confirmed = await _confirmDestructive(
+      title: s.shooterRosterRemoveMemberTitle(shooterName(context, person)),
+      body: s.shooterRosterRemoveMemberBody,
+      action: s.shooterRosterRemoveAction,
+      confirmKey: const Key('shooter-roster-remove-confirm'),
+    );
+    if (!confirmed) return;
+    await _applyEdit({
+      'op': 'remove_roster_member',
+      'roster_id': rid,
+      'shooter_id': person['id'],
+    });
+  }
+
+  Future<void> _deleteReference(JsonMap person, JsonMap photo) async {
+    final s = widget.strings;
+    final confirmed = await _confirmDestructive(
+      title: s.shooterDeleteReferenceTitle,
+      body: s.shooterDeleteReferenceBody,
+      action: s.shooterDeleteAction,
+      confirmKey: const Key('shooter-delete-reference-confirm'),
+    );
+    if (!confirmed) return;
+    await _applyEdit({
+      'op': 'delete_reference',
+      'shooter_id': person['id'],
+      'project_id': photo['project_id'],
+      'candidate_id': photo['candidate_id'],
+    });
+  }
+
   Future<void> _openCreate({bool fromCurrentNamed = false}) async {
     final create = await _newRosterDialog(
       context,
@@ -321,7 +384,9 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
       required bool active,
       required VoidCallback onTap,
     }) => Material(
-      color: viewing ? c.orangeFill.withValues(alpha: 0.12) : Colors.transparent,
+      color: viewing
+          ? c.orangeFill.withValues(alpha: 0.12)
+          : Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(7),
         side: BorderSide(
@@ -700,20 +765,20 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
                 ),
                 child: Row(
                   children: [
-              Expanded(
-                child: Text(
-                  s.shooterRosterUnsyncedBanner(
-                    unsynced.length,
-                    rosterName,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: c.textPrimary,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
+                    Expanded(
+                      child: Text(
+                        s.shooterRosterUnsyncedBanner(
+                          unsynced.length,
+                          rosterName,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: c.textPrimary,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: 8),
                     TextButton(
                       key: const Key('shooter-roster-dialog-sync'),
@@ -836,13 +901,12 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
                                         ? s.shooterReferenceCount(count)
                                         : s.shooterNoReference,
                                     maxLines: 1,
-                                    style: theme.textTheme.labelSmall
-                                        ?.copyWith(
-                                          color: count > 0
-                                              ? c.goal
-                                              : c.textTertiary,
-                                          fontSize: 11,
-                                        ),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: count > 0
+                                          ? c.goal
+                                          : c.textTertiary,
+                                      fontSize: 11,
+                                    ),
                                   ),
                                   if (rid != null && pid != null) ...[
                                     const SizedBox(width: 4),
@@ -851,17 +915,14 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
                                       tooltip: s.shooterRosterRemoveMember,
                                       visualDensity: VisualDensity.compact,
                                       padding: EdgeInsets.zero,
-                                      constraints: const BoxConstraints.tightFor(
-                                        width: 24,
-                                        height: 24,
-                                      ),
+                                      constraints:
+                                          const BoxConstraints.tightFor(
+                                            width: 24,
+                                            height: 24,
+                                          ),
                                       onPressed: _mutating
                                           ? null
-                                          : () => _applyEdit({
-                                              'op': 'remove_roster_member',
-                                              'roster_id': rid,
-                                              'shooter_id': pid,
-                                            }),
+                                          : () => _removeMember(rid, person),
                                       icon: Icon(
                                         Icons.close,
                                         size: 14,
@@ -907,16 +968,10 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
                                                 ),
                                                 onPressed: _mutating
                                                     ? null
-                                                    : () => _applyEdit({
-                                                        'op':
-                                                            'delete_reference',
-                                                        'shooter_id':
-                                                            person['id'],
-                                                        'project_id':
-                                                            photo['project_id'],
-                                                        'candidate_id':
-                                                            photo['candidate_id'],
-                                                      }),
+                                                    : () => _deleteReference(
+                                                        person,
+                                                        photo,
+                                                      ),
                                               ),
                                             ],
                                           ),
@@ -1179,7 +1234,10 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
         child: Text(
-          s.shooterRosterSearchEmpty,
+          _query.trim().isEmpty
+              ? s.shooterRosterEmptyList
+              : s.shooterRosterSearchEmpty,
+          key: const Key('shooter-roster-list-empty'),
           style: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(color: c.textTertiary, fontSize: 12),

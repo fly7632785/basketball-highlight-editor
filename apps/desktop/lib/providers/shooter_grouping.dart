@@ -314,14 +314,11 @@ class ShooterGrouping extends ChangeNotifier {
         )) {
       return;
     }
-    await edit(
-      {
-        'op': 'assign',
-        'candidate_ids': [candidateId],
-        'shooter_id': shooterId,
-      },
-      allowWhileRunning: true,
-    );
+    await edit({
+      'op': 'assign',
+      'candidate_ids': [candidateId],
+      'shooter_id': shooterId,
+    }, allowWhileRunning: true);
   }
 
   Future<void> edit(JsonMap edit, {bool allowWhileRunning = false}) async {
@@ -355,10 +352,15 @@ final shooterIncludeNonShotProvider = StateProvider<bool>((ref) {
   return false;
 });
 
+// Same default as the filter export: confirmed goals only.
 final shooterSelectionProvider = StateProvider<TierSelection>((ref) {
   ref.watch(projectProvider.select((s) => s.reviewSessionRevision));
-  return TierSelection(tiers: const {'must', 'suspect'});
+  return TierSelection();
 });
+
+/// Set by pages outside the review screen (the export page) to ask the review
+/// toolbar to open the group workspace as soon as it is on screen.
+final shooterOpenWorkspaceProvider = StateProvider<bool>((ref) => false);
 
 final shooterPreviewProvider = FutureProvider.autoDispose<List<JsonMap>>((
   ref,

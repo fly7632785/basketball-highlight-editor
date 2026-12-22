@@ -556,7 +556,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final bindings = ref.read(shooterBindingsProvider);
     if (_shortcutLocked(state) ||
         state.reviewSessionRevision != _shortcutSessionRevision ||
-        !model.editable ||
+        !model.manualEditable ||
         bindings.isLoading ||
         selected == null ||
         !shooterManualAssignable(selected)) {
@@ -631,7 +631,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       final grouping = ref.read(shooterGroupingProvider);
       if (!reviewLocked &&
           selected != null &&
-          grouping.editable &&
+          grouping.manualEditable &&
           shooterManualAssignable(selected)) {
         unawaited(grouping.assignClip(selected['id'].toString(), null));
         return KeyEventResult.handled;
@@ -8955,8 +8955,8 @@ class _CandidateShooterButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(shooterGroupingProvider);
-    // A selected roster enables manual marking without any automatic run.
-    if (m.root == null || (!m.hasResults && m.roster == null)) {
+    // Manual marking needs neither a roster nor an automatic run.
+    if (m.root == null) {
       return const SizedBox.shrink();
     }
     final s = shooterStrings(context);
@@ -9064,7 +9064,7 @@ class _CandidateShooterSuggestionBubble extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final m = ref.watch(shooterGroupingProvider);
-    if (m.root == null || (!m.hasResults && m.roster == null)) {
+    if (m.root == null) {
       return const SizedBox.shrink();
     }
     final id = candidate['id'].toString();

@@ -415,10 +415,12 @@ void main() {
 
         final zh = lookupBheLocalizations(const Locale('zh'));
         final en = lookupBheLocalizations(const Locale('en'));
-        expect(zh.reviewShooterGuide, contains('H–L'));
-        expect(zh.reviewShooterGuide, contains('Y–O'));
-        expect(en.reviewShooterGuide, contains('H–L'));
-        expect(en.reviewShooterGuide, contains('Y–O'));
+        // The guide points at the letter keys listed in the change menu and
+        // no longer promises suggestions before any recognition has run.
+        expect(zh.reviewShooterGuide, contains('键盘字母键'));
+        expect(zh.reviewShooterGuide, contains('不必先识别'));
+        expect(en.reviewShooterGuide, contains('letter key'));
+        expect(en.reviewShooterGuide, contains('no recognition'));
         expect(zh.reviewNonShotFirstHint('⌫ / ⇧X'), contains('V / ⌫ / ⇧X'));
         expect(
           en.reviewNonShotFirstHint('Del / ⇧X'),

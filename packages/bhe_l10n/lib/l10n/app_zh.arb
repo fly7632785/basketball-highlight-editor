@@ -19,7 +19,7 @@
   "preparePortrait": "竖屏跟球",
   "prepareShooter": "投篮人分组",
   "preparePortraitDescription": "分析完顺便生成 9:16 竖屏预览，会增加分析时间",
-  "prepareShooterDescription": "自动把进球和疑似片段按投篮人分组，会增加分析时间",
+  "prepareShooterDescription": "自动把进球片段按投篮人分组（默认只识别进球），会增加分析时间",
   "prepareExportLocked": "等分析与后台处理完即可导出",
   "prepareBackground": "后台处理中",
   "prepareDetails": "准备明细",
@@ -754,16 +754,16 @@
   "shooterChange": "换人",
   "shooterUndo": "撤销纠错",
   "shooterTitle": "投篮人",
-  "shooterSearch": "搜索姓名或号码",
-  "shooterSearchRoster": "搜索名单、姓名或号码",
+  "shooterSearch": "搜索姓名",
+  "shooterSearchRoster": "搜索名单或姓名",
   "shooterNew": "新建投篮人",
   "shooterName": "投篮人姓名",
   "shooterRename": "改名字",
   "shooterMerge": "整组换人或合并",
   "shooterSaveRef": "留作参考图",
   "shooterReferenceHint": "确认是本人再保存，方便下次自动认出他。",
-  "shooterRerun": "重新分析投篮人",
-  "shooterRerunTitle": "重新分析投篮人？",
+  "shooterRerun": "重新识别投篮人",
+  "shooterRerunTitle": "重新识别投篮人？",
   "shooterRerunImpact": "会重新自动分组，你手动分好的人和片段都会保留。",
   "shooterRetry": "重试",
   "shooterCancel": "取消",
@@ -926,9 +926,9 @@
   "shooterLeaveSelection": "要放弃这次选择并返回吗？",
   "shooterKeepEditing": "继续整理",
   "shooterHelpPreview": "鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停，点右上角可看原视频；卡片左下角的放大镜可放大看投篮人特写。",
-  "shooterHelpMove": "点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名、点底部的名单球友，或按 A–G、Q–T 等键归组，分完自动跳下一段。",
+  "shooterHelpMove": "点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名、点底部的名单球友，或按分组前的字母键归组，分完自动跳下一段。",
   "shooterHelpBatch": "方向键切段，Enter 确认推荐人选；顶部出现「很像某人」提示时可勾选核对、一键归入；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。",
-  "shooterWorkspaceHintSelected": "已选 {count} 段 · 拖到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · {nonShotKey} 非投篮",
+  "shooterWorkspaceHintSelected": "已选 {count} 段 · 拖到左侧分组，或按分组前的字母键 · {nonShotKey} 非投篮",
   "@shooterWorkspaceHintSelected": {
     "placeholders": {
       "count": {
@@ -939,7 +939,7 @@
       }
     }
   },
-  "shooterWorkspaceHintShort": "拖拽或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮",
+  "shooterWorkspaceHintShort": "拖拽或按分组前的字母键 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮",
   "@shooterWorkspaceHintShort": {
     "placeholders": {
       "nonShotKey": {
@@ -947,7 +947,7 @@
       }
     }
   },
-  "shooterWorkspaceHint": "拖拽卡片到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销",
+  "shooterWorkspaceHint": "拖拽卡片到左侧分组，或按分组前的字母键 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销",
   "@shooterWorkspaceHint": {
     "placeholders": {
       "undoKey": {
@@ -974,7 +974,6 @@
     }
   },
   "shooterDropCreateGroup": "松手新建分组",
-  "shooterWorkspaceGroups": "分组",
   "shooterWorkspaceTarget": "目标投篮人",
   "shooterWorkspaceSelect": "选择片段",
   "shooterWorkspaceChange": "更改投篮人",
@@ -1241,7 +1240,7 @@
   "shortcutsShooterPlay": "播放 / 暂停当前片段",
   "shortcutsShooterOriginal": "看原视频",
   "shortcutsShooterConfirm": "按推荐归组",
-  "shortcutsShooterAssign": "快速归入第 1–19 个投篮人分组",
+  "shortcutsShooterAssign": "按分组前的字母键，快速归入第 1–18 个投篮人（A S D F G · Q W E R T · H J K L · Y U I O）",
   "shortcutsShooterNonShot": "标为非投篮（不算投篮，不删原视频）",
   "shortcutsShooterSelectAll": "全选当前分组卡片",
   "shortcutsShooterUndo": "撤销上一步操作",
@@ -1729,7 +1728,7 @@
   "shooterRosterHelp": "选择本场名单用于跨场认人；改名时勾选「保存到常用名单」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。",
   "shooterRosterHasReferences": "已有参考照",
   "shooterRosterNoReferences": "暂无参考照",
-  "reviewShooterGuide": "先选好「本场名单」，就能用快捷键 A–G / Q–T / H–L / Y–O 给片段手动标人，不必先跑自动识别。标完一段，系统会按这场的衣着提示还有哪些很像，可勾选核对后一键归入；改名时勾选「保存到常用名单」可保存参考照，新场认人更准。",
+  "reviewShooterGuide": "点「换人」，或直接按键盘字母键（键位见「换人」列表），就能给片段标投篮人，不必先识别，也不必先选名单。跑过自动识别后，系统会按这场的衣着提示还有哪些片段很像，可勾选核对后一键归入；想把球友存进常用名单并保存参考照，请到「查看分组」里改名并勾选「保存到常用名单」。",
   "reviewFilterGuide": "可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认导出仍只选进球和疑似。",
   "reviewShortcutsGuide": "C 判进球，X 判未进，V 判非投篮；Shift+P 看进筐前后，Shift+F 看完整出手。标签用 1–9，投篮人用左手单键 A–G / Q–T / H–L / Y–O，B 清除当前投篮人归属。",
   "exportModeGuide": "可合并成一个视频，或每个片段单独导出；打过标签时也可按标签各出一个。分好投篮人后，还能选择每人各出一个视频。",
@@ -1744,15 +1743,13 @@
   "shooterOpenRoster": "打开本场名单",
   "shooterAutoGoals": "自动识别（仅进球）",
   "shooterManual": "手动标人",
-  "shooterAutoGoalsHint": "仅识别进球更快；选/建名单即可手动标人。",
+  "shooterAutoGoalsHint": "仅识别进球更快；也可以不识别，直接点片段上的「换人」手动标人。",
   "shooterManualHint": "选定或新建名单后即可手动标人，无需等待自动识别。",
   "shooterAutoIncludeSuspect": "同时包含疑似片段",
-  "shooterAutoSupplement": "补识别新增进球 / 重新分组",
-  "shooterGroupNamedSection": "已命名（占快捷键 A–G/Q–T/H–L/Y–O，可拖拽调序）",
-  "shooterGroupUnnamedSection": "未命名分组（按片段数从多到少）",
-  "shooterFoldSmallGroups": "折叠零散组（仅 1–2 段）",
+  "shooterAutoSupplement": "新增进球后，点右侧 ⋯ →「重新识别投篮人」补识别",
+  "shooterFoldSmallGroups": "折叠零散",
   "shooterAcceptSuggestion": "可能是 {name}？点此采纳",
-  "shooterGuideManualAuto": "可先只识别进球来提速，也可直接建/选名单，用快捷键手动标人。",
+  "shooterGuideManualAuto": "可先只识别进球来提速，也可以不识别，直接点「换人」或按字母键手动标人。",
   "@shooterAcceptSuggestion": {
     "placeholders": {
       "name": {
@@ -1904,7 +1901,7 @@
       }
     }
   },
-  "shooterRosterSwitchedManual": "已切换为「{name}」。现在就能用 A–G 等快捷键给片段标人，不必先识别。",
+  "shooterRosterSwitchedManual": "已切换为「{name}」。现在就能按键盘字母键（如 A、S、D）给片段标人，不必先识别。",
   "@shooterRosterSwitchedManual": {
     "placeholders": {
       "name": {
@@ -1912,7 +1909,7 @@
       }
     }
   },
-  "shooterRosterSwitchedKeep": "已切换为「{name}」。已有分组保持不变；想按新名单重新配对，可点「重新分组」。",
+  "shooterRosterSwitchedKeep": "已切换为「{name}」。手动标好的片段已保留，原先自动认出的名字已清空；想按新名单自动匹配，请点「重新识别投篮人」。",
   "@shooterRosterSwitchedKeep": {
     "placeholders": {
       "name": {
@@ -2046,5 +2043,73 @@
   "shooterRerunFullImpact": "会跳过旧缓存，用新版引擎重新提取所有片段并自动分组；你手动标好的人和片段都会保留。",
   "shooterErrNoCandidates": "当前项目还没有可识别的进球或疑似片段，请先完成检测或手动添加片段。",
   "shooterErrSourcesFailed": "无法读取原视频，请检查视频文件是否已移动或删除。",
-  "shooterErrInterrupted": "上次识别已中断，可点重试继续。"
+  "shooterErrInterrupted": "上次识别已中断，可点重试继续。",
+  "shooterSectionPending": "待处理",
+  "shooterSectionRoster": "常客名单 · {name}",
+  "@shooterSectionRoster": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterSectionReorderHint": "拖动调序",
+  "shooterSectionNamed": "已命名球友",
+  "shooterSectionGuests": "本场其他球友",
+  "shooterSectionGuestsHint": "自动补键",
+  "shooterSectionUnnamed": "未命名分组",
+  "shooterMergeRenameTitle": "合并到已有的「{name}」？",
+  "@shooterMergeRenameTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterMergeRenameBody": "已经有一位叫「{name}」的球友。合并后，当前分组的 {count} 段会归到「{name}」名下，这个分组不再单独保留。",
+  "@shooterMergeRenameBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterMergeAction": "合并",
+  "shooterRerunConfirm": "重新识别投篮人",
+  "shooterExportPendingSkipped": "另有 {count} 段待辨认，不会导出",
+  "@shooterExportPendingSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterExportOrganize": "去整理",
+  "shooterRosterEmptyList": "还没有常用名单。点下方「+ 新建常用名单」，把常一起打球的朋友存下来，下次直接用。",
+  "shooterRosterRemoveMemberTitle": "把「{name}」移出名单？",
+  "@shooterRosterRemoveMemberTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterRemoveMemberBody": "跨场参考照将一并删除；本场已标的片段仍保留。",
+  "shooterRosterRemoveAction": "移出",
+  "shooterDeleteReferenceTitle": "删除这张参考照？",
+  "shooterDeleteReferenceBody": "参考照跨场共用，删除后之后的比赛不再用它自动认人；本场已标的片段仍保留。",
+  "shooterDeleteAction": "删除",
+  "shooterCancelledKeep": "识别已取消，之前的分组仍保留",
+  "shooterRosterChipNamed": "名单 · {name}",
+  "@shooterRosterChipNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterChipEmpty": "选名单"
 }

@@ -173,7 +173,7 @@ abstract class BheLocalizations {
   /// No description provided for @prepareShooterDescription.
   ///
   /// In zh, this message translates to:
-  /// **'自动把进球和疑似片段按投篮人分组，会增加分析时间'**
+  /// **'自动把进球片段按投篮人分组（默认只识别进球），会增加分析时间'**
   String get prepareShooterDescription;
 
   /// No description provided for @prepareExportLocked.
@@ -2381,13 +2381,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterSearch.
   ///
   /// In zh, this message translates to:
-  /// **'搜索姓名或号码'**
+  /// **'搜索姓名'**
   String get shooterSearch;
 
   /// No description provided for @shooterSearchRoster.
   ///
   /// In zh, this message translates to:
-  /// **'搜索名单、姓名或号码'**
+  /// **'搜索名单或姓名'**
   String get shooterSearchRoster;
 
   /// No description provided for @shooterNew.
@@ -2429,13 +2429,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterRerun.
   ///
   /// In zh, this message translates to:
-  /// **'重新分析投篮人'**
+  /// **'重新识别投篮人'**
   String get shooterRerun;
 
   /// No description provided for @shooterRerunTitle.
   ///
   /// In zh, this message translates to:
-  /// **'重新分析投篮人？'**
+  /// **'重新识别投篮人？'**
   String get shooterRerunTitle;
 
   /// No description provided for @shooterRerunImpact.
@@ -2855,7 +2855,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpMove.
   ///
   /// In zh, this message translates to:
-  /// **'点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名、点底部的名单球友，或按 A–G、Q–T 等键归组，分完自动跳下一段。'**
+  /// **'点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名、点底部的名单球友，或按分组前的字母键归组，分完自动跳下一段。'**
   String get shooterHelpMove;
 
   /// No description provided for @shooterHelpBatch.
@@ -2867,19 +2867,19 @@ abstract class BheLocalizations {
   /// No description provided for @shooterWorkspaceHintSelected.
   ///
   /// In zh, this message translates to:
-  /// **'已选 {count} 段 · 拖到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · {nonShotKey} 非投篮'**
+  /// **'已选 {count} 段 · 拖到左侧分组，或按分组前的字母键 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintSelected(int count, String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHintShort.
   ///
   /// In zh, this message translates to:
-  /// **'拖拽或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮'**
+  /// **'拖拽或按分组前的字母键 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮'**
   String shooterWorkspaceHintShort(String nonShotKey);
 
   /// No description provided for @shooterWorkspaceHint.
   ///
   /// In zh, this message translates to:
-  /// **'拖拽卡片到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销'**
+  /// **'拖拽卡片到左侧分组，或按分组前的字母键 · 空格播放 · V 看原视频 · {nonShotKey} 非投篮 · {undoKey} 撤销'**
   String shooterWorkspaceHint(String undoKey, String nonShotKey);
 
   /// No description provided for @shooterSelectAll.
@@ -2935,12 +2935,6 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'松手新建分组'**
   String get shooterDropCreateGroup;
-
-  /// No description provided for @shooterWorkspaceGroups.
-  ///
-  /// In zh, this message translates to:
-  /// **'分组'**
-  String get shooterWorkspaceGroups;
 
   /// No description provided for @shooterWorkspaceTarget.
   ///
@@ -3575,7 +3569,7 @@ abstract class BheLocalizations {
   /// No description provided for @shortcutsShooterAssign.
   ///
   /// In zh, this message translates to:
-  /// **'快速归入第 1–19 个投篮人分组'**
+  /// **'按分组前的字母键，快速归入第 1–18 个投篮人（A S D F G · Q W E R T · H J K L · Y U I O）'**
   String get shortcutsShooterAssign;
 
   /// No description provided for @shortcutsShooterNonShot.
@@ -4530,7 +4524,7 @@ abstract class BheLocalizations {
   /// No description provided for @reviewShooterGuide.
   ///
   /// In zh, this message translates to:
-  /// **'先选好「本场名单」，就能用快捷键 A–G / Q–T / H–L / Y–O 给片段手动标人，不必先跑自动识别。标完一段，系统会按这场的衣着提示还有哪些很像，可勾选核对后一键归入；改名时勾选「保存到常用名单」可保存参考照，新场认人更准。'**
+  /// **'点「换人」，或直接按键盘字母键（键位见「换人」列表），就能给片段标投篮人，不必先识别，也不必先选名单。跑过自动识别后，系统会按这场的衣着提示还有哪些片段很像，可勾选核对后一键归入；想把球友存进常用名单并保存参考照，请到「查看分组」里改名并勾选「保存到常用名单」。'**
   String get reviewShooterGuide;
 
   /// No description provided for @reviewFilterGuide.
@@ -4620,7 +4614,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterAutoGoalsHint.
   ///
   /// In zh, this message translates to:
-  /// **'仅识别进球更快；选/建名单即可手动标人。'**
+  /// **'仅识别进球更快；也可以不识别，直接点片段上的「换人」手动标人。'**
   String get shooterAutoGoalsHint;
 
   /// No description provided for @shooterManualHint.
@@ -4638,25 +4632,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterAutoSupplement.
   ///
   /// In zh, this message translates to:
-  /// **'补识别新增进球 / 重新分组'**
+  /// **'新增进球后，点右侧 ⋯ →「重新识别投篮人」补识别'**
   String get shooterAutoSupplement;
-
-  /// No description provided for @shooterGroupNamedSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'已命名（占快捷键 A–G/Q–T/H–L/Y–O，可拖拽调序）'**
-  String get shooterGroupNamedSection;
-
-  /// No description provided for @shooterGroupUnnamedSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'未命名分组（按片段数从多到少）'**
-  String get shooterGroupUnnamedSection;
 
   /// No description provided for @shooterFoldSmallGroups.
   ///
   /// In zh, this message translates to:
-  /// **'折叠零散组（仅 1–2 段）'**
+  /// **'折叠零散'**
   String get shooterFoldSmallGroups;
 
   /// No description provided for @shooterAcceptSuggestion.
@@ -4668,7 +4650,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterGuideManualAuto.
   ///
   /// In zh, this message translates to:
-  /// **'可先只识别进球来提速，也可直接建/选名单，用快捷键手动标人。'**
+  /// **'可先只识别进球来提速，也可以不识别，直接点「换人」或按字母键手动标人。'**
   String get shooterGuideManualAuto;
 
   /// No description provided for @shooterNoReferenceAvailable.
@@ -4830,13 +4812,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterRosterSwitchedManual.
   ///
   /// In zh, this message translates to:
-  /// **'已切换为「{name}」。现在就能用 A–G 等快捷键给片段标人，不必先识别。'**
+  /// **'已切换为「{name}」。现在就能按键盘字母键（如 A、S、D）给片段标人，不必先识别。'**
   String shooterRosterSwitchedManual(String name);
 
   /// No description provided for @shooterRosterSwitchedKeep.
   ///
   /// In zh, this message translates to:
-  /// **'已切换为「{name}」。已有分组保持不变；想按新名单重新配对，可点「重新分组」。'**
+  /// **'已切换为「{name}」。手动标好的片段已保留，原先自动认出的名字已清空；想按新名单自动匹配，请点「重新识别投篮人」。'**
   String shooterRosterSwitchedKeep(String name);
 
   /// No description provided for @shooterKeptKeysHint.
@@ -5084,6 +5066,144 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'上次识别已中断，可点重试继续。'**
   String get shooterErrInterrupted;
+
+  /// No description provided for @shooterSectionPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'待处理'**
+  String get shooterSectionPending;
+
+  /// No description provided for @shooterSectionRoster.
+  ///
+  /// In zh, this message translates to:
+  /// **'常客名单 · {name}'**
+  String shooterSectionRoster(String name);
+
+  /// No description provided for @shooterSectionReorderHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动调序'**
+  String get shooterSectionReorderHint;
+
+  /// No description provided for @shooterSectionNamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已命名球友'**
+  String get shooterSectionNamed;
+
+  /// No description provided for @shooterSectionGuests.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场其他球友'**
+  String get shooterSectionGuests;
+
+  /// No description provided for @shooterSectionGuestsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动补键'**
+  String get shooterSectionGuestsHint;
+
+  /// No description provided for @shooterSectionUnnamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未命名分组'**
+  String get shooterSectionUnnamed;
+
+  /// No description provided for @shooterMergeRenameTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并到已有的「{name}」？'**
+  String shooterMergeRenameTitle(String name);
+
+  /// No description provided for @shooterMergeRenameBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'已经有一位叫「{name}」的球友。合并后，当前分组的 {count} 段会归到「{name}」名下，这个分组不再单独保留。'**
+  String shooterMergeRenameBody(int count, String name);
+
+  /// No description provided for @shooterMergeAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并'**
+  String get shooterMergeAction;
+
+  /// No description provided for @shooterRerunConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新识别投篮人'**
+  String get shooterRerunConfirm;
+
+  /// No description provided for @shooterExportPendingSkipped.
+  ///
+  /// In zh, this message translates to:
+  /// **'另有 {count} 段待辨认，不会导出'**
+  String shooterExportPendingSkipped(int count);
+
+  /// No description provided for @shooterExportOrganize.
+  ///
+  /// In zh, this message translates to:
+  /// **'去整理'**
+  String get shooterExportOrganize;
+
+  /// No description provided for @shooterRosterEmptyList.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有常用名单。点下方「+ 新建常用名单」，把常一起打球的朋友存下来，下次直接用。'**
+  String get shooterRosterEmptyList;
+
+  /// No description provided for @shooterRosterRemoveMemberTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'把「{name}」移出名单？'**
+  String shooterRosterRemoveMemberTitle(String name);
+
+  /// No description provided for @shooterRosterRemoveMemberBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'跨场参考照将一并删除；本场已标的片段仍保留。'**
+  String get shooterRosterRemoveMemberBody;
+
+  /// No description provided for @shooterRosterRemoveAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'移出'**
+  String get shooterRosterRemoveAction;
+
+  /// No description provided for @shooterDeleteReferenceTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除这张参考照？'**
+  String get shooterDeleteReferenceTitle;
+
+  /// No description provided for @shooterDeleteReferenceBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'参考照跨场共用，删除后之后的比赛不再用它自动认人；本场已标的片段仍保留。'**
+  String get shooterDeleteReferenceBody;
+
+  /// No description provided for @shooterDeleteAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除'**
+  String get shooterDeleteAction;
+
+  /// No description provided for @shooterCancelledKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别已取消，之前的分组仍保留'**
+  String get shooterCancelledKeep;
+
+  /// No description provided for @shooterRosterChipNamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'名单 · {name}'**
+  String shooterRosterChipNamed(String name);
+
+  /// No description provided for @shooterRosterChipEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'选名单'**
+  String get shooterRosterChipEmpty;
 }
 
 class _BheLocalizationsDelegate
