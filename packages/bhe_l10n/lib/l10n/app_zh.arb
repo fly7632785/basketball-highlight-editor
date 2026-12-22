@@ -925,9 +925,9 @@
   "shooterBackToGroups": "返回分组",
   "shooterLeaveSelection": "要放弃这次选择并返回吗？",
   "shooterKeepEditing": "继续整理",
-  "shooterHelpPreview": "鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原视频。",
-  "shooterHelpMove": "点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 A–G、Q–T 键归组，分完自动跳下一段。",
-  "shooterHelpBatch": "方向键切段，Enter 确认推荐人选（也可整批确认）；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。",
+  "shooterHelpPreview": "鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停，点右上角可看原视频；卡片左下角的放大镜可放大看投篮人特写。",
+  "shooterHelpMove": "点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名、点底部的名单球友，或按 A–G、Q–T 等键归组，分完自动跳下一段。",
+  "shooterHelpBatch": "方向键切段，Enter 确认推荐人选；顶部出现「很像某人」提示时可勾选核对、一键归入；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。",
   "shooterWorkspaceHintSelected": "已选 {count} 段 · 拖到左侧分组，或按 A–G/Q–T/H–L/Y–O 分组 · {nonShotKey} 非投篮",
   "@shooterWorkspaceHintSelected": {
     "placeholders": {
@@ -1729,23 +1729,7 @@
   "shooterRosterHelp": "选择本场名单用于跨场认人；改名时勾选「保存到常用名单」保存参考照，新场或点「重新分组」时才会按参考照自动匹配。切名单不会覆盖已手动分配的片段。",
   "shooterRosterHasReferences": "已有参考照",
   "shooterRosterNoReferences": "暂无参考照",
-  "shooterRosterSwitchedWithReferences": "已切换为「{name}」；需按新名单重新识别本场可点右上「重新分组」。",
-  "@shooterRosterSwitchedWithReferences": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "shooterRosterSwitchedNoReferences": "已切换为「{name}」（暂无参考照），可在分组改名时勾选「保存到常用名单」保存参考照。",
-  "@shooterRosterSwitchedNoReferences": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "reviewShooterGuide": "可只识别进球来提速，也可直接建/选名单，用快捷键手动标人。改名时勾选「保存到常用名单」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。",
+  "reviewShooterGuide": "先选好「本场名单」，就能用快捷键 A–G / Q–T / H–L / Y–O 给片段手动标人，不必先跑自动识别。标完一段，系统会按这场的衣着提示还有哪些很像，可勾选核对后一键归入；改名时勾选「保存到常用名单」可保存参考照，新场认人更准。",
   "reviewFilterGuide": "可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认导出仍只选进球和疑似。",
   "reviewShortcutsGuide": "C 判进球，X 判未进，V 判非投篮；Shift+P 看进筐前后，Shift+F 看完整出手。标签用 1–9，投篮人用左手单键 A–G / Q–T / H–L / Y–O，B 清除当前投篮人归属。",
   "exportModeGuide": "可合并成一个视频，或每个片段单独导出；打过标签时也可按标签各出一个。分好投篮人后，还能选择每人各出一个视频。",
@@ -1767,22 +1751,8 @@
   "shooterGroupNamedSection": "已命名（占快捷键 A–G/Q–T/H–L/Y–O，可拖拽调序）",
   "shooterGroupUnnamedSection": "未命名分组（按片段数从多到少）",
   "shooterFoldSmallGroups": "折叠零散组（仅 1–2 段）",
-  "shooterMergeSuggestion": "发现 {count} 个未命名分组很像 {name}（共 {clips} 段），查看并一键合并",
   "shooterAcceptSuggestion": "可能是 {name}？点此采纳",
   "shooterGuideManualAuto": "可先只识别进球来提速，也可直接建/选名单，用快捷键手动标人。",
-  "@shooterMergeSuggestion": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "name": {
-        "type": "String"
-      },
-      "clips": {
-        "type": "int"
-      }
-    }
-  },
   "@shooterAcceptSuggestion": {
     "placeholders": {
       "name": {
@@ -1790,5 +1760,164 @@
       }
     }
   },
-  "shooterNoReferenceAvailable": "本组没有可用出手参考照。请先选有清晰出手画面的片段，或取消勾选仅改名。"
+  "shooterNoReferenceAvailable": "本组没有可用出手参考照。请先选有清晰出手画面的片段，或取消勾选仅改名。",
+  "shooterLikeBoth": "发现 {groups} 个未命名分组、{clips} 段待辨认很像 {name}",
+  "@shooterLikeBoth": {
+    "placeholders": {
+      "groups": {
+        "type": "int"
+      },
+      "clips": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterLikeGroupsOnly": "发现 {groups} 个未命名分组（共 {total} 段）很像 {name}",
+  "@shooterLikeGroupsOnly": {
+    "placeholders": {
+      "groups": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterLikeClipsOnly": "发现 {clips} 段待辨认很像 {name}",
+  "@shooterLikeClipsOnly": {
+    "placeholders": {
+      "clips": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterLikeMore": "另有 {count} 位",
+  "@shooterLikeMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterLikeReview": "查看并一键归入",
+  "shooterLikeCollapse": "收起",
+  "shooterLikeDismiss": "先不处理",
+  "shooterLikePersonTitle": "很像 {name}",
+  "@shooterLikePersonTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterLikeGroupTile": "未命名分组 · {count} 段",
+  "@shooterLikeGroupTile": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterLikeAssign": "归入 {name}（{count}）",
+  "@shooterLikeAssign": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterLikeSelectAll": "全选",
+  "shooterLikeClear": "全不选",
+  "shooterLikeUncheckHint": "认错的项可取消勾选，其余一键归入；可撤销。",
+  "shooterLikeReviewHint": "还有 {count} 段待辨认很像 {name}",
+  "@shooterLikeReviewHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterLikeReviewAction": "查看归入",
+  "shooterZoomTooltip": "放大看投篮人",
+  "shooterQuickAssign": "归给",
+  "shooterQuickAssignTip": "把选中的片段归给 {name}",
+  "@shooterQuickAssignTip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterHiddenHint": "名单里还有 {count} 位常客暂无片段，选中片段后可直接归给他们。",
+  "@shooterRosterHiddenHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterRegulars": "名单常客",
+  "shooterCreateGroupRegulars": "或直接选名单里的球友",
+  "shooterRosterChipTip": "切换本场名单",
+  "shooterRosterSyncLabel": "补进名单 · {count}",
+  "@shooterRosterSyncLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterRosterSyncTip": "把本场 {count} 位新球友补进「{roster}」",
+  "@shooterRosterSyncTip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "roster": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterSynced": "已把 {count} 位新球友补进「{roster}」，名单原有成员不变。",
+  "@shooterRosterSynced": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "roster": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterSwitchedManual": "已切换为「{name}」。现在就能用 A–G 等快捷键给片段标人，不必先识别。",
+  "@shooterRosterSwitchedManual": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterRosterSwitchedKeep": "已切换为「{name}」。已有分组保持不变；想按新名单重新配对，可点「重新分组」。",
+  "@shooterRosterSwitchedKeep": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

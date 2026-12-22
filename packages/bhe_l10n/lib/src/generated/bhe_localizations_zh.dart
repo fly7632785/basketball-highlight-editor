@@ -1548,15 +1548,15 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterHelpPreview =>
-      '鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原视频。';
+      '鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停，点右上角可看原视频；卡片左下角的放大镜可放大看投篮人特写。';
 
   @override
   String get shooterHelpMove =>
-      '点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 A–G、Q–T 键归组，分完自动跳下一段。';
+      '点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名、点底部的名单球友，或按 A–G、Q–T 等键归组，分完自动跳下一段。';
 
   @override
   String get shooterHelpBatch =>
-      '方向键切段，Enter 确认推荐人选（也可整批确认）；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。';
+      '方向键切段，Enter 确认推荐人选；顶部出现「很像某人」提示时可勾选核对、一键归入；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。';
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
@@ -2532,18 +2532,8 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterRosterNoReferences => '暂无参考照';
 
   @override
-  String shooterRosterSwitchedWithReferences(String name) {
-    return '已切换为「$name」；需按新名单重新识别本场可点右上「重新分组」。';
-  }
-
-  @override
-  String shooterRosterSwitchedNoReferences(String name) {
-    return '已切换为「$name」（暂无参考照），可在分组改名时勾选「保存到常用名单」保存参考照。';
-  }
-
-  @override
   String get reviewShooterGuide =>
-      '可只识别进球来提速，也可直接建/选名单，用快捷键手动标人。改名时勾选「保存到常用名单」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。';
+      '先选好「本场名单」，就能用快捷键 A–G / Q–T / H–L / Y–O 给片段手动标人，不必先跑自动识别。标完一段，系统会按这场的衣着提示还有哪些很像，可勾选核对后一键归入；改名时勾选「保存到常用名单」可保存参考照，新场认人更准。';
 
   @override
   String get reviewFilterGuide =>
@@ -2613,11 +2603,6 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterFoldSmallGroups => '折叠零散组（仅 1–2 段）';
 
   @override
-  String shooterMergeSuggestion(int count, String name, int clips) {
-    return '发现 $count 个未命名分组很像 $name（共 $clips 段），查看并一键合并';
-  }
-
-  @override
   String shooterAcceptSuggestion(String name) {
     return '可能是 $name？点此采纳';
   }
@@ -2628,4 +2613,115 @@ class BheLocalizationsZh extends BheLocalizations {
   @override
   String get shooterNoReferenceAvailable =>
       '本组没有可用出手参考照。请先选有清晰出手画面的片段，或取消勾选仅改名。';
+
+  @override
+  String shooterLikeBoth(int groups, int clips, String name) {
+    return '发现 $groups 个未命名分组、$clips 段待辨认很像 $name';
+  }
+
+  @override
+  String shooterLikeGroupsOnly(int groups, int total, String name) {
+    return '发现 $groups 个未命名分组（共 $total 段）很像 $name';
+  }
+
+  @override
+  String shooterLikeClipsOnly(int clips, String name) {
+    return '发现 $clips 段待辨认很像 $name';
+  }
+
+  @override
+  String shooterLikeMore(int count) {
+    return '另有 $count 位';
+  }
+
+  @override
+  String get shooterLikeReview => '查看并一键归入';
+
+  @override
+  String get shooterLikeCollapse => '收起';
+
+  @override
+  String get shooterLikeDismiss => '先不处理';
+
+  @override
+  String shooterLikePersonTitle(String name) {
+    return '很像 $name';
+  }
+
+  @override
+  String shooterLikeGroupTile(int count) {
+    return '未命名分组 · $count 段';
+  }
+
+  @override
+  String shooterLikeAssign(String name, int count) {
+    return '归入 $name（$count）';
+  }
+
+  @override
+  String get shooterLikeSelectAll => '全选';
+
+  @override
+  String get shooterLikeClear => '全不选';
+
+  @override
+  String get shooterLikeUncheckHint => '认错的项可取消勾选，其余一键归入；可撤销。';
+
+  @override
+  String shooterLikeReviewHint(int count, String name) {
+    return '还有 $count 段待辨认很像 $name';
+  }
+
+  @override
+  String get shooterLikeReviewAction => '查看归入';
+
+  @override
+  String get shooterZoomTooltip => '放大看投篮人';
+
+  @override
+  String get shooterQuickAssign => '归给';
+
+  @override
+  String shooterQuickAssignTip(String name) {
+    return '把选中的片段归给 $name';
+  }
+
+  @override
+  String shooterRosterHiddenHint(int count) {
+    return '名单里还有 $count 位常客暂无片段，选中片段后可直接归给他们。';
+  }
+
+  @override
+  String get shooterRosterRegulars => '名单常客';
+
+  @override
+  String get shooterCreateGroupRegulars => '或直接选名单里的球友';
+
+  @override
+  String get shooterRosterChipTip => '切换本场名单';
+
+  @override
+  String shooterRosterSyncLabel(int count) {
+    return '补进名单 · $count';
+  }
+
+  @override
+  String shooterRosterSyncTip(int count, String roster) {
+    return '把本场 $count 位新球友补进「$roster」';
+  }
+
+  @override
+  String shooterRosterSynced(int count, String roster) {
+    return '已把 $count 位新球友补进「$roster」，名单原有成员不变。';
+  }
+
+  @override
+  String shooterRosterSwitchedManual(String name) {
+    return '已切换为「$name」。现在就能用 A–G 等快捷键给片段标人，不必先识别。';
+  }
+
+  @override
+  String shooterRosterSwitchedKeep(String name) {
+    return '已切换为「$name」。已有分组保持不变；想按新名单重新配对，可点「重新分组」。';
+  }
 }

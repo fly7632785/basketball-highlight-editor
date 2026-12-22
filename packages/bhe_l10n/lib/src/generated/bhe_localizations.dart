@@ -2849,19 +2849,19 @@ abstract class BheLocalizations {
   /// No description provided for @shooterHelpPreview.
   ///
   /// In zh, this message translates to:
-  /// **'鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停当前片段，点卡片右上角可看原视频。'**
+  /// **'鼠标移到卡片上会放大并循环播放（进球前 3 秒到后 1 秒）。按空格播放或暂停，点右上角可看原视频；卡片左下角的放大镜可放大看投篮人特写。'**
   String get shooterHelpPreview;
 
   /// No description provided for @shooterHelpMove.
   ///
   /// In zh, this message translates to:
-  /// **'点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名或按 A–G、Q–T 键归组，分完自动跳下一段。'**
+  /// **'点击选中片段（Shift 连选、⌘/Ctrl 多选），拖到左侧人名、点底部的名单球友，或按 A–G、Q–T 等键归组，分完自动跳下一段。'**
   String get shooterHelpMove;
 
   /// No description provided for @shooterHelpBatch.
   ///
   /// In zh, this message translates to:
-  /// **'方向键切段，Enter 确认推荐人选（也可整批确认）；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。'**
+  /// **'方向键切段，Enter 确认推荐人选；顶部出现「很像某人」提示时可勾选核对、一键归入；Esc 取消勾选，⌘/Ctrl+A 全选，⌘/Ctrl+Z 撤销。'**
   String get shooterHelpBatch;
 
   /// No description provided for @shooterWorkspaceHintSelected.
@@ -4527,22 +4527,10 @@ abstract class BheLocalizations {
   /// **'暂无参考照'**
   String get shooterRosterNoReferences;
 
-  /// No description provided for @shooterRosterSwitchedWithReferences.
-  ///
-  /// In zh, this message translates to:
-  /// **'已切换为「{name}」；需按新名单重新识别本场可点右上「重新分组」。'**
-  String shooterRosterSwitchedWithReferences(String name);
-
-  /// No description provided for @shooterRosterSwitchedNoReferences.
-  ///
-  /// In zh, this message translates to:
-  /// **'已切换为「{name}」（暂无参考照），可在分组改名时勾选「保存到常用名单」保存参考照。'**
-  String shooterRosterSwitchedNoReferences(String name);
-
   /// No description provided for @reviewShooterGuide.
   ///
   /// In zh, this message translates to:
-  /// **'可只识别进球来提速，也可直接建/选名单，用快捷键手动标人。改名时勾选「保存到常用名单」可保存参考照，新场或点「重新分组」时才会按照片自动匹配；也能用左手顺延单键 A–G / Q–T / H–L / Y–O 或卡片选单归人，并用本场名单跨场匹配。'**
+  /// **'先选好「本场名单」，就能用快捷键 A–G / Q–T / H–L / Y–O 给片段手动标人，不必先跑自动识别。标完一段，系统会按这场的衣着提示还有哪些很像，可勾选核对后一键归入；改名时勾选「保存到常用名单」可保存参考照，新场认人更准。'**
   String get reviewShooterGuide;
 
   /// No description provided for @reviewFilterGuide.
@@ -4671,12 +4659,6 @@ abstract class BheLocalizations {
   /// **'折叠零散组（仅 1–2 段）'**
   String get shooterFoldSmallGroups;
 
-  /// No description provided for @shooterMergeSuggestion.
-  ///
-  /// In zh, this message translates to:
-  /// **'发现 {count} 个未命名分组很像 {name}（共 {clips} 段），查看并一键合并'**
-  String shooterMergeSuggestion(int count, String name, int clips);
-
   /// No description provided for @shooterAcceptSuggestion.
   ///
   /// In zh, this message translates to:
@@ -4694,6 +4676,168 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'本组没有可用出手参考照。请先选有清晰出手画面的片段，或取消勾选仅改名。'**
   String get shooterNoReferenceAvailable;
+
+  /// No description provided for @shooterLikeBoth.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现 {groups} 个未命名分组、{clips} 段待辨认很像 {name}'**
+  String shooterLikeBoth(int groups, int clips, String name);
+
+  /// No description provided for @shooterLikeGroupsOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现 {groups} 个未命名分组（共 {total} 段）很像 {name}'**
+  String shooterLikeGroupsOnly(int groups, int total, String name);
+
+  /// No description provided for @shooterLikeClipsOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'发现 {clips} 段待辨认很像 {name}'**
+  String shooterLikeClipsOnly(int clips, String name);
+
+  /// No description provided for @shooterLikeMore.
+  ///
+  /// In zh, this message translates to:
+  /// **'另有 {count} 位'**
+  String shooterLikeMore(int count);
+
+  /// No description provided for @shooterLikeReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看并一键归入'**
+  String get shooterLikeReview;
+
+  /// No description provided for @shooterLikeCollapse.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get shooterLikeCollapse;
+
+  /// No description provided for @shooterLikeDismiss.
+  ///
+  /// In zh, this message translates to:
+  /// **'先不处理'**
+  String get shooterLikeDismiss;
+
+  /// No description provided for @shooterLikePersonTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'很像 {name}'**
+  String shooterLikePersonTitle(String name);
+
+  /// No description provided for @shooterLikeGroupTile.
+  ///
+  /// In zh, this message translates to:
+  /// **'未命名分组 · {count} 段'**
+  String shooterLikeGroupTile(int count);
+
+  /// No description provided for @shooterLikeAssign.
+  ///
+  /// In zh, this message translates to:
+  /// **'归入 {name}（{count}）'**
+  String shooterLikeAssign(String name, int count);
+
+  /// No description provided for @shooterLikeSelectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全选'**
+  String get shooterLikeSelectAll;
+
+  /// No description provided for @shooterLikeClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'全不选'**
+  String get shooterLikeClear;
+
+  /// No description provided for @shooterLikeUncheckHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'认错的项可取消勾选，其余一键归入；可撤销。'**
+  String get shooterLikeUncheckHint;
+
+  /// No description provided for @shooterLikeReviewHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'还有 {count} 段待辨认很像 {name}'**
+  String shooterLikeReviewHint(int count, String name);
+
+  /// No description provided for @shooterLikeReviewAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看归入'**
+  String get shooterLikeReviewAction;
+
+  /// No description provided for @shooterZoomTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'放大看投篮人'**
+  String get shooterZoomTooltip;
+
+  /// No description provided for @shooterQuickAssign.
+  ///
+  /// In zh, this message translates to:
+  /// **'归给'**
+  String get shooterQuickAssign;
+
+  /// No description provided for @shooterQuickAssignTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'把选中的片段归给 {name}'**
+  String shooterQuickAssignTip(String name);
+
+  /// No description provided for @shooterRosterHiddenHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'名单里还有 {count} 位常客暂无片段，选中片段后可直接归给他们。'**
+  String shooterRosterHiddenHint(int count);
+
+  /// No description provided for @shooterRosterRegulars.
+  ///
+  /// In zh, this message translates to:
+  /// **'名单常客'**
+  String get shooterRosterRegulars;
+
+  /// No description provided for @shooterCreateGroupRegulars.
+  ///
+  /// In zh, this message translates to:
+  /// **'或直接选名单里的球友'**
+  String get shooterCreateGroupRegulars;
+
+  /// No description provided for @shooterRosterChipTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换本场名单'**
+  String get shooterRosterChipTip;
+
+  /// No description provided for @shooterRosterSyncLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'补进名单 · {count}'**
+  String shooterRosterSyncLabel(int count);
+
+  /// No description provided for @shooterRosterSyncTip.
+  ///
+  /// In zh, this message translates to:
+  /// **'把本场 {count} 位新球友补进「{roster}」'**
+  String shooterRosterSyncTip(int count, String roster);
+
+  /// No description provided for @shooterRosterSynced.
+  ///
+  /// In zh, this message translates to:
+  /// **'已把 {count} 位新球友补进「{roster}」，名单原有成员不变。'**
+  String shooterRosterSynced(int count, String roster);
+
+  /// No description provided for @shooterRosterSwitchedManual.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换为「{name}」。现在就能用 A–G 等快捷键给片段标人，不必先识别。'**
+  String shooterRosterSwitchedManual(String name);
+
+  /// No description provided for @shooterRosterSwitchedKeep.
+  ///
+  /// In zh, this message translates to:
+  /// **'已切换为「{name}」。已有分组保持不变；想按新名单重新配对，可点「重新分组」。'**
+  String shooterRosterSwitchedKeep(String name);
 }
 
 class _BheLocalizationsDelegate

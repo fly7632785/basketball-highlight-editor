@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/project_session.dart';
@@ -7,6 +8,7 @@ import 'package:desktop/features/review/review_screen.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:desktop/providers/shooter_grouping.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -64,6 +66,7 @@ class _TriageTransport implements EngineTransport {
     this.groups = const [],
     this.assignments = const [],
     this.groupSuggestions = const [],
+    this.unsynced = const [],
   });
 
   final List<JsonMap> candidates;
@@ -73,6 +76,9 @@ class _TriageTransport implements EngineTransport {
   List<JsonMap> groups;
   List<JsonMap> assignments;
   List<JsonMap> groupSuggestions;
+  List<JsonMap> unsynced;
+  bool canUndo = false;
+  List<String>? syncedIds;
   final calls = <(String, JsonMap)>[];
 
   JsonMap _snapshot() => {
@@ -81,8 +87,10 @@ class _TriageTransport implements EngineTransport {
     'groups': groups,
     'assignments': assignments,
     'group_suggestions': groupSuggestions,
+    'unsynced_members': unsynced,
     'orphans': const <JsonMap>[],
-    'can_undo': false,
+    'can_undo': canUndo,
+    if (syncedIds != null) 'synced_member_ids': syncedIds,
   };
 
   @override
@@ -104,11 +112,40 @@ class _TriageTransport implements EngineTransport {
             ...rosters,
             {'id': id, 'name': payload['name'], 'members': const <JsonMap>[]},
           ];
+        } else if (op == 'sync_roster_members') {
+          syncedIds = [for (final m in unsynced) m['id'] as String];
+          rosters = [
+            for (final r in rosters)
+              if (r['id'] == rosterId)
+                {
+                  ...r,
+                  'members': [
+                    ...shooterRows(r['members']),
+                    for (final m in unsynced)
+                      {'id': m['id'], 'name': m['name']},
+                  ],
+                }
+              else
+                r,
+          ];
+          unsynced = const [];
+          return _snapshot();
         } else if (op == 'assign') {
+          syncedIds = null;
+          canUndo = true;
           final cids = payload['candidate_ids'];
           final sid = payload['shooter_id'];
           if (cids is List) {
             final set = cids.map((e) => e.toString()).toSet();
+            groupSuggestions = [
+              for (final g in groupSuggestions)
+                if (!shooterRows(groups).any(
+                  (x) =>
+                      x['id'] == g['source_group_id'] &&
+                      (x['candidate_ids'] as List).every(set.contains),
+                ))
+                  g,
+            ];
             assignments = [
               for (final a in assignments)
                 if (set.contains(a['candidate_id']))
@@ -386,20 +423,32 @@ void main() {
         );
         await t.tap(find.byKey(const Key('shooter-show-groups')));
         await t.pumpAndSettle();
-        expect(find.byKey(const Key('shooter-group-suggestion-u1')), findsOneWidget);
-        expect(find.byKey(const Key('shooter-fold-small-groups')), findsOneWidget);
-        expect(find.byKey(const Key('shooter-workspace-group-alex')), findsOneWidget);
+        expect(find.byKey(const Key('shooter-like-bar')), findsOneWidget);
+        expect(
+          find.byKey(const Key('shooter-fold-small-groups')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('shooter-workspace-group-alex')),
+          findsOneWidget,
+        );
         await t.tap(find.byKey(const Key('shooter-workspace-group-u1')));
         await t.pumpAndSettle();
         await t.tap(find.byKey(const Key('shooter-workspace-rename')));
         await t.pumpAndSettle();
-        expect(find.byKey(const Key('shooter-remember-roster')), findsOneWidget);
+        expect(
+          find.byKey(const Key('shooter-remember-roster')),
+          findsOneWidget,
+        );
         expect(
           find.text(english ? 'Save to regular roster' : '保存到常用名单'),
           findsOneWidget,
         );
         if (english) _expectNoChinese(t);
-        await harness.screenshot(t, '03-workspace-split-banner-$lang-$themeTag');
+        await harness.screenshot(
+          t,
+          '03-workspace-split-banner-$lang-$themeTag',
+        );
         expect(t.takeException(), isNull);
       },
     );
@@ -459,7 +508,9 @@ void main() {
       );
       await t.tap(find.byKey(const ValueKey('review-status-must')));
       await t.pumpAndSettle();
-      final bubble = find.byKey(const ValueKey('candidate-shooter-suggestion-g1'));
+      final bubble = find.byKey(
+        const ValueKey('candidate-shooter-suggestion-g1'),
+      );
       expect(bubble, findsOneWidget);
       if (english) _expectNoChinese(t);
       await harness.screenshot(t, '04-review-suggestion-bubble-$lang-dark');
@@ -536,9 +587,7 @@ void main() {
   });
 
   test('manual marking stays editable while grouping runs', () async {
-    final transport = _TriageTransport(
-      candidates: _candidates(english: false),
-    );
+    final transport = _TriageTransport(candidates: _candidates(english: false));
     final model = ShooterGrouping(
       EngineSession(transport),
       '/synthetic/triage-project',
@@ -559,10 +608,504 @@ void main() {
     model.dispose();
   });
 
-  testWidgets('unidentified project marks clips by hand after creating a roster', (
+  testWidgets(
+    'unidentified project marks clips by hand after creating a roster',
+    (t) async {
+      final transport = _TriageTransport(
+        candidates: _candidates(english: false),
+      );
+      await harness.pump(
+        t,
+        _project(english: false),
+        session: _session(transport),
+        size: _size,
+        locale: const Locale('zh'),
+        brightness: Brightness.dark,
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+        ),
+      );
+      final mustTab = find.byKey(const ValueKey('review-status-must'));
+      if (mustTab.evaluate().isNotEmpty) {
+        await t.tap(mustTab);
+        await t.pumpAndSettle();
+      }
+      expect(find.byKey(const ValueKey('candidate-shooter-g1')), findsNothing);
+      await t.tap(find.byKey(const Key('shooter-manual-entry')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-roster-create')));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const Key('shooter-roster-name')), 'ceshi');
+      await t.tap(find.byKey(const Key('shooter-roster-create-confirm')));
+      await t.pumpAndSettle();
+      final chip = find.byKey(const ValueKey('candidate-shooter-g1'));
+      expect(chip, findsOneWidget);
+      await t.ensureVisible(chip);
+      await t.tap(chip);
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-change-popover')), findsOneWidget);
+      await t.tap(find.text('新建投篮人'));
+      await t.pumpAndSettle();
+      final nameField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      await t.enterText(nameField, 'AJ');
+      await t.pumpAndSettle();
+      await t.tap(find.text('完成'));
+      await t.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (c) =>
+              c.$1 == 'edit_shooters' &&
+              c.$2['op'] == 'assign' &&
+              (c.$2['candidate_ids'] as List?)?.contains('g1') == true &&
+              c.$2['name'] == 'AJ',
+        ),
+        isTrue,
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  _likenessTests();
+}
+
+// ---------------------------------------------------------------------------
+// Live "keep recognizing while sorting" interactions (item 378).
+// ---------------------------------------------------------------------------
+
+Future<String> _cropPng(
+  WidgetTester t,
+  Directory dir,
+  String name,
+  Color backdrop,
+) async {
+  final file = File('${dir.path}/$name.png');
+  await t.runAsync(() async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 120, 220),
+      Paint()..color = backdrop,
+    );
+    canvas.drawCircle(
+      const Offset(60, 44),
+      22,
+      Paint()..color = const Color(0xFFE8B896),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(30, 70, 60, 90),
+        const Radius.circular(10),
+      ),
+      Paint()..color = const Color(0xFFF2F2F2),
+    );
+    canvas.drawRect(
+      const Rect.fromLTWH(36, 160, 48, 52),
+      Paint()..color = const Color(0xFF263238),
+    );
+    final image = await recorder.endRecording().toImage(120, 220);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    await file.writeAsBytes(bytes!.buffer.asUint8List());
+  });
+  return file.path;
+}
+
+Future<void> _settleImages(WidgetTester t) async {
+  for (var i = 0; i < 8; i++) {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 120)),
+    );
+    await t.pump(const Duration(milliseconds: 50));
+  }
+}
+
+Future<_TriageTransport> _likenessTransport(
+  WidgetTester t, {
+  required bool english,
+  bool manualG1 = false,
+  bool recognized = true,
+}) async {
+  final dir = Directory.systemTemp.createTempSync('bhe-like-');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final alexPhoto = await _cropPng(t, dir, 'alex', const Color(0xFF3E6B8F));
+  final unnamedPhoto = await _cropPng(t, dir, 'u1', const Color(0xFF7A5C3E));
+  final pendingPhoto = await _cropPng(
+    t,
+    dir,
+    'pending',
+    const Color(0xFF4F7A55),
+  );
+  JsonMap pending(String id, {String? crop}) => {
+    'candidate_id': id,
+    'shooter_id': null,
+    'source': 'unknown',
+    'eligible': true,
+    'preview_path': crop ?? pendingPhoto,
+    'suggestions': [
+      {'shooter_id': 'alex', 'name': 'Alex', 'similarity': .82, 'score': .82},
+    ],
+  };
+  return _TriageTransport(
+    candidates: _candidates(english: english),
+    jobState: recognized ? 'completed' : null,
+    rosterId: 'wed',
+    rosters: [
+      {
+        'id': 'wed',
+        'name': english ? 'Wednesday Run' : '周三球局',
+        'members': [
+          {'id': 'alex', 'name': 'Alex', 'reference_count': 1},
+          {'id': 'ben', 'name': 'Ben', 'reference_count': 0},
+        ],
+      },
+    ],
+    groups: [
+      {
+        'id': 'alex',
+        'name': 'Alex',
+        'anonymous': false,
+        'candidate_ids': manualG1 ? const ['g1', 'g2'] : const ['g1'],
+      },
+      if (!manualG1)
+        {
+          'id': 'u1',
+          'name': english ? 'Player 1' : '球员 1',
+          'anonymous': true,
+          'candidate_ids': const ['g2'],
+        },
+    ],
+    assignments: [
+      {
+        'candidate_id': 'g1',
+        'shooter_id': 'alex',
+        'source': manualG1 ? 'manual' : 'auto',
+        'eligible': true,
+        'preview_path': alexPhoto,
+      },
+      {
+        'candidate_id': 'g2',
+        'shooter_id': manualG1 ? 'alex' : 'u1',
+        'source': manualG1 ? 'manual' : 'auto',
+        'eligible': true,
+        'preview_path': unnamedPhoto,
+      },
+      pending('s1'),
+      pending('s_fold_1'),
+      pending('s_fold_2'),
+    ],
+    groupSuggestions: [
+      if (!manualG1)
+        {
+          'source_group_id': 'u1',
+          'target_shooter_id': 'alex',
+          'target_name': 'Alex',
+          'clip_count': 1,
+        },
+    ],
+    unsynced: [
+      {'id': 'cara', 'name': 'Cara', 'clip_count': 1},
+    ],
+  );
+}
+
+Future<void> _openWorkspace(
+  WidgetTester t,
+  _TriageTransport transport,
+  bool english,
+) async {
+  await harness.pump(
+    t,
+    _project(english: english),
+    session: _session(transport),
+    size: _size,
+    locale: Locale(english ? 'en' : 'zh'),
+    brightness: english ? Brightness.light : Brightness.dark,
+    reviewScreen: ReviewScreen(
+      playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+    ),
+  );
+  await t.tap(find.byKey(const Key('shooter-show-groups')));
+  await t.pumpAndSettle();
+  await _settleImages(t);
+}
+
+void _likenessTests() {
+  for (final english in [false, true]) {
+    final lang = english ? 'en' : 'zh';
+    final tag = english ? 'en-light' : 'zh-dark';
+
+    testWidgets('one bar, check list, uncheck and assign in one step ($lang)', (
+      t,
+    ) async {
+      final transport = await _likenessTransport(t, english: english);
+      await _openWorkspace(t, transport, english);
+      expect(find.byKey(const Key('shooter-like-bar')), findsOneWidget);
+      expect(
+        find.byKey(const Key('shooter-group-suggestion-u1')),
+        findsNothing,
+      );
+      expect(
+        find.text(
+          english
+              ? '1 unnamed group and 3 pending clips may be Alex'
+              : '发现 1 个未命名分组、3 段待辨认很像 Alex',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('shooter-like-panel')), findsNothing);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '10-like-bar-pending-$tag');
+
+      await t.tap(find.byKey(const Key('shooter-like-open')));
+      await t.pumpAndSettle();
+      await _settleImages(t);
+      expect(find.byKey(const Key('shooter-like-panel')), findsOneWidget);
+      expect(
+        find.byKey(const Key('shooter-like-tile-alex-g:u1')),
+        findsOneWidget,
+      );
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '11-like-panel-$tag');
+
+      await t.tap(find.byKey(const Key('shooter-like-tile-alex-c:s_fold_2')));
+      await t.pumpAndSettle();
+      await harness.screenshot(t, '12-like-panel-unchecked-$tag');
+      await t.tap(find.byKey(const Key('shooter-like-assign-alex')));
+      await t.pumpAndSettle();
+      final assign = transport.calls.lastWhere(
+        (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
+      );
+      expect(assign.$2['shooter_id'], 'alex');
+      expect((assign.$2['candidate_ids'] as List).toSet(), {
+        'g2',
+        's1',
+        's_fold_1',
+      });
+      expect(find.byKey(const Key('shooter-workspace-undo')), findsOneWidget);
+      // The wrongly guessed clip stays in the list for a second look.
+      expect(
+        find.byKey(const Key('shooter-like-tile-alex-c:s_fold_2')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('shooter-like-tile-alex-c:s1')),
+        findsNothing,
+      );
+      await _settleImages(t);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '13-like-assigned-undo-$tag');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('bar can be dismissed and stays out of the way ($lang)', (
+      t,
+    ) async {
+      final transport = await _likenessTransport(t, english: english);
+      await _openWorkspace(t, transport, english);
+      await t.tap(find.byKey(const Key('shooter-like-dismiss')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-like-bar')), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('multi-select quick assign chips and zoom close-up ($lang)', (
+      t,
+    ) async {
+      final transport = await _likenessTransport(t, english: english);
+      await _openWorkspace(t, transport, english);
+      await t.tap(find.byKey(const Key('shooter-like-dismiss')));
+      await t.pumpAndSettle();
+      // Roster regular Ben has no clips: no empty row in the sidebar.
+      expect(
+        find.byKey(const Key('shooter-workspace-group-ben')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('shooter-roster-hidden-hint')),
+        findsOneWidget,
+      );
+      await t.tap(find.byKey(const Key('shooter-workspace-clip-s1')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-workspace-clip-s_fold_1')));
+      await t.pumpAndSettle();
+      await _settleImages(t);
+      expect(find.byKey(const Key('shooter-quick-assign')), findsOneWidget);
+      expect(find.byKey(const Key('shooter-quick-ben')), findsOneWidget);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '14-pending-multiselect-quick-bar-$tag');
+
+      final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(t.getCenter(find.byKey(const Key('shooter-zoom-s1'))));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const Key('shooter-crop-zoom')), findsOneWidget);
+      await _settleImages(t);
+      await harness.screenshot(t, '15-pending-crop-zoom-$tag');
+      await mouse.moveTo(const Offset(5, 5));
+      await t.pump();
+      expect(find.byKey(const Key('shooter-crop-zoom')), findsNothing);
+
+      await t.tap(find.byKey(const Key('shooter-quick-ben')));
+      await t.pumpAndSettle();
+      final assign = transport.calls.lastWhere(
+        (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
+      );
+      expect(assign.$2['shooter_id'], 'ben');
+      expect((assign.$2['candidate_ids'] as List).toSet(), {'s1', 's_fold_1'});
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('choosing a target offers regulars without clips ($lang)', (
+      t,
+    ) async {
+      final transport = await _likenessTransport(t, english: english);
+      await _openWorkspace(t, transport, english);
+      await t.tap(find.byKey(const Key('shooter-like-dismiss')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-workspace-clip-s1')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-move')));
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const Key('shooter-workspace-group-ben')),
+        findsOneWidget,
+      );
+      await t.tap(find.byKey(const Key('shooter-workspace-group-ben')));
+      await t.pumpAndSettle();
+      await _settleImages(t);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '16-choose-target-with-regulars-$tag');
+      await t.tap(find.byKey(const Key('shooter-move')));
+      await t.pumpAndSettle();
+      expect(
+        transport.calls
+            .lastWhere((c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign')
+            .$2['shooter_id'],
+        'ben',
+      );
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('new roster players are added with one tap ($lang)', (t) async {
+      final transport = await _likenessTransport(t, english: english);
+      await _openWorkspace(t, transport, english);
+      await t.tap(find.byKey(const Key('shooter-like-dismiss')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-workspace-roster')), findsOneWidget);
+      expect(find.byKey(const Key('shooter-roster-sync')), findsOneWidget);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '17-roster-sync-entry-$tag');
+      await t.tap(find.byKey(const Key('shooter-roster-sync')));
+      await t.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'sync_roster_members',
+        ),
+        isTrue,
+      );
+      expect(find.byKey(const Key('shooter-roster-sync')), findsNothing);
+      expect(
+        find.text(
+          english
+              ? 'Added 1 new player to “Wednesday Run”. Existing members are unchanged.'
+              : '已把 1 位新球友补进「周三球局」，名单原有成员不变。',
+        ),
+        findsOneWidget,
+      );
+      await harness.screenshot(t, '18-roster-synced-$tag');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('new group offers roster regulars, never a duplicate ($lang)', (
+      t,
+    ) async {
+      final transport = await _likenessTransport(t, english: english);
+      await _openWorkspace(t, transport, english);
+      await t.tap(find.byKey(const Key('shooter-like-dismiss')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-create-group')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('shooter-create-pick-ben')), findsOneWidget);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '19-new-group-regulars-$tag');
+      await t.tap(find.byKey(const Key('shooter-create-pick-ben')));
+      await t.pumpAndSettle();
+      expect(
+        transport.calls.any(
+          (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'create_group',
+        ),
+        isFalse,
+      );
+      expect(find.text('Ben'), findsWidgets);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('review: one dismissible line after labeling by hand ($lang)', (
+      t,
+    ) async {
+      final transport = await _likenessTransport(
+        t,
+        english: english,
+        manualG1: true,
+      );
+      await harness.pump(
+        t,
+        _project(english: english),
+        session: _session(transport),
+        size: _size,
+        locale: Locale(lang),
+        brightness: english ? Brightness.light : Brightness.dark,
+        reviewScreen: ReviewScreen(
+          playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+        ),
+      );
+      await t.tap(find.byKey(const ValueKey('review-status-must')));
+      await t.pumpAndSettle();
+      final hint = find.byKey(const Key('shooter-review-like-hint'));
+      expect(hint, findsOneWidget);
+      expect(
+        find.text(
+          english ? '3 more pending clips may be Alex' : '还有 3 段待辨认很像 Alex',
+        ),
+        findsOneWidget,
+      );
+      if (english) _expectNoChinese(t);
+      await _settleImages(t);
+      await harness.screenshot(t, '20-review-like-hint-$tag');
+      await t.ensureVisible(find.byKey(const Key('shooter-review-like-open')));
+      await t.tap(find.byKey(const Key('shooter-review-like-open')));
+      await t.pumpAndSettle();
+      await _settleImages(t);
+      expect(find.byKey(const Key('shooter-like-popover')), findsOneWidget);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '21-review-like-popover-$tag');
+      await t.tap(find.byKey(const Key('shooter-like-assign-alex')));
+      await t.pumpAndSettle();
+      final assign = transport.calls.lastWhere(
+        (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'assign',
+      );
+      expect((assign.$2['candidate_ids'] as List).toSet(), {
+        's1',
+        's_fold_1',
+        's_fold_2',
+      });
+      expect(find.byKey(const Key('shooter-like-popover')), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('review hint can be dismissed without touching the clip (zh)', (
     t,
   ) async {
-    final transport = _TriageTransport(candidates: _candidates(english: false));
+    final transport = await _likenessTransport(
+      t,
+      english: false,
+      manualG1: true,
+    );
     await harness.pump(
       t,
       _project(english: false),
@@ -574,45 +1117,52 @@ void main() {
         playbackPlayer: Player(platformPlayer: MemoryPlayback()),
       ),
     );
-    final mustTab = find.byKey(const ValueKey('review-status-must'));
-    if (mustTab.evaluate().isNotEmpty) {
-      await t.tap(mustTab);
-      await t.pumpAndSettle();
-    }
-    expect(find.byKey(const ValueKey('candidate-shooter-g1')), findsNothing);
-    await t.tap(find.byKey(const Key('shooter-manual-entry')));
+    await t.tap(find.byKey(const ValueKey('review-status-must')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('shooter-roster-create')));
+    await t.ensureVisible(find.byKey(const Key('shooter-review-like-dismiss')));
+    await t.tap(find.byKey(const Key('shooter-review-like-dismiss')));
     await t.pumpAndSettle();
-    await t.enterText(find.byKey(const Key('shooter-roster-name')), 'ceshi');
-    await t.tap(find.byKey(const Key('shooter-roster-create-confirm')));
-    await t.pumpAndSettle();
-    final chip = find.byKey(const ValueKey('candidate-shooter-g1'));
-    expect(chip, findsOneWidget);
-    await t.ensureVisible(chip);
-    await t.tap(chip);
-    await t.pumpAndSettle();
-    expect(find.byKey(const Key('shooter-change-popover')), findsOneWidget);
-    await t.tap(find.text('新建投篮人'));
-    await t.pumpAndSettle();
-    final nameField = find.descendant(
-      of: find.byType(AlertDialog),
-      matching: find.byType(TextField),
-    );
-    await t.enterText(nameField, 'AJ');
-    await t.pumpAndSettle();
-    await t.tap(find.text('完成'));
-    await t.pumpAndSettle();
-    expect(
-      transport.calls.any(
-        (c) =>
-            c.$1 == 'edit_shooters' &&
-            c.$2['op'] == 'assign' &&
-            (c.$2['candidate_ids'] as List?)?.contains('g1') == true &&
-            c.$2['name'] == 'AJ',
-      ),
-      isTrue,
-    );
-    expect(t.takeException(), isNull);
+    expect(find.byKey(const Key('shooter-review-like-hint')), findsNothing);
+    expect(transport.calls.where((c) => c.$1 == 'edit_shooters'), isEmpty);
   });
+
+  for (final recognized in [false, true]) {
+    testWidgets(
+      'switching roster says what it means now (recognized=$recognized)',
+      (t) async {
+        final transport = await _likenessTransport(
+          t,
+          english: false,
+          recognized: recognized,
+        );
+        transport.rosters = [
+          ...transport.rosters,
+          {'id': 'fri', 'name': '周五球局', 'members': const <JsonMap>[]},
+        ];
+        transport.groups = recognized ? transport.groups : const [];
+        transport.assignments = recognized ? transport.assignments : const [];
+        transport.groupSuggestions = const [];
+        await harness.pump(
+          t,
+          _project(english: false),
+          session: _session(transport),
+          size: _size,
+          locale: const Locale('zh'),
+          brightness: Brightness.dark,
+          reviewScreen: ReviewScreen(
+            playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+          ),
+        );
+        await t.tap(find.byKey(const Key('shooter-manual-entry')));
+        await t.pumpAndSettle();
+        await t.tap(find.text('周五球局'));
+        await t.pumpAndSettle();
+        expect(
+          find.textContaining(recognized ? '已有分组保持不变' : '不必先识别'),
+          findsOneWidget,
+        );
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
 }

@@ -170,6 +170,10 @@ class ShooterGrouping extends ChangeNotifier {
   JsonMap? get roster =>
       rosters.where((r) => r['id'] == data['roster_id']).firstOrNull;
   List<JsonMap> get members => shooterRows(roster?['members']);
+
+  /// Named players of this game that the selected roster does not know yet.
+  List<JsonMap> get unsyncedMembers =>
+      roster == null ? const [] : shooterRows(data['unsynced_members']);
   bool get running =>
       job != null &&
       !const {'failed', 'completed', 'cancelled'}.contains(job!['state']);

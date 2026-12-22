@@ -1686,15 +1686,15 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterHelpPreview =>
-      'Hover over a card to zoom and loop (3s before to 1s after the shot). Press Space to play/pause, or click the top-right button to watch the original video.';
+      'Hover over a card to zoom and loop (3s before to 1s after the shot). Press Space to play/pause, or use the top-right button to watch the original video. The magnifier at the bottom left enlarges the shooter close-up.';
 
   @override
   String get shooterHelpMove =>
-      'Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left or press A–G and Q–T to assign; jumps to the next clip automatically.';
+      'Click to select clips (Shift for a range, Cmd/Ctrl for multiple). Drag to a name on the left, click a roster player at the bottom, or press keys like A–G and Q–T to assign; jumps to the next clip automatically.';
 
   @override
   String get shooterHelpBatch =>
-      'Use arrow keys to switch clips and Enter to confirm the suggested shooter (or confirm in batch). Esc clears selection, Cmd/Ctrl+A selects all, Cmd/Ctrl+Z undoes.';
+      'Use arrow keys to switch clips and Enter to confirm the suggested shooter. When the top bar says some clips look like a player, check them and assign in one step. Esc clears selection, Cmd/Ctrl+A selects all, Cmd/Ctrl+Z undoes.';
 
   @override
   String shooterWorkspaceHintSelected(int count, String nonShotKey) {
@@ -2776,18 +2776,8 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterRosterNoReferences => 'No reference photos yet';
 
   @override
-  String shooterRosterSwitchedWithReferences(String name) {
-    return 'Switched to “$name”. To recognize this game with the new roster, choose “Regroup” in the top right.';
-  }
-
-  @override
-  String shooterRosterSwitchedNoReferences(String name) {
-    return 'Switched to “$name” (no reference photos yet). When renaming a group, select “Save to regular roster” to add photos.';
-  }
-
-  @override
   String get reviewShooterGuide =>
-      'Run recognition for goals only to save time, or choose/create a roster and assign players with shortcuts. When renaming, select “Save to regular roster” to keep reference photos for matching in a new game or after choosing “Regroup”. You can also assign from the card menu, use the left-hand keys A–G / Q–T / H–L / Y–O, or match across games with a game roster.';
+      'Choose a game roster and you can assign players with the keys A–G / Q–T / H–L / Y–O right away, without running recognition first. After you label a clip, similar clips from this game are suggested so you can check and assign them in one step. When renaming, select “Save to regular roster” to keep reference photos for matching in a new game.';
 
   @override
   String get reviewFilterGuide =>
@@ -2863,11 +2853,6 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterFoldSmallGroups => 'Collapse small groups (1–2 clips)';
 
   @override
-  String shooterMergeSuggestion(int count, String name, int clips) {
-    return '$count unnamed groups look like $name ($clips clips). Review and merge';
-  }
-
-  @override
   String shooterAcceptSuggestion(String name) {
     return 'Could this be $name? Apply';
   }
@@ -2879,4 +2864,176 @@ class BheLocalizationsEn extends BheLocalizations {
   @override
   String get shooterNoReferenceAvailable =>
       'No clear shot reference is available in this group. Select a clip with a clear shot, or turn off saving to the roster.';
+
+  @override
+  String shooterLikeBoth(int groups, int clips, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      groups,
+      locale: localeName,
+      other: '$groups unnamed groups',
+      one: '1 unnamed group',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      clips,
+      locale: localeName,
+      other: '$clips pending clips',
+      one: '1 pending clip',
+    );
+    return '$_temp0 and $_temp1 may be $name';
+  }
+
+  @override
+  String shooterLikeGroupsOnly(int groups, int total, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      groups,
+      locale: localeName,
+      other: '$groups unnamed groups',
+      one: '1 unnamed group',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total clips',
+      one: '1 clip',
+    );
+    return '$_temp0 ($_temp1) may be $name';
+  }
+
+  @override
+  String shooterLikeClipsOnly(int clips, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      clips,
+      locale: localeName,
+      other: '$clips pending clips',
+      one: '1 pending clip',
+    );
+    return '$_temp0 may be $name';
+  }
+
+  @override
+  String shooterLikeMore(int count) {
+    return '$count more';
+  }
+
+  @override
+  String get shooterLikeReview => 'Review and assign';
+
+  @override
+  String get shooterLikeCollapse => 'Hide';
+
+  @override
+  String get shooterLikeDismiss => 'Not now';
+
+  @override
+  String shooterLikePersonTitle(String name) {
+    return 'Looks like $name';
+  }
+
+  @override
+  String shooterLikeGroupTile(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips',
+      one: '1 clip',
+    );
+    return 'Unnamed group · $_temp0';
+  }
+
+  @override
+  String shooterLikeAssign(String name, int count) {
+    return 'Assign to $name ($count)';
+  }
+
+  @override
+  String get shooterLikeSelectAll => 'Select all';
+
+  @override
+  String get shooterLikeClear => 'Clear';
+
+  @override
+  String get shooterLikeUncheckHint =>
+      'Uncheck any that look wrong and assign the rest in one step. You can undo it.';
+
+  @override
+  String shooterLikeReviewHint(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more pending clips',
+      one: '1 more pending clip',
+    );
+    return '$_temp0 may be $name';
+  }
+
+  @override
+  String get shooterLikeReviewAction => 'Review';
+
+  @override
+  String get shooterZoomTooltip => 'Enlarge the shooter close-up';
+
+  @override
+  String get shooterQuickAssign => 'Assign to';
+
+  @override
+  String shooterQuickAssignTip(String name) {
+    return 'Move the selected clips to $name';
+  }
+
+  @override
+  String shooterRosterHiddenHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more roster regulars have no clips yet.',
+      one: '1 more roster regular has no clips yet.',
+    );
+    return '$_temp0 Select clips to assign them directly.';
+  }
+
+  @override
+  String get shooterRosterRegulars => 'Roster regulars';
+
+  @override
+  String get shooterCreateGroupRegulars => 'Or pick a roster player';
+
+  @override
+  String get shooterRosterChipTip => 'Change game roster';
+
+  @override
+  String shooterRosterSyncLabel(int count) {
+    return 'Add to roster · $count';
+  }
+
+  @override
+  String shooterRosterSyncTip(int count, String roster) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'this game\'\'s $count new players',
+      one: 'this game\'\'s new player',
+    );
+    return 'Add $_temp0 to “$roster”';
+  }
+
+  @override
+  String shooterRosterSynced(int count, String roster) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new players',
+      one: '1 new player',
+    );
+    return 'Added $_temp0 to “$roster”. Existing members are unchanged.';
+  }
+
+  @override
+  String shooterRosterSwitchedManual(String name) {
+    return 'Switched to “$name”. You can already assign players with shortcuts like A–G, no recognition needed.';
+  }
+
+  @override
+  String shooterRosterSwitchedKeep(String name) {
+    return 'Switched to “$name”. Existing groups stay as they are. Choose “Regroup” to match again with the new roster.';
+  }
 }

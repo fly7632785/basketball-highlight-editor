@@ -1437,6 +1437,8 @@ void main() {
       expect([transport.owners['c0'], transport.owners['c1']], ['a', 'a']);
       expect(transport.owners['c2'], isNull);
       await _tap(t, key('shooter-workspace-undo'));
+      // The "looks like" bar is optional; dismiss it like a reviewer would.
+      await _tap(t, key('shooter-like-dismiss'));
       await _tap(t, key('shooter-pick-c0'));
       await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
       await _tap(t, key('shooter-workspace-clip-c2'));

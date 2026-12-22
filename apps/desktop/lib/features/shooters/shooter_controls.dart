@@ -37,6 +37,7 @@ import '../../providers/shooter_grouping.dart';
 part 'shooter_workspace.dart';
 part 'shooter_clip_preview.dart';
 part 'shooter_hover_preview.dart';
+part 'shooter_suggestions.dart';
 
 GoRoute shooterWorkspaceRoute() => GoRoute(
   path: '/shooters',
@@ -954,18 +955,10 @@ Future<void> _rosterPicker(
     }
     final selectedName = m.roster?['name']?.toString();
     if (context.mounted && selectedName != null) {
-      final hasReferences = m.members.any(
-        (person) =>
-            (person['reference_count'] as int? ??
-                (shooterRows(person['references']).isNotEmpty ||
-                        person['reference_path'] != null
-                    ? 1
-                    : 0)) >
-            0,
-      );
-      final message = hasReferences
-          ? s.shooterRosterSwitchedWithReferences(selectedName)
-          : s.shooterRosterSwitchedNoReferences(selectedName);
+      // Say what the switch means right now, in one sentence.
+      final message = m.hasResults
+          ? s.shooterRosterSwitchedKeep(selectedName)
+          : s.shooterRosterSwitchedManual(selectedName);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(message)));
@@ -1012,7 +1005,7 @@ class ShooterInline extends ConsumerWidget {
         : shooterName(context, person);
 
     if (compact) {
-      return Wrap(
+      final line = Wrap(
         spacing: 6,
         runSpacing: 4,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -1107,6 +1100,14 @@ class ShooterInline extends ConsumerWidget {
                   : () => m.edit({'op': 'undo'}, allowWhileRunning: true),
               icon: Icon(Icons.undo, size: 15, color: c.textSecondary),
             ),
+        ],
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          line,
+          ShooterReviewLikeHint(candidateId: candidateId),
         ],
       );
     }
@@ -1425,11 +1426,23 @@ Future<bool> _assign(
     for (final g in m.groups) g['id'] as String: g,
     for (final p in m.members) p['id'] as String: p,
   }.values.where((p) => p['id'] != source['group_id']).toList();
-  people.sort(
-    (a, b) => (b['reference_path'] != null ? 1 : 0).compareTo(
+  // Roster regulars keep their fixed key order (A, S, D ...); the rest follow.
+  final slots =
+      ProviderScope.containerOf(
+        context,
+      ).read(shooterBindingsProvider).asData?.value ??
+      const <String, int?>{};
+  people.sort((a, b) {
+    final left = slots[a['id']], right = slots[b['id']];
+    if (left != null || right != null) {
+      if (left == null) return 1;
+      if (right == null) return -1;
+      return left.compareTo(right);
+    }
+    return (b['reference_path'] != null ? 1 : 0).compareTo(
       a['reference_path'] != null ? 1 : 0,
-    ),
-  );
+    );
+  });
   var query = '';
   var keep = false;
   Rect? anchor;
@@ -1653,10 +1666,7 @@ Future<bool> _assign(
   ] when edit.length == 1 && edit.containsKey('shooter_id')) {
     await m.assignClip(id, edit['shooter_id'] as String?);
   } else {
-    await m.edit(
-      {'op': 'assign', ...source, ...edit},
-      allowWhileRunning: true,
-    );
+    await m.edit({'op': 'assign', ...source, ...edit}, allowWhileRunning: true);
   }
   return m.error == null;
 }
