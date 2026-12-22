@@ -759,6 +759,22 @@ def rename_roster(db, payload):
     return {"roster_id": rid}
 
 
+def _preserve_local_identities(db, rows):
+    """Keep project-level names/groups intact when a roster or regular is deleted."""
+    for row in rows:
+        sid = row["id"]
+        has_project_ref = db.execute(
+            "SELECT 1 FROM shooter_manual WHERE shooter_id=? "
+            "UNION ALL SELECT 1 FROM shooter_auto WHERE shooter_id=? "
+            "UNION ALL SELECT 1 FROM shooter_local_groups WHERE shooter_id=? "
+            "UNION ALL SELECT 1 FROM shooter_orphans WHERE shooter_id=? "
+            "LIMIT 1",
+            (sid, sid, sid, sid),
+        ).fetchone()
+        if has_project_ref:
+            remember_identity(db, sid, row["name"], False)
+
+
 def delete_roster(db, payload):
     rid = payload.get("roster_id")
     require(
@@ -766,11 +782,10 @@ def delete_roster(db, payload):
         and db.execute("SELECT 1 FROM lib.rosters WHERE id=?", (rid,)).fetchone(),
         "名单不存在",
     )
-    db.execute(
-        "UPDATE shooter_auto SET shooter_id=NULL "
-        "WHERE shooter_id IN (SELECT id FROM lib.members WHERE roster_id=?)",
-        (rid,),
-    )
+    rows = db.execute(
+        "SELECT id,name FROM lib.members WHERE roster_id=?", (rid,)
+    ).fetchall()
+    _preserve_local_identities(db, rows)
     db.execute(
         "DELETE FROM lib.refs "
         "WHERE shooter_id IN (SELECT id FROM lib.members WHERE roster_id=?)",
@@ -816,15 +831,15 @@ def add_roster_member(db, payload):
 def remove_roster_member(db, payload):
     rid = payload.get("roster_id")
     sid = payload.get("shooter_id")
-    require(
-        isinstance(rid, str)
-        and isinstance(sid, str)
-        and db.execute(
-            "SELECT 1 FROM lib.members WHERE id=? AND roster_id=?", (sid, rid)
-        ).fetchone(),
-        "球友不在这个名单中",
+    row = (
+        db.execute(
+            "SELECT id,name FROM lib.members WHERE id=? AND roster_id=?", (sid, rid)
+        ).fetchone()
+        if isinstance(rid, str) and isinstance(sid, str)
+        else None
     )
-    db.execute("UPDATE shooter_auto SET shooter_id=NULL WHERE shooter_id=?", (sid,))
+    require(row is not None, "球友不在这个名单中")
+    _preserve_local_identities(db, [row])
     db.execute("DELETE FROM lib.refs WHERE shooter_id=?", (sid,))
     db.execute("DELETE FROM lib.members WHERE id=? AND roster_id=?", (sid, rid))
     return {"member_id": sid}

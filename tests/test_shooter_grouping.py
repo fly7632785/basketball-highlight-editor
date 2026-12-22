@@ -1085,3 +1085,51 @@ def test_roster_crud_ops_for_preview_dialog(project):
     after_del = call("edit_shooters", op="delete_roster", roster_id=fri)
     assert after_del["roster_id"] is None
     assert [r["id"] for r in after_del["rosters"]] == [wed]
+
+
+def test_remove_member_and_delete_roster_preserve_project_assignments(project):
+    call, _, store, _ = project
+    alex, ben = pick_roster(call)
+    snap = call("list_shooters")
+    rid = snap["roster_id"]
+    c1, c2, c3 = [c["id"] for c in store.list_candidates()[:3]]
+
+    # Seed one manual assignment for Alex, one auto assignment for Alex,
+    # and one auto-only assignment for Ben (with no shooter_identities row yet).
+    with store.connect() as db:
+        db.execute(
+            "INSERT OR REPLACE INTO shooter_manual VALUES (?, ?, 0)", (c1, alex)
+        )
+        db.execute(
+            "INSERT OR REPLACE INTO shooter_auto VALUES (?, ?, NULL, NULL)", (c2, alex)
+        )
+        db.execute(
+            "INSERT OR REPLACE INTO shooter_auto VALUES (?, ?, NULL, NULL)", (c3, ben)
+        )
+        db.execute("DELETE FROM shooter_identities WHERE id IN (?, ?)", (alex, ben))
+
+    # Removing Alex from the active roster keeps both manual & auto clips named Alex.
+    after_remove = call(
+        "edit_shooters", op="remove_roster_member", roster_id=rid, shooter_id=alex
+    )
+    roster_after = next(r for r in after_remove["rosters"] if r["id"] == rid)
+    assert [m["id"] for m in roster_after["members"]] == [ben]
+    by_cid = {a["candidate_id"]: a for a in after_remove["assignments"]}
+    assert (by_cid[c1]["shooter_id"], by_cid[c1]["source"]) == (alex, "manual")
+    assert (by_cid[c2]["shooter_id"], by_cid[c2]["source"]) == (alex, "auto")
+    groups_by_id = {g["id"]: g for g in after_remove["groups"]}
+    assert groups_by_id[alex]["name"] == "Alex"
+    assert groups_by_id[alex]["anonymous"] is False
+
+    # Deleting the active roster keeps Ben's auto clip AND Alex's clips intact.
+    after_delete = call("edit_shooters", op="delete_roster", roster_id=rid)
+    assert after_delete["roster_id"] is None
+    assert after_delete["rosters"] == []
+    by_cid2 = {a["candidate_id"]: a for a in after_delete["assignments"]}
+    assert (by_cid2[c1]["shooter_id"], by_cid2[c1]["source"]) == (alex, "manual")
+    assert (by_cid2[c2]["shooter_id"], by_cid2[c2]["source"]) == (alex, "auto")
+    assert (by_cid2[c3]["shooter_id"], by_cid2[c3]["source"]) == (ben, "auto")
+    groups_by_id2 = {g["id"]: g for g in after_delete["groups"]}
+    assert groups_by_id2[alex]["name"] == "Alex"
+    assert groups_by_id2[ben]["name"] == "Ben"
+    assert groups_by_id2[ben]["anonymous"] is False

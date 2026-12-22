@@ -3010,8 +3010,8 @@ class BheLocalizationsEn extends BheLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'this game\'\'s $count new players',
-      one: 'this game\'\'s new player',
+      other: 'this game\'s $count new players',
+      one: 'this game\'s new player',
     );
     return 'Add $_temp0 to “$roster”';
   }
@@ -3133,8 +3133,8 @@ class BheLocalizationsEn extends BheLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count named players aren\'\'t in “$name” yet',
-      one: '1 named player isn\'\'t in “$name” yet',
+      other: '$count named players aren\'t in “$name” yet',
+      one: '1 named player isn\'t in “$name” yet',
     );
     return '$_temp0';
   }
@@ -3169,15 +3169,15 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterRosterNoneBody1 =>
-      'Names stay in this game only. No regular shortcuts apply, and players won\'\'t be added to any saved roster.';
+      'Names stay in this game only. No regular shortcuts apply, and players won\'t be added to any saved roster.';
 
   @override
   String get shooterRosterNoneBody2 =>
-      'If you\'\'ll play together again, save them as a new roster anytime.';
+      'If you\'ll play together again, save them as a new roster anytime.';
 
   @override
   String get shooterRosterFooterTip =>
-      'Switching rosters won\'\'t change clips you already labeled';
+      'Switching rosters won\'t change clips you already labeled';
 
   @override
   String shooterRosterSwitchTo(String name) {

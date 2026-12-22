@@ -1247,7 +1247,7 @@
       }
     }
   },
-  "shooterRosterSyncTip": "Add {count, plural, one{this game''s new player} other{this game''s {count} new players}} to “{roster}”",
+  "shooterRosterSyncTip": "Add {count, plural, one{this game's new player} other{this game's {count} new players}} to “{roster}”",
   "@shooterRosterSyncTip": {
     "placeholders": {
       "count": {
@@ -1353,7 +1353,7 @@
       }
     }
   },
-  "shooterRosterUnsyncedBanner": "{count, plural, one{1 named player isn''t in “{name}” yet} other{{count} named players aren''t in “{name}” yet}}",
+  "shooterRosterUnsyncedBanner": "{count, plural, one{1 named player isn't in “{name}” yet} other{{count} named players aren't in “{name}” yet}}",
   "@shooterRosterUnsyncedBanner": {
     "placeholders": {
       "count": {
@@ -1386,9 +1386,9 @@
   },
   "shooterRosterNoneDetailTitle": "No roster selected",
   "shooterRosterNoneLead": "Best for one-off pickup games",
-  "shooterRosterNoneBody1": "Names stay in this game only. No regular shortcuts apply, and players won''t be added to any saved roster.",
-  "shooterRosterNoneBody2": "If you''ll play together again, save them as a new roster anytime.",
-  "shooterRosterFooterTip": "Switching rosters won''t change clips you already labeled",
+  "shooterRosterNoneBody1": "Names stay in this game only. No regular shortcuts apply, and players won't be added to any saved roster.",
+  "shooterRosterNoneBody2": "If you'll play together again, save them as a new roster anytime.",
+  "shooterRosterFooterTip": "Switching rosters won't change clips you already labeled",
   "shooterRosterSwitchTo": "Switch to “{name}”",
   "@shooterRosterSwitchTo": {
     "placeholders": {
