@@ -45,16 +45,54 @@ void main() {
   });
 
   test('maps system locales to supported app locales', () {
-    expect(BheLocale.fromSystem(const Locale('zh', 'TW')), BheLocale.zh);
+    expect(BheLocale.fromSystem(const Locale('zh', 'CN')), BheLocale.zh);
+    expect(BheLocale.fromSystem(const Locale('zh', 'SG')), BheLocale.zh);
+    expect(
+      BheLocale.fromSystem(
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+      ),
+      BheLocale.zh,
+    );
+    expect(BheLocale.fromSystem(const Locale('zh', 'TW')), BheLocale.zhHant);
+    expect(BheLocale.fromSystem(const Locale('zh', 'HK')), BheLocale.zhHant);
+    expect(BheLocale.fromSystem(const Locale('zh', 'MO')), BheLocale.zhHant);
+    expect(
+      BheLocale.fromSystem(
+        const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      ),
+      BheLocale.zhHant,
+    );
     expect(BheLocale.fromSystem(const Locale('en', 'GB')), BheLocale.en);
-    expect(BheLocale.fromSystem(const Locale('ja', 'JP')), BheLocale.en);
+    expect(BheLocale.fromSystem(const Locale('ja', 'JP')), BheLocale.ja);
+    expect(BheLocale.fromSystem(const Locale('fr', 'FR')), BheLocale.en);
   });
 
-  test('restores persisted locale names', () {
+  test('restores persisted locale names and preferences', () {
     expect(BheLocale.fromName('zh-CN'), BheLocale.zh);
+    expect(BheLocale.fromName('zh-Hant'), BheLocale.zhHant);
+    expect(BheLocale.fromName('zh_TW'), BheLocale.zhHant);
+    expect(BheLocale.fromName('zh-HK'), BheLocale.zhHant);
+    expect(BheLocale.fromName('ja'), BheLocale.ja);
+    expect(BheLocale.fromName('ja-JP'), BheLocale.ja);
     expect(BheLocale.fromName('en'), BheLocale.en);
     expect(BheLocale.fromName('en-US'), BheLocale.en);
-    expect(BheLocale.fromName(null), BheLocale.zh);
+    expect(BheLocale.storageTag(BheLocale.zhHant), 'zh-Hant');
+    expect(
+      BheLocale.resolvePreference('system', const Locale('ja', 'JP')),
+      BheLocale.ja,
+    );
+    expect(
+      BheLocale.resolvePreference('system', const Locale('zh', 'TW')),
+      BheLocale.zhHant,
+    );
+    expect(
+      BheLocale.resolvePreference('zh-Hant', const Locale('en', 'US')),
+      BheLocale.zhHant,
+    );
+    expect(BheLocale.codeForLocaleName('zh_Hant'), 'zh_Hant');
+    expect(BheLocale.codeForLocaleName('ja'), 'ja');
+    expect(BheLocale.codeForLocaleName('zh'), 'zh');
+    expect(BheLocale.codeForLocaleName('en'), 'en');
   });
 
   testWidgets('translates legacy engine messages only in English', (
@@ -404,5 +442,65 @@ void main() {
       expect(value, isNotEmpty);
       expect(value, isNot(matches(chinese)));
     }
+  });
+
+  testWidgets('translates zh_Hant and ja static and dynamic copy', (
+    tester,
+  ) async {
+    late BheLocalizations zhHant;
+    late BheLocalizations ja;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: BheLocalizations.localizationsDelegates,
+        supportedLocales: BheLocalizations.supportedLocales,
+        locale: BheLocale.zhHant,
+        home: Builder(
+          builder: (context) {
+            zhHant = BheLocalizations.of(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(zhHant.navExport, '匯出');
+    expect(zhHant.text('静音'), '靜音');
+    expect(zhHant.text('导出 3 段进球'), '匯出 3 段進球');
+    expect(zhHant.text('第三方许可'), '第三方授權');
+    expect(zhHant.text('这个视频本来就是竖屏，不需要跟球'), contains('直式'));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: BheLocalizations.localizationsDelegates,
+        supportedLocales: BheLocalizations.supportedLocales,
+        locale: BheLocale.ja,
+        home: Builder(
+          builder: (context) {
+            ja = BheLocalizations.of(context);
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(ja.navExport, '書き出し');
+    expect(ja.prepareShooter, 'シューター分け');
+    expect(ja.text('静音'), 'ミュート');
+    expect(ja.text('跟随系统'), 'システムに従う');
+    expect(ja.text('第三方许可'), 'サードパーティライセンス');
+    expect(ja.text('将导出 5 段'), '5 クリップを書き出します');
+    expect(ja.text('导出 3 段进球'), '3 件のゴールを書き出し');
+    expect(ja.text('这个视频本来就是竖屏，不需要跟球'), contains('縦型'));
+    expect(ja.text('将导出 5 段'), isNot(contains('个片段')));
+    expect(ja.prepareShooter, isNot(contains('投篮人')));
+    expect(ja.text('判没进 → 未进'), 'ミス扱い → ミス');
+    expect(ja.text('怎么拍更容易认准？'), '認識しやすく撮るコツ');
+    expect(
+      ja.text('无法自动转换 HDR 色彩，导出画面可能偏亮或发灰'),
+      contains('HDR'),
+    );
+    // Uncovered key in _japaneseText falls back to English rather than Simplified Chinese.
+    expect(
+      ja.text('工作目录无法访问或写入，请在偏好设置中重新选择文件夹。'),
+      ja.workDirectoryUnavailable,
+    );
   });
 }

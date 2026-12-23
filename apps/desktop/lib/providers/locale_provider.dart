@@ -7,38 +7,70 @@ import '../core/app_log.dart';
 
 const String bheLocalePrefsKey = 'bhe.locale';
 
-class LocaleNotifier extends Notifier<Locale> {
+/// Persisted locale preference: `'system'` (or `null`) follows OS locale;
+/// explicit tags (`'zh'`, `'zh-Hant'`, `'en'`, `'ja'`) override it.
+class LocalePreferenceNotifier extends Notifier<String> {
   @override
-  Locale build() {
-    final systemLocale = PlatformDispatcher.instance.locale;
+  String build() {
     _load();
-    return BheLocale.fromSystem(systemLocale);
+    return BheLocale.systemPreference;
   }
 
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString(bheLocalePrefsKey);
-      if (saved != null) state = BheLocale.fromName(saved);
+      if (saved == null || BheLocale.isSystemPreference(saved)) {
+        state = BheLocale.systemPreference;
+      } else {
+        state = BheLocale.storageTag(BheLocale.fromName(saved));
+      }
     } catch (error) {
       appLog('warn', 'locale_provider', '_load 忽略了错误: $error');
-      // 读取失败时保留系统语言，不影响应用启动。
     }
   }
 
-  Future<void> set(Locale locale) async {
-    final normalized = BheLocale.fromName(locale.toLanguageTag());
+  Future<void> setPreference(String preference) async {
+    final normalized = BheLocale.isSystemPreference(preference)
+        ? BheLocale.systemPreference
+        : BheLocale.storageTag(BheLocale.fromName(preference));
     if (normalized != state) {
-      appLog('info', 'settings', '切换语言 ${normalized.toLanguageTag()}');
+      appLog('info', 'settings', '切换语言偏好 $normalized');
     }
     state = normalized;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(bheLocalePrefsKey, normalized.toLanguageTag());
+      await prefs.setString(bheLocalePrefsKey, normalized);
     } catch (error) {
       appLog('warn', 'locale_provider', 'set 忽略了错误: $error');
-      // 持久化失败时仍保留本次运行的语言选择。
     }
+  }
+}
+
+final NotifierProvider<LocalePreferenceNotifier, String>
+appLocalePreferenceProvider =
+    NotifierProvider<LocalePreferenceNotifier, String>(
+      LocalePreferenceNotifier.new,
+    );
+
+class LocaleNotifier extends Notifier<Locale> {
+  @override
+  Locale build() {
+    final pref = ref.watch(appLocalePreferenceProvider);
+    final systemLocale = PlatformDispatcher.instance.locale;
+    return BheLocale.resolvePreference(pref, systemLocale);
+  }
+
+  Future<void> set(Locale locale) async {
+    await ref
+        .read(appLocalePreferenceProvider.notifier)
+        .setPreference(BheLocale.storageTag(locale));
+  }
+
+  Future<void> setSystem() async {
+    await ref
+        .read(appLocalePreferenceProvider.notifier)
+        .setPreference(BheLocale.systemPreference);
   }
 }
 

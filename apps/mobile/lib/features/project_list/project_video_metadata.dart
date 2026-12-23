@@ -44,22 +44,32 @@ String projectRecordingTitle(DateTime date, int durationMs, String locale) {
   final hour = t.hour % 12 == 0 ? 12 : t.hour % 12;
   final mins = durationMs ~/ 60000;
   final seconds = (durationMs ~/ 1000).clamp(1, 59);
-  if (locale.startsWith('en')) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${months[t.month - 1]} ${t.day}, $hour:$minute ${t.hour < 12 ? 'AM' : 'PM'} · ${mins > 0 ? '$mins min' : '$seconds sec'}';
+  final norm = locale.toLowerCase().replaceAll('-', '_');
+  if (norm.startsWith('ja')) {
+    return '${t.month}月${t.day}日 ${t.hour < 12 ? '午前' : '午後'}$hour:$minute · ${mins > 0 ? '$mins分' : '$seconds秒'}';
   }
-  return '${t.month}月${t.day}日 ${t.hour < 12 ? '上午' : '下午'}$hour:$minute · ${mins > 0 ? '$mins分钟' : '$seconds秒'}';
+  if (norm.startsWith('zh_hant') ||
+      norm.startsWith('zh_tw') ||
+      norm.startsWith('zh_hk') ||
+      norm.startsWith('zh_mo')) {
+    return '${t.month}月${t.day}日 ${t.hour < 12 ? '上午' : '下午'}$hour:$minute · ${mins > 0 ? '$mins分鐘' : '$seconds秒'}';
+  }
+  if (norm.startsWith('zh')) {
+    return '${t.month}月${t.day}日 ${t.hour < 12 ? '上午' : '下午'}$hour:$minute · ${mins > 0 ? '$mins分钟' : '$seconds秒'}';
+  }
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${months[t.month - 1]} ${t.day}, $hour:$minute ${t.hour < 12 ? 'AM' : 'PM'} · ${mins > 0 ? '$mins min' : '$seconds sec'}';
 }

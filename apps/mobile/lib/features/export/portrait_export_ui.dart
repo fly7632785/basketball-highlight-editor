@@ -5,11 +5,8 @@ String _framingLabel(ExportFraming value) => switch (value) {
   ExportFraming.portrait916 => '竖屏 9:16（跟球）',
 };
 
-String _sourceAlreadyPortraitHint(BuildContext context) => context.bheText(
-  Localizations.localeOf(context).languageCode == 'zh'
-      ? '这个视频本来就是竖屏，不需要跟球'
-      : portraitSourceAlreadyVertical,
-);
+String _sourceAlreadyPortraitHint(BuildContext context) =>
+    context.bheText('这个视频本来就是竖屏，不需要跟球');
 
 class _ExportFramingGuide extends StatelessWidget {
   const _ExportFramingGuide({required this.isHdr, required this.hdrProbe});
@@ -135,12 +132,7 @@ class _PortraitExportSteps extends StatelessWidget {
     children: [
       for (final (step, label) in [
         (PortraitExportStep.sample, context.bheText('找球和篮筐')),
-        (
-          PortraitExportStep.plan,
-          Localizations.localeOf(context).languageCode == 'zh'
-              ? '规划取景'
-              : 'Plan framing',
-        ),
+        (PortraitExportStep.plan, context.bheText('规划取景')),
         (PortraitExportStep.render, context.bheText('裁切并生成画面')),
         if (merging) (PortraitExportStep.merge, context.bheText('合并成一个视频')),
       ])

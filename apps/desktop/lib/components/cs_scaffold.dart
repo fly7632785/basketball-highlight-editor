@@ -245,7 +245,11 @@ class _MoreMenuState extends ConsumerState<_MoreMenu> {
       UpdateStatus.installing => true,
       _ => false,
     };
-    final english = l10n?.localeName.startsWith('en') == true;
+    final localePreference = ref.watch(appLocalePreferenceProvider);
+    final currentLocale = Localizations.localeOf(context);
+    final currentLocaleLabel = BheLocale.isSystemPreference(localePreference)
+        ? context.bheText('跟随系统')
+        : BheLocale.nativeLabel(currentLocale);
     final themeLabel = switch (themeMode) {
       ThemeMode.system => '跟随系统',
       ThemeMode.light => '浅色',
@@ -283,21 +287,28 @@ class _MoreMenuState extends ConsumerState<_MoreMenu> {
             style: item,
             menuStyle: _menuStyle(c),
             leadingIcon: const Icon(LucideIcons.languages, size: 15),
-            trailingIcon: value(
-              english
-                  ? (l10n?.languageEnglish ?? 'English')
-                  : (l10n?.languageChinese ?? '简体中文'),
-            ),
+            trailingIcon: value(currentLocaleLabel),
             menuChildren: [
-              for (final (target, label) in [
-                (BheLocale.zh, l10n?.languageChinese ?? '简体中文'),
-                (BheLocale.en, l10n?.languageEnglish ?? 'English'),
+              MenuItemButton(
+                style: item,
+                leadingIcon: check(
+                  BheLocale.isSystemPreference(localePreference),
+                ),
+                onPressed: () =>
+                    ref.read(appLocaleProvider.notifier).setSystem(),
+                child: Text(context.bheText('跟随系统')),
+              ),
+              for (final (target, label) in const [
+                (BheLocale.zh, '简体中文'),
+                (BheLocale.zhHant, '繁體中文'),
+                (BheLocale.en, 'English'),
+                (BheLocale.ja, '日本語'),
               ])
                 MenuItemButton(
                   style: item,
                   leadingIcon: check(
-                    english ==
-                        (target.languageCode == BheLocale.en.languageCode),
+                    !BheLocale.isSystemPreference(localePreference) &&
+                        localePreference == BheLocale.storageTag(target),
                   ),
                   onPressed: () =>
                       ref.read(appLocaleProvider.notifier).set(target),

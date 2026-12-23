@@ -3239,3 +3239,3239 @@ class BheLocalizationsZh extends BheLocalizations {
   @override
   String get projectInfoLoading => '正在读取项目详情…';
 }
+
+/// The translations for Chinese, using the Han script (`zh_Hant`).
+class BheLocalizationsZhHant extends BheLocalizationsZh {
+  BheLocalizationsZhHant() : super('zh_Hant');
+
+  @override
+  String get reviewMomentPreview => '先看進筐前後';
+
+  @override
+  String get reviewFullClip => '看完整出手';
+
+  @override
+  String get reviewInvalidClipRange => '請輸入有效時間：範圍須在影片內，且時長至少為 1 秒。';
+
+  @override
+  String reviewRangeOpenFailed(String error) {
+    return '無法暫停預覽並打開範圍編輯：$error';
+  }
+
+  @override
+  String get appName => 'BHE';
+
+  @override
+  String get navProject => '專案';
+
+  @override
+  String get navImport => '匯入';
+
+  @override
+  String get navReview => '審核';
+
+  @override
+  String get prepareOptionsTitle => '分析後順便準備';
+
+  @override
+  String get preparePortrait => '直式跟球';
+
+  @override
+  String get prepareShooter => '投籃人分組';
+
+  @override
+  String get preparePortraitDescription => '分析完順便生成 9:16 直式預覽，會增加分析時間';
+
+  @override
+  String get prepareShooterDescription => '自動把進球和疑似片段（略過可能沒進）按投籃人分組，會增加分析時間';
+
+  @override
+  String get prepareExportLocked => '等分析與背景處理完即可匯出';
+
+  @override
+  String get prepareBackground => '背景處理中';
+
+  @override
+  String get prepareDetails => '準備明細';
+
+  @override
+  String get prepareKeepReviewing => '仍可審核';
+
+  @override
+  String prepareAnalysisProgress(int done, int total) {
+    return '影片分析 · 已完成 $done / $total 段';
+  }
+
+  @override
+  String prepareClipProgress(int done, int total) {
+    return '已處理 $done / $total 段';
+  }
+
+  @override
+  String prepareEstimate(int seconds) {
+    return '剩餘約 $seconds 秒';
+  }
+
+  @override
+  String prepareEstimateSecondsShort(int seconds) {
+    return '剩餘約 $seconds 秒';
+  }
+
+  @override
+  String prepareEstimateMinutes(int minutes) {
+    return '剩餘約 $minutes 分鐘';
+  }
+
+  @override
+  String prepareEstimateHours(int hours, int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: ' $minutes 分鐘',
+      zero: '',
+    );
+    return '剩餘約 $hours 小時$_temp0';
+  }
+
+  @override
+  String get prepareQueued => '排隊中';
+
+  @override
+  String get prepareWorking => '正在處理';
+
+  @override
+  String get prepareCompleted => '已完成';
+
+  @override
+  String get prepareSkipped => '無需處理';
+
+  @override
+  String get prepareFailed => '失敗';
+
+  @override
+  String get prepareCancelled => '已取消';
+
+  @override
+  String get preparePaused => '背景處理已暫停';
+
+  @override
+  String get preparePausing => '目前影片分析結束後暫停';
+
+  @override
+  String get prepareCancelling => '正在停止準備';
+
+  @override
+  String get prepareCancel => '取消背景處理';
+
+  @override
+  String get prepareExitDescription => '退出會暫停背景處理，重新打開專案後可以繼續。';
+
+  @override
+  String get prepareExit => '退出並保留進度';
+
+  @override
+  String get preparePause => '分析完本段後暫停';
+
+  @override
+  String get prepareContinue => '繼續處理';
+
+  @override
+  String get prepareRetry => '重試此項';
+
+  @override
+  String get prepareFailureTitle => '部分背景處理失敗';
+
+  @override
+  String get prepareSourceFailed => '原影片無法讀取或已變化。';
+
+  @override
+  String get prepareDiskFailed => '專案磁碟空間不足。';
+
+  @override
+  String get prepareRoiFailed => '請確認籃框區域。';
+
+  @override
+  String get prepareRenderFailed => '無法生成直式預覽。';
+
+  @override
+  String get prepareGroupingFailed => '投籃人分組失敗';
+
+  @override
+  String get prepareAnalysisFailed => '目前影片分析失敗，請檢查專案後重試。';
+
+  @override
+  String get navExport => '匯出';
+
+  @override
+  String get newProject => '新建專案';
+
+  @override
+  String get openPackage => '打開專案包';
+
+  @override
+  String get deleteProject => '刪除專案';
+
+  @override
+  String get renameProject => '重命名專案';
+
+  @override
+  String get projectName => '專案名稱';
+
+  @override
+  String get projectNameHint => '例如：10 月 24 日 訓練賽';
+
+  @override
+  String get projectNameEmpty => '專案名稱不能為空';
+
+  @override
+  String projectNameTooLong(int max) {
+    return '專案名稱最多 $max 個字元';
+  }
+
+  @override
+  String get projectNameSaveFailed => '專案名稱儲存失敗，請重試';
+
+  @override
+  String get projectNameScopeHint => '只修改顯示名稱，專案資料夾和已匯出的影片不受影響。';
+
+  @override
+  String get save => '儲存';
+
+  @override
+  String get cancel => '取消';
+
+  @override
+  String get close => '關閉';
+
+  @override
+  String get workDirectory => '檔案存放位置';
+
+  @override
+  String get workDirectoryChoose => '選擇資料夾';
+
+  @override
+  String get workDirectoryAutomatic => '恢復自動';
+
+  @override
+  String get workDirectoryCurrent => '目前生效位置';
+
+  @override
+  String get workDirectorySelected => '已選擇的資料夾';
+
+  @override
+  String get workDirectoryProjects => '專案與分析資料';
+
+  @override
+  String get workDirectoryTemp => '匯出臨時資料夾';
+
+  @override
+  String get workDirectoryTiming =>
+      '新專案和後續匯出會使用這裡的目錄；已有專案位置不變，匯出成片仍按匯出時選擇的位置儲存。';
+
+  @override
+  String get workDirectoryLocked => '目前目錄由系統配置鎖定，無法在此修改';
+
+  @override
+  String get workDirectoryUnavailable => '工作目錄無法存取或寫入，請在偏好設定中重新選擇資料夾。';
+
+  @override
+  String get workDirectoryInsideProject => '工作目錄位於已有專案內，請重新選擇專案之外的資料夾。';
+
+  @override
+  String get workDirectorySaveFailed => '無法儲存工作目錄設定，請重新選擇資料夾。';
+
+  @override
+  String get deleteProjectNested => '該專案資料夾內還有其他專案，已取消刪除以保護其中的資料。';
+
+  @override
+  String get workDirectoryPickerFailed => '無法打開資料夾選擇視窗，請重試。';
+
+  @override
+  String get openFolder => '打開資料夾';
+
+  @override
+  String get projectInfo => '專案資訊';
+
+  @override
+  String get projectCreatedAt => '建立時間';
+
+  @override
+  String get projectVideoCount => '影片段數';
+
+  @override
+  String get projectSegmentsUnit => '段';
+
+  @override
+  String get projectGoalsConfirmed => '已確認進球';
+
+  @override
+  String get projectStorageLocation => '存儲位置';
+
+  @override
+  String get more => '更多';
+
+  @override
+  String get feedback => '意見回饋';
+
+  @override
+  String get about => '關於 BHE';
+
+  @override
+  String get backToProject => '返回專案';
+
+  @override
+  String get localProcessing => '本機處理';
+
+  @override
+  String get languageChinese => '簡體中文';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get taskInProgress => '任務仍在進行';
+
+  @override
+  String get confirmExit => '退出 BHE？';
+
+  @override
+  String get cancelTaskAndExit => '取消任務並退出';
+
+  @override
+  String get exitApp => '退出軟體';
+
+  @override
+  String get returnAction => '返回';
+
+  @override
+  String get confirmCloseProject => '關閉目前專案？';
+
+  @override
+  String get closeProjectBusyDescription => '關閉前會先取消目前任務，專案和原影片都不會刪。';
+
+  @override
+  String get closeProjectDescription => '專案和原影片都會保留，下次可從列表重新打開。';
+
+  @override
+  String get cancelTaskAndClose => '取消任務並關閉';
+
+  @override
+  String get closeProject => '關閉專案';
+
+  @override
+  String get engineReady => '分析就緒';
+
+  @override
+  String get engineNotStarted => '分析未啓動';
+
+  @override
+  String get waitingEngine => '正在啓動';
+
+  @override
+  String get engineError => '分析異常';
+
+  @override
+  String get collapseSidebar => '收起側邊欄';
+
+  @override
+  String get expandSidebar => '展開側邊欄';
+
+  @override
+  String get exitBusyDescription => '目前任務還在進行，退出前需要先取消任務。';
+
+  @override
+  String get exitDescription => '確認退出 BHE？已儲存的專案不會丟失。';
+
+  @override
+  String get pressBackAgainToExit => '再按一次返回鍵退出 BHE';
+
+  @override
+  String get homeHeadline => '把整場比賽，變成你的高光。';
+
+  @override
+  String get homeSubtitle => '匯入固定機位錄像，自動找出進球，挑完直接匯出精華。全程本機處理，不上傳、不改原影片。';
+
+  @override
+  String get openProject => '打開專案';
+
+  @override
+  String get startFromVideoDescription =>
+      '選擇固定機位錄像（同場多段可一起選），自動找籃框並切出進球片段供審核匯出。';
+
+  @override
+  String get videoDuration => '影片時長';
+
+  @override
+  String get recentProjects => '最近專案';
+
+  @override
+  String get refreshRecentProjects => '重新整理最近專案';
+
+  @override
+  String get deleteProjectQuestion => '刪除專案？';
+
+  @override
+  String deleteProjectDescription(Object name) {
+    return '將刪除「$name」的分析記錄和匯出檔案，原影片不會被刪除。';
+  }
+
+  @override
+  String get deleteProjectRedirected => '專案位置經過捷徑，無法直接刪除。請到原資料夾打開後再刪。';
+
+  @override
+  String get noProjects => '還沒有專案';
+
+  @override
+  String get recentProjectsLoadFailed => '載入最近專案失敗';
+
+  @override
+  String get noProjectsDescription => '新建一個專案後，分析記錄和匯出歷史會顯示在這裡。';
+
+  @override
+  String get exportHighlights => '匯出精華';
+
+  @override
+  String get outputCodec => '影片格式';
+
+  @override
+  String get processingMethod => '匯出方式';
+
+  @override
+  String get unassigned => '未標記';
+
+  @override
+  String get reviewFilterPlayerTags => '篩選標籤';
+
+  @override
+  String get reviewAllTags => '全部標籤';
+
+  @override
+  String get reviewTagged => '已標記';
+
+  @override
+  String get reviewUntagged => '未標記';
+
+  @override
+  String reviewBatchRangeScope(int count) {
+    return '將作用於目前列表的 $count 個片段';
+  }
+
+  @override
+  String reviewFilterCount(int count, int total) {
+    return '顯示 $count / $total';
+  }
+
+  @override
+  String get currentFilter => '目前篩選';
+
+  @override
+  String get cancelExport => '取消匯出';
+
+  @override
+  String get analysisStillRunning => '影片還在分析中，完成後就能匯出。';
+
+  @override
+  String get fastAnalysisRisk => '目前結果來自快速分析，可能漏檢；如需更完整結果，建議先用標準模式重新分析。';
+
+  @override
+  String get dismissHint => '關閉提示';
+
+  @override
+  String get exportInterrupted => '上次匯出已中斷，可以從原設定重新匯出。';
+
+  @override
+  String get projectWorkspace => '專案工作台';
+
+  @override
+  String get startVideoProject => '開始一個影片專案';
+
+  @override
+  String get selectVideo => '選擇影片';
+
+  @override
+  String get configureAnalysisDescription => '配置好分析區域後即可開始辨識。';
+
+  @override
+  String get prepareVideo => '正在準備影片';
+
+  @override
+  String get selectMatchVideo => '選擇一段比賽影片';
+
+  @override
+  String get mobileCandidateDescription => 'BHE 會在本機找出進球片段，之後由你快速審核。';
+
+  @override
+  String get analysisConfig => '分析配置';
+
+  @override
+  String get autoSave => '自動儲存';
+
+  @override
+  String get analysisQuality => '分析品質';
+
+  @override
+  String get clipDuration => '片段時長';
+
+  @override
+  String get roiZones => '籃框區域';
+
+  @override
+  String get notSet => '尚未設定';
+
+  @override
+  String get roiConfigured => '已設定';
+
+  @override
+  String get analysisRange => '分析範圍';
+
+  @override
+  String get noCandidatesAdvice => '沒有找到片段。建議檢查籃框區域或分析範圍後重新分析。';
+
+  @override
+  String get analysisInterrupted => '上次分析未完成，可以重新開始。';
+
+  @override
+  String get startAnalysis => '開始分析';
+
+  @override
+  String get redoAnalysis => '重新分析';
+
+  @override
+  String reviewCount(Object count) {
+    return '審核 $count';
+  }
+
+  @override
+  String lastAnalysisDuration(Object duration) {
+    return '上次分析耗時 $duration';
+  }
+
+  @override
+  String get startAnalysisTitle => '開始分析';
+
+  @override
+  String get foregroundAnalysisWarning =>
+      '分析期間請保持 BHE 在前景並保持螢幕亮起。鎖屏或切到背景可能導致分析變慢或暫停。';
+
+  @override
+  String get start => '開始';
+
+  @override
+  String get processingValue => '自動硬體加速';
+
+  @override
+  String get standardQuality => '標準（推薦）';
+
+  @override
+  String get highQuality => '高品質';
+
+  @override
+  String get analysisInProgress => '正在分析影片';
+
+  @override
+  String get checkingVideo => '檢查影片';
+
+  @override
+  String get showTrajectory => '顯示軌跡';
+
+  @override
+  String get hideTrajectory => '隱藏軌跡';
+
+  @override
+  String get shortcuts => '操作提示';
+
+  @override
+  String get moreReviewActions => '更多審核操作';
+
+  @override
+  String get editClipRange => '調整片段範圍';
+
+  @override
+  String get viewEvidence => '查看判斷依據';
+
+  @override
+  String get exportIncluded => '匯出選取片段';
+
+  @override
+  String get replay => '重播';
+
+  @override
+  String get openAutoReplay => '打開自動重播';
+
+  @override
+  String get closeAutoReplay => '關閉自動重播';
+
+  @override
+  String get playbackSpeed => '播放速度';
+
+  @override
+  String get reviewMode => '審核';
+
+  @override
+  String get originalVideo => '原影片';
+
+  @override
+  String currentTime(Object time) {
+    return '目前 $time';
+  }
+
+  @override
+  String clipTime(Object end, Object start) {
+    return '片段 $start — $end';
+  }
+
+  @override
+  String fullVideoTime(Object duration) {
+    return '全片 $duration';
+  }
+
+  @override
+  String get include => '選取';
+
+  @override
+  String get exclude => '不選';
+
+  @override
+  String candidateCount(Object count) {
+    return '片段 $count';
+  }
+
+  @override
+  String get reviewComplete => '審核完成';
+
+  @override
+  String reviewCompleteDescription(Object count) {
+    return '已看完 $count 個片段，可以去匯出了。';
+  }
+
+  @override
+  String get laterExport => '稍後匯出';
+
+  @override
+  String get goExport => '去匯出';
+
+  @override
+  String get productDescription => '從固定機位錄像中自動找進球，快速挑完匯出個人或全場精華。';
+
+  @override
+  String get feedbackEmail => '意見回饋郵箱';
+
+  @override
+  String get githubComingSoon => '即將開放';
+
+  @override
+  String get sendFeedback => '發送意見回饋';
+
+  @override
+  String projectStats(Object candidates, Object duration, Object included) {
+    return '$included 進球 · 共 $candidates 段 · $duration';
+  }
+
+  @override
+  String get analysisLocalSaved => '分析在本機執行，完成後會自動儲存結果。';
+
+  @override
+  String elapsed(Object duration) {
+    return '已用 $duration';
+  }
+
+  @override
+  String remaining(Object duration) {
+    return '還需 $duration';
+  }
+
+  @override
+  String get prepareLocalAnalysis => '準備分析';
+
+  @override
+  String processedFrames(Object processed, Object total) {
+    return '$processed / $total 影格';
+  }
+
+  @override
+  String get output => '輸出';
+
+  @override
+  String get optional => '可選';
+
+  @override
+  String get outputMode => '輸出方式';
+
+  @override
+  String get configureProject => '配置分析專案';
+
+  @override
+  String get confirmProjectSteps => '按步驟確認影片、分析範圍和籃框區域，最後再開始分析。';
+
+  @override
+  String get chooseVideoLastStep => '先選一段固定機位比賽錄像，配好範圍和籃框就能開始分析。';
+
+  @override
+  String get relinkVideo => '重新定位影片';
+
+  @override
+  String get replaceVideo => '更換影片';
+
+  @override
+  String get nextStep => '下一步';
+
+  @override
+  String get confirmAndStartAnalysis => '確認配置並開始分析';
+
+  @override
+  String get detectRegionStep => '籃框區域';
+
+  @override
+  String get confirm => '確認';
+
+  @override
+  String get rangeEditorHint =>
+      '播放片段會在範圍內循環；拖曳兩端、拖到邊緣可繼續延長，或用 I / O 把目前位置設為開始 / 結束。原影片不會被修改。';
+
+  @override
+  String get rangeManualHint => '已定位到目前畫面，用 I / O 定好起止時間後添加。';
+
+  @override
+  String get rangePlayClip => '播放片段（Space）';
+
+  @override
+  String get rangePause => '暫停（Space）';
+
+  @override
+  String get rangePreviewEnding => '預覽結尾';
+
+  @override
+  String get rangeStatusInside => '範圍內';
+
+  @override
+  String get rangeStatusBefore => '範圍前';
+
+  @override
+  String get rangeStatusAfter => '範圍後';
+
+  @override
+  String rangePosition(String time) {
+    return '目前位置 $time';
+  }
+
+  @override
+  String rangeSummary(String start, String end, String duration) {
+    return '片段 $start – $end · $duration';
+  }
+
+  @override
+  String get rangeSetStart => '設為開始（I）';
+
+  @override
+  String get rangeSetEnd => '設為結束（O）';
+
+  @override
+  String get rangeExtendStart => '開頭 −2 秒';
+
+  @override
+  String get rangeExtendEnd => '結尾 +2 秒';
+
+  @override
+  String get rangeExtendBoth => '前後各 +2 秒';
+
+  @override
+  String get rangeLegendEvent => '進球時刻';
+
+  @override
+  String get rangeLegendOriginal => '原範圍';
+
+  @override
+  String get rangeTimelineLabel => '片段時間軸';
+
+  @override
+  String get reviewClearFilters => '清除篩選';
+
+  @override
+  String get reviewMoreActions => '更多操作';
+
+  @override
+  String get reviewAddMissed => '補漏片段';
+
+  @override
+  String get reviewNeverNearRim => '系統判非投籃：球沒到籃框';
+
+  @override
+  String get reviewUndoLast => '復原上一步';
+
+  @override
+  String get reviewAdjustRange => '調整範圍';
+
+  @override
+  String get reviewNote => '備注';
+
+  @override
+  String get reviewScores => '評分';
+
+  @override
+  String get reviewSignals => '信號';
+
+  @override
+  String get reviewCurrentClip => '目前片段';
+
+  @override
+  String get reviewAnalysisDetails => '分析詳情';
+
+  @override
+  String get exportOutputMode => '輸出方式';
+
+  @override
+  String get exportMergeTitle => '合併成一個影片';
+
+  @override
+  String get exportMergeDescription => '按時間順序拼接為一個 MP4，適合直接分享。';
+
+  @override
+  String get exportSeparateTitle => '每個片段單獨匯出';
+
+  @override
+  String get exportSeparateDescription => '每段一個檔案，放進同一個資料夾，適合二次剪輯。';
+
+  @override
+  String exportStartButton(int count) {
+    return '匯出 $count 個片段';
+  }
+
+  @override
+  String get exportRecent => '最近匯出';
+
+  @override
+  String get exportRunningTitle => '正在匯出';
+
+  @override
+  String get homeContinueTitle => '繼續上次';
+
+  @override
+  String get homeContinueReview => '繼續審核';
+
+  @override
+  String get homeContinueSetup => '繼續配置';
+
+  @override
+  String get homeNoCurrentProject => '還沒有打開的專案';
+
+  @override
+  String get homeNoCurrentProjectDescription => '新建專案，或從下方最近專案中打開一個繼續。';
+
+  @override
+  String get homeSupportedFormats => 'MP4 · MOV · M4V · AVI · MKV · 不改原影片';
+
+  @override
+  String get homeCandidates => '片段';
+
+  @override
+  String get homeKept => '進球';
+
+  @override
+  String get homeExcluded => '未進';
+
+  @override
+  String get homeStatusPending => '待審核';
+
+  @override
+  String get homeStatusExported => '已匯出';
+
+  @override
+  String get homeStatusEmpty => '暫無片段';
+
+  @override
+  String get homeStatusMissingVideo => '影片缺失';
+
+  @override
+  String get homeStatusAnalyzing => '分析中';
+
+  @override
+  String get homeProjectActions => '專案操作';
+
+  @override
+  String importNextTo(String step) {
+    return '下一步：$step';
+  }
+
+  @override
+  String get importConfirmStep => '確認並分析';
+
+  @override
+  String get importReplacesCandidates => '重新分析後會替換現有片段';
+
+  @override
+  String get importRangeAnalyzed => '分析時長';
+
+  @override
+  String get importRangeExcluded => '略過時長';
+
+  @override
+  String importRangeCoverage(String total, int percent) {
+    return '全片 $total · 分析其中 $percent%';
+  }
+
+  @override
+  String importQueueAnalyzeReady(int count) {
+    return '分析已就緒的 $count 段';
+  }
+
+  @override
+  String importQueueReadyCount(int count) {
+    return '$count 段已就緒';
+  }
+
+  @override
+  String get importQueueNoneReady => '暫時沒有可分析的段';
+
+  @override
+  String get importQueueAllCompleted => '所有影片段都已分析完成';
+
+  @override
+  String importQueueNeedsHoop(int count, String segments) {
+    return '第 $segments 段待確認籃框，本次暫不分析';
+  }
+
+  @override
+  String importQueueSourceMissing(int count, String segments) {
+    return '第 $segments 段原影片找不到，本次暫不分析';
+  }
+
+  @override
+  String importQueueConfirmHoop(int segment) {
+    return '確認第 $segment 段籃框';
+  }
+
+  @override
+  String importQueueRelink(int segment) {
+    return '重新定位第 $segment 段';
+  }
+
+  @override
+  String importQueueConfirmAfterAnalysis(int segment) {
+    return '本輪分析結束後可確認第 $segment 段';
+  }
+
+  @override
+  String importQueueRelinkAfterAnalysis(int segment) {
+    return '本輪分析結束後可重新定位第 $segment 段';
+  }
+
+  @override
+  String importQueueConfirmAfterExport(int segment) {
+    return '匯出結束後可確認第 $segment 段';
+  }
+
+  @override
+  String importQueueRelinkAfterExport(int segment) {
+    return '匯出結束後可重新定位第 $segment 段';
+  }
+
+  @override
+  String get importSegmentSeparator => '、';
+
+  @override
+  String get importSetStart => '設為起點';
+
+  @override
+  String get importSetEnd => '設為終點';
+
+  @override
+  String get importSummaryTitle => '配置摘要';
+
+  @override
+  String get importEdit => '修改';
+
+  @override
+  String get importAnalysisMode => '分析模式';
+
+  @override
+  String get importStandardDescription => '完整檢測，漏檢更少。';
+
+  @override
+  String get importFastDescription => '降低畫質快速掃描，耗時更短，但可能漏掉少量進球。';
+
+  @override
+  String get importRecommended => '推薦';
+
+  @override
+  String get importClipLengthHint => '審核時仍可單獨調整每個片段';
+
+  @override
+  String importClipTotal(int seconds) {
+    return '每段 $seconds 秒';
+  }
+
+  @override
+  String importEstimate(String estimate) {
+    return '預計耗時 $estimate（實際受影片畫質和電腦效能影響）';
+  }
+
+  @override
+  String reviewProgress(int done, int total) {
+    return '已審核 $done / $total';
+  }
+
+  @override
+  String get homeDropHint => '也可以把一段或多段影片拖到這裡';
+
+  @override
+  String get homeDropActive => '松開即可新建專案';
+
+  @override
+  String get homeDropUnsupported => '不支援這個檔案，請拖入 MP4、MOV、M4V、AVI 或 MKV 影片';
+
+  @override
+  String get mobileWhatToExport => '匯出哪些';
+
+  @override
+  String get mobileAllTags => '全部標籤';
+
+  @override
+  String get mobileOnePerClip => '每段一個影片';
+
+  @override
+  String get mobileOneMerged => '合成一個影片';
+
+  @override
+  String get mobileOnePerTag => '每個標籤一個影片';
+
+  @override
+  String get mobileCropGuide => '怎麼裁的';
+
+  @override
+  String mobileClipsTotal(String time) {
+    return '片段共 $time';
+  }
+
+  @override
+  String get mobileViewProgress => '查看進度';
+
+  @override
+  String mobileExportReady(int count) {
+    return '$count 個影片匯出好了';
+  }
+
+  @override
+  String mobilePortraitReady(int count) {
+    return '$count 個直式影片匯出好了';
+  }
+
+  @override
+  String get mobileHighlightsReady => '精華匯出好了';
+
+  @override
+  String mobileExportPartial(int count, int remaining) {
+    return '匯出了 $count 個，還差 $remaining 個';
+  }
+
+  @override
+  String get mobileExportFailed => '沒有匯出成功';
+
+  @override
+  String mobileExportCancelled(int count) {
+    return '已取消，留下了 $count 個';
+  }
+
+  @override
+  String get mobileExportAllAgain => '全部重新匯出';
+
+  @override
+  String get mobileChangeExportSettings => '換設定再導';
+
+  @override
+  String mobileRetryExportCount(int count) {
+    return '重新匯出 $count 個影片？';
+  }
+
+  @override
+  String mobileExistingExportsKept(int count) {
+    return '已有的 $count 個留在匯出歷史';
+  }
+
+  @override
+  String mobileSaveExportCount(int count) {
+    return '儲存 $count 個到相冊';
+  }
+
+  @override
+  String mobileExportFileCount(int count) {
+    return '檔案 · $count';
+  }
+
+  @override
+  String get mobileExportShareError => '分享失敗';
+
+  @override
+  String get mobileExportSaveError => '儲存到相冊失敗';
+
+  @override
+  String get mobileExportSelectFiles => '先選檔案，再分享或儲存';
+
+  @override
+  String mobileExportClipFailed(int clip, String time) {
+    return '第 $clip 段（$time）沒成功';
+  }
+
+  @override
+  String get mobileFailedMerge => '合併沒成功';
+
+  @override
+  String get mobileExportDidNotFinish => '匯出沒做完';
+
+  @override
+  String get mobileExportCheckingFiles => '正在檢查本機檔案…';
+
+  @override
+  String mobileExportSelected(int count, int total) {
+    return '已選 $count / $total';
+  }
+
+  @override
+  String get mobileExportKeepOpen => '請保持本頁打開，不要鎖屏。背景匯出可能中斷。';
+
+  @override
+  String get mobileExportWaiting => '等上一次匯出結束';
+
+  @override
+  String get mobileExportStopWaiting => '取消等待';
+
+  @override
+  String get mobileExportStopUnconfirmed => '還沒確認停下';
+
+  @override
+  String get mobileExportCanQueue => '上一次還沒確認停下。新匯出會等它結束。';
+
+  @override
+  String get mobileExportRestartHistory => '重啓後可在匯出歷史里查看已有檔案，或接著導未完成的任務。';
+
+  @override
+  String get exportContinue => '繼續匯出';
+
+  @override
+  String get exportStartNew => '開始新的匯出';
+
+  @override
+  String get exportSkip => '略過此項並繼續';
+
+  @override
+  String get exportCompletedWithSkips => '匯出完成，有幾段被略過';
+
+  @override
+  String get exportRecoveryUnavailable => '這次匯出沒法接著跑了，請重新整理記錄或重新匯出。';
+
+  @override
+  String exportRecoveryFailedItem(int number) {
+    return '第 $number 段匯出失敗';
+  }
+
+  @override
+  String exportRecoveryCounts(int succeeded, int failed, int skipped) {
+    return '成功 $succeeded · 失敗 $failed · 略過 $skipped';
+  }
+
+  @override
+  String get portraitStandaloneTitle => '橫式轉直式';
+
+  @override
+  String get portraitStandaloneDescription => '選擇一個已剪好的橫式影片，預覽並匯出為 9:16。';
+
+  @override
+  String get portraitChooseSource => '選擇橫式影片';
+
+  @override
+  String get portraitChangeSource => '更換影片';
+
+  @override
+  String get portraitVideoType => '影片';
+
+  @override
+  String get portraitInspecting => '正在讀取影片';
+
+  @override
+  String get portraitTracking => '正在跟蹤籃球';
+
+  @override
+  String get portraitEncoding => '正在生成 9:16 預覽';
+
+  @override
+  String get portraitSaving => '正在儲存直式影片';
+
+  @override
+  String get portraitCancelling => '正在取消';
+
+  @override
+  String get portraitCancelled => '已取消轉換，可重新選擇影片。';
+
+  @override
+  String get portraitSaveCancelled => '已取消匯出，可再次匯出預覽。';
+
+  @override
+  String get portraitLandscapeRequired => '請選擇橫式影片。直式與方形影片無法轉換。';
+
+  @override
+  String get portraitReadFailed => '無法讀取影片，請確認檔案存在且能正常播放。';
+
+  @override
+  String get portraitPrepareFailed => '生成直式影片失敗，請重新選擇影片後重試。';
+
+  @override
+  String get portraitSaveFailed => '儲存直式影片失敗，請更換目錄後重試。';
+
+  @override
+  String get portraitPreviewFailed => '無法播放預覽。';
+
+  @override
+  String get portraitNoTracking => '這段沒跟穩籃球，請先預覽看看畫面切得准不准。';
+
+  @override
+  String get portraitPreview => '9:16 預覽';
+
+  @override
+  String get portraitPlay => '播放';
+
+  @override
+  String get portraitPause => '暫停';
+
+  @override
+  String get portraitExport => '匯出直式影片';
+
+  @override
+  String get portraitExported => '直式影片已儲存';
+
+  @override
+  String get mobileExportCancelling => '正在取消匯出…';
+
+  @override
+  String mobileExportTrySaveRemaining(int count) {
+    return '繼續儲存 $count 個';
+  }
+
+  @override
+  String get mobileExportSaveAgain => '再次儲存所選檔案';
+
+  @override
+  String get mobileExportSaved => '已儲存到相冊';
+
+  @override
+  String get mobileExportSavedToday => '已儲存到相冊，按今天時間排最前';
+
+  @override
+  String mobileExportMissingFiles(int count) {
+    return '$count 個檔案已不存在';
+  }
+
+  @override
+  String get mobileExportMissingFilesDetails => '失效檔案清單';
+
+  @override
+  String mobileExportUnavailableFile(String name) {
+    return '本機檔案已不可用：$name';
+  }
+
+  @override
+  String get mobileExportSelectAll => '全選';
+
+  @override
+  String get mobileExportClearSelection => '全不選';
+
+  @override
+  String mobileExportSavedSkipped(int count) {
+    return '所選里 $count 個存過，不重復存';
+  }
+
+  @override
+  String mobileExportClipPlan(int count) {
+    return '將匯出 $count 段';
+  }
+
+  @override
+  String get shooterStart => '辨識投籃人';
+
+  @override
+  String shooterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 段可辨識',
+      zero: '暫無可辨識的片段',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shooterNone => '不選名單';
+
+  @override
+  String get shooterRoster => '本場名單';
+
+  @override
+  String get shooterGroups => '查看分組';
+
+  @override
+  String get shooterPending => '待辨認';
+
+  @override
+  String get shooterChange => '換人';
+
+  @override
+  String get shooterUndo => '復原糾錯';
+
+  @override
+  String get shooterTitle => '投籃人';
+
+  @override
+  String get shooterSearch => '搜尋姓名';
+
+  @override
+  String get shooterSearchRoster => '搜尋名單或姓名';
+
+  @override
+  String get shooterNew => '新建投籃人';
+
+  @override
+  String get shooterName => '投籃人姓名';
+
+  @override
+  String get shooterRename => '改名字';
+
+  @override
+  String get shooterMerge => '整組換人或合併';
+
+  @override
+  String get shooterSaveRef => '留作參考圖';
+
+  @override
+  String get shooterReferenceHint => '確認是本人再儲存，方便下次自動認出他。';
+
+  @override
+  String get shooterRerun => '重新辨識投籃人';
+
+  @override
+  String get shooterRerunTitle => '重新辨識投籃人？';
+
+  @override
+  String get shooterRerunImpact => '會重新自動分組，你手動分好的人和片段都會保留。';
+
+  @override
+  String get shooterRetry => '重試';
+
+  @override
+  String get shooterCancel => '取消';
+
+  @override
+  String get shooterClose => '關閉';
+
+  @override
+  String get shooterDone => '完成';
+
+  @override
+  String get shooterExport => '按投籃人匯出';
+
+  @override
+  String get shooterLegacy => '按篩選匯出';
+
+  @override
+  String get shooterExportHint => '每人匯出一個影片，略過未進和待辨認片段';
+
+  @override
+  String get shooterAll => '全部投籃人';
+
+  @override
+  String get shooterNoMatches => '沒有匹配項';
+
+  @override
+  String get shooterFailed => '辨識失敗';
+
+  @override
+  String get shooterCancelled => '辨識已取消';
+
+  @override
+  String get shooterLoading => '正在讀取專案資料';
+
+  @override
+  String shooterProgress(int progress) {
+    return '正在辨識 · $progress%';
+  }
+
+  @override
+  String shooterGroupSummary(int count, int pending) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已分成 $count 組',
+      zero: '暫無分組',
+    );
+    return '$_temp0 · $pending 段待辨認';
+  }
+
+  @override
+  String exportScopeFilterValue(String label, String value) {
+    return '$label：$value';
+  }
+
+  @override
+  String get exportScopeAnyTag => '不限標籤';
+
+  @override
+  String get exportScopeNoSelection => '未選';
+
+  @override
+  String exportScopeOwners(int assigned, int unknown) {
+    return '已分好投籃人 $assigned 段，待辨認 $unknown 段（都會匯出）';
+  }
+
+  @override
+  String exportScopeShooterFiles(int count) {
+    return '共匯出 $count 個 MP4，每人一個影片';
+  }
+
+  @override
+  String get exportScopeFilename => '以投籃人姓名命名（重名自動加 _2 區分）。';
+
+  @override
+  String shooterClips(int count) {
+    return '$count 段';
+  }
+
+  @override
+  String get shooterMore => '顯示全部';
+
+  @override
+  String get shooterReload => '重新讀取';
+
+  @override
+  String shooterAnonymous(int number) {
+    return '球員 $number';
+  }
+
+  @override
+  String get shooterReviewRef => '核對出手圖';
+
+  @override
+  String get shooterRosterPerson => '這是名單里的人';
+
+  @override
+  String get shooterBusy => '其他分析或匯出任務正在執行';
+
+  @override
+  String get shooterWaitExport => '辨識完成後可開始匯出';
+
+  @override
+  String get shooterWatch => '看原影片';
+
+  @override
+  String get shooterSourceMissing => '部分影片無法讀取';
+
+  @override
+  String get shooterSourceChanged => '片段有變動';
+
+  @override
+  String shooterRecheck(String name) {
+    return '待復核 · 原投籃人 $name';
+  }
+
+  @override
+  String get shooterKeepPrevious => '沿用原人';
+
+  @override
+  String get shooterKeepPending => '保持待辨認';
+
+  @override
+  String shooterOrphans(int count) {
+    return '恢復之前分好的人 · $count';
+  }
+
+  @override
+  String shooterOldDecision(String name) {
+    return '之前歸給 $name';
+  }
+
+  @override
+  String get shooterChooseTarget => '請選擇同一影片中對應的新片段';
+
+  @override
+  String get shooterNoTarget => '這段影片里沒有可對應上的待辨認片段。';
+
+  @override
+  String shooterOldClip(String clip) {
+    return '舊片段 $clip';
+  }
+
+  @override
+  String get shooterHelp => '怎麼用';
+
+  @override
+  String get shooterHelpBody => '按投籃人分組時可能認錯人。看不准的片段會放到待辨認。';
+
+  @override
+  String get shooterHelpDetails => '人被擋住、穿同款球衣或拍攝角度變了，都可能分錯。可看原影片，認出投籃人後再換人。';
+
+  @override
+  String get shooterShowDetails => '展開分組說明';
+
+  @override
+  String get shooterHideDetails => '收起分組說明';
+
+  @override
+  String get shooterGotIt => '知道了';
+
+  @override
+  String get shooterOptions => '投籃人選項';
+
+  @override
+  String get shooterViewImage => '查看大圖';
+
+  @override
+  String get shooterImageMissing => '未生成出手圖';
+
+  @override
+  String get shooterImageFileMissing => '找不到出手圖';
+
+  @override
+  String get shooterImageUnreadable => '出手圖打不開';
+
+  @override
+  String get shooterZoomIn => '放大';
+
+  @override
+  String get shooterZoomOut => '縮小';
+
+  @override
+  String get shooterFit => '適合視窗';
+
+  @override
+  String get shooterHelpResults => '分組可能有誤，可以打開核對。看不准的片段會放到待辨認。';
+
+  @override
+  String get shooterHelpRunning => '可以繼續審核片段。';
+
+  @override
+  String get shooterReadFailed => '暫時讀不到投籃人分組';
+
+  @override
+  String get shooterWaitForGroups => '正在等待投籃人分組';
+
+  @override
+  String get shooterWaitForRefresh => '任務結束後自動更新。';
+
+  @override
+  String get shooterErrorDetails => '查看完整原因';
+
+  @override
+  String get shooterWorkspaceTitle => '整理投籃人分組';
+
+  @override
+  String shooterBatchTitle(String name) {
+    return '建議投籃人 · $name';
+  }
+
+  @override
+  String get shooterBatchConfirm => '確認這一批';
+
+  @override
+  String get shooterIndividual => '逐段辨認';
+
+  @override
+  String get shooterBack => '返回';
+
+  @override
+  String get shooterBackToGroups => '返回分組';
+
+  @override
+  String get shooterLeaveSelection => '要放棄這次選擇並返回嗎？';
+
+  @override
+  String get shooterKeepEditing => '繼續整理';
+
+  @override
+  String get shooterHelpPreview =>
+      '鼠標移到卡片上會放大並循環播放（進球前 3 秒到後 1 秒）。按空白鍵播放或暫停，點右上角可看原影片；卡片左下角的放大鏡可放大看投籃人特寫。';
+
+  @override
+  String get shooterHelpMove =>
+      '點擊選取片段（Shift 連選、⌘/Ctrl 多選），拖到左側人名、點底部的名單球友，或按分組前的字母鍵歸組，分完自動跳下一段。';
+
+  @override
+  String get shooterHelpBatch =>
+      '方向鍵切段，Enter 確認推薦人選；頂部出現「很像某人」提示時可勾選核對、一鍵歸入；Esc 取消勾選，⌘/Ctrl+A 全選，⌘/Ctrl+Z 復原。';
+
+  @override
+  String shooterWorkspaceHintSelected(int count, String nonShotKey) {
+    return '已選 $count 段 · 拖到左側分組，或按分組前的字母鍵 · $nonShotKey 非投籃';
+  }
+
+  @override
+  String shooterWorkspaceHintShort(String nonShotKey) {
+    return '拖拽或按分組前的字母鍵 · 空白鍵播放 · V 看原影片 · $nonShotKey 非投籃';
+  }
+
+  @override
+  String shooterWorkspaceHint(String undoKey, String nonShotKey) {
+    return '拖拽卡片到左側分組，或按分組前的字母鍵 · 空白鍵播放 · V 看原影片 · $nonShotKey 非投籃 · $undoKey 復原';
+  }
+
+  @override
+  String get shooterSelectAll => '全選';
+
+  @override
+  String get shooterInvertSelection => '反選';
+
+  @override
+  String get shooterClearSelection => '全不選';
+
+  @override
+  String get shooterLoopPreparing => '正在生成預覽';
+
+  @override
+  String get shooterLoopPaused => '預覽已暫停';
+
+  @override
+  String get shooterLoopLabel => '循環預覽';
+
+  @override
+  String get shooterCreateGroup => '新建分組';
+
+  @override
+  String shooterDefaultGroupName(int number) {
+    return '新分組 $number';
+  }
+
+  @override
+  String get shooterDropCreateGroup => '鬆手新建分組';
+
+  @override
+  String get shooterWorkspaceTarget => '目標投籃人';
+
+  @override
+  String get shooterWorkspaceSelect => '選擇片段';
+
+  @override
+  String get shooterWorkspaceChange => '更改投籃人';
+
+  @override
+  String get shooterWorkspaceConfirm => '確認更改';
+
+  @override
+  String get shooterWorkspaceEmpty => '這組還沒有片段';
+
+  @override
+  String shooterWorkspaceSelected(int count) {
+    return '已選 $count 段';
+  }
+
+  @override
+  String get shooterWorkspacePickTarget => '在左側選擇目標投籃人';
+
+  @override
+  String shooterWorkspaceDestination(int count, String name) {
+    return '已選 $count 段 · 改到「$name」';
+  }
+
+  @override
+  String shooterWorkspaceMoved(int count, String name) {
+    return '已將 $count 段改到「$name」';
+  }
+
+  @override
+  String get shooterRemoveFromGame => '從本場移除';
+
+  @override
+  String shooterRemoveTitle(Object name) {
+    return '從本場移除“$name”？';
+  }
+
+  @override
+  String get shooterRemoveImpact => '他的片段會回到「待辨認」，名單和其他比賽里仍會保留。';
+
+  @override
+  String shooterRemovedFromGame(Object name) {
+    return '已從本場移除“$name”';
+  }
+
+  @override
+  String get shooterWorkspaceUndone => '已復原更改';
+
+  @override
+  String get shooterWorkspaceExportGroup => '匯出目前分組';
+
+  @override
+  String shooterWorkspaceVideo(int number) {
+    return '影片 $number';
+  }
+
+  @override
+  String get shooterWorkspaceUnavailable => '原影片無法播放';
+
+  @override
+  String get shooterWorkspacePause => '暫停片段';
+
+  @override
+  String get shooterWorkspacePlay => '播放片段';
+
+  @override
+  String get shooterConfirmPerson => '確認投籃人';
+
+  @override
+  String get shooterRejectReference => '圖不是他';
+
+  @override
+  String get shooterRestoreReference => '恢復使用這張圖';
+
+  @override
+  String shooterSuggestionEnter(String name) {
+    return '$name · 按 Enter 確認';
+  }
+
+  @override
+  String get exportPreviewChoose => '預覽並挑選片段';
+
+  @override
+  String get exportPreviewShortcuts =>
+      '↑/↓ 上一段/下一段 · 空白鍵 播放/暫停 · C 選取並繼續 · X 不匯出並繼續';
+
+  @override
+  String get exportPreviewDone => '完成';
+
+  @override
+  String get exportPreviewUndo => '復原移除';
+
+  @override
+  String get exportPreviewRemove => '從本次匯出移除';
+
+  @override
+  String exportPreviewIncluded(int included, int total) {
+    return '已選 $included / $total 段';
+  }
+
+  @override
+  String get exportPreviewReady => '9:16 直式預覽';
+
+  @override
+  String get exportPreviewLoading => '正在生成直式預覽…';
+
+  @override
+  String get exportPreviewFailed => '無法播放這段的匯出預覽。';
+
+  @override
+  String get exportPreviewRetry => '重試';
+
+  @override
+  String get exportPreviewEmpty => '請勾選片段後預覽';
+
+  @override
+  String exportPreviewSegment(int number) {
+    return '影片 $number';
+  }
+
+  @override
+  String exportPreviewFileCount(int count) {
+    return '$count 個 MP4';
+  }
+
+  @override
+  String get exportPreviewUntagged => '未標記';
+
+  @override
+  String exportPreviewOverlapping(String range) {
+    return '合併後時間 $range';
+  }
+
+  @override
+  String get exportPreviewPrepareAll => '提前準備全部';
+
+  @override
+  String get exportPreviewChecking => '正在核對預覽…';
+
+  @override
+  String get exportPreviewRemaining => '準備剩餘片段';
+
+  @override
+  String exportPreviewPreparing(int done, int total) {
+    return '已就緒 $done/$total';
+  }
+
+  @override
+  String exportPreviewPreloading(int done, int total) {
+    return '正在生成預覽 · $done/$total';
+  }
+
+  @override
+  String exportPreviewPrepared(int done, int total) {
+    return '已全部就緒 $done/$total';
+  }
+
+  @override
+  String exportPreviewPrepareRetry(int retry, int total) {
+    return '重試未就緒的 $retry / $total 段';
+  }
+
+  @override
+  String get exportPreviewPrepareCancel => '取消準備';
+
+  @override
+  String get reviewStatusMissed => '未進';
+
+  @override
+  String get reviewStatusNonShot => '非投籃';
+
+  @override
+  String get reviewMarkNonShot => '非投籃';
+
+  @override
+  String reviewMarkNonShotShort(String keys) {
+    return '非投籃 ($keys)';
+  }
+
+  @override
+  String get reviewMarkNonShotTooltip => '標為非投籃（不算投籃、不刪原影片，隨時可找回）';
+
+  @override
+  String get reviewRestoreClip => '恢復';
+
+  @override
+  String get reviewRestoreClipTooltip => '放回原列表並保留分數';
+
+  @override
+  String get reviewRestoreHint => '恢復後會放回原列表並保留分數';
+
+  @override
+  String reviewNonShotBanner(int count) {
+    return '非投籃 · $count 段（不算投籃，不刪原影片）';
+  }
+
+  @override
+  String get reviewBackToReview => '返回審核';
+
+  @override
+  String get reviewPointsLabel => '分值';
+
+  @override
+  String get reviewPointsOne => '1分 (罰球)';
+
+  @override
+  String get reviewPointsThree => '3分';
+
+  @override
+  String get reviewPointsOneBadge => '1分';
+
+  @override
+  String get reviewPointsThreeBadge => '3分';
+
+  @override
+  String reviewPointsTooltipOne(String mod) {
+    return '標 1 分（罰球），再按或按 ${mod}0 回預設 2 分';
+  }
+
+  @override
+  String reviewPointsTooltipThree(String mod) {
+    return '標 3 分，再按或按 ${mod}0 回預設 2 分';
+  }
+
+  @override
+  String get reviewTagsLabel => '標籤';
+
+  @override
+  String get reviewFrequentTags => '常用標籤';
+
+  @override
+  String get reviewAddTag => '+ 標籤';
+
+  @override
+  String reviewNeverNearRimGroup(int count) {
+    return '沒到籃框 $count 段（不算命中率）';
+  }
+
+  @override
+  String get reviewNeverNearRimHelp => '這些片段球沒靠近籃框，不算投籃；展開可改回。';
+
+  @override
+  String reviewNonShotFirstHint(String keys) {
+    return '「未進」會算入命中率；不是投籃可按 V / $keys 標為「非投籃」，不刪原影片，隨時可在頂欄找回。';
+  }
+
+  @override
+  String get reviewInspectorNavHint => '空白鍵 播放 · ↑↓ 切段';
+
+  @override
+  String get reviewDecisionKeep => '進球';
+
+  @override
+  String get reviewDecisionMissed => '未進';
+
+  @override
+  String shooterWorkspaceMarkedNonShot(int count) {
+    return '已將 $count 段標為非投籃';
+  }
+
+  @override
+  String get shortcutsModalSubtitle => '按目前所在頁面分組查看常用操作';
+
+  @override
+  String get shortcutsTabReview => '審核工作台';
+
+  @override
+  String get shortcutsTabShooters => '投籃人整理';
+
+  @override
+  String get shortcutsTabPortrait => '9:16 直式挑選';
+
+  @override
+  String get shortcutsGroupDecision => '判定與狀態';
+
+  @override
+  String get shortcutsGroupPointsTags => '分值與標記';
+
+  @override
+  String get shortcutsGroupPlayback => '播放與導航';
+
+  @override
+  String get shortcutsGroupRange => '調整範圍視窗';
+
+  @override
+  String get shortcutsGroupFilterTip => '篩選提示';
+
+  @override
+  String get shortcutsFilterTipBody =>
+      '未標分的球預設算 2 分。標為「非投籃」的片段放在右側頂欄「非投籃」里，隨時可找回。';
+
+  @override
+  String get shortcutsPlatformNote => 'Windows 端 ⌘ 對應 Ctrl，⌥ 對應 Alt';
+
+  @override
+  String get shortcutsCloseEsc => '關閉 (Esc)';
+
+  @override
+  String get shortcutsReviewKeep => '判為進球';
+
+  @override
+  String get shortcutsReviewMissed => '判定為未進（計入命中率）';
+
+  @override
+  String get shortcutsReviewNonShot => '標為非投籃（不算投籃，不刪原影片）';
+
+  @override
+  String get shortcutsReviewSkip => '略過目前片段';
+
+  @override
+  String get shortcutsReviewUndo => '復原上一步操作';
+
+  @override
+  String get shortcutsReviewPointOne => '標 1 分（罰球），再按回預設 2 分';
+
+  @override
+  String get shortcutsReviewPointThree => '標 3 分，再按回預設 2 分';
+
+  @override
+  String get shortcutsReviewPointClear => '清除分值（回預設 2 分）';
+
+  @override
+  String get shortcutsReviewTags => '打標籤（0 清除）';
+
+  @override
+  String get shortcutsReviewShooters => '快速歸屬投籃人（支援未進片段）';
+
+  @override
+  String get shortcutsReviewPlay => '播放 / 暫停目前片段';
+
+  @override
+  String get shortcutsReviewPrevNext => '切換上一段 / 下一段';
+
+  @override
+  String get shortcutsReviewSeek => '後退 / 前進 2 秒（加 Shift 微調 0.1 秒）';
+
+  @override
+  String get shortcutsReviewAnnotations => '顯示 / 隱藏球路標注';
+
+  @override
+  String get shortcutsReviewLoop => '開關片段循環播放';
+
+  @override
+  String get shortcutsReviewAudio => '靜音 / 音量 -10% / +10%';
+
+  @override
+  String get shortcutsShooterMove => '切換片段';
+
+  @override
+  String get shortcutsShooterPlay => '播放 / 暫停目前片段';
+
+  @override
+  String get shortcutsShooterOriginal => '看原影片';
+
+  @override
+  String get shortcutsShooterConfirm => '按推薦歸組';
+
+  @override
+  String get shortcutsShooterAssign =>
+      '按分組前的字母鍵，快速歸入第 1–18 個投籃人（A S D F G · Q W E R T · H J K L · Y U I O）';
+
+  @override
+  String get shortcutsShooterNonShot => '標為非投籃（不算投籃，不刪原影片）';
+
+  @override
+  String get shortcutsShooterSelectAll => '全選目前分組卡片';
+
+  @override
+  String get shortcutsShooterUndo => '復原上一步操作';
+
+  @override
+  String get shortcutsShooterClear => '清除選擇';
+
+  @override
+  String get shortcutsPortraitPrevNext => '切換上一段 / 下一段';
+
+  @override
+  String get shortcutsPortraitPlay => '播放 / 暫停直式預覽';
+
+  @override
+  String get shortcutsPortraitKeep => '匯出這個片段';
+
+  @override
+  String get shortcutsPortraitExclude => '不匯出這個片段';
+
+  @override
+  String get statsTitle => '比賽資料';
+
+  @override
+  String get statsByShooter => '按投籃人';
+
+  @override
+  String get statsByTag => '按標籤';
+
+  @override
+  String get statsExportCsv => '匯出表格 (CSV)';
+
+  @override
+  String get statsCsvTypeLabel => 'CSV 表格';
+
+  @override
+  String get statsCsvExported => '比賽資料已匯出';
+
+  @override
+  String statsCsvExportFailed(String error) {
+    return '匯出表格失敗：$error';
+  }
+
+  @override
+  String get statsTotalPoints => '總得分';
+
+  @override
+  String get statsPointsUnit => '分';
+
+  @override
+  String get statsDefaultTwoHint => '未標分的球預設算 2 分';
+
+  @override
+  String get statsOverallHitRate => '總命中率';
+
+  @override
+  String statsEffectiveAttempts(int made, int attempts) {
+    return '進 $made / 共 $attempts 投';
+  }
+
+  @override
+  String statsFieldGoalRate(String rate) {
+    return '兩分+三分 $rate';
+  }
+
+  @override
+  String get statsShotBreakdown => '投籃分布';
+
+  @override
+  String statsMadeCount(int count) {
+    return '$count 進球';
+  }
+
+  @override
+  String statsMissedCount(int count) {
+    return '$count 未進';
+  }
+
+  @override
+  String statsMissedSplit(int manual, int auto) {
+    return '手動判沒進 $manual · 系統判沒進 $auto';
+  }
+
+  @override
+  String get statsFreeThrowLabel => '罰球 (1分)';
+
+  @override
+  String get statsTwoPointLabel => '兩分 (預設)';
+
+  @override
+  String get statsThreePointLabel => '三分 (3分)';
+
+  @override
+  String get statsTableShooterTitle => '按投籃人統計';
+
+  @override
+  String get statsTableTagTitle => '按標籤統計';
+
+  @override
+  String get statsTableTagNote => '多標籤片段分別計入各標籤，各行不相加匯總';
+
+  @override
+  String get statsColShooter => '投籃人';
+
+  @override
+  String get statsColTag => '標籤';
+
+  @override
+  String get statsColPoints => '得分';
+
+  @override
+  String get statsColMadeAttempts => '命中/出手';
+
+  @override
+  String get statsColHitRate => '命中率';
+
+  @override
+  String get statsColTwoPt => '兩分';
+
+  @override
+  String get statsColThreePt => '三分';
+
+  @override
+  String get statsColFreeThrow => '罰球';
+
+  @override
+  String get statsUnassignedShooter => '未歸屬';
+
+  @override
+  String get statsUntagged => '未標記';
+
+  @override
+  String get statsTimeBucketsTitle => '每 10 分鐘進球分布';
+
+  @override
+  String statsBucketLabel(int start, int end) {
+    return '$start–$end 分';
+  }
+
+  @override
+  String statsBucketSegmentLabel(int segment, int start, int end) {
+    return '第 $segment 段 $start–$end 分';
+  }
+
+  @override
+  String statsBucketCount(int count) {
+    return '$count 球';
+  }
+
+  @override
+  String statsFootnoteWithUnreviewed(int count) {
+    return '$count 段疑似還沒看，暫不算命中率 · 未標分的球預設算 2 分';
+  }
+
+  @override
+  String get statsFootnoteDefaultTwo => '未標分的球預設算 2 分';
+
+  @override
+  String statsFootnoteNonShots(int total, int manual, int auto) {
+    return '未計入 $total 段非投籃（手動 $manual · 球沒到筐 $auto）';
+  }
+
+  @override
+  String get mobileReviewHintNonShot =>
+      '「未進」算投丟、計命中率；不是投籃的片段可點底部「非投籃」標記，不刪原影片，隨時可在頂欄「非投籃」找回。';
+
+  @override
+  String get mobileReviewPointsHint => '預設 2 分';
+
+  @override
+  String mobileReviewMoreTitle(int index) {
+    return '片段 #$index · 更多操作';
+  }
+
+  @override
+  String get mobileReviewEditNote => '添加或編輯備注';
+
+  @override
+  String get mobileReviewMarkNonShotTitle => '標為非投籃';
+
+  @override
+  String get mobileReviewMarkNonShotDesc => '不算入命中率，不刪原影片，隨時能找回';
+
+  @override
+  String mobileReviewViewNonShots(int count) {
+    return '查看非投籃片段 ($count)';
+  }
+
+  @override
+  String get mobileReviewGoRestore => '去恢復';
+
+  @override
+  String mobileReviewRestoreSheetTitle(int count) {
+    return '非投籃片段 ($count)';
+  }
+
+  @override
+  String get mobileReviewRestoreSheetDesc => '不刪原影片，點恢復放回原列表並保留分數';
+
+  @override
+  String mobileReviewRestoreWasStatus(String status) {
+    return '原：$status';
+  }
+
+  @override
+  String get mobileReviewAllNonShotEmpty => '目前沒有可審核片段';
+
+  @override
+  String mobileReviewAllNonShotDetail(int count) {
+    return '已有 $count 段標為非投籃，隨時可找回。';
+  }
+
+  @override
+  String get mobileReviewRestoredAll => '已全部恢復';
+
+  @override
+  String get mobileReviewGoalButton => '進球';
+
+  @override
+  String get mobileReviewMarkGoalButton => '改判進球';
+
+  @override
+  String get mobileReviewMarkMissedButton => '改判未進';
+
+  @override
+  String get mobileReviewRestoreOriginalButton => '恢復原狀態';
+
+  @override
+  String get mobileReviewNonShotEmptyTitle => '還沒有非投籃片段';
+
+  @override
+  String get mobileReviewNonShotEmptyDetail =>
+      '不是投籃的片段可點底部「非投籃」歸入這裡，不刪原影片，隨時可恢復。';
+
+  @override
+  String get mobileReviewMissedDone => '已判未進';
+
+  @override
+  String get mobileReviewTileManualMissed => '手動判沒進';
+
+  @override
+  String get mobileReviewTileAutoMissed => '系統判沒進';
+
+  @override
+  String get mobileReviewTileNotNearRim => '球沒到筐';
+
+  @override
+  String get mobileStatsShareCsv => '分享 CSV';
+
+  @override
+  String get mobileStatsEntryAction => '查看 / 分享 CSV';
+
+  @override
+  String mobileStatsEntrySummary(
+    int points,
+    String rate,
+    int made,
+    int attempts,
+  ) {
+    return '$points 分 · 命中率 $rate ($made/$attempts)';
+  }
+
+  @override
+  String get mobileStatsEntryEmpty => '0 分 · 命中率 —';
+
+  @override
+  String get mobileStatsSortedByPoints => '按得分排序';
+
+  @override
+  String mobileStatsMissedSplit(int manual, int auto) {
+    return '手動判沒進 $manual · 系統判沒進 $auto';
+  }
+
+  @override
+  String mobileStatsUnreviewedLine(int count) {
+    return '$count 段疑似還沒看，暫不算命中率';
+  }
+
+  @override
+  String mobileStatsCsvShareFailed(String error) {
+    return '分享 CSV 失敗：$error';
+  }
+
+  @override
+  String mobileStatsTimeBucketsCustom(int minutes) {
+    return '每 $minutes 分鐘進球分布';
+  }
+
+  @override
+  String get mobileExportNonShotExcluded => '已自動略過非投籃片段';
+
+  @override
+  String get reviewInspectorEmptyHint => '目前篩選下暫無片段，可切換上方頁簽查看';
+
+  @override
+  String get exportTabClips => '匯出精華';
+
+  @override
+  String get exportTabStats => '比賽資料';
+
+  @override
+  String get exportViewFullStats => '查看完整統計';
+
+  @override
+  String get exportStatsEmptyTitle => '暫無比賽資料';
+
+  @override
+  String get exportStatsEmptyBody => '分析出片段後，這裡會自動統計得分和命中率。';
+
+  @override
+  String get statsShooterUnassignedMissNotice =>
+      '自動分組預設只認進球，未進暫未歸人，所以先不顯示個人命中率。';
+
+  @override
+  String get statsHitRateHelpBody =>
+      '為什麼個人命中率顯示 — ？\n自動投籃人分組預設只辨識進球，投丟的球還在「未歸屬」里；只按進球算會滿屏 100%，沒有參考價值。\n\n想看某位球員的真實命中率，只需兩步：\n1. 去審核頁「未進」里，把他的投丟片段歸到他名下（可用鍵盤 A–L 快速歸人）；\n2. 順手把不是投籃的片段按刪除鍵標為「非投籃」，算出來的命中率就會更准。';
+
+  @override
+  String get statsHitRateHelpTooltip => '為什麼顯示 — ？';
+
+  @override
+  String statsMadeWithShare(int made, String share) {
+    return '$made 球 · $share';
+  }
+
+  @override
+  String get statsMadeOnlyZero => '0 球';
+
+  @override
+  String get statsHighlightsTitle => '本場亮點';
+
+  @override
+  String get statsHighlightScoringLeader => '得分王';
+
+  @override
+  String statsHighlightScoringLeaderDetail(int points, int made, String share) {
+    return '$points 分（$made 球，佔全場 $share）';
+  }
+
+  @override
+  String get statsHighlightLongestStreak => '全場最長連進';
+
+  @override
+  String statsHighlightStreakValue(int count) {
+    return '最高連進 $count 球';
+  }
+
+  @override
+  String statsHighlightStreakSegment(int segment, String range) {
+    return '第 $segment 段 $range';
+  }
+
+  @override
+  String get statsHighlightHottestPeriod => '火力最旺時段';
+
+  @override
+  String statsHighlightPeriodValue(String period, int count) {
+    return '$period · $count 球';
+  }
+
+  @override
+  String get statsHighlightThreePointLeader => '三分王';
+
+  @override
+  String statsHighlightThreePointValue(String name, int made) {
+    return '$name · $made 記三分';
+  }
+
+  @override
+  String get statsHighlightFreeThrowLeader => '罰球王';
+
+  @override
+  String statsHighlightFreeThrowValue(String name, int made) {
+    return '$name · $made 記罰球';
+  }
+
+  @override
+  String get statsHighlightScoringMix => '得分構成';
+
+  @override
+  String statsHighlightScoringMixValue(
+    String twoShare,
+    String threeShare,
+    String ftShare,
+  ) {
+    return '兩分 $twoShare · 三分 $threeShare · 罰球 $ftShare';
+  }
+
+  @override
+  String get projectTotalClips => '全部片段';
+
+  @override
+  String get projectExportReadyClips => '待匯出片段';
+
+  @override
+  String get homeStatusUncounted => '未統計';
+
+  @override
+  String get privacyNote => '隱私說明';
+
+  @override
+  String mobileStatsShowOtherRows(int count) {
+    return '展開其餘 $count 行';
+  }
+
+  @override
+  String get mobileStatsCollapseRows => '收起';
+
+  @override
+  String get mobileReviewPlaybackAssist => '播放輔助';
+
+  @override
+  String get mobileReviewAutoReplay => '自動重播';
+
+  @override
+  String get mobileReviewShowTrajectory => '顯示軌跡';
+
+  @override
+  String get mobileExportClipsDetail => '每個片段分別儲存';
+
+  @override
+  String get mobileExportMergedDetail => '按時間拼成一條精華';
+
+  @override
+  String get mobileExportLabelsDetail => '每個標籤分別生成影片';
+
+  @override
+  String mobileExportOmittedClips(int count) {
+    return '不匯出 $count 段';
+  }
+
+  @override
+  String get mobileStatsHighlightTopTag => '最高分標籤';
+
+  @override
+  String mobileStatsHighlightTopTagValue(String name, int points, int made) {
+    return '$name · $points 分 · $made 球';
+  }
+
+  @override
+  String get mobileStatsHighlightPrimaryScoring => '主要得分方式';
+
+  @override
+  String mobileStatsHighlightPrimaryScoringValue(
+    String category,
+    int points,
+    String share,
+  ) {
+    return '$category · $points 分（佔 $share）';
+  }
+
+  @override
+  String get mobileExportOriginalShortDesc => '不裁切，比直式快';
+
+  @override
+  String get mobileExportPortraitShortDesc => '逐影格重編，較慢耗電';
+
+  @override
+  String get mobileExportPortraitDesktopTip =>
+      '整場長片、投籃人自動分組與直式跟球，推薦用 BHE 電腦版（大屏快速鍵審球、匯出更快）';
+
+  @override
+  String get mobileDesktopLearnMore => '瞭解電腦版';
+
+  @override
+  String get mobileDesktopMenuEntry => '電腦版更高效';
+
+  @override
+  String get mobileProjectListDesktopTip => '整場長片或直式跟球，用 BHE 電腦版審球匯出更快';
+
+  @override
+  String get mobileDesktopSheetTitle => 'BHE 電腦版';
+
+  @override
+  String get mobileDesktopSheetSubtitle =>
+      '手機適合隨手剪單場；整場長片和精細整理，用 Mac / Windows 電腦版更省時間。';
+
+  @override
+  String get mobileDesktopBenefitReviewTitle => '大屏快速鍵連審';
+
+  @override
+  String get mobileDesktopBenefitReviewBody => '左右切段、一鍵判球，幾百段幾分鐘審完。';
+
+  @override
+  String get mobileDesktopBenefitShootersTitle => '投籃人自動分組';
+
+  @override
+  String get mobileDesktopBenefitShootersBody => '自動區分同場球員，按人整理進球與資料。';
+
+  @override
+  String get mobileDesktopBenefitExportTitle => '直式全程跟球與更快匯出';
+
+  @override
+  String get mobileDesktopBenefitExportBody => '電腦算力順滑裁切 9:16，批次匯出不發燙。';
+
+  @override
+  String get mobileDesktopStoreGuide => '可在 Mac App Store 或電腦端搜尋 BHE';
+
+  @override
+  String get mobileDesktopOfficialSiteLabel => '電腦版官網';
+
+  @override
+  String get mobileDesktopCopyUrl => '複製官網地址';
+
+  @override
+  String get mobileDesktopUrlCopied => '已複製官網地址';
+
+  @override
+  String get shooterRememberOption => '儲存到常用名單';
+
+  @override
+  String get shooterReferencePickHint => '確認並選擇 1–2 張清晰出手參考照';
+
+  @override
+  String shooterReferenceCount(int count) {
+    return '已有 $count 張參考照';
+  }
+
+  @override
+  String get shooterNoReference => '僅姓名，暫無照片';
+
+  @override
+  String get shooterRosterNameConflict => '該名單已有同名球友，請修改姓名或明確選擇已有球友。';
+
+  @override
+  String get shooterDeleteReference => '刪除這張參考照';
+
+  @override
+  String shooterPrepareRosterMembers(String names) {
+    return '目前常用球友：$names';
+  }
+
+  @override
+  String shooterPrepareRosterReady(int count) {
+    return '$count 位球友已有參考照；下次同球衣出場更容易自動認出。';
+  }
+
+  @override
+  String get shooterPrepareRosterEmpty => '目前常用球友名單還沒有參考照。';
+
+  @override
+  String get shooterRememberCreateMember => '新建常用球友';
+
+  @override
+  String shooterReferencePhotoLabel(int index) {
+    return '參考照片 $index';
+  }
+
+  @override
+  String get shooterRosterHelp =>
+      '選擇本場名單用於跨場認人；改名時勾選「儲存到常用名單」儲存參考照，新場或點「重新分組」時才會按參考照自動匹配。切名單不會覆蓋已手動分配的片段。';
+
+  @override
+  String get shooterRosterHasReferences => '已有參考照';
+
+  @override
+  String get shooterRosterNoReferences => '暫無參考照';
+
+  @override
+  String get reviewShooterGuide =>
+      '點「換人」，或直接按鍵盤字母鍵（鍵位見「換人」列表），就能給片段標投籃人，不必先辨識，也不必先選名單。跑過自動辨識後，系統會按這場的衣著提示還有哪些片段很像，可勾選核對後一鍵歸入；想把球友存進常用名單並儲存參考照，請到「查看分組」里改名並勾選「儲存到常用名單」。';
+
+  @override
+  String get reviewFilterGuide =>
+      '可在進球、疑似、未進、非投籃和全部之間切換；全部含所有狀態。三種判定可直接互切，預設匯出仍只選進球和疑似。';
+
+  @override
+  String get reviewShortcutsGuide =>
+      'C 判進球，X 判未進，V 判非投籃；Shift+P 看進筐前後，Shift+F 看完整出手。標籤用 1–9，投籃人用左手單鍵 A–G / Q–T / H–L / Y–O，B 清除目前投籃人歸屬。';
+
+  @override
+  String get exportModeGuide =>
+      '可合併成一個影片，或每個片段單獨匯出；打過標籤時也可按標籤各出一個。分好投籃人後，還能選擇每人各出一個影片。';
+
+  @override
+  String get exportPortraitGuide =>
+      '預設橫式保留完整視野；切換到「直式 9:16」會自動跟球居中，適合手機短影片，也可先預覽再微調畫面。';
+
+  @override
+  String get filmingGuideButton => '拍攝指南';
+
+  @override
+  String get filmingGuideMenu => '怎麼拍更准？';
+
+  @override
+  String get shooterNewRoster => '+ 新建名單';
+
+  @override
+  String get shooterNewRosterName => '名單名稱';
+
+  @override
+  String get shooterSaveNamedAsRoster => '把本場已命名球友存為名單';
+
+  @override
+  String get shooterRosterCreateError => '名單名稱不能為空或已存在，請修改後重試。';
+
+  @override
+  String get shooterNoRosterGuide => '選定或新建常用名單後，可跨場復用名字和快速鍵。';
+
+  @override
+  String get shooterOpenRoster => '打開本場名單';
+
+  @override
+  String get shooterAutoStart => '自動辨識';
+
+  @override
+  String get shooterAutoGoals => '自動辨識（僅進球）';
+
+  @override
+  String get shooterManual => '手動標人';
+
+  @override
+  String get shooterAutoGoalsHint =>
+      '預設辨識進球和疑似前面（自動略過可能沒進）；也可以不辨識，直接點「換人」手動標人。';
+
+  @override
+  String get shooterManualHint => '選定或新建名單後即可手動標人，無需等待自動辨識。';
+
+  @override
+  String get shooterAutoIncludeSuspect => '包含疑似片段（略過可能沒進）';
+
+  @override
+  String get shooterAutoSupplement => '有新增片段後，點右側 ⋯ →「重新辨識投籃人」補辨識';
+
+  @override
+  String get shooterFoldSmallGroups => '折疊零散';
+
+  @override
+  String shooterAcceptSuggestion(String name) {
+    return '可能是 $name？點此採納';
+  }
+
+  @override
+  String get shooterGuideManualAuto =>
+      '預設辨識進球和疑似前面（略過可能沒進），也可以不辨識，直接點「換人」或按字母鍵手動標人。';
+
+  @override
+  String get shooterNoReferenceAvailable =>
+      '本組沒有可用出手參考照。請先選有清晰出手畫面的片段，或取消勾選僅改名。';
+
+  @override
+  String shooterLikeBoth(int groups, int clips, String name) {
+    return '發現 $groups 個未命名分組、$clips 段待辨認很像 $name';
+  }
+
+  @override
+  String shooterLikeGroupsOnly(int groups, int total, String name) {
+    return '發現 $groups 個未命名分組（共 $total 段）很像 $name';
+  }
+
+  @override
+  String shooterLikeClipsOnly(int clips, String name) {
+    return '發現 $clips 段待辨認很像 $name';
+  }
+
+  @override
+  String shooterLikeMore(int count) {
+    return '另有 $count 位';
+  }
+
+  @override
+  String get shooterLikeReview => '查看並一鍵歸入';
+
+  @override
+  String get shooterLikeCollapse => '收起';
+
+  @override
+  String get shooterLikeDismiss => '先不處理';
+
+  @override
+  String shooterLikePersonTitle(String name) {
+    return '很像 $name';
+  }
+
+  @override
+  String shooterLikeGroupTile(int count) {
+    return '未命名分組 · $count 段';
+  }
+
+  @override
+  String shooterLikeAssign(String name, int count) {
+    return '歸入 $name（$count）';
+  }
+
+  @override
+  String get shooterLikeSelectAll => '全選';
+
+  @override
+  String get shooterLikeClear => '全不選';
+
+  @override
+  String get shooterLikeUncheckHint => '認錯的項可取消勾選，其餘一鍵歸入；可復原。';
+
+  @override
+  String shooterLikeReviewHint(int count, String name) {
+    return '還有 $count 段待辨認很像 $name';
+  }
+
+  @override
+  String get shooterLikeReviewAction => '查看歸入';
+
+  @override
+  String get shooterZoomTooltip => '放大看投籃人';
+
+  @override
+  String get shooterQuickAssign => '歸給';
+
+  @override
+  String shooterQuickAssignTip(String name) {
+    return '把選取的片段歸給 $name';
+  }
+
+  @override
+  String shooterRosterHiddenHint(int count) {
+    return '名單里還有 $count 位常客暫無片段，選取片段後可直接歸給他們。';
+  }
+
+  @override
+  String get shooterRosterRegulars => '名單常客';
+
+  @override
+  String get shooterCreateGroupRegulars => '或直接選名單里的球友';
+
+  @override
+  String get shooterRosterChipTip => '切換本場名單';
+
+  @override
+  String shooterRosterSyncLabel(int count) {
+    return '補進名單 · $count';
+  }
+
+  @override
+  String shooterRosterSyncTip(int count, String roster) {
+    return '把本場 $count 位新球友補進「$roster」';
+  }
+
+  @override
+  String shooterRosterSynced(int count, String roster) {
+    return '已把 $count 位新球友補進「$roster」，名單原有成員不變。';
+  }
+
+  @override
+  String shooterRosterSwitchedManual(String name) {
+    return '已切換為「$name」。現在就能按鍵盤字母鍵（如 A、S、D）給片段標人，不必先辨識。';
+  }
+
+  @override
+  String shooterRosterSwitchedKeep(String name) {
+    return '已切換為「$name」。手動標好的片段已保留，原先自動認出的名字已清空；想按新名單自動匹配，請點「重新辨識投籃人」。';
+  }
+
+  @override
+  String shooterKeptKeysHint(String keys) {
+    return '未出場常客保留鍵位：$keys';
+  }
+
+  @override
+  String get shooterKeptKeysSeparator => '、';
+
+  @override
+  String get shooterRosterDialogTitle => '本場球友名單';
+
+  @override
+  String get shooterRosterDialogSubtitle =>
+      '選好名單後，常客固定快速鍵直接生效；存過參考照的球友，新場會自動優先匹配';
+
+  @override
+  String get shooterRosterSearchPlaceholder => '搜名單名或球友名字...';
+
+  @override
+  String get shooterRosterSavedSection => '常用名單';
+
+  @override
+  String shooterRosterCount(int count) {
+    return '$count 個';
+  }
+
+  @override
+  String get shooterRosterActiveBadge => '本場在用';
+
+  @override
+  String shooterRosterMetaWithRefs(int count, int refs) {
+    return '$count 位球友 · $refs 人有參考照';
+  }
+
+  @override
+  String shooterRosterMetaNoRefs(int count) {
+    return '$count 位球友 · 暫無參考照';
+  }
+
+  @override
+  String get shooterRosterSearchEmpty => '沒搜到匹配的名單或球友';
+
+  @override
+  String get shooterRosterNoneTitle => '本場不用名單';
+
+  @override
+  String get shooterRosterNoneMeta => '僅按本場臨時名字分組';
+
+  @override
+  String get shooterRosterNewButton => '+ 新建常用名單';
+
+  @override
+  String get shooterRosterCreateEmpty => '新建空白名單';
+
+  @override
+  String shooterRosterDetailCount(int count, int refs) {
+    return '$count 位常客 · $refs 人有參考照';
+  }
+
+  @override
+  String get shooterRosterManage => '管理';
+
+  @override
+  String get shooterRosterRename => '重命名名單';
+
+  @override
+  String get shooterRosterDelete => '刪除名單';
+
+  @override
+  String shooterRosterDeleteBody(String name) {
+    return '刪除「$name」後，該名單及已存參考照將被移除；本場已經手動標好的片段不會改動。';
+  }
+
+  @override
+  String shooterRosterUnsyncedBanner(int count, String name) {
+    return '本場有 $count 位已命名球友還沒收進「$name」';
+  }
+
+  @override
+  String get shooterRosterSyncOneClick => '一鍵補進名單';
+
+  @override
+  String get shooterRosterRemoveMember => '從名單移出';
+
+  @override
+  String get shooterRosterMembersEmpty => '名單里還沒有球友，可在下方直接添加';
+
+  @override
+  String shooterRosterAddPlaceholder(String name) {
+    return '輸入球友名字直接添加到「$name」...';
+  }
+
+  @override
+  String get shooterRosterAddButton => '+ 加人';
+
+  @override
+  String shooterRosterDuplicateMember(String name) {
+    return '「$name」已經在這個名單里了';
+  }
+
+  @override
+  String get shooterRosterNoneDetailTitle => '本場不用常用名單';
+
+  @override
+  String get shooterRosterNoneLead => '適合偶爾拍一場陌生球局';
+
+  @override
+  String get shooterRosterNoneBody1 =>
+      '只記錄你在這場里起的名字，不會套用任何常客快速鍵，也不會把這場的人寫進常用名單。';
+
+  @override
+  String get shooterRosterNoneBody2 => '如果這場球友以後還會一起打，隨時可以把他們存成新名單。';
+
+  @override
+  String get shooterRosterFooterTip => '切換名單不會改動你已經手動標好的片段';
+
+  @override
+  String shooterRosterSwitchTo(String name) {
+    return '切換到「$name」';
+  }
+
+  @override
+  String get shooterRosterClearSelection => '本場不套用名單';
+
+  @override
+  String get shooterRosterDone => '完成';
+
+  @override
+  String shooterZeroRegularsToggle(int count) {
+    return '未出場常客（$count 位）';
+  }
+
+  @override
+  String get shooterRerunFull => '全部重新辨識';
+
+  @override
+  String get shooterRerunFullImpact =>
+      '會略過舊快取，用新版引擎重新提取所有片段並自動分組；你手動標好的人和片段都會保留。';
+
+  @override
+  String get shooterErrNoCandidates => '目前專案還沒有可辨識的進球或疑似片段，請先完成檢測或手動添加片段。';
+
+  @override
+  String get shooterErrSourcesFailed => '無法讀取原影片，請檢查影片檔案是否已移動或刪除。';
+
+  @override
+  String get shooterErrInterrupted => '上次辨識已中斷，可點重試繼續。';
+
+  @override
+  String get shooterSectionPending => '待處理';
+
+  @override
+  String shooterSectionRoster(String name) {
+    return '常客名單 · $name';
+  }
+
+  @override
+  String get shooterSectionReorderHint => '拖曳調序';
+
+  @override
+  String get shooterSectionNamed => '已命名球友';
+
+  @override
+  String get shooterSectionGuests => '本場其他球友';
+
+  @override
+  String get shooterSectionGuestsHint => '自動補鍵';
+
+  @override
+  String get shooterSectionUnnamed => '未命名分組';
+
+  @override
+  String shooterMergeRenameTitle(String name) {
+    return '合併到已有的「$name」？';
+  }
+
+  @override
+  String shooterMergeRenameBody(int count, String name) {
+    return '已經有一位叫「$name」的球友。合併後，目前分組的 $count 段會歸到「$name」名下，這個分組不再單獨保留。';
+  }
+
+  @override
+  String get shooterMergeAction => '合併';
+
+  @override
+  String get shooterRerunConfirm => '重新辨識投籃人';
+
+  @override
+  String shooterExportPendingSkipped(int count) {
+    return '另有 $count 段待辨認，不會匯出';
+  }
+
+  @override
+  String get shooterExportOrganize => '去整理';
+
+  @override
+  String get shooterRosterEmptyList =>
+      '還沒有常用名單。點下方「+ 新建常用名單」，把常一起打球的朋友存下來，下次直接用。';
+
+  @override
+  String shooterRosterRemoveMemberTitle(String name) {
+    return '把「$name」移出名單？';
+  }
+
+  @override
+  String get shooterRosterRemoveMemberBody => '跨場參考照將一並刪除；本場已標的片段仍保留。';
+
+  @override
+  String get shooterRosterRemoveAction => '移出';
+
+  @override
+  String get shooterDeleteReferenceTitle => '刪除這張參考照？';
+
+  @override
+  String get shooterDeleteReferenceBody =>
+      '參考照跨場共用，刪除後之後的比賽不再用它自動認人；本場已標的片段仍保留。';
+
+  @override
+  String get shooterDeleteAction => '刪除';
+
+  @override
+  String get shooterCancelledKeep => '辨識已取消，之前的分組仍保留';
+
+  @override
+  String shooterRosterChipNamed(String name) {
+    return '名單 · $name';
+  }
+
+  @override
+  String get shooterRosterChipEmpty => '選名單';
+
+  @override
+  String get projectDetails => '專案詳情';
+
+  @override
+  String get openSourceVideoLocation => '打開原影片位置';
+
+  @override
+  String get openSourceVideoMissingHint => '原影片已移位';
+
+  @override
+  String get openProjectDataFolder => '打開專案資料目錄';
+
+  @override
+  String projectInfoMetaCreatedUpdated(String created, String updated) {
+    return '建立於 $created · 更新於 $updated';
+  }
+
+  @override
+  String get projectInfoSourceSection => '原影片資訊';
+
+  @override
+  String projectInfoSourceCount(int count) {
+    return '原影片資訊（共 $count 段）';
+  }
+
+  @override
+  String projectInfoExpandVideos(int count) {
+    return '展開查看全部 $count 段';
+  }
+
+  @override
+  String get projectInfoCollapseVideos => '收起';
+
+  @override
+  String get projectInfoSourceMovedTitle => '原影片已移位';
+
+  @override
+  String get projectInfoSourceMovedDesc =>
+      '原影片已被移動或刪除；仍可查看已有分析記錄，重新定位後即可恢復播放與匯出。';
+
+  @override
+  String get projectInfoSourceMissingShort => '原路徑未找到檔案';
+
+  @override
+  String get projectInfoRelink => '重新定位';
+
+  @override
+  String get projectInfoOpenLocation => '打開位置';
+
+  @override
+  String get projectInfoCopyPath => '複製路徑';
+
+  @override
+  String get projectInfoCopied => '已複製路徑';
+
+  @override
+  String get projectInfoLandscape => '橫式';
+
+  @override
+  String get projectInfoPortrait => '直式';
+
+  @override
+  String projectInfoCodecColor(String codec, String color) {
+    return '編碼：$codec · 色彩：$color';
+  }
+
+  @override
+  String projectInfoCodecOnly(String codec) {
+    return '編碼：$codec';
+  }
+
+  @override
+  String get projectInfoColorDolbyVision => '杜比視界';
+
+  @override
+  String get projectInfoAnalysisSection => '分析與辨識記錄';
+
+  @override
+  String get projectInfoAnalysisModeLabel => '分析模式';
+
+  @override
+  String get projectInfoAnalysisModeStandard => '標準分析';
+
+  @override
+  String get projectInfoAnalysisModeFast => '快速分析';
+
+  @override
+  String get projectInfoAnalysisDurationLabel => '分析耗時';
+
+  @override
+  String get projectInfoAnalysisCompletedLabel => '完成時間';
+
+  @override
+  String get projectInfoAnalysisDeviceLabel => '加速設備';
+
+  @override
+  String get projectInfoGpuAccelerated => 'GPU 加速';
+
+  @override
+  String get projectInfoCpuMode => 'CPU 模式';
+
+  @override
+  String get projectInfoNotRecorded => '未記錄';
+
+  @override
+  String projectInfoClipsTotal(int count) {
+    return '共 $count 段';
+  }
+
+  @override
+  String projectInfoClipsGoals(int count) {
+    return '進球 $count';
+  }
+
+  @override
+  String projectInfoClipsSuspect(int count) {
+    return '疑似 $count';
+  }
+
+  @override
+  String projectInfoClipsExcluded(int count) {
+    return '未進 $count';
+  }
+
+  @override
+  String projectInfoClipsNonShot(int count) {
+    return '非投籃 $count';
+  }
+
+  @override
+  String projectInfoClipsReviewed(int count) {
+    return '已審 $count';
+  }
+
+  @override
+  String get projectInfoShooterLabel => '投籃人分組';
+
+  @override
+  String get projectInfoShooterNotRun => '尚未執行投籃人分組';
+
+  @override
+  String projectInfoShooterSummary(int groups, int pending) {
+    return '已分 $groups 組 · $pending 段待辨認';
+  }
+
+  @override
+  String projectInfoShooterSummaryWithTime(
+    int groups,
+    int pending,
+    String time,
+  ) {
+    return '已分 $groups 組 · $pending 段待辨認 · 用時 $time';
+  }
+
+  @override
+  String get projectInfoRosterLabel => '本場名單';
+
+  @override
+  String get projectInfoNoRoster => '未選名單';
+
+  @override
+  String get projectInfoStorageSection => '專案資料與空間佔用';
+
+  @override
+  String get projectInfoStorageNote => '不刪除原影片';
+
+  @override
+  String get projectInfoOpenDataDir => '打開目錄';
+
+  @override
+  String get projectInfoCleanableLabel => '可清理快取';
+
+  @override
+  String projectInfoCleanableBreakdown(
+    String proxies,
+    String portrait,
+    String previews,
+    String detections,
+  ) {
+    return '代理影片 $proxies · 直式預覽 $portrait · 審核預覽 $previews · 中間檢測 $detections';
+  }
+
+  @override
+  String get projectInfoRetainedLabel => '安全保留';
+
+  @override
+  String projectInfoRetainedBreakdown(
+    String db,
+    String shooter,
+    String exports,
+  ) {
+    return '資料庫 $db · 投籃人圖 $shooter · 已匯出成品 $exports';
+  }
+
+  @override
+  String projectInfoCleanCacheButton(String size) {
+    return '清理預覽快取（可釋放 $size）';
+  }
+
+  @override
+  String get projectInfoCleanCacheZero => '暫無可清理快取';
+
+  @override
+  String get projectInfoCleanCacheBusy => '任務執行中，暫不可清理';
+
+  @override
+  String get projectInfoCleanConfirmTitle => '清理預覽快取？';
+
+  @override
+  String projectInfoCleanConfirmBody(String size) {
+    return '將清理可釋放的快取檔案（約 $size），不會刪除審核記錄、投籃人分組和已匯出成品。需要看預覽時會自動重建。';
+  }
+
+  @override
+  String get projectInfoCleanConfirmMissingWarning =>
+      '檢測到原影片已移位：清理本機預覽後，在重新定位原影片前將無法回看快取片段。';
+
+  @override
+  String get projectInfoCleanConfirmAction => '確認清理';
+
+  @override
+  String projectInfoCleanSuccess(String size) {
+    return '已清理預覽快取，釋放 $size';
+  }
+
+  @override
+  String projectInfoCleanFailed(String error) {
+    return '清理快取失敗：$error';
+  }
+
+  @override
+  String projectInfoRecentExport(
+    String mode,
+    int count,
+    String size,
+    String time,
+  ) {
+    return '最近匯出：$mode · $count 段 · $size · $time';
+  }
+
+  @override
+  String get projectInfoNoExports => '暫無匯出記錄';
+
+  @override
+  String get projectInfoExportModeMerge => '合併匯出';
+
+  @override
+  String get projectInfoExportModeSeparate => '分別匯出';
+
+  @override
+  String get projectInfoExportModeByShooter => '按投籃人匯出';
+
+  @override
+  String get projectInfoExportModeByTag => '按標籤匯出';
+
+  @override
+  String projectInfoLoadFailed(String error) {
+    return '讀取專案詳情失敗：$error';
+  }
+
+  @override
+  String get projectInfoRelinkSuccess => '已重新定位原影片';
+
+  @override
+  String projectInfoRelinkFailed(String error) {
+    return '重新定位失敗：$error';
+  }
+
+  @override
+  String get projectInfoStatusMissing => '原影片缺失';
+
+  @override
+  String get projectInfoStatusExported => '已匯出';
+
+  @override
+  String get projectInfoStatusPending => '待審核';
+
+  @override
+  String get projectInfoStatusEmpty => '暫無片段';
+
+  @override
+  String get projectInfoStatusAnalyzing => '分析中';
+
+  @override
+  String get projectInfoLoading => '正在讀取專案詳情…';
+}
