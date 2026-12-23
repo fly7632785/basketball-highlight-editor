@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -501,6 +504,289 @@ void main() {
     expect(
       ja.text('工作目录无法访问或写入，请在偏好设置中重新选择文件夹。'),
       ja.workDirectoryUnavailable,
+    );
+  });
+
+  testWidgets('dynamic regex families translate cleanly across all 4 locales', (
+    tester,
+  ) async {
+    Future<BheLocalizations> loadLocale(Locale locale) async {
+      late BheLocalizations loc;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+          supportedLocales: BheLocalizations.supportedLocales,
+          locale: locale,
+          home: Builder(
+            builder: (context) {
+              loc = BheLocalizations.of(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return loc;
+    }
+
+    final zh = await loadLocale(BheLocale.zh);
+    final en = await loadLocale(BheLocale.en);
+    final zhHant = await loadLocale(BheLocale.zhHant);
+    final ja = await loadLocale(BheLocale.ja);
+
+    final samples = <String>[
+      '标准分析 · 65 个片段 · 用时 30:58',
+      '快速分析 · 可能漏检 · 12 个候选 · 用时 2 分 15 秒',
+      '疑似 0 段 · 已审 0（进 0 / 没进 0）· 剩 0',
+      '疑似 8 段 · 已审 3（判进 2 · 判没进 1） · 剩 5',
+      '疑似剩 4 · 已审 2',
+      '4 秒',
+      '1.5 秒',
+      '片段 01:16',
+      '导出 8 个片段',
+      '已导出 8 个片段',
+      '将导出 2 个视频 · 共 8 段',
+      '将导出 8 段 · 进球',
+      '去审核页看这 3 段 →',
+      '可能没进 2 · 没看到球穿过篮筐',
+      '可能没进 2 段 · 没看到进筐',
+      '导出筛选中：张三（5 段）',
+      '标签 +3',
+      '手机空间不足，还需要约 2.5 GB。',
+      '第 1、2 段的原视频找不到，请在导入页重新定位',
+      '第 2 段的原视频找不到，已跳过；请在导入页重新定位后再分析',
+      '音量 80%',
+      '已用 03:21',
+      '项目保存在：/tmp/demo，可在首页「打开项目」选择该文件夹。',
+      '查看全部 12 条',
+      '已完成 2/5 个标签',
+      '正在合成标签 1/3：未标记',
+      '这个视频的格式（HEVC）手机无法处理。',
+      '手机不支持这个视频格式（MKV），建议先转成普通 MP4 再导入。',
+      '视频读取超时（已等 45 秒）。如果视频在网盘或共享文件夹里，请检查网络后点「重新加载视频」。',
+      '保留 12 个 · 命中率估算 60%',
+      '还有 3 个片段未标标签',
+      '部分完成 2/4',
+      '全部完成 4',
+      '手动 2 · 复核 3',
+      '合并后减少了 2 个片段',
+      '有 3 个重叠片段已合并为一段',
+      '第 1 段 0–10 分钟',
+      '找不到文件或文件夹：a.mp4',
+      '没有权限访问：a.mp4',
+      '发现新版本 v1.2.3',
+      '已经是最新版本（v1.2.3）',
+      '已下载 10 / 20 MB',
+      '获取更新信息失败（HTTP 502）',
+      '连不上更新服务（状态码 503），请稍后再试',
+      '下载失败（状态码 500），请稍后再试',
+      '第 1 / 4 段',
+      '第 2 段',
+      '共 4 段',
+      '第 2 段分析完成',
+      '正在启动第 2 段分析…',
+      '正在添加第 1/3 段视频…',
+      '已添加 3 段视频',
+      '全部 12 个候选片段',
+      '已审核 5 / 12',
+      '显示 4 / 12',
+      '当前筛选的 6 个片段',
+      '将覆盖筛选出的 6 个片段，其中 2 个曾手动调整。',
+      '候选 8',
+      '应用到 10 个片段',
+      '将更新 8 个片段，保留 2 个手动调整片段。',
+      '已更新片段时长，2 个片段靠近视频结尾未调整',
+      '将覆盖全部 10 个片段，其中 2 个曾手动调整。',
+      '5 个',
+      '审核 3/10',
+      '已选 6 / 10',
+      '保留 6 / 10',
+      '“Demo”及其审核记录会从本机移除。',
+      '删除“张三”后，用到这个标签的候选只去掉这个标签，其他标签不变。',
+      '删除「张三」只会从片段上移除该标签，其他标签不变。',
+      '导出 张三 的片段',
+      '合并导出 张三 的片段',
+      '球员：张三',
+      '标签：张三',
+      '轨迹点 18 个',
+      '正在保存到相册 1/3',
+      '已保存 3 个片段到相册',
+      '视频解码不完整 1/4',
+      '处理 1 分 20 秒',
+      '正在导出 1-2/8',
+      '已导出 3/8',
+      '合并导出 · 8 个片段',
+      '按投篮人导出 · 5 个片段',
+      '2026-09-14 · 处理 1.5 秒',
+      '当前已有 12 个片段。重新分析后会替换现有结果，原视频不变。',
+      '片段 00:10 - 00:14 · 时长 4 秒',
+      '候选 1，00:10，已排除',
+      '片段 2，00:25，已判进球',
+      '候选 00:10',
+      '时长 4 秒',
+      '约 5 分钟',
+      '3 分 12 秒',
+      '分析详情：代理 1 秒 · 缓存命中 3',
+      '缓存命中 3',
+      '仅扫描 00:00 - 10:00。',
+      '起点 00:05',
+      '当前位置 00:12',
+      '当前区域 0.40 × 0.30',
+      '当前 00:18',
+      '置信度 82%  ·  轨迹 91%  ·  穿框 100%  ·  篮网 64%',
+      '把握度 82%  ·  进筐 100%  ·  篮网 64%',
+      '代理 2 秒',
+      '第一步，已完成',
+      '系统已自动选择 00:05 作为标记画面',
+      '已自动挑好 00:05 的画面用来框篮筐',
+      '1080p / 无音频',
+      '将导出 3 个竖屏视频',
+      '已导出 3 个竖屏视频',
+      '2 段没找到球，画面可能不准',
+      '第 2 段没导出成功，已停下',
+      '很可能没进 2',
+      '可能没进 3 段',
+      '看折叠的 3',
+      '把 3 段标为没进？',
+      '把这 3 段还没审的片段都标为未进？可随时撤销。',
+      '3 段已标为没进，点左下角可撤销',
+      '导出 5 段进球',
+      '去审 4 段疑似',
+      '看 6 段',
+      '将导出 5 段',
+      '其中很可能没进 2',
+      '其中可能没进 2 段',
+      '没标签的 2 段不导出',
+      '进球 5',
+      '疑似 4',
+      '排除 3',
+      '未进 2',
+      '无法向 Engine 发送请求：connection reset',
+      '请求处理超时：timeout',
+      'Engine 进程已退出（exitCode=1）：stderr detail',
+      'Engine 返回的 task 缺少 id',
+      '选择输出位置失败：cancelled',
+    ];
+
+    final jaForbiddenEn = RegExp(
+      r'Standard analysis|\bclips\b|\bsec\b|\bUncertain\b|\bExport \d+ clips\b|\breviewed \d+|\bElapsed\b|\bWill export\b',
+    );
+    final simplifiedOnlyJa = RegExp(
+      r'[这们个为会发经进还说没时现关开长门问间动车见贝鸟飞马鱼风饭饮选请设认该调导录删载输显确误败击换获启览检错链评赞赏简竖篮筐默]',
+    );
+    final simplifiedOnlyZhHant = RegExp(
+      r'[这们个为会发经进还说没时现关开长门问间动车见贝鸟飞马鱼风饭饮选请设认该调导录删载输显确误败击换获启览检错链评赞赏简竖篮默视项处户组计仅产创备划务单双参变号图场执扩择据损拟断权条构标样毕气汤沟洁济测浅渐滤灵热焦环电画盘矿码离积签紧线终结绕绘统续综维缓编缘缩网联营虽补装视规记论访证识诉试话详语课谁谓谢负质费资赢赶轻较辑边达过运连迟遗邮邻键镜闭闪闲闹闻际随隐难领预频题馆验骑]|导出|分钟|设置|确认|删除|视频|窗口|磁盘|拖拽',
+    );
+
+    // Specific screenshot assertions.
+    expect(
+      ja.text('标准分析 · 65 个片段 · 用时 30:58'),
+      '標準解析 · 65 件 · 経過 30:58',
+    );
+    expect(
+      ja.text('疑似 0 段 · 已审 0（进 0 / 没进 0）· 剩 0'),
+      '要確認 0 · 確認済 0（ゴール 0 / ミス 0）· 残 0',
+    );
+    expect(ja.text('4 秒'), '4 秒');
+    expect(ja.text('片段 01:16'), 'クリップ 01:16');
+    expect(ja.text('导出 8 个片段'), '8 件を書き出す');
+    expect(ja.reviewAddMissed, '見逃し補完');
+
+    // Ordering assertion: 当前区域 must not be hijacked by 当前.
+    expect(zhHant.text('当前区域 0.40 × 0.30'), '目前區域 0.40 × 0.30');
+    expect(ja.text('当前区域 0.40 × 0.30'), '現在の領域 0.40 × 0.30');
+    expect(zhHant.text('当前位置 00:12'), '目前位置 00:12');
+    expect(ja.text('当前位置 00:12'), '現在位置 00:12');
+
+    for (final sample in samples) {
+      expect(zh.text(sample), sample);
+      final enOut = en.text(sample);
+      final hantOut = zhHant.text(sample);
+      final jaOut = ja.text(sample);
+
+      expect(enOut, isNotEmpty);
+      expect(
+        jaOut,
+        isNot(matches(jaForbiddenEn)),
+        reason: 'ja fell back to English for "$sample" -> "$jaOut"',
+      );
+      expect(
+        jaOut,
+        isNot(matches(simplifiedOnlyJa)),
+        reason: 'ja contains Simplified Chinese for "$sample" -> "$jaOut"',
+      );
+      // Skip checking user-supplied names like 张三/Demo; only verify translated text.
+      expect(
+        hantOut,
+        isNot(matches(simplifiedOnlyZhHant)),
+        reason: 'zh_Hant contains Simplified Chinese for "$sample" -> "$hantOut"',
+      );
+      // Identical by design in Japanese and Chinese (shared kanji/units).
+      const jaSameByDesign = {'4 秒', '1.5 秒', '音量 80%', '3 分 12 秒'};
+      if (!jaSameByDesign.contains(sample)) {
+        expect(
+          jaOut,
+          isNot(equals(sample)),
+          reason: 'ja left untranslated for "$sample"',
+        );
+      }
+    }
+  });
+
+  test('app_ja.arb has no untranslated English and dynamic regexes match 1:1', () {
+    final enArb =
+        jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
+            as Map<String, dynamic>;
+    final jaArb =
+        jsonDecode(File('lib/l10n/app_ja.arb').readAsStringSync())
+            as Map<String, dynamic>;
+    final allowSameAsEn = {
+      'appName',
+      'languageChinese',
+      'languageTraditionalChinese',
+      'languageEnglish',
+      'languageJapanese',
+      'projectInfoColorDolbyVision',
+    };
+    for (final entry in jaArb.entries) {
+      if (entry.key.startsWith('@') || allowSameAsEn.contains(entry.key)) {
+        continue;
+      }
+      final jaValue = entry.value.toString();
+      final enValue = enArb[entry.key]?.toString();
+      expect(
+        jaValue,
+        isNot(equals(enValue)),
+        reason: 'app_ja.arb key "${entry.key}" is identical to app_en.arb: "$jaValue"',
+      );
+    }
+
+    final src = File('lib/src/bhe_text.dart').readAsStringSync();
+    Set<String> extractRegexes(String sig) {
+      final start = src.indexOf(sig);
+      expect(start, greaterThanOrEqualTo(0), reason: 'Missing signature: $sig');
+      final end = src.indexOf('\n}', start);
+      final body = src.substring(start, end);
+      return RegExp(r"RegExp\(\s*r'([^']+)'")
+          .allMatches(body)
+          .map((m) => m.group(1)!)
+          .toSet();
+    }
+
+    final mobileRe = extractRegexes('final _mobileCountCopy');
+    final enRe = extractRegexes('String? _translateDynamic(');
+    final hantRe = extractRegexes('String? _translateDynamicZhHant(');
+    final jaRe = extractRegexes('String? _translateDynamicJa(');
+    final allEn = {...mobileRe, ...enRe};
+
+    expect(
+      allEn.difference(hantRe),
+      isEmpty,
+      reason: 'Missing in _translateDynamicZhHant',
+    );
+    expect(
+      allEn.difference(jaRe),
+      isEmpty,
+      reason: 'Missing in _translateDynamicJa',
     );
   });
 }

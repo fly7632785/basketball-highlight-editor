@@ -14,7 +14,7 @@ Future<void> _createManagedProject(
   if (!_canManageProjects(context, state)) return;
   await state.createNewProjectAndPickVideo(
     requireIdle: true,
-    locale: Localizations.localeOf(context).languageCode,
+    locale: Localizations.localeOf(context).toLanguageTag(),
   );
   if (context.mounted && state.projectManagementBlockReason != null) {
     _canManageProjects(context, state);

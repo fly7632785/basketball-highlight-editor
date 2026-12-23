@@ -38,7 +38,43 @@ extension BheLocalizedText on BheLocalizations {
     if (codedError != null) {
       return '${codedError.group(1)}: ${_textZhHant(codedError.group(2)!)}';
     }
-    final dyn = _translateDynamicZhHant(normalized);
+    final errorWithDetail = RegExp(
+      r'^(视频预览加载失败|自动切换标记画面失败|标记画面切换失败|任务状态加载失败|导出记录加载失败|关闭项目失败|退出前保存项目失败|候选片段加载失败|开始记录审核耗时失败)：(.+)$',
+    ).firstMatch(normalized);
+    if (errorWithDetail != null) {
+      const labels = <String, String>{
+        '视频预览加载失败': '影片預覽載入失敗',
+        '自动切换标记画面失败': '自動切換標記畫面失敗',
+        '标记画面切换失败': '標記畫面切換失敗',
+        '任务状态加载失败': '任務狀態載入失敗',
+        '导出记录加载失败': '匯出記錄載入失敗',
+        '关闭项目失败': '關閉專案失敗',
+        '退出前保存项目失败': '退出前儲存專案失敗',
+        '候选片段加载失败': '候選片段載入失敗',
+        '开始记录审核耗时失败': '開始記錄審核耗時失敗',
+      };
+      return '${labels[errorWithDetail.group(1)]}：${_textZhHant(errorWithDetail.group(2)!)}';
+    }
+    final engineDetail = RegExp(
+      r'^(无法向 Engine 发送请求|请求处理超时)：(.+)$',
+    ).firstMatch(normalized);
+    if (engineDetail != null) {
+      final label = engineDetail.group(1) == '请求处理超时'
+          ? '請求處理逾時'
+          : '無法向 Engine 發送請求';
+      return '$label：${_textZhHant(engineDetail.group(2)!)}';
+    }
+    final exited = RegExp(
+      r'^Engine 进程已退出（exitCode=(\d+)）(?:[：:](.+))?$',
+    ).firstMatch(normalized);
+    if (exited != null) {
+      return 'Engine 處理程序已結束（exitCode=${exited.group(1)}）${exited.group(2) == null ? '' : '：${_textZhHant(exited.group(2)!.trim())}'}';
+    }
+    final missingId = RegExp(r'^Engine 返回的 (.+) 缺少 id$').firstMatch(normalized);
+    if (missingId != null) {
+      return 'Engine 返回的 ${missingId.group(1)} 缺少 id';
+    }
+    final dyn = _translateDynamicZhHant(normalized, _textZhHant);
     if (dyn != null) return dyn;
     for (final entry in _traditionalChineseText.entries) {
       if (entry.key.endsWith('：') && normalized.startsWith(entry.key)) {
@@ -71,7 +107,43 @@ extension BheLocalizedText on BheLocalizations {
     if (codedError != null) {
       return '${codedError.group(1)}: ${_textJa(codedError.group(2)!)}';
     }
-    final dyn = _translateDynamicJa(normalized);
+    final errorWithDetail = RegExp(
+      r'^(视频预览加载失败|自动切换标记画面失败|标记画面切换失败|任务状态加载失败|导出记录加载失败|关闭项目失败|退出前保存项目失败|候选片段加载失败|开始记录审核耗时失败)：(.+)$',
+    ).firstMatch(normalized);
+    if (errorWithDetail != null) {
+      const labels = <String, String>{
+        '视频预览加载失败': '動画プレビューの読み込みに失敗しました',
+        '自动切换标记画面失败': 'マーク画面の自動切り替えに失敗しました',
+        '标记画面切换失败': 'マーク画面の切り替えに失敗しました',
+        '任务状态加载失败': 'タスク状態の読み込みに失敗しました',
+        '导出记录加载失败': '書き出し履歴の読み込みに失敗しました',
+        '关闭项目失败': 'プロジェクトを閉じられませんでした',
+        '退出前保存项目失败': '終了前のプロジェクト保存に失敗しました',
+        '候选片段加载失败': '候補クリップの読み込みに失敗しました',
+        '开始记录审核耗时失败': '確認時間の計測を開始できませんでした',
+      };
+      return '${labels[errorWithDetail.group(1)]}：${_textJa(errorWithDetail.group(2)!)}';
+    }
+    final engineDetail = RegExp(
+      r'^(无法向 Engine 发送请求|请求处理超时)：(.+)$',
+    ).firstMatch(normalized);
+    if (engineDetail != null) {
+      final label = engineDetail.group(1) == '请求处理超时'
+          ? 'リクエストがタイムアウトしました'
+          : 'Engine にリクエストを送信できませんでした';
+      return '$label：${_textJa(engineDetail.group(2)!)}';
+    }
+    final exited = RegExp(
+      r'^Engine 进程已退出（exitCode=(\d+)）(?:[：:](.+))?$',
+    ).firstMatch(normalized);
+    if (exited != null) {
+      return 'Engine プロセスが終了しました（exitCode=${exited.group(1)}）${exited.group(2) == null ? '' : '：${_textJa(exited.group(2)!.trim())}'}';
+    }
+    final missingId = RegExp(r'^Engine 返回的 (.+) 缺少 id$').firstMatch(normalized);
+    if (missingId != null) {
+      return 'Engine の応答（${missingId.group(1)}）に id がありません';
+    }
+    final dyn = _translateDynamicJa(normalized, _textJa);
     if (dyn != null) return dyn;
     for (final entry in _japaneseText.entries) {
       if (entry.key.endsWith('：') && normalized.startsWith(entry.key)) {
@@ -2680,48 +2752,77 @@ const _englishText = <String, String>{
       'This phone does not support this video format. Convert it to a standard MP4 and try again.',
   '会删除这个项目和里面的导出文件，不会删相册里的原视频。':
       'Deletes this project and its exported files. The original video in your library will not be deleted.',
+  '离开导入页时未能保存这次改动': 'Could not save changes when leaving the Import page',
+  '编辑': 'Edit',
 };
 
 
-String? _translateDynamicZhHant(String source) {
-  final volPct = RegExp(r'^音量 (.+)$').firstMatch(source);
-  if (volPct != null) return '音量 ${volPct[1]}';
-  final ver = RegExp(r'^发现新版本 (.+)$').firstMatch(source);
-  if (ver != null) return '發現新版本 ${ver[1]}';
-  final latest = RegExp(r'^已经是最新版本（(.+)）$').firstMatch(source);
-  if (latest != null) return '已經是最新版本（${latest[1]}）';
-  final reviewCount = RegExp(r'^审核 (\d+/\d+)$').firstMatch(source);
-  if (reviewCount != null) return '審核 ${reviewCount[1]}';
-  final exporting = RegExp(r'^正在导出 (.+)$').firstMatch(source);
-  if (exporting != null) return '正在匯出 ${exporting[1]}';
-  final keep = RegExp(r'^保留 (\d+) / (\d+)$').firstMatch(source);
-  if (keep != null) return '保留 ${keep[1]} / ${keep[2]}';
-  final clipNum = RegExp(r'^将导出 (\d+) 个竖屏视频$').firstMatch(source);
-  if (clipNum != null) return '將匯出 ${clipNum[1]} 個直式影片';
-  final clipDone = RegExp(r'^已导出 (\d+) 个竖屏视频$').firstMatch(source);
-  if (clipDone != null) return '已匯出 ${clipDone[1]} 個直式影片';
+String? _translateDynamicZhHant(
+  String source,
+  String Function(String) translate,
+) {
+  final mergeTiming = RegExp(
+    r'^「(.+)」在 (\S+) 秒的视频时间戳无法用于合并。请选择有画面的时间段，或从原设备重新导出该视频后再试。$',
+  ).firstMatch(source);
+  if (mergeTiming != null) {
+    return '「${mergeTiming[1]}」在 ${mergeTiming[2]} 秒的影片時間戳無法用於合併。請選擇有畫面的時間段，或從原裝置重新匯出該影片後再試。';
+  }
+  final mobileReviewProgress = RegExp(
+    r'^疑似剩 (\d+) · 已审 (\d+)$',
+  ).firstMatch(source);
+  if (mobileReviewProgress != null) {
+    return '疑似剩 ${mobileReviewProgress[1]} · 已審 ${mobileReviewProgress[2]}';
+  }
+  final groupedExport = RegExp(
+    r'^将导出 (\d+) 个视频 · 共 (\d+) 段$',
+  ).firstMatch(source);
+  if (groupedExport != null) {
+    return '將匯出 ${groupedExport[1]} 個影片 · 共 ${groupedExport[2]} 段';
+  }
+  final willExpP = RegExp(r'^将导出 (\d+) 个竖屏视频$').firstMatch(source);
+  if (willExpP != null) return '將匯出 ${willExpP[1]} 個直式影片';
+  final doneExpP = RegExp(r'^已导出 (\d+) 个竖屏视频$').firstMatch(source);
+  if (doneExpP != null) return '已匯出 ${doneExpP[1]} 個直式影片';
   final noBall = RegExp(r'^(\d+) 段没找到球，画面可能不准$').firstMatch(source);
   if (noBall != null) return '${noBall[1]} 段沒找到球，畫面可能不準';
   final failClip = RegExp(r'^第 (\d+) 段没导出成功，已停下$').firstMatch(source);
   if (failClip != null) return '第 ${failClip[1]} 段沒匯出成功，已停下';
-  final curTime = RegExp(r'^当前 (.+)$').firstMatch(source);
-  if (curTime != null) return '目前 ${curTime[1]}';
-  final curZone = RegExp(r'^当前区域 (.+)$').firstMatch(source);
-  if (curZone != null) return '目前區域 ${curZone[1]}';
-  final engineExit = RegExp(r'^Engine 进程已退出（exitCode=(\d+)）(?:[：:](.+))?$').firstMatch(source);
-  if (engineExit != null) {
-    return 'Engine 處理程序已結束（exitCode=${engineExit[1]}）${engineExit[2] == null ? '' : '：${engineExit[2]!.trim()}'}';
+  final likelyMiss = RegExp(r'^很可能没进 (\d+)$').firstMatch(source);
+  if (likelyMiss != null) return '很可能沒進 ${likelyMiss[1]}';
+  final maybeMiss = RegExp(r'^可能没进 (\d+) 段$').firstMatch(source);
+  if (maybeMiss != null) return '可能沒進 ${maybeMiss[1]} 段';
+  final folded = RegExp(r'^看折叠的 (\d+)$').firstMatch(source);
+  if (folded != null) return '看摺疊的 ${folded[1]}';
+  final markMissQ = RegExp(r'^把 (\d+) 段标为没进？$').firstMatch(source);
+  if (markMissQ != null) return '把 ${markMissQ[1]} 段標為沒進？';
+  final markMissBatch = RegExp(
+    r'^把这 (\d+) 段还没审的片段都标为未进？可随时撤销。$',
+  ).firstMatch(source);
+  if (markMissBatch != null) {
+    return '把這 ${markMissBatch[1]} 段還沒審的片段都標為未進？可隨時復原。';
   }
-  final modeSummary = RegExp(r'^标准分析 · (\d+) 个候选 · 用时 (.+)$').firstMatch(source);
-  if (modeSummary != null) {
-    return '標準分析 · ${modeSummary[1]} 個候選 · 用時 ${modeSummary[2]}';
+  final markNonShotBatch = RegExp(
+    r'^仅将这 (\d+) 段尚未标定的片段标为非投篮？可随时撤销。$',
+  ).firstMatch(source);
+  if (markNonShotBatch != null) {
+    return '僅將這 ${markNonShotBatch[1]} 段尚未標定的片段標為非投籃？可隨時復原。';
   }
-  final procTime = RegExp(r'^(.+) · 处理 (.+)$').firstMatch(source);
-  if (procTime != null) return '${procTime[1]} · 處理 ${procTime[2]}';
-  final updClip = RegExp(r'^已更新片段时长，(\d+) 个片段靠近视频结尾未调整$').firstMatch(source);
-  if (updClip != null) return '已更新片段時長，${updClip[1]} 個片段靠近影片結尾未調整';
-  final confScore = RegExp(r'^置信度 (.+)  ·  轨迹 (.+)  ·  穿框 (.+)$').firstMatch(source);
-  if (confScore != null) return '信心度 ${confScore[1]}  ·  軌跡 ${confScore[2]}  ·  穿框 ${confScore[3]}';
+  final markedMiss = RegExp(r'^(\d+) 段已标为没进，点左下角可撤销$').firstMatch(source);
+  if (markedMiss != null) return '${markedMiss[1]} 段已標為沒進，點左下角可復原';
+  final expGoals = RegExp(r'^导出 (\d+) 段进球$').firstMatch(source);
+  if (expGoals != null) return '匯出 ${expGoals[1]} 段進球';
+  final revSus = RegExp(r'^去审 (\d+) 段疑似$').firstMatch(source);
+  if (revSus != null) return '去審 ${revSus[1]} 段疑似';
+  final viewClips = RegExp(r'^看 (\d+) 段$').firstMatch(source);
+  if (viewClips != null) return '看 ${viewClips[1]} 段';
+  final expClips = RegExp(r'^将导出 (\d+) 段$').firstMatch(source);
+  if (expClips != null) return '將匯出 ${expClips[1]} 段';
+  final subLikely = RegExp(r'^其中很可能没进 (\d+)$').firstMatch(source);
+  if (subLikely != null) return '其中很可能沒進 ${subLikely[1]}';
+  final subMaybe = RegExp(r'^其中可能没进 (\d+) 段$').firstMatch(source);
+  if (subMaybe != null) return '其中可能沒進 ${subMaybe[1]} 段';
+  final untaggedSkip = RegExp(r'^没标签的 (\d+) 段不导出$').firstMatch(source);
+  if (untaggedSkip != null) return '沒標籤的 ${untaggedSkip[1]} 段不匯出';
   final goalsCount = RegExp(r'^进球 (\d+)$').firstMatch(source);
   if (goalsCount != null) return '進球 ${goalsCount[1]}';
   final suspectCount = RegExp(r'^疑似 (\d+)$').firstMatch(source);
@@ -2730,42 +2831,547 @@ String? _translateDynamicZhHant(String source) {
   if (exclCount != null) return '排除 ${exclCount[1]}';
   final missCount = RegExp(r'^未进 (\d+)$').firstMatch(source);
   if (missCount != null) return '未進 ${missCount[1]}';
-  final expGoals = RegExp(r'^导出 (\d+) 段进球$').firstMatch(source);
-  if (expGoals != null) return '匯出 ${expGoals[1]} 段進球';
-  final expClips = RegExp(r'^将导出 (\d+) 段$').firstMatch(source);
-  if (expClips != null) return '將匯出 ${expClips[1]} 段';
-  final revSus = RegExp(r'^去审 (\d+) 段疑似$').firstMatch(source);
-  if (revSus != null) return '去審 ${revSus[1]} 段疑似';
-  final viewClips = RegExp(r'^看 (\d+) 段$').firstMatch(source);
-  if (viewClips != null) return '看 ${viewClips[1]} 段';
-  final progress = RegExp(r'^疑似剩 (\d+) · 已审 (\d+)$').firstMatch(source);
-  if (progress != null) return '疑似剩 ${progress[1]} · 已審 ${progress[2]}';
-  final markMissBatch = RegExp(r'^把这 (\d+) 段还没审的片段都标为未进？可随时撤销。$').firstMatch(source);
-  if (markMissBatch != null) return '把這 ${markMissBatch[1]} 段還沒審的片段都標為未進？可隨時復原。';
-  final markNonShotBatch = RegExp(r'^仅将这 (\d+) 段尚未标定的片段标为非投篮？可随时撤销。$').firstMatch(source);
-  if (markNonShotBatch != null) return '僅將這 ${markNonShotBatch[1]} 段尚未標定的片段標為非投籃？可隨時復原。';
+  final tierExport = RegExp(r'^将导出 (\d+) 段 · (.+)$').firstMatch(source);
+  if (tierExport != null) {
+    return '將匯出 ${tierExport.group(1)} 段 · ${translate(tierExport.group(2)!)}';
+  }
+  final tierInspect = RegExp(r'^去审核页看这 (\d+) 段 →$').firstMatch(source);
+  if (tierInspect != null) {
+    return '去審核頁看這 ${tierInspect.group(1)} 段 →';
+  }
+  final likelyMissCount = RegExp(r'^可能没进 (\d+) · 没看到球穿过篮筐$').firstMatch(source);
+  if (likelyMissCount != null) {
+    return '可能沒進 ${likelyMissCount.group(1)} · 沒看到球穿過籃框';
+  }
+  final likelyMissCountNew = RegExp(
+    r'^可能没进 (\d+) 段 · 没看到进筐$',
+  ).firstMatch(source);
+  if (likelyMissCountNew != null) {
+    return '可能沒進 ${likelyMissCountNew.group(1)} 段 · 沒看到進框';
+  }
+  final suspectProgress = RegExp(
+    r'^疑似 (\d+) 段 · 已审 (\d+)（判进 (\d+) · 判没进 (\d+)） · 剩 (\d+)$',
+  ).firstMatch(source);
+  if (suspectProgress != null) {
+    return '疑似 ${suspectProgress.group(1)} 段 · 已審 ${suspectProgress.group(2)}（判進 ${suspectProgress.group(3)} · 判沒進 ${suspectProgress.group(4)}） · 剩 ${suspectProgress.group(5)}';
+  }
+  final suspectProgressCompact = RegExp(
+    r'^疑似 (\d+) 段 · 已审 (\d+)（进 (\d+) / 没进 (\d+)）· 剩 (\d+)$',
+  ).firstMatch(source);
+  if (suspectProgressCompact != null) {
+    return '疑似 ${suspectProgressCompact.group(1)} 段 · 已審 ${suspectProgressCompact.group(2)}（進 ${suspectProgressCompact.group(3)} / 沒進 ${suspectProgressCompact.group(4)}）· 剩 ${suspectProgressCompact.group(5)}';
+  }
+  final exportFilterBanner = RegExp(
+    r'^导出筛选中：(.+)（(\d+) 段）$',
+  ).firstMatch(source);
+  if (exportFilterBanner != null) {
+    return '匯出篩選中：${translate(exportFilterBanner.group(1)!)}（${exportFilterBanner.group(2)} 段）';
+  }
+  final tagPlus = RegExp(r'^标签 \+(\d+)$').firstMatch(source);
+  if (tagPlus != null) return '標籤 +${tagPlus.group(1)}';
+  final storage = RegExp(r'^手机空间不足，还需要约 ([0-9.]+) GB。$').firstMatch(source);
+  if (storage != null) {
+    return '手機空間不足，還需要約 ${storage.group(1)} GB。';
+  }
+  final missingOpened = RegExp(
+    r'^第 ([\d、]+) 段的原视频找不到，请在导入页重新定位$',
+  ).firstMatch(source);
+  if (missingOpened != null) {
+    return '第 ${missingOpened.group(1)} 段的原影片找不到，請在匯入頁重新定位';
+  }
+  final missingSkipped = RegExp(
+    r'^第 ([\d、]+) 段的原视频找不到，已跳过；请在导入页重新定位后再分析$',
+  ).firstMatch(source);
+  if (missingSkipped != null) {
+    return '第 ${missingSkipped.group(1)} 段的原影片找不到，已略過；請在匯入頁重新定位後再分析';
+  }
+  final volumePercent = RegExp(r'^音量 (\d+)%$').firstMatch(source);
+  if (volumePercent != null) return '音量 ${volumePercent.group(1)}%';
+  final exportElapsed = RegExp(r'^已用 (\d+:\d+(?::\d+)?)$').firstMatch(source);
+  if (exportElapsed != null) return '已用 ${exportElapsed.group(1)}';
+  final savedPath = RegExp(
+    r'^项目(可能)?保存在：([\s\S]+)，可在首页「打开项目」选择该文件夹。$',
+  ).firstMatch(source);
+  if (savedPath != null) {
+    final prefix = savedPath.group(1) == null ? '專案儲存在' : '專案可能儲存在';
+    return '$prefix：${savedPath.group(2)}，可在首頁「打開專案」選擇該資料夾。';
+  }
+  final historyMore = RegExp(r'^查看全部 (\d+) 条$').firstMatch(source);
+  if (historyMore != null) return '查看全部 ${historyMore.group(1)} 條';
+  final labelBatch = RegExp(r'^已完成 (\d+)/(\d+) 个标签$').firstMatch(source);
+  if (labelBatch != null) {
+    return '已完成 ${labelBatch.group(1)}/${labelBatch.group(2)} 個標籤';
+  }
+  final labelProgress = RegExp(r'^正在合成标签 (\d+)/(\d+)：(.+)$').firstMatch(source);
+  if (labelProgress != null) {
+    return '正在合成標籤 ${labelProgress.group(1)}/${labelProgress.group(2)}：${labelProgress.group(3) == '未标记' ? '未標記' : labelProgress.group(3)}';
+  }
+  final mobileFormat = RegExp(r'^这个视频的格式（(.+)）手机无法处理。$').firstMatch(source);
+  if (mobileFormat != null) {
+    return '這個影片的格式（${mobileFormat.group(1)}）手機無法處理。';
+  }
+  final mobileFormatNew = RegExp(
+    r'^手机不支持这个视频格式（(.+)），建议先转成普通 MP4 再导入。$',
+  ).firstMatch(source);
+  if (mobileFormatNew != null) {
+    return '手機不支援這個影片格式（${mobileFormatNew.group(1)}），建議先轉成普通 MP4 再匯入。';
+  }
+  final mediaReadinessTimeout = RegExp(
+    r'^视频读取超时（已等 (\d+) 秒）。如果视频在网盘或共享文件夹里，请检查网络后点「重新加载视频」。$',
+  ).firstMatch(source);
+  if (mediaReadinessTimeout != null) {
+    return '影片讀取逾時（已等 ${mediaReadinessTimeout.group(1)} 秒）。如果影片在雲端硬碟或共享資料夾裡，請檢查網路後點「重新載入影片」。';
+  }
+  final gameStatsSummary = RegExp(
+    r'^保留 (\d+) 个(?: · 命中率估算 (\d+)%)?$',
+  ).firstMatch(source);
+  if (gameStatsSummary != null) {
+    final rate = gameStatsSummary.group(2);
+    return rate == null
+        ? '保留 ${gameStatsSummary.group(1)} 個'
+        : '保留 ${gameStatsSummary.group(1)} 個 · 命中率估算 $rate%';
+  }
+  final untaggedReminder = RegExp(r'^还有 (\d+) 个片段未标标签$').firstMatch(source);
+  if (untaggedReminder != null) {
+    return '還有 ${untaggedReminder.group(1)} 個片段未標標籤';
+  }
+  final historyPartial = RegExp(r'^部分完成 (\d+)/(\d+)$').firstMatch(source);
+  if (historyPartial != null) {
+    return '部分完成 ${historyPartial.group(1)}/${historyPartial.group(2)}';
+  }
+  final historyDone = RegExp(r'^全部完成 (\d+)$').firstMatch(source);
+  if (historyDone != null) return '全部完成 ${historyDone.group(1)}';
+  final excludedSplit = RegExp(r'^手动 (\d+) · 复核 (\d+)$').firstMatch(source);
+  if (excludedSplit != null) {
+    return '手動 ${excludedSplit.group(1)} · 復核 ${excludedSplit.group(2)}';
+  }
+  final reducedClips = RegExp(r'^合并后减少了 (\d+) 个片段$').firstMatch(source);
+  if (reducedClips != null) {
+    return '合併後減少了 ${reducedClips.group(1)} 個片段';
+  }
+  final mergedOverlap = RegExp(r'^有 (\d+) 个重叠片段已合并为一段$').firstMatch(source);
+  if (mergedOverlap != null) {
+    return '有 ${mergedOverlap.group(1)} 個重疊片段已合併為一段';
+  }
+  final minutes = RegExp(r'^(?:第 (\d+) 段 )?(\d+)–(\d+) 分钟$').firstMatch(source);
+  if (minutes != null) {
+    final range = '${minutes.group(2)}–${minutes.group(3)} 分鐘';
+    return minutes.group(1) == null ? range : '第 ${minutes.group(1)} 段 $range';
+  }
+  final missingFile = RegExp(r'^找不到文件或文件夹：(.+)$').firstMatch(source);
+  if (missingFile != null) {
+    return '找不到檔案或資料夾：${missingFile.group(1)}';
+  }
+  final accessDenied = RegExp(r'^没有权限访问：(.+)$').firstMatch(source);
+  if (accessDenied != null) return '沒有權限存取：${accessDenied.group(1)}';
+  final newVersion = RegExp(r'^(发现新版本|新版本) v(.+)$').firstMatch(source);
+  if (newVersion != null) {
+    return '${newVersion.group(1) == '发现新版本' ? '發現新版本' : '新版本'} v${newVersion.group(2)}';
+  }
+  final latest = RegExp(r'^已经是最新版本（v(.+)）$').firstMatch(source);
+  if (latest != null) return '已經是最新版本（v${latest.group(1)}）';
+  final downloaded = RegExp(r'^已下载 (\d+) / (\d+) MB$').firstMatch(source);
+  if (downloaded != null) {
+    return '已下載 ${downloaded.group(1)} / ${downloaded.group(2)} MB';
+  }
+  final httpFailure = RegExp(
+    r'^(获取更新信息失败|下载失败)（HTTP (\d+)）$',
+  ).firstMatch(source);
+  if (httpFailure != null) {
+    return '${httpFailure.group(1) == '下载失败' ? '下載失敗' : '取得更新資訊失敗'}（HTTP ${httpFailure.group(2)}）';
+  }
+  final updateServiceFailure = RegExp(
+    r'^连不上更新服务（状态码 (\d+)），请稍后再试$',
+  ).firstMatch(source);
+  if (updateServiceFailure != null) {
+    return '連不上更新服務（狀態碼 ${updateServiceFailure.group(1)}），請稍後再試';
+  }
+  final downloadStatusFailure = RegExp(
+    r'^下载失败（状态码 (\d+)），请稍后再试$',
+  ).firstMatch(source);
+  if (downloadStatusFailure != null) {
+    return '下載失敗（狀態碼 ${downloadStatusFailure.group(1)}），請稍後再試';
+  }
+  final outLocFail = RegExp(r'^选择输出位置失败：(.+)$').firstMatch(source);
+  if (outLocFail != null) return '選擇輸出位置失敗：${outLocFail[1]}';
+  final portraitStep = RegExp(r'^第 (\d+) / (\d+) 段$').firstMatch(source);
+  if (portraitStep != null) {
+    return '第 ${portraitStep.group(1)} / ${portraitStep.group(2)} 段';
+  }
+  final segment = RegExp(r'^第 (\d+) 段$').firstMatch(source);
+  if (segment != null) return '第 ${segment.group(1)} 段';
+  final partCount = RegExp(r'^共 (\d+) 段$').firstMatch(source);
+  if (partCount != null) return '共 ${partCount.group(1)} 段';
+  final segmentDone = RegExp(r'^第 (\d+) 段分析完成$').firstMatch(source);
+  if (segmentDone != null) return '第 ${segmentDone.group(1)} 段分析完成';
+  final segmentStart = RegExp(r'^正在启动第 (\d+) 段分析…$').firstMatch(source);
+  if (segmentStart != null) return '正在啟動第 ${segmentStart.group(1)} 段分析…';
+  final adding = RegExp(r'^正在添加第 (\d+)/(\d+) 段视频…$').firstMatch(source);
+  if (adding != null) {
+    return '正在加入第 ${adding.group(1)}/${adding.group(2)} 段影片…';
+  }
+  final added = RegExp(r'^已添加 (\d+) 段视频$').firstMatch(source);
+  if (added != null) return '已加入 ${added.group(1)} 段影片';
+  final allCandidates = RegExp(r'^全部 (\d+) 个(?:候选)?片段$').firstMatch(source);
+  if (allCandidates != null) {
+    return '全部 ${allCandidates.group(1)} 個${source.contains('候选') ? '候選' : ''}片段';
+  }
+  final reviewProgress = RegExp(r'^已审核 (\d+) / (\d+)$').firstMatch(source);
+  if (reviewProgress != null) {
+    return '已審核 ${reviewProgress.group(1)} / ${reviewProgress.group(2)}';
+  }
+  final shownCandidates = RegExp(r'^显示 (\d+) / (\d+)$').firstMatch(source);
+  if (shownCandidates != null) {
+    return '顯示 ${shownCandidates.group(1)} / ${shownCandidates.group(2)}';
+  }
+  final filteredCandidates = RegExp(
+    r'^当前筛选的 (\d+) 个(?:候选)?片段$',
+  ).firstMatch(source);
+  if (filteredCandidates != null) {
+    return '目前篩選的 ${filteredCandidates.group(1)} 個${source.contains('候选') ? '候選' : ''}片段';
+  }
+  final overwriteFiltered = RegExp(
+    r'^将覆盖筛选出的 (\d+) 个片段，其中 (\d+) 个曾手动调整。$',
+  ).firstMatch(source);
+  if (overwriteFiltered != null) {
+    return '將覆蓋篩選出的 ${overwriteFiltered.group(1)} 個片段，其中 ${overwriteFiltered.group(2)} 個曾手動調整。';
+  }
+  final candidateCount = RegExp(r'^候选 (\d+)$').firstMatch(source);
+  if (candidateCount != null) return '候選 ${candidateCount.group(1)}';
+  final applyToClips = RegExp(r'^应用到 (\d+) 个片段$').firstMatch(source);
+  if (applyToClips != null) return '套用到 ${applyToClips.group(1)} 個片段';
+  final batchRangeSummary = RegExp(
+    r'^将更新 (\d+) 个片段，保留 (\d+) 个手动调整片段。$',
+  ).firstMatch(source);
+  if (batchRangeSummary != null) {
+    return '將更新 ${batchRangeSummary.group(1)} 個片段，保留 ${batchRangeSummary.group(2)} 個手動調整片段。';
+  }
+  final skippedBatchRange = RegExp(
+    r'^已更新片段时长，(\d+) 个片段靠近视频结尾未调整$',
+  ).firstMatch(source);
+  if (skippedBatchRange != null) {
+    return '已更新片段時長，${skippedBatchRange.group(1)} 個片段靠近影片結尾未調整';
+  }
+  final overwriteBatchRangeSummary = RegExp(
+    r'^将覆盖全部 (\d+) 个片段，其中 (\d+) 个曾手动调整。$',
+  ).firstMatch(source);
+  if (overwriteBatchRangeSummary != null) {
+    return '將覆蓋全部 ${overwriteBatchRangeSummary.group(1)} 個片段，其中 ${overwriteBatchRangeSummary.group(2)} 個曾手動調整。';
+  }
+  final itemCount = RegExp(r'^(\d+) 个$').firstMatch(source);
+  if (itemCount != null) return '${itemCount.group(1)} 個';
+  final reviewCount = RegExp(r'^审核 (\d+)/(\d+)$').firstMatch(source);
+  if (reviewCount != null) {
+    return '審核 ${reviewCount.group(1)}/${reviewCount.group(2)}';
+  }
+  final includedCount = RegExp(r'^(?:已选|保留) (\d+) / (\d+)$').firstMatch(source);
+  if (includedCount != null) {
+    return '${source.startsWith('已选') ? '已選' : '保留'} ${includedCount.group(1)} / ${includedCount.group(2)}';
+  }
+  final exportCount = RegExp(r'^导出 (\d+) 个片段$').firstMatch(source);
+  if (exportCount != null) return '匯出 ${exportCount.group(1)} 個片段';
+  final exported = RegExp(r'^已导出 (\d+) 个片段$').firstMatch(source);
+  if (exported != null) return '已匯出 ${exported.group(1)} 個片段';
+  final deleteCurrent = RegExp(r'^“(.+)”及其审核记录会从本机移除。$').firstMatch(source);
+  if (deleteCurrent != null) {
+    return '「${deleteCurrent.group(1)}」及其審核記錄會從本機移除。';
+  }
+  final deletePlayer = RegExp(
+    r'^删除“(.+)”后，用到这个标签的候选只去掉这个标签，其他标签不变。$',
+  ).firstMatch(source);
+  if (deletePlayer != null) {
+    return '刪除「${deletePlayer.group(1)}」後，用到這個標籤的候選只去掉這個標籤，其他標籤不變。';
+  }
+  final deleteTagNew = RegExp(
+    r'^删除「(.+)」只会从片段上移除该标签，其他标签不变。$',
+  ).firstMatch(source);
+  if (deleteTagNew != null) {
+    return '刪除「${deleteTagNew.group(1)}」只會從片段上移除該標籤，其他標籤不變。';
+  }
+  final exportPlayer = RegExp(r'^导出 (.+) 的片段$').firstMatch(source);
+  if (exportPlayer != null) return '匯出 ${exportPlayer.group(1)} 的片段';
+  final mergePlayer = RegExp(r'^合并导出 (.+) 的片段$').firstMatch(source);
+  if (mergePlayer != null) return '合併匯出 ${mergePlayer.group(1)} 的片段';
+  final currentPlayer = RegExp(r'^球员：(.+)$').firstMatch(source);
+  if (currentPlayer != null) return '球員：${currentPlayer.group(1)}';
+  final currentTags = RegExp(r'^标签：(.+)$').firstMatch(source);
+  if (currentTags != null) return '標籤：${currentTags.group(1)}';
+  final pointCount = RegExp(r'^轨迹点 (\d+) 个$').firstMatch(source);
+  if (pointCount != null) return '軌跡點 ${pointCount.group(1)} 個';
+  final seconds = RegExp(r'^(\d+(?:\.\d+)?) 秒$').firstMatch(source);
+  if (seconds != null) return '${seconds.group(1)} 秒';
+  final savingPhoto = RegExp(r'^正在保存到相册 (\d+)/(\d+)$').firstMatch(source);
+  if (savingPhoto != null) {
+    return '正在儲存到相簿 ${savingPhoto.group(1)}/${savingPhoto.group(2)}';
+  }
+  final savedPhotos = RegExp(r'^已保存 (\d+) 个片段到相册$').firstMatch(source);
+  if (savedPhotos != null) {
+    return '已儲存 ${savedPhotos.group(1)} 個片段到相簿';
+  }
+  final decodeIncomplete = RegExp(r'^视频解码不完整 (\d+)/(\d+)$').firstMatch(source);
+  if (decodeIncomplete != null) {
+    return '影片解碼不完整 ${decodeIncomplete.group(1)}/${decodeIncomplete.group(2)}';
+  }
+  final exportingRange = RegExp(r'^正在导出 (\d+)-(\d+)/(\d+)$').firstMatch(source);
+  if (exportingRange != null) {
+    return '正在匯出 ${exportingRange.group(1)}-${exportingRange.group(2)}/${exportingRange.group(3)}';
+  }
+  final exportedRange = RegExp(r'^已导出 (\d+)/(\d+)$').firstMatch(source);
+  if (exportedRange != null) {
+    return '已匯出 ${exportedRange.group(1)}/${exportedRange.group(2)}';
+  }
+  final heavyImport = RegExp(
+    r'^(.+)。若只是想减少等待，建议先压缩为 1080p MP4 再导入；分析期间不要关闭应用。$',
+  ).firstMatch(source);
+  if (heavyImport != null) {
+    return '${_localizeVideoLabelZhHant(heavyImport.group(1)!)}。若只是想減少等待，建議先壓縮為 1080p MP4 再匯入；分析期間不要關閉應用。';
+  }
+  final heavyImportNew = RegExp(
+    r'^(.+)。想更快可先转成 1080p MP4 再导入；分析期间不要关闭应用。$',
+  ).firstMatch(source);
+  if (heavyImportNew != null) {
+    return '${_localizeVideoLabelZhHant(heavyImportNew.group(1)!)}。想更快可先轉成 1080p MP4 再匯入；分析期間不要關閉應用。';
+  }
+  final elevatedImport = RegExp(
+    r'^(.+)。建议保持电源和磁盘空间充足，想加快速度可先压缩后导入。$',
+  ).firstMatch(source);
+  if (elevatedImport != null) {
+    return '${_localizeVideoLabelZhHant(elevatedImport.group(1)!)}。建議保持電源和磁碟空間充足，想加快速度可先壓縮後匯入。';
+  }
+  final elevatedImportNew = RegExp(
+    r'^(.+)。建议保持电源和磁盘空间充足，想更快可先转成 1080p 再导入。$',
+  ).firstMatch(source);
+  if (elevatedImportNew != null) {
+    return '${_localizeVideoLabelZhHant(elevatedImportNew.group(1)!)}。建議保持電源和磁碟空間充足，想更快可先轉成 1080p 再匯入。';
+  }
+  if (source == '分析会在本地进行，耗时主要取决于视频时长、分辨率和文件码率。') {
+    return '分析會在本機進行，耗時主要取決於影片時長、解析度和檔案位元率。';
+  }
+  if (source == '全程本机分析，耗时取决于视频时长和清晰度。') {
+    return '全程本機分析，耗時取決於影片時長和清晰度。';
+  }
+  final exportSummary = RegExp(
+    r'^(合并导出|分别导出|按标签导出|按投篮人导出) · (\d+) 个片段$',
+  ).firstMatch(source);
+  if (exportSummary != null) {
+    final mode = switch (exportSummary.group(1)) {
+      '合并导出' => '合併匯出',
+      '按投篮人导出' => '按投籃人匯出',
+      '按标签导出' => '按標籤匯出',
+      _ => '分別匯出',
+    };
+    return '$mode · ${exportSummary.group(2)} 個片段';
+  }
+  final exportProcessing = RegExp(r'^(?:(.+) · )?处理 (.+)$').firstMatch(source);
+  if (exportProcessing != null) {
+    final prefix = exportProcessing.group(1);
+    final detail = '處理 ${_zhHantDuration(exportProcessing.group(2)!)}';
+    return prefix == null ? detail : '$prefix · $detail';
+  }
+  final processing = RegExp(r'^处理 (.+)$').firstMatch(source);
+  if (processing != null) {
+    return '處理 ${_zhHantDuration(processing.group(1)!)}';
+  }
+  final applyConfig = RegExp(
+    r'^当前已有 (\d+) 个候选片段。应用后会按新配置重新生成候选，原始视频不会被删除。$',
+  ).firstMatch(source);
+  if (applyConfig != null) {
+    return '目前已有 ${applyConfig.group(1)} 個候選片段。套用後會按新設定重新產生候選，原始影片不會被刪除。';
+  }
+  final applyConfigNew = RegExp(
+    r'^当前已有 (\d+) 个片段。重新分析后会替换现有结果，原视频不变。$',
+  ).firstMatch(source);
+  if (applyConfigNew != null) {
+    return '目前已有 ${applyConfigNew.group(1)} 個片段。重新分析後會替換現有結果，原影片不變。';
+  }
+  final clipRange = RegExp(r'^片段 (.+) - (.+) · 时长 (.+)$').firstMatch(source);
+  if (clipRange != null) {
+    return '片段 ${clipRange.group(1)} - ${clipRange.group(2)} · 時長 ${_zhHantDuration(clipRange.group(3)!)}';
+  }
+  final candidateAria = RegExp(
+    r'^候选 (\d+)，(.+)，(已排除|自动排除|已保留)$',
+  ).firstMatch(source);
+  if (candidateAria != null) {
+    final status = switch (candidateAria.group(3)) {
+      '已排除' => '已排除',
+      '自动排除' => '自動排除',
+      _ => '已保留',
+    };
+    return '候選 ${candidateAria.group(1)}，${candidateAria.group(2)}，$status';
+  }
+  final clipAria = RegExp(
+    r'^片段 (\d+)，(.+)，(系统判未进|已判未进|已判进球)$',
+  ).firstMatch(source);
+  if (clipAria != null) {
+    final status = switch (clipAria.group(3)) {
+      '系统判未进' => '系統判未進',
+      '已判未进' => '已判未進',
+      _ => '已判進球',
+    };
+    return '片段 ${clipAria.group(1)}，${clipAria.group(2)}，$status';
+  }
+  final candidateAt = RegExp(r'^候选 (.+)$').firstMatch(source);
+  if (candidateAt != null) return '候選 ${candidateAt.group(1)}';
+  final clipAt = RegExp(r'^片段 (\d+:\d+(?::\d+)?)$').firstMatch(source);
+  if (clipAt != null) return '片段 ${clipAt.group(1)}';
+  final duration = RegExp(r'^时长 (.+)$').firstMatch(source);
+  if (duration != null) return '時長 ${_zhHantDuration(duration.group(1)!)}';
+  final selectedCount = RegExp(r'^已选 (\d+) / (\d+)$').firstMatch(source);
+  if (selectedCount != null) {
+    return '已選 ${selectedCount.group(1)} / ${selectedCount.group(2)}';
+  }
+  final timeWithUnit = RegExp(r'^(\d+) 秒$').firstMatch(source);
+  if (timeWithUnit != null) return '${timeWithUnit.group(1)} 秒';
+  final estimatedMinutes = RegExp(r'^约 (.+) 分钟$').firstMatch(source);
+  if (estimatedMinutes != null) {
+    return '約 ${estimatedMinutes.group(1)} 分鐘';
+  }
+  final minutesWithUnit = RegExp(r'^(\d+) 分 (\d+) 秒$').firstMatch(source);
+  if (minutesWithUnit != null) {
+    return '${minutesWithUnit.group(1)} 分 ${minutesWithUnit.group(2)} 秒';
+  }
+  final analysisDetail = RegExp(r'^分析详情：(.+)$').firstMatch(source);
+  if (analysisDetail != null) {
+    var detail = analysisDetail.group(1)!;
+    const stageLabels = <String, String>{
+      '环境检查': '環境檢查',
+      '预处理': '前處理',
+      '快速扫描': '快速掃描',
+      '筛选片段': '篩選片段',
+      '精细分析': '精細分析',
+      '篮筐确认': '籃框確認',
+      '生成封面': '產生封面',
+      '保存结果': '儲存結果',
+      '加速': '加速',
+      '代理': '代理',
+      '粗扫': '粗掃',
+      '候选': '候選',
+      '精筛': '精篩',
+      '篮筐复核': '籃框復核',
+      '封面': '封面',
+      '落库': '儲存結果',
+    };
+    for (final entry in stageLabels.entries) {
+      detail = detail.replaceAll(entry.key, entry.value);
+    }
+    detail = detail.replaceAllMapped(
+      RegExp(r'缓存命中 (\d+)'),
+      (match) => '快取命中 ${match.group(1)}',
+    );
+    detail = _zhHantDuration(detail);
+    return '分析詳情：$detail';
+  }
+  final cacheHit = RegExp(r'^缓存命中 (\d+)$').firstMatch(source);
+  if (cacheHit != null) return '快取命中 ${cacheHit.group(1)}';
+  final processingDuration = RegExp(r'^处理 (.+)$').firstMatch(source);
+  if (processingDuration != null) {
+    return '處理 ${_zhHantDuration(processingDuration.group(1)!)}';
+  }
+  final completed = RegExp(
+    r'^(快速分析 · 可能漏检|标准分析) · (\d+) 个(?:候选|片段)(?: · 用时 (.+))?$',
+  ).firstMatch(source);
+  if (completed != null) {
+    final mode = completed.group(1) == '标准分析' ? '標準分析' : '快速分析 · 可能漏檢';
+    final unit = source.contains('个候选') ? '個候選' : '個片段';
+    final elapsed = completed.group(3);
+    return '$mode · ${completed.group(2)} $unit${elapsed == null ? '' : ' · 用時 ${_zhHantDuration(elapsed)}'}';
+  }
+  final rangeHint = RegExp(r'^仅扫描 (.+) - (.+)。$').firstMatch(source);
+  if (rangeHint != null) {
+    return '僅掃描 ${rangeHint.group(1)} - ${rangeHint.group(2)}。';
+  }
+  final startEnd = RegExp(r'^(起点|终点) (.+)$').firstMatch(source);
+  if (startEnd != null) {
+    return '${startEnd.group(1) == '起点' ? '起點' : '終點'} ${startEnd.group(2)}';
+  }
+  final currentPosition = RegExp(r'^当前位置 (.+)$').firstMatch(source);
+  if (currentPosition != null) return '目前位置 ${currentPosition.group(1)}';
+  final currentRegion = RegExp(r'^当前区域 (.+)$').firstMatch(source);
+  if (currentRegion != null) return '目前區域 ${currentRegion.group(1)}';
+  final currentTime = RegExp(r'^当前 (.+)$').firstMatch(source);
+  if (currentTime != null) return '目前 ${currentTime.group(1)}';
+  final compactEvidence = RegExp(
+    r'^置信度 (.+)  ·  轨迹 (.+)  ·  穿框 (.+)  ·  篮网 (.+)$',
+  ).firstMatch(source);
+  if (compactEvidence != null) {
+    return '信心度 ${compactEvidence.group(1)}  ·  軌跡 ${compactEvidence.group(2)}  ·  穿框 ${compactEvidence.group(3)}  ·  籃網 ${compactEvidence.group(4)}';
+  }
+  final compactEvidenceNew = RegExp(
+    r'^把握度 (.+)  ·  进筐 (.+)  ·  篮网 (.+)$',
+  ).firstMatch(source);
+  if (compactEvidenceNew != null) {
+    return '把握度 ${compactEvidenceNew.group(1)}  ·  進框 ${compactEvidenceNew.group(2)}  ·  籃網 ${compactEvidenceNew.group(3)}';
+  }
+  final stageTiming = RegExp(r'^(代理|粗扫|候选|精筛|封面|落库) (.+)$').firstMatch(source);
+  if (stageTiming != null) {
+    const labels = <String, String>{
+      '代理': '代理',
+      '粗扫': '粗掃',
+      '候选': '候選',
+      '精筛': '精篩',
+      '封面': '封面',
+      '落库': '儲存結果',
+    };
+    return '${labels[stageTiming.group(1)]} ${_zhHantDuration(stageTiming.group(2)!)}';
+  }
+  final stepStatus = RegExp(r'^(.+)，(已完成|未完成)$').firstMatch(source);
+  if (stepStatus != null) {
+    return '${translate(stepStatus.group(1)!)}，${stepStatus.group(2) == '已完成' ? '已完成' : '未完成'}';
+  }
+  final autoFrame = RegExp(r'^系统已自动选择 (.+) 作为标记画面$').firstMatch(source);
+  if (autoFrame != null) {
+    return '系統已自動選擇 ${autoFrame.group(1)} 作為標記畫面';
+  }
+  final autoFrameNew = RegExp(r'^已自动挑好 (.+) 的画面用来框篮筐$').firstMatch(source);
+  if (autoFrameNew != null) {
+    return '已自動挑好 ${autoFrameNew.group(1)} 的畫面用來框籃框';
+  }
+  final videoWithoutAudio = RegExp(r'^(.+ / )无音频$').firstMatch(source);
+  if (videoWithoutAudio != null) {
+    return '${videoWithoutAudio.group(1)}無音訊';
+  }
   return null;
 }
 
-String? _translateDynamicJa(String source) {
-  final volPct = RegExp(r'^音量 (.+)$').firstMatch(source);
-  if (volPct != null) return '音量 ${volPct[1]}';
-  final ver = RegExp(r'^发现新版本 (.+)$').firstMatch(source);
-  if (ver != null) return '新しいバージョン ${ver[1]} が見つかりました';
-  final latest = RegExp(r'^已经是最新版本（(.+)）$').firstMatch(source);
-  if (latest != null) return '最新バージョンです（${latest[1]}）';
-  final reviewCount = RegExp(r'^审核 (\d+/\d+)$').firstMatch(source);
-  if (reviewCount != null) return '確認 ${reviewCount[1]}';
-  final exporting = RegExp(r'^正在导出 (.+)$').firstMatch(source);
-  if (exporting != null) return '書き出し中 ${exporting[1]}';
-  final keep = RegExp(r'^保留 (\d+) / (\d+)$').firstMatch(source);
-  if (keep != null) return '採用 ${keep[1]} / ${keep[2]}';
+String _localizeVideoLabelZhHant(String value) => value
+    .replaceAll('分辨率未知', '解析度未知')
+    .replaceAll('文件大小未知', '檔案大小未知');
+
+String _zhHantDuration(String value) => value
+    .replaceAll('小时', '小時')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+String? _translateDynamicJa(
+  String source,
+  String Function(String) translate,
+) {
+  final mergeTiming = RegExp(
+    r'^「(.+)」在 (\S+) 秒的视频时间戳无法用于合并。请选择有画面的时间段，或从原设备重新导出该视频后再试。$',
+  ).firstMatch(source);
+  if (mergeTiming != null) {
+    return '「${mergeTiming[1]}」の ${mergeTiming[2]} 秒の動画タイムスタンプは結合に使用できません。映像のある範囲を選ぶか、元の端末から動画を書き出し直してください。';
+  }
+  final mobileReviewProgress = RegExp(
+    r'^疑似剩 (\d+) · 已审 (\d+)$',
+  ).firstMatch(source);
+  if (mobileReviewProgress != null) {
+    return '要確認残り ${mobileReviewProgress[1]} · 確認済 ${mobileReviewProgress[2]}';
+  }
+  final groupedExport = RegExp(
+    r'^将导出 (\d+) 个视频 · 共 (\d+) 段$',
+  ).firstMatch(source);
+  if (groupedExport != null) {
+    return '${groupedExport[1]} 本の動画を書き出し · 計 ${groupedExport[2]} 件';
+  }
   final willExpP = RegExp(r'^将导出 (\d+) 个竖屏视频$').firstMatch(source);
   if (willExpP != null) return '${willExpP[1]} 本の縦型動画を書き出します';
   final doneExpP = RegExp(r'^已导出 (\d+) 个竖屏视频$').firstMatch(source);
   if (doneExpP != null) return '${doneExpP[1]} 本の縦型動画を書き出しました';
   final noBall = RegExp(r'^(\d+) 段没找到球，画面可能不准$').firstMatch(source);
-  if (noBall != null) return '${noBall[1]} クリップでボールが見つかりません。切り抜き位置が不正確な可能性があります';
+  if (noBall != null) {
+    return '${noBall[1]} クリップでボールが見つかりません。切り抜き位置が不正確な可能性があります';
+  }
   final failClip = RegExp(r'^第 (\d+) 段没导出成功，已停下$').firstMatch(source);
   if (failClip != null) return '第 ${failClip[1]} クリップの書き出しに失敗し、停止しました';
   final likelyMiss = RegExp(r'^很可能没进 (\d+)$').firstMatch(source);
@@ -2776,12 +3382,22 @@ String? _translateDynamicJa(String source) {
   if (folded != null) return '折りたたみの ${folded[1]} 件を見る';
   final markMissQ = RegExp(r'^把 (\d+) 段标为没进？$').firstMatch(source);
   if (markMissQ != null) return '${markMissQ[1]} クリップをミスにしますか？';
-  final markMissBatch = RegExp(r'^把这 (\d+) 段还没审的片段都标为未进？可随时撤销。$').firstMatch(source);
-  if (markMissBatch != null) return '未確認の ${markMissBatch[1]} クリップをすべてミスにしますか？いつでも取り消せます。';
-  final markNonShotBatch = RegExp(r'^仅将这 (\d+) 段尚未标定的片段标为非投篮？可随时撤销。$').firstMatch(source);
-  if (markNonShotBatch != null) return '未分類の ${markNonShotBatch[1]} クリップを非シュートにしますか？いつでも取り消せます。';
+  final markMissBatch = RegExp(
+    r'^把这 (\d+) 段还没审的片段都标为未进？可随时撤销。$',
+  ).firstMatch(source);
+  if (markMissBatch != null) {
+    return '未確認の ${markMissBatch[1]} クリップをすべてミスにしますか？いつでも取り消せます。';
+  }
+  final markNonShotBatch = RegExp(
+    r'^仅将这 (\d+) 段尚未标定的片段标为非投篮？可随时撤销。$',
+  ).firstMatch(source);
+  if (markNonShotBatch != null) {
+    return '未分類の ${markNonShotBatch[1]} クリップを非シュートにしますか？いつでも取り消せます。';
+  }
   final markedMiss = RegExp(r'^(\d+) 段已标为没进，点左下角可撤销$').firstMatch(source);
-  if (markedMiss != null) return '${markedMiss[1]} クリップをミスにしました（左下から取り消し可能）';
+  if (markedMiss != null) {
+    return '${markedMiss[1]} クリップをミスにしました（左下から取り消し可能）';
+  }
   final expGoals = RegExp(r'^导出 (\d+) 段进球$').firstMatch(source);
   if (expGoals != null) return '${expGoals[1]} 件のゴールを書き出し';
   final revSus = RegExp(r'^去审 (\d+) 段疑似$').firstMatch(source);
@@ -2804,49 +3420,516 @@ String? _translateDynamicJa(String source) {
   if (exclCount != null) return '除外 ${exclCount[1]}';
   final missCount = RegExp(r'^未进 (\d+)$').firstMatch(source);
   if (missCount != null) return 'ミス ${missCount[1]}';
-  final curTime = RegExp(r'^当前 (.+)$').firstMatch(source);
-  if (curTime != null) return '現在 ${curTime[1]}';
-  final curZone = RegExp(r'^当前区域 (.+)$').firstMatch(source);
-  if (curZone != null) return '現在の領域 ${curZone[1]}';
-  final progress = RegExp(r'^疑似剩 (\d+) · 已审 (\d+)$').firstMatch(source);
-  if (progress != null) return '要確認残り ${progress[1]} · 確認済み ${progress[2]}';
-  final modeSummary = RegExp(r'^标准分析 · (\d+) 个候选 · 用时 (.+)$').firstMatch(source);
-  if (modeSummary != null) return '標準解析 · ${modeSummary[1]} 候補 · 時間 ${modeSummary[2]}';
-  final procTime = RegExp(r'^(.+) · 处理 (.+)$').firstMatch(source);
-  if (procTime != null) return '${procTime[1]} · 処理 ${procTime[2]}';
-  final engineExit = RegExp(r'^Engine 进程已退出（exitCode=(\d+)）(?:[：:](.+))?$').firstMatch(source);
-  if (engineExit != null) {
-    return 'Engine プロセスが終了しました（exitCode=${engineExit[1]}）${engineExit[2] == null ? '' : '：${engineExit[2]!.trim()}'}';
+  final tierExport = RegExp(r'^将导出 (\d+) 段 · (.+)$').firstMatch(source);
+  if (tierExport != null) {
+    return '${tierExport.group(1)} 件を書き出します · ${translate(tierExport.group(2)!)}';
+  }
+  final tierInspect = RegExp(r'^去审核页看这 (\d+) 段 →$').firstMatch(source);
+  if (tierInspect != null) {
+    return 'この ${tierInspect.group(1)} 件を確認画面で見る →';
+  }
+  final likelyMissCount = RegExp(r'^可能没进 (\d+) · 没看到球穿过篮筐$').firstMatch(source);
+  if (likelyMissCount != null) {
+    return 'ミス可能性 ${likelyMissCount.group(1)} · ボールのリング通過を確認できず';
+  }
+  final likelyMissCountNew = RegExp(
+    r'^可能没进 (\d+) 段 · 没看到进筐$',
+  ).firstMatch(source);
+  if (likelyMissCountNew != null) {
+    return 'ミス可能性 ${likelyMissCountNew.group(1)} 件 · ゴールを確認できず';
+  }
+  final suspectProgress = RegExp(
+    r'^疑似 (\d+) 段 · 已审 (\d+)（判进 (\d+) · 判没进 (\d+)） · 剩 (\d+)$',
+  ).firstMatch(source);
+  if (suspectProgress != null) {
+    return '要確認 ${suspectProgress.group(1)} · 確認済 ${suspectProgress.group(2)}（ゴール ${suspectProgress.group(3)} · ミス ${suspectProgress.group(4)}）· 残 ${suspectProgress.group(5)}';
+  }
+  final suspectProgressCompact = RegExp(
+    r'^疑似 (\d+) 段 · 已审 (\d+)（进 (\d+) / 没进 (\d+)）· 剩 (\d+)$',
+  ).firstMatch(source);
+  if (suspectProgressCompact != null) {
+    return '要確認 ${suspectProgressCompact.group(1)} · 確認済 ${suspectProgressCompact.group(2)}（ゴール ${suspectProgressCompact.group(3)} / ミス ${suspectProgressCompact.group(4)}）· 残 ${suspectProgressCompact.group(5)}';
+  }
+  final exportFilterBanner = RegExp(
+    r'^导出筛选中：(.+)（(\d+) 段）$',
+  ).firstMatch(source);
+  if (exportFilterBanner != null) {
+    return '書き出し絞り込み：${translate(exportFilterBanner.group(1)!)}（${exportFilterBanner.group(2)} 件）';
+  }
+  final tagPlus = RegExp(r'^标签 \+(\d+)$').firstMatch(source);
+  if (tagPlus != null) return 'タグ +${tagPlus.group(1)}';
+  final storage = RegExp(r'^手机空间不足，还需要约 ([0-9.]+) GB。$').firstMatch(source);
+  if (storage != null) {
+    return '端末の空き容量が不足しています。あと約 ${storage.group(1)} GB 必要です。';
+  }
+  final missingOpened = RegExp(
+    r'^第 ([\d、]+) 段的原视频找不到，请在导入页重新定位$',
+  ).firstMatch(source);
+  if (missingOpened != null) {
+    return '第 ${missingOpened.group(1)} 本の元動画が見つかりません。読み込みページで再指定してください';
+  }
+  final missingSkipped = RegExp(
+    r'^第 ([\d、]+) 段的原视频找不到，已跳过；请在导入页重新定位后再分析$',
+  ).firstMatch(source);
+  if (missingSkipped != null) {
+    return '第 ${missingSkipped.group(1)} 本の元動画が見つからないためスキップしました。再指定してから解析してください';
+  }
+  final volumePercent = RegExp(r'^音量 (\d+)%$').firstMatch(source);
+  if (volumePercent != null) return '音量 ${volumePercent.group(1)}%';
+  final exportElapsed = RegExp(r'^已用 (\d+:\d+(?::\d+)?)$').firstMatch(source);
+  if (exportElapsed != null) return '経過 ${exportElapsed.group(1)}';
+  final savedPath = RegExp(
+    r'^项目(可能)?保存在：([\s\S]+)，可在首页「打开项目」选择该文件夹。$',
+  ).firstMatch(source);
+  if (savedPath != null) {
+    final prefix = savedPath.group(1) == null
+        ? 'プロジェクトの保存先'
+        : 'プロジェクトの保存先（候補）';
+    return '$prefix：${savedPath.group(2)}。ホームの「プロジェクトを開く」からこのフォルダを選択できます。';
+  }
+  final historyMore = RegExp(r'^查看全部 (\d+) 条$').firstMatch(source);
+  if (historyMore != null) return '全 ${historyMore.group(1)} 件を表示';
+  final labelBatch = RegExp(r'^已完成 (\d+)/(\d+) 个标签$').firstMatch(source);
+  if (labelBatch != null) {
+    return 'タグ ${labelBatch.group(1)}/${labelBatch.group(2)} 完了';
+  }
+  final labelProgress = RegExp(r'^正在合成标签 (\d+)/(\d+)：(.+)$').firstMatch(source);
+  if (labelProgress != null) {
+    return 'タグを結合中 ${labelProgress.group(1)}/${labelProgress.group(2)}：${labelProgress.group(3) == '未标记' ? 'タグなし' : labelProgress.group(3)}';
+  }
+  final mobileFormat = RegExp(r'^这个视频的格式（(.+)）手机无法处理。$').firstMatch(source);
+  if (mobileFormat != null) {
+    return 'この動画形式（${mobileFormat.group(1)}）はこの端末で処理できません。';
+  }
+  final mobileFormatNew = RegExp(
+    r'^手机不支持这个视频格式（(.+)），建议先转成普通 MP4 再导入。$',
+  ).firstMatch(source);
+  if (mobileFormatNew != null) {
+    return 'この動画形式（${mobileFormatNew.group(1)}）は未対応です。標準 MP4 に変換してから読み込んでください。';
+  }
+  final mediaReadinessTimeout = RegExp(
+    r'^视频读取超时（已等 (\d+) 秒）。如果视频在网盘或共享文件夹里，请检查网络后点「重新加载视频」。$',
+  ).firstMatch(source);
+  if (mediaReadinessTimeout != null) {
+    return '動画の読み込みがタイムアウトしました（${mediaReadinessTimeout.group(1)} 秒待機）。クラウドや共有フォルダにある場合はネットワークを確認して「動画を再読み込み」を押してください。';
+  }
+  final gameStatsSummary = RegExp(
+    r'^保留 (\d+) 个(?: · 命中率估算 (\d+)%)?$',
+  ).firstMatch(source);
+  if (gameStatsSummary != null) {
+    final rate = gameStatsSummary.group(2);
+    return rate == null
+        ? '採用 ${gameStatsSummary.group(1)} 件'
+        : '採用 ${gameStatsSummary.group(1)} 件 · 推定成功率 $rate%';
+  }
+  final untaggedReminder = RegExp(r'^还有 (\d+) 个片段未标标签$').firstMatch(source);
+  if (untaggedReminder != null) {
+    return 'タグ未設定のクリップが ${untaggedReminder.group(1)} 件あります';
+  }
+  final historyPartial = RegExp(r'^部分完成 (\d+)/(\d+)$').firstMatch(source);
+  if (historyPartial != null) {
+    return '一部完了 ${historyPartial.group(1)}/${historyPartial.group(2)}';
+  }
+  final historyDone = RegExp(r'^全部完成 (\d+)$').firstMatch(source);
+  if (historyDone != null) return 'すべて完了 ${historyDone.group(1)}';
+  final excludedSplit = RegExp(r'^手动 (\d+) · 复核 (\d+)$').firstMatch(source);
+  if (excludedSplit != null) {
+    return '手動 ${excludedSplit.group(1)} · 確認 ${excludedSplit.group(2)}';
+  }
+  final reducedClips = RegExp(r'^合并后减少了 (\d+) 个片段$').firstMatch(source);
+  if (reducedClips != null) {
+    return '結合によりクリップ数が ${reducedClips.group(1)} 件減りました。';
+  }
+  final mergedOverlap = RegExp(r'^有 (\d+) 个重叠片段已合并为一段$').firstMatch(source);
+  if (mergedOverlap != null) {
+    return '重複する ${mergedOverlap.group(1)} 件のクリップを 1 本に結合しました';
+  }
+  final minutes = RegExp(r'^(?:第 (\d+) 段 )?(\d+)–(\d+) 分钟$').firstMatch(source);
+  if (minutes != null) {
+    final range = '${minutes.group(2)}–${minutes.group(3)} 分';
+    return minutes.group(1) == null ? range : '第 ${minutes.group(1)} 本 $range';
+  }
+  final missingFile = RegExp(r'^找不到文件或文件夹：(.+)$').firstMatch(source);
+  if (missingFile != null) {
+    return 'ファイルまたはフォルダが見つかりません：${missingFile.group(1)}';
+  }
+  final accessDenied = RegExp(r'^没有权限访问：(.+)$').firstMatch(source);
+  if (accessDenied != null) {
+    return 'アクセス権限がありません：${accessDenied.group(1)}';
+  }
+  final newVersion = RegExp(r'^(发现新版本|新版本) v(.+)$').firstMatch(source);
+  if (newVersion != null) {
+    return '${newVersion.group(1) == '发现新版本' ? '新しいバージョンが利用可能' : '新バージョン'} v${newVersion.group(2)}';
+  }
+  final latest = RegExp(r'^已经是最新版本（v(.+)）$').firstMatch(source);
+  if (latest != null) return '最新バージョンです（v${latest.group(1)}）';
+  final downloaded = RegExp(r'^已下载 (\d+) / (\d+) MB$').firstMatch(source);
+  if (downloaded != null) {
+    return 'ダウンロード済み ${downloaded.group(1)} / ${downloaded.group(2)} MB';
+  }
+  final httpFailure = RegExp(
+    r'^(获取更新信息失败|下载失败)（HTTP (\d+)）$',
+  ).firstMatch(source);
+  if (httpFailure != null) {
+    return '${httpFailure.group(1) == '下载失败' ? 'ダウンロードに失敗しました' : '更新情報を取得できませんでした'}（HTTP ${httpFailure.group(2)}）';
+  }
+  final updateServiceFailure = RegExp(
+    r'^连不上更新服务（状态码 (\d+)），请稍后再试$',
+  ).firstMatch(source);
+  if (updateServiceFailure != null) {
+    return '更新サービスに接続できません（ステータス ${updateServiceFailure.group(1)}）。しばらくしてから再試行してください';
+  }
+  final downloadStatusFailure = RegExp(
+    r'^下载失败（状态码 (\d+)），请稍后再试$',
+  ).firstMatch(source);
+  if (downloadStatusFailure != null) {
+    return 'ダウンロードに失敗しました（ステータス ${downloadStatusFailure.group(1)}）。しばらくしてから再試行してください';
   }
   final outLocFail = RegExp(r'^选择输出位置失败：(.+)$').firstMatch(source);
   if (outLocFail != null) return '出力先を選択できませんでした：${outLocFail[1]}';
-  final missingId = RegExp(r'^Engine 返回的 (.+) 缺少 id$').firstMatch(source);
-  if (missingId != null) return 'Engine の応答（${missingId[1]}）に id がありません';
-  final mergeTiming = RegExp(
-    r'^「(.+)」在 (\S+) 秒的视频时间戳无法用于合并。请选择有画面的时间段，或从原设备重新导出该视频后再试。$',
-  ).firstMatch(source);
-  if (mergeTiming != null) {
-    return '「${mergeTiming[1]}」の ${mergeTiming[2]} 秒の動画タイムスタンプは結合に使用できません。映像のある範囲を選ぶか、元の端末から動画を書き出し直してください。';
+  final portraitStep = RegExp(r'^第 (\d+) / (\d+) 段$').firstMatch(source);
+  if (portraitStep != null) {
+    return '${portraitStep.group(1)} / ${portraitStep.group(2)} 件目';
   }
-  final errDetail = RegExp(
-    r'^(视频预览加载失败|自动切换标记画面失败|标记画面切换失败|任务状态加载失败|导出记录加载失败|关闭项目失败|退出前保存项目失败|候选片段加载失败|开始记录审核耗时失败)：(.+)$',
+  final segment = RegExp(r'^第 (\d+) 段$').firstMatch(source);
+  if (segment != null) return '第 ${segment.group(1)} 本';
+  final partCount = RegExp(r'^共 (\d+) 段$').firstMatch(source);
+  if (partCount != null) return '計 ${partCount.group(1)} 本';
+  final segmentDone = RegExp(r'^第 (\d+) 段分析完成$').firstMatch(source);
+  if (segmentDone != null) return '第 ${segmentDone.group(1)} 本の解析完了';
+  final segmentStart = RegExp(r'^正在启动第 (\d+) 段分析…$').firstMatch(source);
+  if (segmentStart != null) return '第 ${segmentStart.group(1)} 本の解析を開始中…';
+  final adding = RegExp(r'^正在添加第 (\d+)/(\d+) 段视频…$').firstMatch(source);
+  if (adding != null) {
+    return '${adding.group(1)}/${adding.group(2)} 本目の動画を追加中…';
+  }
+  final added = RegExp(r'^已添加 (\d+) 段视频$').firstMatch(source);
+  if (added != null) return '${added.group(1)} 本の動画を追加しました';
+  final allCandidates = RegExp(r'^全部 (\d+) 个(?:候选)?片段$').firstMatch(source);
+  if (allCandidates != null) {
+    return '全 ${allCandidates.group(1)} 件の${source.contains('候选') ? '候補クリップ' : 'クリップ'}';
+  }
+  final reviewProgress = RegExp(r'^已审核 (\d+) / (\d+)$').firstMatch(source);
+  if (reviewProgress != null) {
+    return '確認済 ${reviewProgress.group(1)} / ${reviewProgress.group(2)}';
+  }
+  final shownCandidates = RegExp(r'^显示 (\d+) / (\d+)$').firstMatch(source);
+  if (shownCandidates != null) {
+    return '表示 ${shownCandidates.group(1)} / ${shownCandidates.group(2)}';
+  }
+  final filteredCandidates = RegExp(
+    r'^当前筛选的 (\d+) 个(?:候选)?片段$',
   ).firstMatch(source);
-  if (errDetail != null) {
-    const labels = <String, String>{
-      '视频预览加载失败': '動画プレビューの読み込みに失敗しました',
-      '自动切换标记画面失败': 'マーク画面の自動切り替えに失敗しました',
-      '标记画面切换失败': 'マーク画面の切り替えに失敗しました',
-      '任务状态加载失败': 'タスク状態の読み込みに失敗しました',
-      '导出记录加载失败': '書き出し履歴の読み込みに失敗しました',
-      '关闭项目失败': 'プロジェクトを閉じられませんでした',
-      '退出前保存项目失败': '終了前のプロジェクト保存に失敗しました',
-      '候选片段加载失败': '候補クリップの読み込みに失敗しました',
-      '开始记录审核耗时失败': '確認時間の計測を開始できませんでした',
+  if (filteredCandidates != null) {
+    return '絞り込み中の ${filteredCandidates.group(1)} 件';
+  }
+  final overwriteFiltered = RegExp(
+    r'^将覆盖筛选出的 (\d+) 个片段，其中 (\d+) 个曾手动调整。$',
+  ).firstMatch(source);
+  if (overwriteFiltered != null) {
+    return '絞り込み中の ${overwriteFiltered.group(1)} 件を上書きします（うち手動調整 ${overwriteFiltered.group(2)} 件）。';
+  }
+  final candidateCount = RegExp(r'^候选 (\d+)$').firstMatch(source);
+  if (candidateCount != null) return '候補 ${candidateCount.group(1)}';
+  final applyToClips = RegExp(r'^应用到 (\d+) 个片段$').firstMatch(source);
+  if (applyToClips != null) return '${applyToClips.group(1)} 件に適用';
+  final batchRangeSummary = RegExp(
+    r'^将更新 (\d+) 个片段，保留 (\d+) 个手动调整片段。$',
+  ).firstMatch(source);
+  if (batchRangeSummary != null) {
+    return '${batchRangeSummary.group(1)} 件を更新し、手動調整済みの ${batchRangeSummary.group(2)} 件を保持します。';
+  }
+  final skippedBatchRange = RegExp(
+    r'^已更新片段时长，(\d+) 个片段靠近视频结尾未调整$',
+  ).firstMatch(source);
+  if (skippedBatchRange != null) {
+    return 'クリップ長を更新しました（動画末尾に近い ${skippedBatchRange.group(1)} 件は未変更）';
+  }
+  final overwriteBatchRangeSummary = RegExp(
+    r'^将覆盖全部 (\d+) 个片段，其中 (\d+) 个曾手动调整。$',
+  ).firstMatch(source);
+  if (overwriteBatchRangeSummary != null) {
+    return '全 ${overwriteBatchRangeSummary.group(1)} 件を上書きします（うち手動調整 ${overwriteBatchRangeSummary.group(2)} 件）。';
+  }
+  final itemCount = RegExp(r'^(\d+) 个$').firstMatch(source);
+  if (itemCount != null) return '${itemCount.group(1)} 件';
+  final reviewCount = RegExp(r'^审核 (\d+)/(\d+)$').firstMatch(source);
+  if (reviewCount != null) {
+    return '確認 ${reviewCount.group(1)}/${reviewCount.group(2)}';
+  }
+  final includedCount = RegExp(r'^(?:已选|保留) (\d+) / (\d+)$').firstMatch(source);
+  if (includedCount != null) {
+    return '採用 ${includedCount.group(1)} / ${includedCount.group(2)}';
+  }
+  final exportCount = RegExp(r'^导出 (\d+) 个片段$').firstMatch(source);
+  if (exportCount != null) return '${exportCount.group(1)} 件を書き出す';
+  final exported = RegExp(r'^已导出 (\d+) 个片段$').firstMatch(source);
+  if (exported != null) return '${exported.group(1)} 件を書き出しました';
+  final deleteCurrent = RegExp(r'^“(.+)”及其审核记录会从本机移除。$').firstMatch(source);
+  if (deleteCurrent != null) {
+    return '「${deleteCurrent.group(1)}」と確認履歴をこの端末から削除します。';
+  }
+  final deletePlayer = RegExp(
+    r'^删除“(.+)”后，用到这个标签的候选只去掉这个标签，其他标签不变。$',
+  ).firstMatch(source);
+  if (deletePlayer != null) {
+    return '「${deletePlayer.group(1)}」を削除すると、該当クリップからこのタグだけを取り除きます。';
+  }
+  final deleteTagNew = RegExp(
+    r'^删除「(.+)」只会从片段上移除该标签，其他标签不变。$',
+  ).firstMatch(source);
+  if (deleteTagNew != null) {
+    return '「${deleteTagNew.group(1)}」を削除すると、クリップからこのタグだけを取り除きます。';
+  }
+  final exportPlayer = RegExp(r'^导出 (.+) 的片段$').firstMatch(source);
+  if (exportPlayer != null) return '${exportPlayer.group(1)} のクリップを書き出す';
+  final mergePlayer = RegExp(r'^合并导出 (.+) 的片段$').firstMatch(source);
+  if (mergePlayer != null) return '${mergePlayer.group(1)} のクリップを結合書き出し';
+  final currentPlayer = RegExp(r'^球员：(.+)$').firstMatch(source);
+  if (currentPlayer != null) return '選手：${currentPlayer.group(1)}';
+  final currentTags = RegExp(r'^标签：(.+)$').firstMatch(source);
+  if (currentTags != null) return 'タグ：${currentTags.group(1)}';
+  final pointCount = RegExp(r'^轨迹点 (\d+) 个$').firstMatch(source);
+  if (pointCount != null) return '軌跡点 ${pointCount.group(1)}';
+  final seconds = RegExp(r'^(\d+(?:\.\d+)?) 秒$').firstMatch(source);
+  if (seconds != null) return '${seconds.group(1)} 秒';
+  final savingPhoto = RegExp(r'^正在保存到相册 (\d+)/(\d+)$').firstMatch(source);
+  if (savingPhoto != null) {
+    return '写真アプリに保存中 ${savingPhoto.group(1)}/${savingPhoto.group(2)}';
+  }
+  final savedPhotos = RegExp(r'^已保存 (\d+) 个片段到相册$').firstMatch(source);
+  if (savedPhotos != null) {
+    return '${savedPhotos.group(1)} 件を写真アプリに保存しました';
+  }
+  final decodeIncomplete = RegExp(r'^视频解码不完整 (\d+)/(\d+)$').firstMatch(source);
+  if (decodeIncomplete != null) {
+    return '動画のデコードが不完全です ${decodeIncomplete.group(1)}/${decodeIncomplete.group(2)}';
+  }
+  final exportingRange = RegExp(r'^正在导出 (\d+)-(\d+)/(\d+)$').firstMatch(source);
+  if (exportingRange != null) {
+    return '書き出し中 ${exportingRange.group(1)}-${exportingRange.group(2)}/${exportingRange.group(3)}';
+  }
+  final exportedRange = RegExp(r'^已导出 (\d+)/(\d+)$').firstMatch(source);
+  if (exportedRange != null) {
+    return '書き出し済み ${exportedRange.group(1)}/${exportedRange.group(2)}';
+  }
+  final heavyImport = RegExp(
+    r'^(.+)。若只是想减少等待，建议先压缩为 1080p MP4 再导入；分析期间不要关闭应用。$',
+  ).firstMatch(source);
+  if (heavyImport != null) {
+    return '${_localizeVideoLabelJa(heavyImport.group(1)!)}。待ち時間を減らすには 1080p MP4 に圧縮してから読み込んでください。解析中はアプリを閉じないでください。';
+  }
+  final heavyImportNew = RegExp(
+    r'^(.+)。想更快可先转成 1080p MP4 再导入；分析期间不要关闭应用。$',
+  ).firstMatch(source);
+  if (heavyImportNew != null) {
+    return '${_localizeVideoLabelJa(heavyImportNew.group(1)!)}。高速化するには先に 1080p MP4 に変換してください。解析中はアプリを閉じないでください。';
+  }
+  final elevatedImport = RegExp(
+    r'^(.+)。建议保持电源和磁盘空间充足，想加快速度可先压缩后导入。$',
+  ).firstMatch(source);
+  if (elevatedImport != null) {
+    return '${_localizeVideoLabelJa(elevatedImport.group(1)!)}。電源と空き容量を確保してください。圧縮してから読み込むと高速です。';
+  }
+  final elevatedImportNew = RegExp(
+    r'^(.+)。建议保持电源和磁盘空间充足，想更快可先转成 1080p 再导入。$',
+  ).firstMatch(source);
+  if (elevatedImportNew != null) {
+    return '${_localizeVideoLabelJa(elevatedImportNew.group(1)!)}。電源と空き容量を確保してください。先に 1080p に変換すると高速です。';
+  }
+  if (source == '分析会在本地进行，耗时主要取决于视频时长、分辨率和文件码率。') {
+    return '解析はローカルで実行されます。所要時間は主に動画の長さ・解像度・ビットレートに依存します。';
+  }
+  if (source == '全程本机分析，耗时取决于视频时长和清晰度。') {
+    return '解析はすべてこの端末で実行されます。所要時間は動画の長さと解像度に依存します。';
+  }
+  final exportSummary = RegExp(
+    r'^(合并导出|分别导出|按标签导出|按投篮人导出) · (\d+) 个片段$',
+  ).firstMatch(source);
+  if (exportSummary != null) {
+    final mode = switch (exportSummary.group(1)) {
+      '合并导出' => '結合書き出し',
+      '按投篮人导出' => 'シューター別書き出し',
+      '按标签导出' => 'タグ別書き出し',
+      _ => '個別書き出し',
     };
-    return '${labels[errDetail[1]]}：${errDetail[2]}';
+    return '$mode · ${exportSummary.group(2)} 件';
+  }
+  final exportProcessing = RegExp(r'^(?:(.+) · )?处理 (.+)$').firstMatch(source);
+  if (exportProcessing != null) {
+    final prefix = exportProcessing.group(1);
+    final detail = '処理 ${_jaDuration(exportProcessing.group(2)!)}';
+    return prefix == null ? detail : '$prefix · $detail';
+  }
+  final processing = RegExp(r'^处理 (.+)$').firstMatch(source);
+  if (processing != null) return '処理 ${_jaDuration(processing.group(1)!)}';
+  final applyConfig = RegExp(
+    r'^当前已有 (\d+) 个候选片段。应用后会按新配置重新生成候选，原始视频不会被删除。$',
+  ).firstMatch(source);
+  if (applyConfig != null) {
+    return '現在 ${applyConfig.group(1)} 件の候補があります。適用すると新しい設定で再生成されますが、元動画は削除されません。';
+  }
+  final applyConfigNew = RegExp(
+    r'^当前已有 (\d+) 个片段。重新分析后会替换现有结果，原视频不变。$',
+  ).firstMatch(source);
+  if (applyConfigNew != null) {
+    return '現在 ${applyConfigNew.group(1)} 件のクリップがあります。再解析すると結果が置き換えられますが、元動画は変更されません。';
+  }
+  final clipRange = RegExp(r'^片段 (.+) - (.+) · 时长 (.+)$').firstMatch(source);
+  if (clipRange != null) {
+    return 'クリップ ${clipRange.group(1)} - ${clipRange.group(2)} · 長さ ${_jaDuration(clipRange.group(3)!)}';
+  }
+  final candidateAria = RegExp(
+    r'^候选 (\d+)，(.+)，(已排除|自动排除|已保留)$',
+  ).firstMatch(source);
+  if (candidateAria != null) {
+    final status = switch (candidateAria.group(3)) {
+      '已排除' => '除外済み',
+      '自动排除' => '自動除外',
+      _ => '採用済み',
+    };
+    return '候補 ${candidateAria.group(1)}、${candidateAria.group(2)}、$status';
+  }
+  final clipAria = RegExp(
+    r'^片段 (\d+)，(.+)，(系统判未进|已判未进|已判进球)$',
+  ).firstMatch(source);
+  if (clipAria != null) {
+    final status = switch (clipAria.group(3)) {
+      '系统判未进' => 'システム判定ミス',
+      '已判未进' => 'ミス',
+      _ => 'ゴール',
+    };
+    return 'クリップ ${clipAria.group(1)}、${clipAria.group(2)}、$status';
+  }
+  final candidateAt = RegExp(r'^候选 (.+)$').firstMatch(source);
+  if (candidateAt != null) return '候補 ${candidateAt.group(1)}';
+  final clipAt = RegExp(r'^片段 (\d+:\d+(?::\d+)?)$').firstMatch(source);
+  if (clipAt != null) return 'クリップ ${clipAt.group(1)}';
+  final duration = RegExp(r'^时长 (.+)$').firstMatch(source);
+  if (duration != null) return '長さ ${_jaDuration(duration.group(1)!)}';
+  final selectedCount = RegExp(r'^已选 (\d+) / (\d+)$').firstMatch(source);
+  if (selectedCount != null) {
+    return '採用 ${selectedCount.group(1)} / ${selectedCount.group(2)}';
+  }
+  final timeWithUnit = RegExp(r'^(\d+) 秒$').firstMatch(source);
+  if (timeWithUnit != null) return '${timeWithUnit.group(1)} 秒';
+  final estimatedMinutes = RegExp(r'^约 (.+) 分钟$').firstMatch(source);
+  if (estimatedMinutes != null) return '約 ${estimatedMinutes.group(1)} 分';
+  final minutesWithUnit = RegExp(r'^(\d+) 分 (\d+) 秒$').firstMatch(source);
+  if (minutesWithUnit != null) {
+    return '${minutesWithUnit.group(1)} 分 ${minutesWithUnit.group(2)} 秒';
+  }
+  final analysisDetail = RegExp(r'^分析详情：(.+)$').firstMatch(source);
+  if (analysisDetail != null) {
+    var detail = analysisDetail.group(1)!;
+    const stageLabels = <String, String>{
+      '环境检查': '環境確認',
+      '预处理': '前処理',
+      '快速扫描': '高速スキャン',
+      '筛选片段': 'クリップ絞り込み',
+      '精细分析': '詳細解析',
+      '篮筐确认': 'リング確認',
+      '生成封面': 'サムネイル生成',
+      '保存结果': '結果保存',
+      '加速': '加速',
+      '代理': 'プロキシ',
+      '粗扫': '粗スキャン',
+      '候选': '候補',
+      '精筛': '詳細絞り込み',
+      '篮筐复核': 'リング確認',
+      '封面': 'サムネイル',
+      '落库': '結果保存',
+    };
+    for (final entry in stageLabels.entries) {
+      detail = detail.replaceAll(entry.key, entry.value);
+    }
+    detail = detail.replaceAllMapped(
+      RegExp(r'缓存命中 (\d+)'),
+      (match) => 'キャッシュヒット ${match.group(1)}',
+    );
+    detail = _jaDuration(detail);
+    return '解析詳細：$detail';
+  }
+  final cacheHit = RegExp(r'^缓存命中 (\d+)$').firstMatch(source);
+  if (cacheHit != null) return 'キャッシュヒット ${cacheHit.group(1)}';
+  final processingDuration = RegExp(r'^处理 (.+)$').firstMatch(source);
+  if (processingDuration != null) {
+    return '処理 ${_jaDuration(processingDuration.group(1)!)}';
+  }
+  final completed = RegExp(
+    r'^(快速分析 · 可能漏检|标准分析) · (\d+) 个(?:候选|片段)(?: · 用时 (.+))?$',
+  ).firstMatch(source);
+  if (completed != null) {
+    final mode = completed.group(1) == '标准分析' ? '標準解析' : '高速解析 · 見逃しの可能性あり';
+    final unit = source.contains('个候选') ? '候補' : '件';
+    final elapsed = completed.group(3);
+    return '$mode · ${completed.group(2)} $unit${elapsed == null ? '' : ' · 経過 ${_jaDuration(elapsed)}'}';
+  }
+  final rangeHint = RegExp(r'^仅扫描 (.+) - (.+)。$').firstMatch(source);
+  if (rangeHint != null) {
+    return '${rangeHint.group(1)} - ${rangeHint.group(2)} のみスキャン。';
+  }
+  final startEnd = RegExp(r'^(起点|终点) (.+)$').firstMatch(source);
+  if (startEnd != null) {
+    return '${startEnd.group(1) == '起点' ? '開始' : '終了'} ${startEnd.group(2)}';
+  }
+  final currentPosition = RegExp(r'^当前位置 (.+)$').firstMatch(source);
+  if (currentPosition != null) return '現在位置 ${currentPosition.group(1)}';
+  final currentRegion = RegExp(r'^当前区域 (.+)$').firstMatch(source);
+  if (currentRegion != null) return '現在の領域 ${currentRegion.group(1)}';
+  final currentTime = RegExp(r'^当前 (.+)$').firstMatch(source);
+  if (currentTime != null) return '現在 ${currentTime.group(1)}';
+  final compactEvidence = RegExp(
+    r'^置信度 (.+)  ·  轨迹 (.+)  ·  穿框 (.+)  ·  篮网 (.+)$',
+  ).firstMatch(source);
+  if (compactEvidence != null) {
+    return '信頼度 ${compactEvidence.group(1)}  ·  軌跡 ${compactEvidence.group(2)}  ·  通過 ${compactEvidence.group(3)}  ·  ネット ${compactEvidence.group(4)}';
+  }
+  final compactEvidenceNew = RegExp(
+    r'^把握度 (.+)  ·  进筐 (.+)  ·  篮网 (.+)$',
+  ).firstMatch(source);
+  if (compactEvidenceNew != null) {
+    return '確信度 ${compactEvidenceNew.group(1)}  ·  リング ${compactEvidenceNew.group(2)}  ·  ネット ${compactEvidenceNew.group(3)}';
+  }
+  final stageTiming = RegExp(r'^(代理|粗扫|候选|精筛|封面|落库) (.+)$').firstMatch(source);
+  if (stageTiming != null) {
+    const labels = <String, String>{
+      '代理': 'プロキシ',
+      '粗扫': '粗スキャン',
+      '候选': '候補',
+      '精筛': '詳細絞り込み',
+      '封面': 'サムネイル',
+      '落库': '結果保存',
+    };
+    return '${labels[stageTiming.group(1)]} ${_jaDuration(stageTiming.group(2)!)}';
+  }
+  final stepStatus = RegExp(r'^(.+)，(已完成|未完成)$').firstMatch(source);
+  if (stepStatus != null) {
+    return '${translate(stepStatus.group(1)!)}、${stepStatus.group(2) == '已完成' ? '完了' : '未完了'}';
+  }
+  final autoFrame = RegExp(r'^系统已自动选择 (.+) 作为标记画面$').firstMatch(source);
+  if (autoFrame != null) {
+    return '${autoFrame.group(1)} をマーク画面として自動選択しました';
+  }
+  final autoFrameNew = RegExp(r'^已自动挑好 (.+) 的画面用来框篮筐$').firstMatch(source);
+  if (autoFrameNew != null) {
+    return 'リング枠設定用に ${autoFrameNew.group(1)} のフレームを自動選択しました';
+  }
+  final videoWithoutAudio = RegExp(r'^(.+ / )无音频$').firstMatch(source);
+  if (videoWithoutAudio != null) {
+    return '${videoWithoutAudio.group(1)}音声なし';
   }
   return null;
 }
+
+String _localizeVideoLabelJa(String value) => value
+    .replaceAll('分辨率未知', '解像度不明')
+    .replaceAll('文件大小未知', 'ファイルサイズ不明');
+
+String _jaDuration(String value) => value
+    .replaceAll('小时', '時間')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
 
 
 const _traditionalChineseText = <String, String>{
@@ -3670,7 +4753,7 @@ const _traditionalChineseText = <String, String>{
   '\\n实际耗时会受视频编码、磁盘和设备负载影响。': '\\n實際耗時會受影片編碼、磁碟和設備負載影響。',
   '选择原始视频后即可框选篮筐区域。': '選擇原始影片後即可框選籃框區域。',
   '视频元数据已读取，可以重新生成预览后继续框选。': '影片元資料已讀取，可以重新生成預覽後繼續框選。',
-  '预览准备好后即可拖拽框选篮筐区域。': '預覽準備好後即可拖拽框選籃框區域。',
+  '预览准备好后即可拖拽框选篮筐区域。': '預覽準備好後即可拖曳框選籃框區域。',
   '拖动时间轴两端即可调整。视频会跳到正在拖动的一端；原视频不会被修改。': '拖曳時間軸兩端即可調整。影片會跳到正在拖曳的一端；原影片不會被修改。',
   '分析完成后会在这里预览候选片段，点击播放开始': '分析完成後會在這裡預覽候選片段，點選播放開始',
   '综合轨迹穿框、篮网运动和反弹等信号得出，只用于排序和辅助审核。': '綜合軌跡穿框、籃網運動和反彈等信號得出，只用於排序和輔助審核。',
@@ -4354,6 +5437,46 @@ const _traditionalChineseText = <String, String>{
   '下一段': '下一段',
   '拿不准': '不確定',
   '等待分析出片段': '等待分析出片段',
+  '离开导入页时未能保存这次改动': '離開匯入頁時未能儲存這次變更',
+  '编辑': '編輯',
+  '\n实际耗时会受视频编码、磁盘和设备负载影响。': '\n實際耗時會受影片編碼、磁碟和裝置負載影響。',
+  '「全部」是系统找到的所有候选；「保留」是还没被排除的（包括你点了保留的和还没审核的）；「排除」是你打了叉的。\n推荐：看完一遍后点「保留」再过一遍，这里的就是最终会导出的；还可以在「保留」里接着按球员标签、篮筐检测结果筛选，挑出要重点检查的。': '「全部」是系統找到的所有候選；「保留」是還沒被排除的（包括你點了保留的和還沒審核的）；「排除」是你打了叉的。\n推薦：看完一遍後點「保留」再過一遍，這裡的就是最終會匯出的；還可以在「保留」裡接著按球員標籤、籃框偵測結果篩選，挑出要重點檢查的。',
+  '上次识别已中断，可以重新识别': '上次辨識已中斷，可以重新辨識',
+  '低置信度': '低信心度',
+  '你排除的': '你排除的',
+  '保留片段 (C / Enter)': '保留片段 (C / Enter)',
+  '候选已发生变化，请刷新': '候選已發生變化，請重新整理',
+  '先框投篮分析区（橙色）': '先框投籃分析區（橙色）',
+  '全部 / 保留 / 排除': '全部 / 保留 / 排除',
+  '再框篮网检测区（白色）': '再框籃網偵測區（白色）',
+  '出手图为空': '出手圖為空',
+  '出手图已失效': '出手圖已失效',
+  '分享全部': '分享全部',
+  '名单中已有同名球友': '名單中已有同名球友',
+  '命中率（估算）': '命中率（估算）',
+  '完成管理': '完成管理',
+  '已保留片段': '已保留片段',
+  '已排除': '已排除',
+  '已有重型任务正在运行': '已有重型任務正在執行',
+  '快捷键\nSpace  播放/暂停\nL  循环当前\nA  显示/关闭标注\n↑ / ↓  切换候选\n← / →  快退/快进 2 秒 · 加 Shift 每次 0.1 秒\nC / Enter  保留\nX / ` / Backspace  排除\n1–9、Q–P  设置球员标签 · 0  清除\nCmd/Ctrl+Z  撤销': '快捷鍵\nSpace  播放/暫停\nL  循環目前\nA  顯示/關閉標註\n↑ / ↓  切換候選\n← / →  快退/快進 2 秒 · 加 Shift 每次 0.1 秒\nC / Enter  保留\nX / ` / Backspace  排除\n1–9、Q–P  設定球員標籤 · 0  清除\nCmd/Ctrl+Z  復原',
+  '所有原视频均不可读取或已变化': '所有原影片均無法讀取或已變化',
+  '所有原视频均已变化': '所有原影片均已變化',
+  '投手模型未安装或无法读取。请重新安装含投手模型的桌面运行时；源码安装可运行 scripts/prepare_shooter_models.py --output models/shooter。': '投手模型未安裝或無法讀取。請重新安裝含投手模型的桌面執行環境；原始碼安裝可執行 scripts/prepare_shooter_models.py --output models/shooter。',
+  '投篮人不存在': '投籃人不存在',
+  '排除片段': '排除片段',
+  '排除片段 (X / ` / Backspace)': '排除片段 (X / ` / Backspace)',
+  '推定穿框': '推定穿框',
+  '无法启动识别任务': '無法啟動辨識任務',
+  '无法解码候选片段，请重新关联可读取的原视频。': '無法解碼候選片段，請重新關聯可讀取的原影片。',
+  '橙色框覆盖球靠近篮圈上方、穿过篮圈到落出网下的整段路线。区域要明显大于篮圈，宽约占画面的四分之一以上，太小系统会提示；别框进整块篮板、球员或地面。系统会先自动识别，不准就拖动或缩放；篮筐被挡住先换画面时间。': '橙色框覆蓋球靠近籃圈上方、穿過籃圈到落出網下的整段路線。區域要明顯大於籃圈，寬約佔畫面的四分之一以上，太小系統會提示；別框進整塊籃板、球員或地面。系統會先自動辨識，不準就拖動或縮放；籃框被擋住先換畫面時間。',
+  '没有可撤销的纠错': '沒有可復原的更正',
+  '没有可识别的候选片段': '沒有可辨識的候選片段',
+  '点「篮网检测区」切换到白色框，只覆盖篮圈下沿到网底的篮网摆动范围，用来判断球有没有穿网。别框进篮板、球员或地面；改动自动保存。': '點「籃網偵測區」切換到白色框，只覆蓋籃圈下沿到網底的籃網擺動範圍，用來判斷球有沒有穿網。別框進籃板、球員或地面；變更自動儲存。',
+  '球友名称已被修改': '球友名稱已被修改',
+  '等待 Engine': '等待 Engine',
+  '该片段没有可留存的出手图': '該片段沒有可留存的出手圖',
+  '请先关联到本场名单中的球友': '請先關聯到本場名單中的球友',
+  '请先恢复或取消未完成的任务': '請先恢復或取消未完成的任務',
 };
 
 const _japaneseText = <String, String>{
@@ -4558,7 +5681,7 @@ const _japaneseText = <String, String>{
   '片段时间轴': 'クリップタイムライン',
   '清除筛选': '絞り込みを解除',
   '更多操作': 'その他の操作',
-  '补漏片段': '見逃しクリップを追加',
+  '补漏片段': '見逃し補完',
   '系统判非投篮：球没到篮筐': '非シュート判定：ボールがリングに届かず',
   '撤销上一步': '直前の操作を取り消す',
   '调整范围': '範囲を調整',
@@ -6448,4 +7571,6 @@ const _japaneseText = <String, String>{
   '文件选择器还没关掉，请稍等几秒或重启 App 再试。': 'ファイル選択画面が開いたままです。数秒待つか再起動してください。',
   '手机不支持这个视频格式，建议先转成普通 MP4 再导入。': 'この端末では未対応の形式です。標準 MP4 に変換してから読み込んでください。',
   '会删除这个项目和里面的导出文件，不会删相册里的原视频。': 'プロジェクトと書き出しファイルを削除します。元動画は削除されません。',
+  '离开导入页时未能保存这次改动': '読み込みページを離れる際に変更を保存できませんでした',
+  '编辑': '編集',
 };

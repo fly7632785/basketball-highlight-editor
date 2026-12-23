@@ -4801,12 +4801,12 @@ class BheLocalizationsZhHant extends BheLocalizationsZh {
 
   @override
   String shooterWorkspaceHintShort(String nonShotKey) {
-    return '拖拽或按分組前的字母鍵 · 空白鍵播放 · V 看原影片 · $nonShotKey 非投籃';
+    return '拖曳或按分組前的字母鍵 · 空白鍵播放 · V 看原影片 · $nonShotKey 非投籃';
   }
 
   @override
   String shooterWorkspaceHint(String undoKey, String nonShotKey) {
-    return '拖拽卡片到左側分組，或按分組前的字母鍵 · 空白鍵播放 · V 看原影片 · $nonShotKey 非投籃 · $undoKey 復原';
+    return '拖曳卡片到左側分組，或按分組前的字母鍵 · 空白鍵播放 · V 看原影片 · $nonShotKey 非投籃 · $undoKey 復原';
   }
 
   @override

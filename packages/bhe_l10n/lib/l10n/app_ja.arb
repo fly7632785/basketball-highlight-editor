@@ -229,7 +229,7 @@
   "rangeTimelineLabel": "クリップタイムライン",
   "reviewClearFilters": "絞り込みを解除",
   "reviewMoreActions": "その他の操作",
-  "reviewAddMissed": "見逃しクリップを追加",
+  "reviewAddMissed": "見逃し補完",
   "reviewNeverNearRim": "非シュート判定：ボールがリングに届かず",
   "reviewUndoLast": "直前の操作を取り消す",
   "reviewAdjustRange": "範囲を調整",

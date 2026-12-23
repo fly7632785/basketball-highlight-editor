@@ -766,7 +766,7 @@ class BheLocalizationsJa extends BheLocalizations {
   String get reviewMoreActions => 'その他の操作';
 
   @override
-  String get reviewAddMissed => '見逃しクリップを追加';
+  String get reviewAddMissed => '見逃し補完';
 
   @override
   String get reviewNeverNearRim => '非シュート判定：ボールがリングに届かず';

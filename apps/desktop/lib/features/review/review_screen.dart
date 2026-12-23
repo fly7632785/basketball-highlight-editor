@@ -5007,7 +5007,10 @@ class _CandidateInspector extends StatelessWidget {
                         child: KeyedSubtree(
                           key: const Key('candidate-evidence-summary'),
                           child: Text(
-                            reasonText,
+                            localeCode == 'ja' &&
+                                    reasonText.startsWith('リング確認')
+                                ? 'リング確認'
+                                : reasonText,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall?.copyWith(
