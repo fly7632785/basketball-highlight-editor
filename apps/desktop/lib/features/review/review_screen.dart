@@ -9016,7 +9016,7 @@ class _CandidateShooterButton extends ConsumerWidget {
             .firstOrNull;
     final displayName = person == null
         ? s.shooterPending
-        : shooterName(context, person);
+        : shooterName(context, person, m.groups);
     final canEdit =
         enabled && m.manualEditable && shooterManualAssignable(candidate);
     final foreground = canEdit ? c.textPrimary : c.textTertiary;

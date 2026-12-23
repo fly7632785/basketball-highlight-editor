@@ -655,11 +655,12 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final shooterModel = ref.watch(shooterGroupingProvider);
     final shooterNames = <String, String>{
       for (final g in shooterModel.groups)
-        if (g['id'] is String) g['id'] as String: shooterName(context, g),
+        if (g['id'] is String)
+          g['id'] as String: shooterName(context, g, shooterModel.groups),
       for (final m in shooterModel.members)
         if (m['id'] is String &&
             !shooterModel.groups.any((g) => g['id'] == m['id']))
-          m['id'] as String: shooterName(context, m),
+          m['id'] as String: shooterName(context, m, shooterModel.groups),
     };
     final shooterAssignments = <String, String?>{
       for (final row in shooterModel.assignments)

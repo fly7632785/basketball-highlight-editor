@@ -2591,6 +2591,58 @@ void _sidebarAndFlowTests() {
       expect(t.takeException(), isNull);
     });
 
+    testWidgets('review chip and export filter share the jersey name ($lang)', (
+      t,
+    ) async {
+      final transport = await _likenessTransport(t, english: english);
+      // The unnamed group owns the clip the review screen opens on.
+      transport.groups = [
+        for (final group in transport.groups)
+          if (group['id'] == 'u1')
+            {...group, 'shirt_color': 'black', 'candidate_ids': const ['s1']}
+          else
+            group,
+      ];
+      transport.assignments = [
+        for (final row in transport.assignments)
+          if (row['candidate_id'] == 's1')
+            {...row, 'shooter_id': 'u1', 'source': 'auto'}
+          else
+            row,
+      ];
+      final jersey = english ? 'Black 1' : '黑衣 1';
+      final placeholder = english ? 'Player 1' : '球员 1';
+
+      await _pumpReview(t, transport, english);
+      final chip = find.byKey(const ValueKey('candidate-shooter-s1'));
+      expect(
+        find.descendant(of: chip, matching: find.text(jersey)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: chip, matching: find.text(placeholder)),
+        findsNothing,
+      );
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '25-jersey-name-review-$tag');
+      await t.pumpWidget(const SizedBox());
+
+      transport.jobState = 'completed';
+      await _pumpReview(t, transport, english, path: '/export');
+      await t.tap(find.byKey(const Key('shooter-export-scope')));
+      await t.pumpAndSettle();
+      final filter = find.byKey(const ValueKey('export-person-u1'));
+      expect(filter, findsOneWidget);
+      expect(
+        find.descendant(of: filter, matching: find.text(jersey)),
+        findsOneWidget,
+      );
+      expect(find.text(placeholder), findsNothing);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '26-jersey-name-export-$tag');
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets(
       'per-shooter export starts at goals, warns about pending clips ($lang)',
       (t) async {

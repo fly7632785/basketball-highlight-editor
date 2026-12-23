@@ -66,7 +66,8 @@ class _ExportScope extends StatelessWidget {
           : selection.tiers.contains(candidateTier(clip)),
     );
     final names = {
-      for (final group in groups) group['id']: shooterName(context, group),
+      for (final group in groups)
+        group['id']: shooterName(context, group, groups),
     };
     final assignedIds = {
       ...ownerByClip.keys,

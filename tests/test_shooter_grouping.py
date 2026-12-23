@@ -1375,6 +1375,129 @@ def test_reselecting_or_syncing_a_roster_backfills_missing_reference_photos(proj
     assert alex_refs["reference_count"] == 1
 
 
+def _seed_foreign_reference(store, sid, payload):
+    """Save a member photo from another project: its own ref row, not this one's."""
+    from engine.python.basketball_engine import shooters
+
+    image = store.root / "artifacts" / "shooter" / "foreign" / f"{sid}.jpg"
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.write_bytes(payload)
+    with shooters.session(store) as db:
+        db.execute(
+            "INSERT OR REPLACE INTO lib.refs VALUES(?,?,?,?,?,?)",
+            ("other-project", f"foreign-{sid}", sid, "v1", 0, str(image)),
+        )
+    return image
+
+
+def test_create_roster_skips_removed_groups_and_adopts_a_live_one_by_name(project):
+    call, _, store, _ = project
+    c1, c2 = [c["id"] for c in store.list_candidates()[:2]]
+    ghost = call("edit_shooters", op="create_group", name="Ghost", candidate_ids=[c1])["created_group_id"]
+    _seed_shot_preview(store, c1, b"\xff\xd8\xff\xe0ghost-shot")
+    call("edit_shooters", op="remove_group", shooter_id=ghost)
+    # Removing a group clears its clips but keeps the identity row behind.
+    with store.connect() as db:
+        assert db.execute(
+            "SELECT anonymous FROM shooter_identities WHERE id=?", (ghost,)
+        ).fetchone()["anonymous"] == 0
+    keeper = call("edit_shooters", op="create_group", name="Ghost", candidate_ids=[c2])["created_group_id"]
+    keeper_shot = _seed_shot_preview(store, c2, b"\xff\xd8\xff\xe0keeper-shot")
+
+    state = call("edit_shooters", op="create_roster", name="周一球局", from_current_named=True)
+    roster = next(r for r in state["rosters"] if r["id"] == state["roster_id"])
+    assert [m["name"] for m in roster["members"]] == ["Ghost"]
+    member = roster["members"][0]
+    assert member["id"] == keeper
+    assert member["reference_count"] == 1
+    assert Path(member["reference_path"]).read_bytes() == keeper_shot.read_bytes()
+
+
+def _seed_stale_auto(store, cid, sid):
+    """Leave a recognition row behind for a player whose clip was unassigned."""
+    with store.connect() as db:
+        db.execute(
+            "INSERT OR REPLACE INTO shooter_auto(candidate_id, shooter_id) VALUES(?,?)", (cid, sid)
+        )
+        db.execute("INSERT OR REPLACE INTO shooter_manual VALUES(?,NULL,0)", (cid,))
+
+
+def test_create_roster_reuses_another_rosters_member_id_without_losing_photos(project):
+    from engine.python.basketball_engine import shooters
+
+    call, _, store, _ = project
+    alex, ben = pick_roster(call)
+    wed = call("list_shooters")["roster_id"]
+    carl = call("edit_shooters", op="add_roster_member", roster_id=wed, name="Carl")["added_member_id"]
+    c1, c2, c3 = [c["id"] for c in store.list_candidates()[:3]]
+    call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=[c1])
+    call("edit_shooters", op="assign", shooter_id=ben, candidate_ids=[c2])
+    alex_shot = _seed_shot_preview(store, c1, b"\xff\xd8\xff\xe0alex-shot")
+    _seed_shot_preview(store, c2, b"\xff\xd8\xff\xe0ben-shot")
+    # Wednesday's photos come from another game and must survive the switch.
+    for sid in (alex, ben, carl):
+        _seed_foreign_reference(store, sid, f"\xff\xd8\xff\xe0{sid}".encode())
+    # Carl is not part of this game any more: only a stale automatic row is left.
+    _seed_stale_auto(store, c3, carl)
+
+    state = call("edit_shooters", op="create_roster", name="周一球局", from_current_named=True)
+    rid = state["roster_id"]
+    members = {m["name"]: m for m in next(r for r in state["rosters"] if r["id"] == rid)["members"]}
+    # lib.members.id is global, so the imported players get ids of their own.
+    assert sorted(members) == ["Alex", "Ben"]
+    assert alex not in {members["Alex"]["id"], members["Ben"]["id"]}
+    assert ben not in {members["Alex"]["id"], members["Ben"]["id"]}
+    # Each new member gets this game's photo; Wednesday's other-game photo is
+    # not the same row, so it stays where it is.
+    assert members["Alex"]["reference_count"] == 1
+    assert members["Ben"]["reference_count"] == 1
+    assert Path(members["Alex"]["reference_path"]).read_bytes() == alex_shot.read_bytes()
+    # Wednesday keeps its members and their other-game photos untouched.
+    wed_members = {m["id"]: m for m in next(r for r in state["rosters"] if r["id"] == wed)["members"]}
+    assert wed_members[alex]["reference_count"] == 1
+    assert wed_members[ben]["reference_count"] == 1
+    assert wed_members[carl]["reference_count"] == 1
+    # This game's clips now belong to the new members, and only to them.
+    assert {cid: sid for cid, (sid, _) in owners(state).items() if sid} == {
+        c1: members["Alex"]["id"],
+        c2: members["Ben"]["id"],
+    }
+    with shooters.session(store) as db:
+        assert db.execute("SELECT shooter_id FROM shooter_auto WHERE candidate_id=?", (c3,)).fetchone()[0] is None
+        assert {
+            r[0] for r in db.execute("SELECT import_name FROM lib.members WHERE roster_id=?", (rid,))
+        } == {None}
+        # The new photos are this game's rows, not the other game's.
+        assert db.execute(
+            "SELECT count(*) FROM lib.refs WHERE shooter_id IN "
+            "(SELECT id FROM lib.members WHERE roster_id=?) AND project_id=?",
+            (rid, shooters.project_id(db)),
+        ).fetchone()[0] == 2
+
+
+def test_per_shooter_export_keeps_an_assigned_low_evidence_suspect(project):
+    call, _, store, _ = project
+    alex, _ = pick_roster(call)
+    suspect = store.list_candidates()[2]["id"]
+    # score 0 without a rim crossing is the low-evidence suspect the review
+    # screen folds away; assigning it by hand must keep it exportable.
+    with store.connect() as db:
+        db.execute(
+            "UPDATE candidates SET score=0.0, evidence_json=? WHERE id=?",
+            (json.dumps({"score": 0.0, "rim_check": {"status": "skipped"}}), suspect),
+        )
+    assert next(
+        a for a in call("list_shooters")["assignments"] if a["candidate_id"] == suspect
+    )["eligible"] is False
+    call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=[suspect])
+
+    preview = call(
+        "preview_shooter_export", mode="merge_by_player", player_scope="shooter",
+        player_ids=[alex], tiers=["suspect"],
+    )
+    assert [row["id"] for row in preview["candidates"]] == [suspect]
+
+
 def test_add_roster_member_and_select_roster_merge_same_name_local_group(project):
     call, _, store, _ = project
     pick_roster(call)

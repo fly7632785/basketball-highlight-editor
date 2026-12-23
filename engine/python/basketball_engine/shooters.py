@@ -278,7 +278,11 @@ def export_candidates(store, video_id, tiers, player_ids, tags=None, include_non
                     continue
             elif tiers is not None and candidate["tier"] not in tiers:
                 continue
-            elif not eligible(candidate, allow_excluded=allow_excluded):
+            elif not eligible(
+                candidate, allow_excluded=allow_excluded, include_likely_miss=True
+            ):
+                # Per-player export counts every assigned clip, including the
+                # low-evidence suspects the review screen already shows.
                 continue
             if tag_ids is not None and not tag_ids.intersection(tag["id"] for tag in candidate.get("tags", [])):
                 continue
@@ -999,14 +1003,42 @@ def create_roster(store, db, payload):
     db.execute("INSERT INTO lib.rosters VALUES(?,?)", (rid, name))
     from_current_named = payload.get("from_current_named", False)
     require(isinstance(from_current_named, bool), "导入选项无效")
+    previous = settings(db)["roster_id"]
     if from_current_named:
-        for row in db.execute(
-            "SELECT id,name FROM shooter_identities WHERE anonymous=0 ORDER BY rowid"
-        ).fetchall():
+        # Only this game's live named groups: removed or merged identities keep a
+        # row but are not players any more. A clip-less local group reports
+        # anonymous=False whatever its identity says, so the identity decides.
+        anonymous = {
+            r[0] for r in db.execute("SELECT id FROM shooter_identities WHERE anonymous!=0")
+        }
+        for group in snapshot(store, db)["groups"]:
+            sid = group.get("id")
+            if not isinstance(sid, str) or group.get("anonymous") or sid in anonymous:
+                continue
+            if db.execute("SELECT 1 FROM lib.members WHERE id=?", (sid,)).fetchone():
+                # lib.members.id is global: this player already belongs to another
+                # roster. Give the new member a fresh id and move this project with
+                # it; the other roster's row and photos stay untouched.
+                fresh = new_id("person")
+                _repoint_identity(db, sid, fresh)
+                remember_identity(db, fresh, group["name"], False)
+                sid = fresh
             db.execute(
-                "INSERT OR IGNORE INTO lib.members VALUES(?,?,?,?)",
-                (row["id"], rid, row["name"], row["name"]),
+                # No import name: it is only a legacy lookup key and NULL cannot
+                # collide with an old member's stale one.
+                "INSERT OR IGNORE INTO lib.members(id,roster_id,name,import_name)"
+                " VALUES(?,?,?,NULL)",
+                (sid, rid, group["name"]),
             )
+    if previous is not None:
+        # Switching rosters drops the old roster's automatic matches in this
+        # project, exactly as selecting another roster does. Manual picks and the
+        # new roster's own clips keep their player.
+        db.execute(
+            "UPDATE shooter_auto SET shooter_id=NULL WHERE shooter_id IN "
+            "(SELECT id FROM lib.members WHERE roster_id!=?)",
+            (rid,),
+        )
     db.execute("UPDATE shooter_settings SET roster_id=?,undo_json=NULL", (rid,))
     db.execute("INSERT OR REPLACE INTO lib.settings VALUES(1,?)", (rid,))
     # The new roster only holds the imported players: each gets its clearest shot.
