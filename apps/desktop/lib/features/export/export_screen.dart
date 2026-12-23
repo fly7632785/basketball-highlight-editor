@@ -1006,7 +1006,8 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final l10n =
         Localizations.of<BheLocalizations>(context, BheLocalizations) ??
         lookupBheLocalizations(const Locale('zh'));
-    final english = Localizations.localeOf(context).languageCode == 'en';
+    final locale = Localizations.localeOf(context);
+    final english = BheLocale.isEnglish(locale) || BheLocale.isJapanese(locale);
     try {
       final picker = ref.read(exportOutputPickerProvider);
       final chosen = await ref
@@ -2899,12 +2900,16 @@ class _ExportHistoryCard extends StatelessWidget {
                   ),
                 for (final warning in colorWarnings)
                   Text(
-                    l10n?.localeName.startsWith('en') == true
-                        ? (warning == '无法自动转换 HDR 色彩，导出画面可能偏亮或发灰' ||
-                                  warning == 'HDR 色调映射不可用，画面可能偏亮'
-                              ? 'Could not convert HDR color automatically; the exported video may look bright or washed out.'
-                              : 'Video color information is incomplete; HDR video may look too bright.')
-                        : warning,
+                    BheLocale.isSimplifiedChinese(
+                      Localizations.localeOf(context),
+                    )
+                        ? warning
+                        : context.bheText(
+                            warning == '无法自动转换 HDR 色彩，导出画面可能偏亮或发灰' ||
+                                    warning == 'HDR 色调映射不可用，画面可能偏亮'
+                                ? '无法自动转换 HDR 色彩，导出画面可能偏亮或发灰'
+                                : '原视频色彩信息不完整，HDR 画面可能偏亮',
+                          ),
                     key: const Key('export-color-warning'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: c.warning,

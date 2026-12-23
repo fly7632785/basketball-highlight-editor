@@ -111,12 +111,11 @@ class _DiagnosticSheetState extends State<_DiagnosticSheet> {
         (MediaQuery.sizeOf(context).height -
             MediaQuery.viewInsetsOf(context).bottom) *
         .85;
-    final english =
-        Localizations.of<BheLocalizations>(
-          context,
-          BheLocalizations,
-        )?.localeName.startsWith('en') ==
-        true;
+    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final localeCode = l10n == null
+        ? 'zh'
+        : BheLocale.codeForLocaleName(l10n.localeName);
+    final english = localeCode == 'en' || localeCode == 'ja';
     final actionStyle = TextButton.styleFrom(minimumSize: const Size(48, 48));
     return SizedBox(
       key: const ValueKey('diagnostics-sheet'),

@@ -47,7 +47,10 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
     final c = AppColors.of(context);
     final theme = Theme.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
-    final english = l10n?.localeName.startsWith('en') == true;
+    final localeCode = l10n == null
+        ? 'zh'
+        : BheLocale.codeForLocaleName(l10n.localeName);
+    final english = localeCode == 'en' || localeCode == 'ja';
     final update = ref.watch(updateProvider);
     final notifier = ref.read(updateProvider.notifier);
     final appVersion = ref.watch(appVersionProvider);

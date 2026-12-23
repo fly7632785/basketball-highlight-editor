@@ -27,8 +27,6 @@ import 'features/review_tiers/mobile_tiers.dart';
 import 'features/diagnostics/mobile_diagnostics.dart';
 import 'features/diagnostics/diagnostic_report.dart';
 import 'mobile_theme.dart';
-import 'features/diagnostics/friendly_error.dart'
-    show portraitSourceAlreadyVertical;
 import 'media_bridge.dart' show PortraitExportProgress, PortraitExportStep;
 import 'features/game_stats/game_stats.dart';
 
@@ -85,6 +83,7 @@ class _BheMobileAppState extends State<BheMobileApp> {
   bool _showCloseNotice = false;
   _WorkspaceSection section = _WorkspaceSection.project;
   bool dark = true;
+  String _localePreference = BheLocale.systemPreference;
   Locale _locale = BheLocale.fromSystem(
     WidgetsBinding.instance.platformDispatcher.locale,
   );
@@ -137,13 +136,23 @@ class _BheMobileAppState extends State<BheMobileApp> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = prefs.getString('bhe.locale');
-      if (saved != null && mounted) {
-        setState(() => _locale = BheLocale.fromName(saved));
+      final pref = saved == null || saved.trim().isEmpty
+          ? BheLocale.systemPreference
+          : saved.trim();
+      final resolved = BheLocale.resolvePreference(
+        pref,
+        WidgetsBinding.instance.platformDispatcher.locale,
+      );
+      if (mounted) {
+        setState(() {
+          _localePreference = pref;
+          _locale = resolved;
+        });
       }
       unawaited(
         MobileDiagnostics.instance.initialize(
           version: mobileAppVersion,
-          language: _locale.toLanguageTag(),
+          language: BheLocale.storageTag(resolved),
         ),
       );
     } catch (_) {
@@ -151,18 +160,25 @@ class _BheMobileAppState extends State<BheMobileApp> {
     }
   }
 
-  Future<void> _setLocale(Locale locale) async {
-    final normalized = BheLocale.fromName(locale.toLanguageTag());
-    setState(() => _locale = normalized);
+  Future<void> _setLocale(Locale? locale) async {
+    final systemLocale = WidgetsBinding.instance.platformDispatcher.locale;
+    final pref = locale == null
+        ? BheLocale.systemPreference
+        : BheLocale.storageTag(BheLocale.fromName(locale.toLanguageTag()));
+    final resolved = BheLocale.resolvePreference(pref, systemLocale);
+    setState(() {
+      _localePreference = pref;
+      _locale = resolved;
+    });
     unawaited(
       MobileDiagnostics.instance.initialize(
         version: mobileAppVersion,
-        language: normalized.toLanguageTag(),
+        language: BheLocale.storageTag(resolved),
       ),
     );
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('bhe.locale', normalized.toLanguageTag());
+      await prefs.setString('bhe.locale', pref);
     } catch (_) {
       // 持久化失败时仍保留本次运行的语言选择。
     }
@@ -411,6 +427,7 @@ class _BheMobileAppState extends State<BheMobileApp> {
             exportAllowanceBuilder: widget.exportAllowanceBuilder,
             dark: dark,
             onToggleTheme: () => setState(() => dark = !dark),
+            localePreference: _localePreference,
             onLocaleChanged: _setLocale,
             section: state.analysing ? _WorkspaceSection.project : section,
             onSectionChanged: (value) => setState(() => section = value),
@@ -432,6 +449,7 @@ class _AppShell extends StatelessWidget {
     required this.exportAllowanceBuilder,
     required this.dark,
     required this.onToggleTheme,
+    required this.localePreference,
     required this.onLocaleChanged,
     required this.section,
     required this.onSectionChanged,
@@ -443,7 +461,8 @@ class _AppShell extends StatelessWidget {
   final WidgetBuilder? exportAllowanceBuilder;
   final bool dark;
   final VoidCallback onToggleTheme;
-  final ValueChanged<Locale> onLocaleChanged;
+  final String localePreference;
+  final ValueChanged<Locale?> onLocaleChanged;
   final _WorkspaceSection section;
   final ValueChanged<_WorkspaceSection> onSectionChanged;
   final VoidCallback onCreateProject;
@@ -489,6 +508,7 @@ class _AppShell extends StatelessWidget {
               state: state,
               dark: dark,
               onToggleTheme: onToggleTheme,
+              localePreference: localePreference,
               onLocaleChanged: onLocaleChanged,
               section: section,
               onOpenProject: () => onSectionChanged(_WorkspaceSection.project),
@@ -511,6 +531,7 @@ class _TopBar extends StatelessWidget {
     required this.state,
     required this.dark,
     required this.onToggleTheme,
+    required this.localePreference,
     required this.onLocaleChanged,
     required this.section,
     required this.onOpenProject,
@@ -522,7 +543,8 @@ class _TopBar extends StatelessWidget {
   final MobileAppState state;
   final bool dark;
   final VoidCallback onToggleTheme;
-  final ValueChanged<Locale> onLocaleChanged;
+  final String localePreference;
+  final ValueChanged<Locale?> onLocaleChanged;
   final _WorkspaceSection section;
   final VoidCallback onOpenProject;
   final VoidCallback? onOpenExport;
@@ -658,23 +680,38 @@ class _TopBar extends StatelessWidget {
                   onToggleTheme();
                   break;
                 case 'language':
-                  final locale = await showDialog<Locale>(
+                  final choice = await showDialog<String>(
                     context: context,
                     builder: (dialog) => SimpleDialog(
                       title: Text(context.bheText('语言')),
                       children: [
                         SimpleDialogOption(
-                          onPressed: () => Navigator.pop(dialog, BheLocale.zh),
-                          child: const Text('简体中文'),
+                          onPressed: () =>
+                              Navigator.pop(dialog, BheLocale.systemPreference),
+                          child: Text(
+                            '${BheLocale.isSystemPreference(localePreference) ? '✓ ' : ''}${context.bheText('跟随系统')}',
+                          ),
                         ),
-                        SimpleDialogOption(
-                          onPressed: () => Navigator.pop(dialog, BheLocale.en),
-                          child: const Text('English'),
-                        ),
+                        for (final option in BheLocale.supported)
+                          SimpleDialogOption(
+                            onPressed: () => Navigator.pop(
+                              dialog,
+                              BheLocale.storageTag(option),
+                            ),
+                            child: Text(
+                              '${!BheLocale.isSystemPreference(localePreference) && BheLocale.storageTag(BheLocale.fromName(localePreference)) == BheLocale.storageTag(option) ? '✓ ' : ''}${BheLocale.nativeLabel(option)}',
+                            ),
+                          ),
                       ],
                     ),
                   );
-                  if (locale != null) onLocaleChanged(locale);
+                  if (choice != null) {
+                    onLocaleChanged(
+                      BheLocale.isSystemPreference(choice)
+                          ? null
+                          : BheLocale.fromName(choice),
+                    );
+                  }
                   break;
                 case 'update':
                   onCheckUpdate();
@@ -697,17 +734,13 @@ class _TopBar extends StatelessWidget {
               PopupMenuItem(
                 value: 'theme',
                 child: Text(
-                  Localizations.localeOf(context).languageCode == 'zh'
-                      ? '主题 · ${dark ? '深色' : '浅色'}'
-                      : 'Theme · ${dark ? 'Dark' : 'Light'}',
+                  '${context.bheText('主题')} · ${context.bheText(dark ? '深色' : '浅色')}',
                 ),
               ),
               PopupMenuItem(
                 value: 'language',
                 child: Text(
-                  Localizations.localeOf(context).languageCode == 'zh'
-                      ? '语言 · 简体中文'
-                      : 'Language · English',
+                  '${context.bheText('语言')} · ${BheLocale.isSystemPreference(localePreference) ? context.bheText('跟随系统') : BheLocale.nativeLabel(Localizations.localeOf(context))}',
                 ),
               ),
               PopupMenuItem(
@@ -5006,14 +5039,7 @@ Future<void> _showAboutDialog(
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            Localizations.localeOf(
-                                      dialogContext,
-                                    ).languageCode ==
-                                    'zh'
-                                ? '第三方许可'
-                                : 'Third-party notices',
-                          ),
+                          child: Text(dialogContext.bheText('第三方许可')),
                         ),
                         Icon(
                           LucideIcons.chevronRight,
@@ -5075,7 +5101,10 @@ class _UpdateSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
-    final english = l10n?.localeName.startsWith('en') == true;
+    final localeCode = l10n == null
+        ? 'zh'
+        : BheLocale.codeForLocaleName(l10n.localeName);
+    final english = localeCode == 'en' || localeCode == 'ja';
     final manifest = updater.manifest;
     final package = updater.package;
     final status = updater.status;

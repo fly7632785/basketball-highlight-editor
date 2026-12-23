@@ -608,7 +608,8 @@ class _ReviewTierTabs extends StatelessWidget {
     final l10n = BheLocalizations.of(context);
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final english = Localizations.localeOf(context).languageCode == 'en';
+    final locale = Localizations.localeOf(context);
+    final english = BheLocale.isEnglish(locale) || BheLocale.isJapanese(locale);
     final options = <(String, String, int, Color?, int)>[
       ('included', context.bheText('进球'), goals, BhePalette.green, english ? 11 : 10),
       ('uncertain', context.bheText('疑似'), uncertain, BhePalette.warning, english ? 16 : 10),

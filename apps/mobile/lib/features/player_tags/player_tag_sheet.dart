@@ -136,7 +136,7 @@ class _PlayerTagSheetState extends State<_PlayerTagSheet> {
         context: context,
         builder: (dialog) => AlertDialog(
           title: Text(
-            Localizations.localeOf(context).languageCode == 'en'
+            BheLocale.isEnglish(Localizations.localeOf(context))
                 ? '${context.bheText('删除')} “$player”?'
                 : '${context.bheText('删除')}「$player」？',
           ),

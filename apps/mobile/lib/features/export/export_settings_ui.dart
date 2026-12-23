@@ -1029,7 +1029,8 @@ class _ExportStatsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = _exportL10n(context);
-    final english = Localizations.localeOf(context).languageCode == 'en';
+    final locale = Localizations.localeOf(context);
+    final english = BheLocale.isEnglish(locale) || BheLocale.isJapanese(locale);
     final theme = Theme.of(context);
     return AnimatedBuilder(
       animation: state,

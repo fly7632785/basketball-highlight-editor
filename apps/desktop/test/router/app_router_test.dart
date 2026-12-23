@@ -87,7 +87,7 @@ void main() {
         ]) {
           expect(find.text(label), findsOneWidget, reason: label);
         }
-        expect(find.text('跟随系统'), findsOneWidget, reason: '主题显示当前值');
+        expect(find.text('跟随系统'), findsNWidgets(2), reason: '主题和语言都显示当前值');
         expect(find.text('English'), findsNothing, reason: '打开菜单不自动展开语言子菜单');
         expect(find.text('打开日志目录'), findsNothing);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);

@@ -29,14 +29,12 @@ void main() {
     await container.read(themeModeProvider.notifier).set(ThemeMode.light);
     await container.read(themeModeProvider.notifier).set(ThemeMode.light);
     final initialLocale = container.read(appLocaleProvider);
-    final switchedTo = BheLocale.fromName(
-      initialLocale.toLanguageTag(),
-    ) == BheLocale.en
-        ? 'zh-CN'
-        : 'en-US';
-    await container.read(
-      appLocaleProvider.notifier,
-    ).set(Locale(switchedTo.split('-')[0], switchedTo.split('-')[1]));
+    final switchedTo = BheLocale.isEnglish(initialLocale)
+        ? BheLocale.zh
+        : BheLocale.en;
+    await container.read(appLocaleProvider.notifier).set(switchedTo);
+    await tester.pump(const Duration(milliseconds: 1));
+    final expectedTag = BheLocale.storageTag(switchedTo);
 
     final log = readLog();
     expect(log, contains('[info] [settings] 切换主题 light'));
@@ -45,7 +43,7 @@ void main() {
       1,
       reason: '主题没变时不重复记',
     );
-    expect(log, contains('[info] [settings] 切换语言 $switchedTo'));
+    expect(log, contains('[info] [settings] 切换语言偏好 $expectedTag'));
     expect(log, isNot(contains('user')));
     expect(log, isNot(contains('/Users/')));
   });

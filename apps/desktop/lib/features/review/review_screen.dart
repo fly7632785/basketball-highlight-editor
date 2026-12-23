@@ -50,8 +50,11 @@ import '../../core/app_log.dart';
 bool _annotationHintSeen = false;
 const _nonShotHintSeenKey = 'bhe.review.non_shot_hint_dismissed_v1';
 
-String _bulkMissText(BuildContext context, String zh, String en) => context
-    .bheText(Localizations.localeOf(context).languageCode == 'en' ? en : zh);
+String _bulkMissText(BuildContext context, String zh, String en) {
+  final locale = Localizations.localeOf(context);
+  if (BheLocale.isEnglish(locale)) return en;
+  return context.bheText(zh);
+}
 
 String _bulkMissLabel(BuildContext context) =>
     _bulkMissText(context, '全部标为没进', 'Mark all as missed');
@@ -4409,7 +4412,8 @@ class _VideoControlsState extends State<_VideoControls> {
                 // The full-source timeline also displays the source name and duration.
                 if (constraints.maxWidth <
                     (widget.isOriginalVideo ||
-                            Localizations.localeOf(context).languageCode == 'en'
+                            (BheLocale.isEnglish(Localizations.localeOf(context)) ||
+                                BheLocale.isJapanese(Localizations.localeOf(context)))
                         ? 920
                         : 600)) {
                   return Column(
@@ -4885,7 +4889,8 @@ class _CandidateInspector extends StatelessWidget {
       builder: (context, rowBounds) {
         final info = LayoutBuilder(
           builder: (context, leftBounds) {
-            final isEn = l10n.localeName.startsWith('en');
+            final localeCode = BheLocale.codeForLocaleName(l10n.localeName);
+            final isEn = localeCode == 'en' || localeCode == 'ja';
             final textScaler = MediaQuery.textScalerOf(context);
             final indexStyle = theme.textTheme.labelSmall?.copyWith(
               color: c.textTertiary,
