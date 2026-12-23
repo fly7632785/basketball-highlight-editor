@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:desktop/core/engine_session.dart';
 import 'package:desktop/core/project_session.dart';
 import 'package:desktop/features/review/review_screen.dart';
+import 'package:desktop/features/review/tier_selection.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
 import 'package:bhe_l10n/bhe_l10n.dart';
 import 'package:desktop/providers/shooter_grouping.dart';
@@ -170,6 +171,32 @@ class _TriageTransport implements EngineTransport {
             for (final r in rosters)
               if (r['id'] == targetId) {...r, 'name': payload['name']} else r,
           ];
+        } else if (op == 'remember_group') {
+          final sid = payload['shooter_id'] as String;
+          final target = (payload['existing_member_id'] as String?) ?? sid;
+          final moved = <String>[
+            for (final a in assignments)
+              if (a['shooter_id'] == sid) a['candidate_id'] as String,
+          ];
+          assignments = [
+            for (final a in assignments)
+              if (a['shooter_id'] == sid)
+                {...a, 'shooter_id': target, 'source': 'manual'}
+              else
+                a,
+          ];
+          if (target != sid) {
+            groups = [
+              for (final g in groups)
+                if (g['id'] != sid && g['id'] != target) g,
+              {
+                'id': target,
+                'name': payload['name'],
+                'anonymous': false,
+                'candidate_ids': moved,
+              },
+            ];
+          }
         } else if (op == 'delete_roster') {
           final targetId = payload['roster_id'];
           rosters = [
@@ -3160,6 +3187,139 @@ void _sidebarAndFlowTests() {
 
     await resizeTo(const Size(620, 720));
     expect(firstRowCount(), 1);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('remember_group dropdown syncs existing member name and switches selection to target', (
+    t,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('bhe-remember-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final crop = await _cropPng(t, dir, 'anon', const Color(0xFF4F7A55));
+    final cands = _candidates(english: false).take(2).toList();
+    final proj = harness.FakeProject();
+    proj.initial = harness.fixture().copyWith(candidates: cands);
+    final transport = _TriageTransport(
+      candidates: cands,
+      jobState: 'completed',
+      scope: 'goals',
+      rosterId: 'wed',
+      rosters: const [
+        {
+          'id': 'wed',
+          'name': '周三球局',
+          'members': [
+            {'id': 'alex', 'name': 'Alex', 'reference_count': 0},
+          ],
+        },
+      ],
+      groups: const [
+        {
+          'id': 'anon_1',
+          'name': '球员 1',
+          'anonymous': true,
+          'candidate_ids': ['g1'],
+        },
+      ],
+      assignments: [
+        {
+          'candidate_id': 'g1',
+          'shooter_id': 'anon_1',
+          'source': 'auto',
+          'eligible': true,
+          'preview_path': crop,
+        },
+      ],
+    );
+    await _openWorkspace(t, transport, false, project: proj);
+    await t.tap(find.byKey(const Key('shooter-workspace-group-anon_1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('shooter-workspace-rename')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('shooter-remember-roster')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('shooter-remember-existing')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Alex').last);
+    await t.pumpAndSettle();
+    expect(
+      t.widget<TextField>(find.byKey(const Key('shooter-workspace-name'))).controller?.text,
+      'Alex',
+    );
+    // Pick the reference photo inside the photo picker and save.
+    await t.tap(
+      find
+          .descendant(
+            of: find.byKey(const Key('shooter-remember-photos')),
+            matching: find.byType(InkWell),
+          )
+          .first,
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('保存'));
+    await t.pumpAndSettle();
+    final call = transport.calls.where(
+      (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'remember_group',
+    );
+    expect(call, hasLength(1));
+    expect(call.single.$2['existing_member_id'], 'alex');
+    expect(call.single.$2['name'], 'Alex');
+    expect(find.byKey(const Key('shooter-workspace-clip-g1')), findsOneWidget);
+    expect(find.byKey(const Key('shooter-workspace-group-anon_1')), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('export review selection with includeNonShot preserves non-shot clip on review screen', (
+    t,
+  ) async {
+    final cands = [
+      _candidates(english: false).first,
+      {
+        ..._candidates(english: false)[1],
+        'id': 'ns1',
+        'is_non_shot': true,
+      },
+    ];
+    final proj = harness.FakeProject();
+    proj.initial = harness.fixture().copyWith(candidates: cands);
+    final transport = _TriageTransport(
+      candidates: cands,
+      jobState: 'completed',
+      scope: 'goals',
+      groups: const [
+        {
+          'id': 'alex',
+          'name': 'Alex',
+          'anonymous': false,
+          'candidate_ids': ['g1', 'ns1'],
+        },
+      ],
+      assignments: const [
+        {'candidate_id': 'g1', 'shooter_id': 'alex', 'source': 'manual'},
+        {'candidate_id': 'ns1', 'shooter_id': 'alex', 'source': 'manual'},
+      ],
+    );
+    final app = await harness.pump(
+      t,
+      proj,
+      session: _session(transport),
+      size: _size,
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      path: '/review',
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    app.container.read(exportReviewProvider.notifier).state =
+        ExportReviewSelection(
+          TierSelection(tiers: const {'must'}),
+          candidateIds: const {'g1', 'ns1'},
+          includeNonShot: true,
+        );
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('candidate-row-g1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('candidate-row-ns1')), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

@@ -430,6 +430,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         );
         return;
       }
+      final targetId = _existingRosterMemberId ?? id;
       await model.edit({
         'op': 'remember_group',
         'shooter_id': id,
@@ -438,6 +439,23 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           'existing_member_id': _existingRosterMemberId,
         'reference_candidate_ids': _referencePicks.toList(),
       });
+      if (!mounted || model.error != null || _currentId != id) return;
+      final target =
+          model.groups.where((g) => g['id'] == targetId).firstOrNull ??
+          model.members.where((m) => m['id'] == targetId).firstOrNull ??
+          <String, dynamic>{'id': targetId, 'name': name, 'anonymous': false};
+      setState(() {
+        _current = targetId == id
+            ? {...target, 'name': name, 'anonymous': false}
+            : target;
+        _renaming = false;
+        _notice = null;
+        _canUndoMove = false;
+        _rememberToRoster = false;
+        _referencePicks.clear();
+        _existingRosterMemberId = null;
+      });
+      return;
     } else if (name != _groupName(_current)) {
       await model.edit({'op': 'rename', 'shooter_id': id, 'name': name});
     }
@@ -1621,7 +1639,12 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         mainAxisSize: MainAxisSize.min,
         children: [
           _ShooterNameEditor(
-            initial: _groupName(current),
+            key: ValueKey(
+              'shooter-name-editor-$_currentId-${_existingRosterMemberId ?? 'new'}',
+            ),
+            initial: _existingRosterMemberId == null
+                ? _groupName(current)
+                : '${model.members.where((m) => m['id'] == _existingRosterMemberId).firstOrNull?['name'] ?? _groupName(current)}',
             fieldKey: const Key('shooter-workspace-name'),
             dense: true,
             enabled: model.editable,

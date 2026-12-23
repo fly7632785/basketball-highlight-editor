@@ -747,11 +747,12 @@ def remember_group(store, db, payload):
         and len(set(refs)) == len(refs),
         "请选择一至两张参考照",
     )
+    target_row = None
     if payload.get("existing_member_id"):
-        require(
-            db.execute("SELECT 1 FROM lib.members WHERE id=? AND roster_id=?", (target, rid)).fetchone(),
-            "所选球友不在当前名单中",
-        )
+        target_row = db.execute(
+            "SELECT name FROM lib.members WHERE id=? AND roster_id=?", (target, rid)
+        ).fetchone()
+        require(target_row, "所选球友不在当前名单中")
         remember_identity(db, sid, name, people[sid]["anonymous"])
     else:
         existing = db.execute(
@@ -777,7 +778,16 @@ def remember_group(store, db, payload):
     for cid in refs:
         require(cid in rows and rows[cid]["shooter_id"] == sid, "参考照必须来自当前球友分组")
         save_reference(store, db, cid, target)
-    return {"remembered": sid}
+    if target_row is not None and target != sid:
+        for cid, row in rows.items():
+            if row["shooter_id"] == sid:
+                db.execute(
+                    "INSERT OR REPLACE INTO shooter_manual(candidate_id,shooter_id,needs_recheck) VALUES(?,?,0)",
+                    (cid, target),
+                )
+        db.execute("DELETE FROM shooter_local_groups WHERE shooter_id=?", (sid,))
+        remember_identity(db, target, target_row["name"], False)
+    return {"remembered": target}
 
 
 def delete_reference(db, payload):

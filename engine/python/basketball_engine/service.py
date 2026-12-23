@@ -3796,6 +3796,23 @@ class EngineService:
         return [(members[0]["player_name"] if "shooter_id" in members[0] else key, members)
                 for key, members in self._export_player_groups(candidates).items()]
 
+    @staticmethod
+    def _merge_shooter_manifests(outputs):
+        merged = {}
+        for output in outputs:
+            for group in output["metadata"].get("shooters", []):
+                sid = group["id"]
+                entry = merged.setdefault(
+                    sid,
+                    {"id": sid, "name": group["name"], "candidate_ids": []},
+                )
+                seen = set(entry["candidate_ids"])
+                for cid in group.get("candidate_ids", []):
+                    if cid not in seen:
+                        entry["candidate_ids"].append(cid)
+                        seen.add(cid)
+        return list(merged.values())
+
     def _batch_export_values(self, checkpoint, job_id):
         recovery = checkpoint["recovery"]
         planned = recovery["planned"]
@@ -3819,9 +3836,8 @@ class EngineService:
                if failed is not None else {}),
             "skipped": skipped,
             "remaining": planned - len(outputs) - skipped,
-            **({"player_scope": "shooter", "shooters": [
-                group for output in outputs for group in output["metadata"]["shooters"]
-            ]} if checkpoint.get("player_scope") == "shooter" else {}),
+            **({"player_scope": "shooter", "shooters": self._merge_shooter_manifests(outputs)}
+               if checkpoint.get("player_scope") == "shooter" else {}),
             **({"source_unverified": True} if any(o["metadata"].get("source_unverified") for o in outputs) else {}),
         }
         return {

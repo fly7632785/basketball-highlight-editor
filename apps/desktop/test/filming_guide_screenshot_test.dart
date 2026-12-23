@@ -113,7 +113,10 @@ Future<void> _precache(WidgetTester tester, BuildContext context) async {
       );
     }
     for (final example in HoopExample.values) {
-      await precacheImage(AssetImage(example.asset), context);
+      await precacheImage(
+        AssetImage(example.asset, package: HoopExample.package),
+        context,
+      );
     }
   });
   await tester.pump();

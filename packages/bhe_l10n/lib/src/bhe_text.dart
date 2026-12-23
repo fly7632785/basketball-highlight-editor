@@ -739,6 +739,8 @@ const _englishText = <String, String>{
   '不用同一秒开录': 'They do not have to start at the same second',
   '两边录完一起选进同一个项目；左右篮筐位置不同，记得分别看一下各自的默认框。':
       'Import both videos into one project; the hoops are in different places, so check each default box separately.',
+  '两边录完需在电脑端合入同一项目；左右篮筐位置不同，电脑端记得分别看一下各自的默认框。':
+      'After recording, combine both videos into one project on desktop; the hoops are in different places, so check each default box separately on desktop.',
   'Import both videos into one project; the hoops are in different places, so check each default box separately.':
       'Import both videos into one project; the hoops are in different places, so check each default box separately.',
   '亮橙色篮球、光线够亮，软件更容易认':
@@ -760,6 +762,9 @@ const _englishText = <String, String>{
   '选好视频，看看自动框': 'Choose the videos and check the defaults',
   '一般沿用系统的默认框就行；只在明显歪了或大小差很多时才拉一下，然后开始分析。':
       'The default boxes are usually fine. Adjust only when they are clearly off or very different in size, then start analysis.',
+  '传到电脑或本机标记': 'Review on phone or move to desktop',
+  '手机端可直接标记进球并导出集锦；需要自动框选与本地分析时，可将视频传到电脑端处理。':
+      'Mark goals and export highlights on your phone; for automatic hoop detection and local analysis, transfer the video to the desktop app.',
   '挑好片段，导出集锦': 'Review the clips and export highlights',
   '分析结束后检查进球片段，再按需要导出整场或自己的集锦。':
       'After analysis, check the goal clips and export the full game or your own highlights.',

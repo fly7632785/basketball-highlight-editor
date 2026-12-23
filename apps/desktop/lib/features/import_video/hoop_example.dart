@@ -7,14 +7,16 @@ import '../../theme/tokens.dart';
 
 /// 检测区域的示意图（本地绘制，脚本见 scripts/make_hoop_examples.py）。
 enum HoopExample {
-  good('assets/hoop_example/good.jpg', '正确：橙色框盖住来球轨迹、篮圈和网下落球范围，白色虚线框只盖篮网'),
-  tooBig('assets/hoop_example/too_big.jpg', '太大：别把整块篮板、球员和地面框进去'),
-  tooSmall('assets/hoop_example/too_small.jpg', '太小：只框篮圈，球一靠近或落下就出框'),
-  netGood('assets/hoop_example/net_good.jpg', '正确：白色框只覆盖篮网摆动范围'),
-  netTooBig('assets/hoop_example/net_too_big.jpg', '太大：别把篮板、球员或地面框进去'),
-  netTooSmall('assets/hoop_example/net_too_small.jpg', '太小：只框网口，漏掉网底的摆动');
+  good('assets/good.jpg', '正确：橙色框盖住来球轨迹、篮圈和网下落球范围，白色虚线框只盖篮网'),
+  tooBig('assets/too_big.jpg', '太大：别把整块篮板、球员和地面框进去'),
+  tooSmall('assets/too_small.jpg', '太小：只框篮圈，球一靠近或落下就出框'),
+  netGood('assets/net_good.jpg', '正确：白色框只覆盖篮网摆动范围'),
+  netTooBig('assets/net_too_big.jpg', '太大：别把篮板、球员或地面框进去'),
+  netTooSmall('assets/net_too_small.jpg', '太小：只框网口，漏掉网底的摆动');
 
   const HoopExample(this.asset, this.caption);
+
+  static const package = 'bhe_filming_guide';
 
   final String asset;
 
@@ -53,6 +55,7 @@ class HoopExampleList extends StatelessWidget {
               aspectRatio: 3 / 2,
               child: Image.asset(
                 example.asset,
+                package: HoopExample.package,
                 key: ValueKey('hoop-example-${example.name}'),
                 fit: BoxFit.cover,
                 semanticLabel: context.bheText(example.caption),
@@ -100,6 +103,7 @@ class HoopExampleGallery extends StatelessWidget {
                     borderRadius: BorderRadius.circular(CsRadius.sm),
                     child: Image.asset(
                       example.asset,
+                      package: HoopExample.package,
                       key: ValueKey('hoop-example-${example.name}'),
                       fit: BoxFit.cover,
                       semanticLabel: context.bheText(example.caption),

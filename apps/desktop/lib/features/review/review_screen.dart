@@ -154,6 +154,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       filter,
       playerFilter: playerFilter,
       retainedIds: retainedIds,
+      exportNonShotIds: _exportReview?.includeNonShot == true
+          ? _exportReview?.candidateIds
+          : null,
       rimFilter: rimFilter,
       segmentFilter: segmentFilter,
     ),
@@ -1322,16 +1325,21 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
           .toList();
       _playerFilter = ids.isEmpty ? 'all' : 'players:${ids.join(',')}';
     }
+    final exportNonShotIds = _exportReview?.includeNonShot == true
+        ? _exportReview?.candidateIds
+        : null;
     final statusCandidates = _filterCandidates(
       allCandidates,
       _candidateFilter,
       retainedIds: _retainedIds,
+      exportNonShotIds: exportNonShotIds,
     );
     final matchingCandidates = _filterCandidates(
       statusCandidates,
       _candidateFilter == 'non_shot' ? 'non_shot' : 'all',
       playerFilter: _playerFilter,
       retainedIds: _retainedIds,
+      exportNonShotIds: exportNonShotIds,
       rimFilter: _rimFilter,
       segmentFilter: _segmentFilter,
     );
@@ -9982,17 +9990,21 @@ List<Map<String, dynamic>> _filterCandidates(
   String filter, {
   String playerFilter = 'all',
   Set<String> retainedIds = const {},
+  Set<String>? exportNonShotIds,
   String rimFilter = 'all',
   String segmentFilter = 'all',
 }) {
   return candidates.where((candidate) {
     final nonShot = isCandidateNonShot(candidate);
+    final id = candidate['id'].toString();
+    final keepExportNonShot =
+        nonShot && exportNonShotIds != null && exportNonShotIds.contains(id);
     if (filter == 'non_shot') {
       if (!nonShot) return false;
     } else if (nonShot &&
         filter != 'all' &&
-        !(filter == 'suspect' &&
-            retainedIds.contains(candidate['id'].toString()))) {
+        !keepExportNonShot &&
+        !(filter == 'suspect' && retainedIds.contains(id))) {
       return false;
     }
     if (segmentFilter != 'all' &&
@@ -10004,8 +10016,9 @@ List<Map<String, dynamic>> _filterCandidates(
           ? filter.substring(6).split(',')
           : [filter == 'included' ? 'must' : filter];
       if (filter != 'all' &&
+          !keepExportNonShot &&
           !tiers.contains(candidateTier(candidate)) &&
-          !retainedIds.contains(candidate['id'].toString())) {
+          !retainedIds.contains(id)) {
         return false;
       }
     }

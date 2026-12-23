@@ -2481,9 +2481,9 @@ void main() {
     'group covers stay visible while loading, switching and scrolling',
     (t) async {
       final release = Completer<void>();
-      final fallback = File('assets/hoop_example/too_small.jpg').absolute;
-      final first = File('assets/hoop_example/good.jpg').absolute;
-      final other = File('assets/hoop_example/too_big.jpg').absolute;
+      final fallback = File('../../packages/bhe_filming_guide/assets/too_small.jpg').absolute;
+      final first = File('../../packages/bhe_filming_guide/assets/good.jpg').absolute;
+      final other = File('../../packages/bhe_filming_guide/assets/too_big.jpg').absolute;
       final transport = _CoverTransport((time) async {
         await release.future;
         return time == 1000 ? first.path : other.path;
@@ -2592,9 +2592,9 @@ void main() {
     'cropped covers stay visible across geometry decode and rapid group switches',
     (t) async {
       final release = Completer<void>();
-      final crop = File('assets/hoop_example/too_small.jpg').absolute;
-      final first = File('assets/hoop_example/good.jpg').absolute;
-      final other = File('assets/hoop_example/too_big.jpg').absolute;
+      final crop = File('../../packages/bhe_filming_guide/assets/too_small.jpg').absolute;
+      final first = File('../../packages/bhe_filming_guide/assets/good.jpg').absolute;
+      final other = File('../../packages/bhe_filming_guide/assets/too_big.jpg').absolute;
       final transport =
           _CoverTransport(
               (time) async {

@@ -328,3 +328,63 @@ def test_shooter_export_includes_assigned_non_shots_only_when_requested(
             "is_non_shot": True,
         }
     ) is False
+
+
+def test_batch_export_values_dedupes_shooter_manifest_entries():
+    from engine.python.basketball_engine.service import EngineService
+
+    checkpoint = {
+        "mode": "separate",
+        "output_dir": "/synthetic/out",
+        "candidate_count": 3,
+        "player_scope": "shooter",
+        "recovery": {
+            "planned": 3,
+            "revision": 1,
+            "skipped": [],
+            "failed_index": None,
+            "outputs": {
+                "0": {
+                    "duration_ms": 1000,
+                    "file_size_bytes": 100,
+                    "processing_ms": 10,
+                    "export_ms": 10,
+                    "metadata": {
+                        "files": ["/synthetic/out/a1.mp4"],
+                        "clip_files": ["/synthetic/out/a1.mp4"],
+                        "merged_overlap_count": 0,
+                        "shooters": [{"id": "s1", "name": "Alex", "candidate_ids": ["c1"]}],
+                    },
+                },
+                "1": {
+                    "duration_ms": 1000,
+                    "file_size_bytes": 100,
+                    "processing_ms": 10,
+                    "export_ms": 10,
+                    "metadata": {
+                        "files": ["/synthetic/out/a2.mp4"],
+                        "clip_files": ["/synthetic/out/a2.mp4"],
+                        "merged_overlap_count": 0,
+                        "shooters": [{"id": "s1", "name": "Alex", "candidate_ids": ["c2", "c1"]}],
+                    },
+                },
+                "2": {
+                    "duration_ms": 1000,
+                    "file_size_bytes": 100,
+                    "processing_ms": 10,
+                    "export_ms": 10,
+                    "metadata": {
+                        "files": ["/synthetic/out/b1.mp4"],
+                        "clip_files": ["/synthetic/out/b1.mp4"],
+                        "merged_overlap_count": 0,
+                        "shooters": [{"id": "s2", "name": "Ben", "candidate_ids": ["c3"]}],
+                    },
+                },
+            },
+        },
+    }
+    values = EngineService()._batch_export_values(checkpoint, "job-1")
+    assert values["metadata"]["shooters"] == [
+        {"id": "s1", "name": "Alex", "candidate_ids": ["c1", "c2"]},
+        {"id": "s2", "name": "Ben", "candidate_ids": ["c3"]},
+    ]

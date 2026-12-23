@@ -1351,3 +1351,32 @@ def test_snapshot_scope_follows_last_completed_run_and_keeps_manual_assignments(
     assert by_id2["c1000"]["eligible"] is True
     assert by_id2["c3000"]["eligible"] is True
     assert by_id2["c5000"]["eligible"] is False
+
+
+def test_remember_group_links_existing_member_and_reassigns_clips_manually(project, monkeypatch):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    monkeypatch.setattr(shooter_jobs, "run_adapter", fake_adapter)
+    alex, _ = pick_roster(call)
+    initial = group(call, store)
+    (anon,) = initial["groups"]
+    assert anon["anonymous"] and len(anon["candidate_ids"]) == 3
+    refs = anon["candidate_ids"][:1]
+    result = call(
+        "edit_shooters",
+        op="remember_group",
+        shooter_id=anon["id"],
+        name="Old Label",
+        existing_member_id=alex,
+        reference_candidate_ids=refs,
+    )
+    assert all(g["id"] != anon["id"] for g in result["groups"])
+    alex_group = next(g for g in result["groups"] if g["id"] == alex)
+    assert alex_group["anonymous"] is False
+    assert set(alex_group["candidate_ids"]) == set(anon["candidate_ids"])
+    by_id = {a["candidate_id"]: a for a in result["assignments"]}
+    for cid in anon["candidate_ids"]:
+        assert by_id[cid]["shooter_id"] == alex
+        assert by_id[cid]["source"] == "manual"
+    assert next(m for m in result["rosters"][0]["members"] if m["id"] == alex)["reference_count"] == 1

@@ -1,4 +1,5 @@
 import 'package:bhe_l10n/bhe_l10n.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 const _guidePackage = 'bhe_filming_guide';
@@ -20,7 +21,7 @@ Future<void> showDesktopFilmingGuide(BuildContext context) => showDialog<void>(
   ),
 );
 
-Future<void> showMobileFilmingGuide(BuildContext context) =>
+Future<void> showMobileFilmingGuide(BuildContext context, {bool? isIOS}) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -28,22 +29,34 @@ Future<void> showMobileFilmingGuide(BuildContext context) =>
       showDragHandle: true,
       builder: (context) => FractionallySizedBox(
         heightFactor: .94,
-        child: const _GuideShell(mobile: true),
+        child: _GuideShell(
+          mobile: true,
+          isIOS: isIOS ?? defaultTargetPlatform == TargetPlatform.iOS,
+        ),
       ),
     );
 
 class _GuideShell extends StatelessWidget {
-  const _GuideShell({required this.mobile});
+  const _GuideShell({required this.mobile, this.isIOS = false});
   final bool mobile;
+  final bool isIOS;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final isMobile = mobile;
+    final iosGuide = mobile && isIOS;
+    final tabs = <(String, Widget)>[
+      if (!iosGuide) ('怎么看/调橙框与白框', const _BoxPage()),
+      ('半场怎么架手机', const _HalfCourtPage()),
+      ('全场 2 台手机怎么拍', _FullCourtPage(mobile: isMobile)),
+      ('用啥球、光线与清晰度', const _BallPage()),
+      ('从开拍到导出 4 步走', _StepsPage(iosGuide: iosGuide)),
+    ];
     return RepaintBoundary(
       key: const Key('filming-guide-shot-root'),
       child: DefaultTabController(
-        length: 5,
+        length: tabs.length,
         child: Padding(
           padding: EdgeInsets.fromLTRB(16, isMobile ? 8 : 18, 16, 12),
           child: Column(
@@ -78,28 +91,14 @@ class _GuideShell extends StatelessWidget {
                   labelColor: _orange,
                   indicatorColor: _orange,
                   tabs: [
-                    for (final label in [
-                      '怎么看/调橙框与白框',
-                      '半场怎么架手机',
-                      '全场 2 台手机怎么拍',
-                      '用啥球、光线与清晰度',
-                      '从开拍到导出 4 步走',
-                    ])
+                    for (final (label, _) in tabs)
                       Tab(text: context.bheText(label)),
                   ],
                 ),
               ),
               const SizedBox(height: 12),
-              const Expanded(
-                child: TabBarView(
-                  children: [
-                    _BoxPage(),
-                    _HalfCourtPage(),
-                    _FullCourtPage(),
-                    _BallPage(),
-                    _StepsPage(),
-                  ],
-                ),
+              Expanded(
+                child: TabBarView(children: [for (final (_, page) in tabs) page]),
               ),
             ],
           ),
@@ -346,7 +345,8 @@ class _HalfCourtPage extends StatelessWidget {
 }
 
 class _FullCourtPage extends StatelessWidget {
-  const _FullCourtPage();
+  const _FullCourtPage({this.mobile = false});
+  final bool mobile;
   @override
   Widget build(BuildContext context) => _GuidePage(
     children: [
@@ -356,7 +356,12 @@ class _FullCourtPage extends StatelessWidget {
         body:
             '一台在左边线外斜着拍左篮筐，另一台在右边线外拍右篮筐。全程固定、不转镜头、不变焦；别让人拿着手机追着球跑，也别一台手机远拍全场。',
       ),
-      _Tip('不用同一秒开录', '两边录完一起选进同一个项目；左右篮筐位置不同，记得分别看一下各自的默认框。'),
+      _Tip(
+        '不用同一秒开录',
+        mobile
+            ? '两边录完需在电脑端合入同一项目；左右篮筐位置不同，电脑端记得分别看一下各自的默认框。'
+            : '两边录完一起选进同一个项目；左右篮筐位置不同，记得分别看一下各自的默认框。',
+      ),
     ],
   );
 }
@@ -378,13 +383,16 @@ class _BallPage extends StatelessWidget {
 }
 
 class _StepsPage extends StatelessWidget {
-  const _StepsPage();
+  const _StepsPage({this.iosGuide = false});
+  final bool iosGuide;
   @override
   Widget build(BuildContext context) {
-    const steps = [
+    final steps = [
       ('架稳手机再开录', '半场用 1 台，全场用 2 台。横屏、1080p 30fps 及以上，开录后别再碰手机。'),
       ('中途自动分段没关系', '只要三脚架没挪，分出来的后续视频也能接着用，不用每段重画框。'),
-      ('选好视频，看看自动框', '一般沿用系统的默认框就行；只在明显歪了或大小差很多时才拉一下，然后开始分析。'),
+      iosGuide
+          ? ('传到电脑或本机标记', '手机端可直接标记进球并导出集锦；需要自动框选与本地分析时，可将视频传到电脑端处理。')
+          : ('选好视频，看看自动框', '一般沿用系统的默认框就行；只在明显歪了或大小差很多时才拉一下，然后开始分析。'),
       ('挑好片段，导出集锦', '分析结束后检查进球片段，再按需要导出整场或自己的集锦。'),
     ];
     return _GuidePage(

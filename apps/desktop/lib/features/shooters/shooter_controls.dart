@@ -1292,6 +1292,7 @@ Future<String?> _name(
 
 class _ShooterNameEditor extends StatefulWidget {
   const _ShooterNameEditor({
+    super.key,
     required this.initial,
     required this.onSubmit,
     required this.builder,

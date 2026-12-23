@@ -94,11 +94,15 @@ final exportSelectionProvider = StateProvider<TierSelection>((ref) {
 });
 
 class ExportReviewSelection extends TierSelection {
-  ExportReviewSelection(TierSelection selection, {this.candidateIds})
-    : super(tiers: selection.tiers, tags: selection.tags);
+  ExportReviewSelection(
+    TierSelection selection, {
+    this.candidateIds,
+    this.includeNonShot = false,
+  }) : super(tiers: selection.tiers, tags: selection.tags);
 
   // Shooter membership comes from the same engine snapshot as the export list.
   final Set<String>? candidateIds;
+  final bool includeNonShot;
 }
 
 final exportReviewProvider = StateProvider<ExportReviewSelection?>((ref) {

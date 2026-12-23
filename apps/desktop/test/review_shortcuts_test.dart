@@ -169,6 +169,8 @@ void main() {
     expect(find.text('1–9'), findsOneWidget);
     expect(find.text('A–G'), findsOneWidget);
     expect(find.text('Q–T'), findsOneWidget);
+    expect(find.text('H–L'), findsOneWidget);
+    expect(find.text('Y–O'), findsOneWidget);
     expect(find.text('B'), findsOneWidget);
     expect(find.text('把当前位置设为开始'), findsOneWidget);
     expect(find.textContaining('随时按 ?'), findsNothing);

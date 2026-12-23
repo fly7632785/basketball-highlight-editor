@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('示例图随包、体积很小', () {
     for (final example in HoopExample.values) {
-      final file = File(example.asset);
+      final file = File('../../packages/bhe_filming_guide/${example.asset}');
       expect(file.existsSync(), isTrue, reason: example.asset);
       expect(file.lengthSync(), lessThan(140 * 1024), reason: example.asset);
     }
@@ -20,7 +20,10 @@ void main() {
     final context = tester.element(find.byType(HoopExampleGallery));
     await tester.runAsync(() async {
       for (final example in HoopExample.values) {
-        await precacheImage(AssetImage(example.asset), context);
+        await precacheImage(
+          AssetImage(example.asset, package: HoopExample.package),
+          context,
+        );
       }
     });
     await tester.pump();

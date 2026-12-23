@@ -405,7 +405,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
             shortcutRow(['$cmd + 3'], s.shortcutsReviewPointThree),
             shortcutRow(['$cmd + 0'], s.shortcutsReviewPointClear),
             shortcutRow(['1–9', '0'], s.shortcutsReviewTags),
-            shortcutRow(['A–G', 'Q–T'], s.shortcutsReviewShooters),
+            shortcutRow(['A–G', 'Q–T', 'H–L', 'Y–O'], s.shortcutsReviewShooters),
             shortcutRow(['B'], context.bheText('清除投篮人归属')),
           ],
         );
@@ -481,7 +481,7 @@ class _ShortcutsModalDialogState extends State<_ShortcutsModalDialog> {
         shortcutRow(['Space'], s.shortcutsShooterPlay),
         shortcutRow(['V'], s.shortcutsShooterOriginal),
         shortcutRow(['Enter'], s.shortcutsShooterConfirm),
-        shortcutRow(['A–G', 'Q–T'], s.shortcutsShooterAssign),
+        shortcutRow(['A–G', 'Q–T', 'H–L', 'Y–O'], s.shortcutsShooterAssign),
         shortcutRow(
           isMac ? ['⌫', 'Shift + X'] : ['Delete', 'Shift + X'],
           s.shortcutsShooterNonShot,
