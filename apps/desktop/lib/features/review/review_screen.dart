@@ -97,6 +97,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   String? _likelyMissProjectId;
   ExportReviewSelection? _exportReview;
   final Set<String> _retainedIds = {};
+  final Set<String> _retainedLikelyMissIds = {};
   final Set<String> _suspectIds = {};
   String _playerFilter = 'all';
   String _rimFilter = 'all';
@@ -159,6 +160,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     filter: filter,
   );
 
+  bool _isInLikelyMissSection(Map<String, dynamic> candidate) {
+    final id = candidate['id']?.toString();
+    return candidateLikelyMiss(candidate) ||
+        (id != null &&
+            _retainedIds.contains(id) &&
+            _retainedLikelyMissIds.contains(id));
+  }
+
   List<Map<String, dynamic>> _arrangeReviewCandidates(
     List<Map<String, dynamic>> candidates, {
     String filter = 'suspect',
@@ -171,8 +180,8 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       ];
     }
     return [
-      ...candidates.where((c) => !candidateLikelyMiss(c)),
-      if (_likelyMissExpanded) ...candidates.where(candidateLikelyMiss),
+      ...candidates.where((c) => !_isInLikelyMissSection(c)),
+      if (_likelyMissExpanded) ...candidates.where(_isInLikelyMissSection),
     ];
   }
 
@@ -325,6 +334,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     setState(() {
       _exportReview = null;
       _retainedIds.clear();
+      _retainedLikelyMissIds.clear();
       _candidateFilter = status ?? _candidateFilter;
       if (player != null && player.startsWith('player:')) {
         final ids = _playerFilter.startsWith('players:')
@@ -912,13 +922,20 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       segmentFilter: _segmentFilter,
     );
     final previousIndex = before.indexWhere((c) => c['id']?.toString() == id);
+    final wasInLikelyMiss = before.any(
+      (c) => c['id']?.toString() == id && _isInLikelyMissSection(c),
+    );
     final notifier = ref.read(projectProvider.notifier);
     setState(() {
       _reviewAdvancing = true;
       if (_candidateFilter == 'suspect') {
         _retainedIds.add(id);
+        if (wasInLikelyMiss) {
+          _retainedLikelyMissIds.add(id);
+        }
       } else {
         _retainedIds.remove(id);
+        _retainedLikelyMissIds.remove(id);
       }
     });
     try {
@@ -994,10 +1011,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final projectId = ref.read(projectProvider).statistics?['project']?['id'];
     final pauseToken = _pausePositionToken;
     final replayToken = _replayToken;
+    final wasInLikelyMiss = before.any(
+      (c) => c['id']?.toString() == id && _isInLikelyMissSection(c),
+    );
     // Keep the just-reviewed row available, including the last row in any tier.
     setState(() {
       _reviewAdvancing = true;
       _retainedIds.add(id);
+      if (_candidateFilter == 'suspect' && wasInLikelyMiss) {
+        _retainedLikelyMissIds.add(id);
+      }
     });
     try {
       final saved = await notifier.reviewCandidate(
@@ -1154,11 +1177,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         _retainedIds.add(id);
       } else {
         _retainedIds.remove(id);
+        _retainedLikelyMissIds.remove(id);
       }
       if (_candidateFilter != 'all' &&
           _candidateFilter != 'non_shot' &&
           restored != null &&
-          candidateLikelyMiss(restored)) {
+          _isInLikelyMissSection(restored)) {
         _likelyMissExpanded = true;
       }
       if (_candidateFilter == 'excluded' &&
@@ -1259,6 +1283,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     if (!identical(requested, _exportReview)) {
       _exportReview = requested;
       _retainedIds.clear();
+      _retainedLikelyMissIds.clear();
       if (requested != null) {
         _likelyMissExpanded = true;
         _candidateFilter = requested.reviewTier;
@@ -1315,7 +1340,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final likelyMissCandidates =
         showAllCandidates || _candidateFilter == 'excluded'
         ? <Map<String, dynamic>>[]
-        : matchingCandidates.where(candidateLikelyMiss).toList();
+        : matchingCandidates.where(_isInLikelyMissSection).toList();
     final neverNearRimCandidates = _candidateFilter == 'excluded'
         ? matchingCandidates.where(candidateNeverNearRim).toList()
         : <Map<String, dynamic>>[];
@@ -1598,7 +1623,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         _pausePositionToken++;
                         if (!_likelyMissExpanded &&
                             selected != null &&
-                            candidateLikelyMiss(selected)) {
+                            _isInLikelyMissSection(selected)) {
                           _selectedCandidateId = null;
                         }
                       });
@@ -1928,6 +1953,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     _selectedCandidateId = null;
     _candidateFilter = 'suspect';
     _retainedIds.clear();
+    _retainedLikelyMissIds.clear();
     _suspectIds.clear();
     _playerFilter = 'all';
     _rimFilter = 'all';

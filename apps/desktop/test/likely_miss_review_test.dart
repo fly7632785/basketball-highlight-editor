@@ -9,6 +9,7 @@ import 'package:desktop/providers/project_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tiers_ui_test.dart' as harness;
@@ -56,13 +57,28 @@ class _BulkReviewTransport implements EngineTransport {
           'note': payload['note'],
           'selection_status': status == 'excluded'
               ? 'excluded'
+              : status == 'included' || status == 'goal'
+              ? 'included'
               : original['selection_status'],
-          'tier': status == 'excluded' ? 'excluded' : original['tier'],
-          'tier_source': status == 'excluded'
+          'tier': status == 'excluded'
+              ? 'excluded'
+              : status == 'included' || status == 'goal'
+              ? 'must'
+              : original['tier'],
+          'tier_source':
+              status == 'excluded' || status == 'included' || status == 'goal'
               ? 'user'
               : original['tier_source'],
         };
         return {'updated': true};
+      case 'set_candidates_non_shot':
+        final ids = (payload['candidate_ids'] as List).cast<String>();
+        final nonShot = payload['is_non_shot'] == true;
+        for (final id in ids) {
+          writes.add((id, nonShot ? 'non_shot' : 'restore'));
+          stored[id] = {...stored[id]!, 'is_non_shot': nonShot};
+        }
+        return {'updated': ids.length};
       default:
         throw StateError('Unexpected command: $command');
     }
@@ -570,6 +586,107 @@ void main() {
       await tester.pumpAndSettle();
       expect(notifier.current.candidates.first['tier'], 'excluded');
       expect(notifier.current.candidates.first['tier_source'], 'user');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'marking expanded likely-miss rows goal, miss, or non-shot keeps them below the fold header until tab switch',
+    (tester) async {
+      Map<String, dynamic> row(
+        String id,
+        int timeMs, {
+        required bool likelyMiss,
+      }) => {
+        'id': id,
+        'video_id': 'v1',
+        'event_time_ms': timeMs,
+        'default_start_ms': timeMs - 2000,
+        'default_end_ms': timeMs + 3000,
+        'tier': 'suspect',
+        'tier_source': 'algorithm',
+        'tier_reason': likelyMiss ? 'no_crossing' : 'unsure',
+        'review_status': 'pending',
+        'likely_miss': likelyMiss,
+        'player_ids': const <String>[],
+        'player_names': const <String>[],
+      };
+      final initial = harness.fixture().copyWith(
+        candidates: [
+          row('s_top', 5000, likelyMiss: false),
+          row('m_goal', 15000, likelyMiss: true),
+          row('m_miss', 25000, likelyMiss: true),
+          row('m_nonshot', 35000, likelyMiss: true),
+        ],
+        players: const [],
+      );
+      final transport = _BulkReviewTransport(initial);
+      final session = ProjectSession(EngineSession(transport));
+      session.restore(
+        const ProjectSessionCheckpoint(
+          projectRoot: '/synthetic/likely-miss-retain',
+          projectId: 'p1',
+          videoId: 'v1',
+        ),
+      );
+      await harness.pump(
+        tester,
+        _BulkProject(initial),
+        session: session,
+        size: const Size(1280, 900),
+      );
+
+      final group = find.byKey(const Key('review-likely-miss-group'));
+      expect(find.text('可能没进 3 段 · 没看到进筐'), findsOneWidget);
+      await tester.tap(group);
+      await tester.pumpAndSettle();
+
+      double rowY(String id) =>
+          tester.getTopLeft(find.byKey(ValueKey('candidate-row-$id'))).dy;
+      double groupY() => tester.getTopLeft(group).dy;
+
+      // Mark m_goal as goal, m_miss as excluded, m_nonshot as non-shot via row buttons.
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('candidate-row-m_goal')),
+          matching: find.byIcon(Icons.check_rounded),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('candidate-row-m_miss')),
+          matching: find.byIcon(Icons.close_rounded),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('candidate-row-m_nonshot')),
+          matching: find.byIcon(LucideIcons.ban),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // All three remain in place below the fold header in original order.
+      final headerY = groupY();
+      expect(rowY('s_top'), lessThan(headerY));
+      expect(rowY('m_goal'), greaterThan(headerY));
+      expect(rowY('m_miss'), greaterThan(rowY('m_goal')));
+      expect(rowY('m_nonshot'), greaterThan(rowY('m_miss')));
+
+      // Switching tabs and coming back clears retained sets and removes all three.
+      await tester.tap(find.byKey(const ValueKey('review-status-must')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('candidate-row-m_goal')), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('review-status-suspect')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('candidate-row-s_top')), findsOneWidget);
+      expect(find.byKey(const ValueKey('candidate-row-m_goal')), findsNothing);
+      expect(find.byKey(const ValueKey('candidate-row-m_miss')), findsNothing);
+      expect(find.byKey(const ValueKey('candidate-row-m_nonshot')), findsNothing);
+      expect(find.byKey(const Key('review-likely-miss-group')), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
