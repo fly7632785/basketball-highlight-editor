@@ -1477,5 +1477,202 @@
       }
     }
   },
-  "shooterRosterChipEmpty": "Pick roster"
+  "shooterRosterChipEmpty": "Pick roster",
+  "projectDetails": "Project details",
+  "openSourceVideoLocation": "Open video location",
+  "openSourceVideoMissingHint": "Original video moved",
+  "openProjectDataFolder": "Open data folder",
+  "projectInfoMetaCreatedUpdated": "Created {created} · Updated {updated}",
+  "@projectInfoMetaCreatedUpdated": {
+    "placeholders": {
+      "created": { "type": "String" },
+      "updated": { "type": "String" }
+    }
+  },
+  "projectInfoSourceSection": "Source video",
+  "projectInfoSourceCount": "Source videos ({count})",
+  "@projectInfoSourceCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoExpandVideos": "Show all {count} videos",
+  "@projectInfoExpandVideos": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoCollapseVideos": "Collapse",
+  "projectInfoSourceMovedTitle": "Original video moved",
+  "projectInfoSourceMovedDesc": "The original file was moved or deleted. Analysis records are kept; relink it to restore playback and export.",
+  "projectInfoSourceMissingShort": "File not found at original path",
+  "projectInfoRelink": "Relink",
+  "projectInfoOpenLocation": "Reveal",
+  "projectInfoCopyPath": "Copy path",
+  "projectInfoCopied": "Path copied",
+  "projectInfoLandscape": "Landscape",
+  "projectInfoPortrait": "Portrait",
+  "projectInfoCodecColor": "Codec: {codec} · Color: {color}",
+  "@projectInfoCodecColor": {
+    "placeholders": {
+      "codec": { "type": "String" },
+      "color": { "type": "String" }
+    }
+  },
+  "projectInfoCodecOnly": "Codec: {codec}",
+  "@projectInfoCodecOnly": {
+    "placeholders": {
+      "codec": { "type": "String" }
+    }
+  },
+  "projectInfoColorDolbyVision": "Dolby Vision",
+  "projectInfoAnalysisSection": "Analysis & recognition",
+  "projectInfoAnalysisModeLabel": "Analysis mode",
+  "projectInfoAnalysisModeStandard": "Standard analysis",
+  "projectInfoAnalysisModeFast": "Fast analysis",
+  "projectInfoAnalysisDurationLabel": "Analysis time",
+  "projectInfoAnalysisCompletedLabel": "Completed",
+  "projectInfoAnalysisDeviceLabel": "Device",
+  "projectInfoGpuAccelerated": "GPU accelerated",
+  "projectInfoCpuMode": "CPU mode",
+  "projectInfoNotRecorded": "Not recorded",
+  "projectInfoClipsTotal": "{count} clips",
+  "@projectInfoClipsTotal": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsGoals": "{count} made",
+  "@projectInfoClipsGoals": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsSuspect": "{count} unsure",
+  "@projectInfoClipsSuspect": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsExcluded": "{count} missed",
+  "@projectInfoClipsExcluded": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsNonShot": "{count} non-shot",
+  "@projectInfoClipsNonShot": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsReviewed": "{count} reviewed",
+  "@projectInfoClipsReviewed": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoShooterLabel": "Shooter groups",
+  "projectInfoShooterNotRun": "Not grouped yet",
+  "projectInfoShooterSummary": "{groups} groups · {pending} pending",
+  "@projectInfoShooterSummary": {
+    "placeholders": {
+      "groups": { "type": "int" },
+      "pending": { "type": "int" }
+    }
+  },
+  "projectInfoShooterSummaryWithTime": "{groups} groups · {pending} pending · {time}",
+  "@projectInfoShooterSummaryWithTime": {
+    "placeholders": {
+      "groups": { "type": "int" },
+      "pending": { "type": "int" },
+      "time": { "type": "String" }
+    }
+  },
+  "projectInfoRosterLabel": "Roster",
+  "projectInfoNoRoster": "No roster",
+  "projectInfoStorageSection": "Project data & storage",
+  "projectInfoStorageNote": "Original video untouched",
+  "projectInfoOpenDataDir": "Open folder",
+  "projectInfoCleanableLabel": "Cleanable cache",
+  "projectInfoCleanableBreakdown": "Proxies {proxies} · Portrait {portrait} · Previews {previews} · Detections {detections}",
+  "@projectInfoCleanableBreakdown": {
+    "placeholders": {
+      "proxies": { "type": "String" },
+      "portrait": { "type": "String" },
+      "previews": { "type": "String" },
+      "detections": { "type": "String" }
+    }
+  },
+  "projectInfoRetainedLabel": "Kept safe",
+  "projectInfoRetainedBreakdown": "Database {db} · Shooters {shooter} · Exports {exports}",
+  "@projectInfoRetainedBreakdown": {
+    "placeholders": {
+      "db": { "type": "String" },
+      "shooter": { "type": "String" },
+      "exports": { "type": "String" }
+    }
+  },
+  "projectInfoCleanCacheButton": "Clean preview cache (free {size})",
+  "@projectInfoCleanCacheButton": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "projectInfoCleanCacheZero": "Nothing to clean",
+  "projectInfoCleanCacheBusy": "Wait for active jobs to finish",
+  "projectInfoCleanConfirmTitle": "Clean preview cache?",
+  "projectInfoCleanConfirmBody": "This removes about {size} of cache files. Review decisions, shooter groups, and exported videos are kept. Previews rebuild automatically when needed.",
+  "@projectInfoCleanConfirmBody": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "projectInfoCleanConfirmMissingWarning": "Original video moved: after cleaning local previews, cached clips cannot be played until you relink the original video.",
+  "projectInfoCleanConfirmAction": "Clean cache",
+  "projectInfoCleanSuccess": "Preview cache cleaned, freed {size}",
+  "@projectInfoCleanSuccess": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "projectInfoCleanFailed": "Failed to clean cache: {error}",
+  "@projectInfoCleanFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "projectInfoRecentExport": "Latest export: {mode} · {count} clips · {size} · {time}",
+  "@projectInfoRecentExport": {
+    "placeholders": {
+      "mode": { "type": "String" },
+      "count": { "type": "int" },
+      "size": { "type": "String" },
+      "time": { "type": "String" }
+    }
+  },
+  "projectInfoNoExports": "No exports yet",
+  "projectInfoExportModeMerge": "Merged",
+  "projectInfoExportModeSeparate": "Separate",
+  "projectInfoExportModeByShooter": "By shooter",
+  "projectInfoExportModeByTag": "By tag",
+  "projectInfoLoadFailed": "Could not load project details: {error}",
+  "@projectInfoLoadFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "projectInfoRelinkSuccess": "Original video relinked",
+  "projectInfoRelinkFailed": "Failed to relink: {error}",
+  "@projectInfoRelinkFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "projectInfoStatusMissing": "Video missing",
+  "projectInfoStatusExported": "Exported",
+  "projectInfoStatusPending": "Pending review",
+  "projectInfoStatusEmpty": "No clips",
+  "projectInfoStatusAnalyzing": "Analyzing",
+  "projectInfoLoading": "Loading project details…"
 }

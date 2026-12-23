@@ -207,6 +207,7 @@ class EngineService:
             "close_portrait": self._portrait.close,
             "link_video": self.link_video,
             "relink_video": self.relink_video,
+            "relink_video_source": self.relink_video_source,
             "reorder_videos": self.reorder_videos,
             "set_analysis_queue": self.set_analysis_queue,
             "extract_preview": self.extract_preview,
@@ -253,6 +254,7 @@ class EngineService:
             "portrait_preview_status": self.portrait_preview_status,
             "list_exports": self.list_exports,
             "get_statistics": self.get_statistics,
+            "get_project_details": self.get_project_details,
             "set_telemetry_consent": self.set_telemetry_consent,
             "cleanup_artifacts": self.cleanup_artifacts,
         }
@@ -1219,6 +1221,50 @@ class EngineService:
             except (LookupError, ValueError) as exc:
                 raise ProtocolError("VIDEO_NOT_FOUND", str(exc)) from exc
         return {"video": video}
+
+    def relink_video_source(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        video_id = payload.get("video_id")
+        new_path = payload.get("new_path")
+        if not isinstance(video_id, str) or not video_id:
+            raise ProtocolError("INVALID_REQUEST", "缺少 video_id")
+        if not isinstance(new_path, str) or not new_path.strip():
+            raise ProtocolError("INVALID_REQUEST", "缺少 new_path")
+        resolved = Path(new_path).expanduser().resolve()
+        if not os.path.isfile(resolved):
+            raise ProtocolError("VIDEO_NOT_FOUND", f"视频不存在: {resolved}")
+        store = self._require_store(payload)
+        if not store.video(video_id):
+            raise ProtocolError("VIDEO_NOT_FOUND", "视频不存在")
+        project = store.project()
+        if not project:
+            raise ProtocolError("PROJECT_INVALID", "项目尚未初始化")
+        with self._job_lock:
+            if str(store.root) in self._export_projects:
+                raise ProtocolError(
+                    "PROJECT_BUSY",
+                    "项目仍有任务运行，请先取消任务后再重新定位原视频",
+                )
+            shooter_jobs.reconcile(self, store, project["id"])
+            shooter_jobs.guard_relink(store, project["id"])
+            active = store.list_jobs(
+                project_id=project["id"],
+                states=("queued", "running"),
+            )
+            if active:
+                raise ProtocolError(
+                    "PROJECT_BUSY",
+                    "项目仍有任务运行，请先取消任务后再重新定位原视频",
+                    {"job_ids": [job["id"] for job in active]},
+                )
+            begin_commit()
+            try:
+                video = store.relink_video_source(video_id, str(resolved))
+            except FileNotFoundError as exc:
+                raise ProtocolError("VIDEO_NOT_FOUND", f"视频不存在: {resolved}") from exc
+            except (LookupError, ValueError) as exc:
+                raise ProtocolError("VIDEO_NOT_FOUND", str(exc)) from exc
+        details = self.get_project_details({"project_root": str(store.root)})
+        return {"video": video, "details": details}
 
     def _preview_frame_vf(self, source: Path, scale: str = "scale=640:-2") -> str:
         """抽帧用的 -vf：HDR 源片先做与导出一致的 SDR 色调映射，再缩放。
@@ -2337,6 +2383,11 @@ class EngineService:
                 "candidate_count": len(rows),
                 "detection_counts": detection_counts,
                 "inference_device": inference_device,
+                "accelerated": (
+                    inference_device in {"cuda", "mps", "dml", "coreml"}
+                    if inference_device
+                    else None
+                ),
                 "preview_counts": preview_counts,
                 "logs": pipeline["logs"],
                 "cache_hits": pipeline.get("cache_hits", 0),
@@ -4146,6 +4197,30 @@ class EngineService:
     def get_statistics(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         return {"statistics": self._require_store(payload).statistics()}
 
+    def get_project_details(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        root_path = payload.get("project_root") or payload.get("root_path")
+        if not isinstance(root_path, str) or not root_path.strip():
+            with self._store_lock:
+                if len(self.stores) == 1:
+                    root_path = next(iter(self.stores))
+                else:
+                    raise ProtocolError("INVALID_REQUEST", "缺少 project_root")
+        root = Path(root_path).expanduser().resolve()
+        if not root.is_dir() or not (root / "project.db").is_file():
+            raise ProtocolError("PROJECT_NOT_FOUND", f"项目不存在: {root}")
+        with self._job_lock:
+            is_busy = str(root) in self._export_projects
+        store = ProjectStore(root)
+        rosters_db = shooters.library_dir() / "rosters.db"
+        try:
+            return store.project_details(
+                is_busy_override=is_busy,
+                rosters_db_path=rosters_db,
+            )
+        except (OSError, sqlite3.Error, ValueError) as exc:
+            log_diagnostic(f"get_project_details failed at {root}: {exc}")
+            raise ProtocolError("PROJECT_INVALID", "项目文件已损坏，无法读取") from exc
+
     def list_exports(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         store = self._require_store(payload)
         project = store.project()
@@ -4178,6 +4253,11 @@ class EngineService:
         if not project:
             raise ProtocolError("PROJECT_INVALID", "项目尚未初始化")
         with self._job_lock:
+            if str(store.root) in self._export_projects:
+                raise ProtocolError(
+                    "PROJECT_BUSY",
+                    "项目仍有任务运行，请先取消任务后再清理缓存",
+                )
             shooter_jobs.reconcile(self, store, project["id"])
             active_jobs = store.list_jobs(
                 project_id=project["id"],

@@ -3306,4 +3306,290 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterRosterChipEmpty => 'Pick roster';
+
+  @override
+  String get projectDetails => 'Project details';
+
+  @override
+  String get openSourceVideoLocation => 'Open video location';
+
+  @override
+  String get openSourceVideoMissingHint => 'Original video moved';
+
+  @override
+  String get openProjectDataFolder => 'Open data folder';
+
+  @override
+  String projectInfoMetaCreatedUpdated(String created, String updated) {
+    return 'Created $created · Updated $updated';
+  }
+
+  @override
+  String get projectInfoSourceSection => 'Source video';
+
+  @override
+  String projectInfoSourceCount(int count) {
+    return 'Source videos ($count)';
+  }
+
+  @override
+  String projectInfoExpandVideos(int count) {
+    return 'Show all $count videos';
+  }
+
+  @override
+  String get projectInfoCollapseVideos => 'Collapse';
+
+  @override
+  String get projectInfoSourceMovedTitle => 'Original video moved';
+
+  @override
+  String get projectInfoSourceMovedDesc =>
+      'The original file was moved or deleted. Analysis records are kept; relink it to restore playback and export.';
+
+  @override
+  String get projectInfoSourceMissingShort => 'File not found at original path';
+
+  @override
+  String get projectInfoRelink => 'Relink';
+
+  @override
+  String get projectInfoOpenLocation => 'Reveal';
+
+  @override
+  String get projectInfoCopyPath => 'Copy path';
+
+  @override
+  String get projectInfoCopied => 'Path copied';
+
+  @override
+  String get projectInfoLandscape => 'Landscape';
+
+  @override
+  String get projectInfoPortrait => 'Portrait';
+
+  @override
+  String projectInfoCodecColor(String codec, String color) {
+    return 'Codec: $codec · Color: $color';
+  }
+
+  @override
+  String projectInfoCodecOnly(String codec) {
+    return 'Codec: $codec';
+  }
+
+  @override
+  String get projectInfoColorDolbyVision => 'Dolby Vision';
+
+  @override
+  String get projectInfoAnalysisSection => 'Analysis & recognition';
+
+  @override
+  String get projectInfoAnalysisModeLabel => 'Analysis mode';
+
+  @override
+  String get projectInfoAnalysisModeStandard => 'Standard analysis';
+
+  @override
+  String get projectInfoAnalysisModeFast => 'Fast analysis';
+
+  @override
+  String get projectInfoAnalysisDurationLabel => 'Analysis time';
+
+  @override
+  String get projectInfoAnalysisCompletedLabel => 'Completed';
+
+  @override
+  String get projectInfoAnalysisDeviceLabel => 'Device';
+
+  @override
+  String get projectInfoGpuAccelerated => 'GPU accelerated';
+
+  @override
+  String get projectInfoCpuMode => 'CPU mode';
+
+  @override
+  String get projectInfoNotRecorded => 'Not recorded';
+
+  @override
+  String projectInfoClipsTotal(int count) {
+    return '$count clips';
+  }
+
+  @override
+  String projectInfoClipsGoals(int count) {
+    return '$count made';
+  }
+
+  @override
+  String projectInfoClipsSuspect(int count) {
+    return '$count unsure';
+  }
+
+  @override
+  String projectInfoClipsExcluded(int count) {
+    return '$count missed';
+  }
+
+  @override
+  String projectInfoClipsNonShot(int count) {
+    return '$count non-shot';
+  }
+
+  @override
+  String projectInfoClipsReviewed(int count) {
+    return '$count reviewed';
+  }
+
+  @override
+  String get projectInfoShooterLabel => 'Shooter groups';
+
+  @override
+  String get projectInfoShooterNotRun => 'Not grouped yet';
+
+  @override
+  String projectInfoShooterSummary(int groups, int pending) {
+    return '$groups groups · $pending pending';
+  }
+
+  @override
+  String projectInfoShooterSummaryWithTime(
+    int groups,
+    int pending,
+    String time,
+  ) {
+    return '$groups groups · $pending pending · $time';
+  }
+
+  @override
+  String get projectInfoRosterLabel => 'Roster';
+
+  @override
+  String get projectInfoNoRoster => 'No roster';
+
+  @override
+  String get projectInfoStorageSection => 'Project data & storage';
+
+  @override
+  String get projectInfoStorageNote => 'Original video untouched';
+
+  @override
+  String get projectInfoOpenDataDir => 'Open folder';
+
+  @override
+  String get projectInfoCleanableLabel => 'Cleanable cache';
+
+  @override
+  String projectInfoCleanableBreakdown(
+    String proxies,
+    String portrait,
+    String previews,
+    String detections,
+  ) {
+    return 'Proxies $proxies · Portrait $portrait · Previews $previews · Detections $detections';
+  }
+
+  @override
+  String get projectInfoRetainedLabel => 'Kept safe';
+
+  @override
+  String projectInfoRetainedBreakdown(
+    String db,
+    String shooter,
+    String exports,
+  ) {
+    return 'Database $db · Shooters $shooter · Exports $exports';
+  }
+
+  @override
+  String projectInfoCleanCacheButton(String size) {
+    return 'Clean preview cache (free $size)';
+  }
+
+  @override
+  String get projectInfoCleanCacheZero => 'Nothing to clean';
+
+  @override
+  String get projectInfoCleanCacheBusy => 'Wait for active jobs to finish';
+
+  @override
+  String get projectInfoCleanConfirmTitle => 'Clean preview cache?';
+
+  @override
+  String projectInfoCleanConfirmBody(String size) {
+    return 'This removes about $size of cache files. Review decisions, shooter groups, and exported videos are kept. Previews rebuild automatically when needed.';
+  }
+
+  @override
+  String get projectInfoCleanConfirmMissingWarning =>
+      'Original video moved: after cleaning local previews, cached clips cannot be played until you relink the original video.';
+
+  @override
+  String get projectInfoCleanConfirmAction => 'Clean cache';
+
+  @override
+  String projectInfoCleanSuccess(String size) {
+    return 'Preview cache cleaned, freed $size';
+  }
+
+  @override
+  String projectInfoCleanFailed(String error) {
+    return 'Failed to clean cache: $error';
+  }
+
+  @override
+  String projectInfoRecentExport(
+    String mode,
+    int count,
+    String size,
+    String time,
+  ) {
+    return 'Latest export: $mode · $count clips · $size · $time';
+  }
+
+  @override
+  String get projectInfoNoExports => 'No exports yet';
+
+  @override
+  String get projectInfoExportModeMerge => 'Merged';
+
+  @override
+  String get projectInfoExportModeSeparate => 'Separate';
+
+  @override
+  String get projectInfoExportModeByShooter => 'By shooter';
+
+  @override
+  String get projectInfoExportModeByTag => 'By tag';
+
+  @override
+  String projectInfoLoadFailed(String error) {
+    return 'Could not load project details: $error';
+  }
+
+  @override
+  String get projectInfoRelinkSuccess => 'Original video relinked';
+
+  @override
+  String projectInfoRelinkFailed(String error) {
+    return 'Failed to relink: $error';
+  }
+
+  @override
+  String get projectInfoStatusMissing => 'Video missing';
+
+  @override
+  String get projectInfoStatusExported => 'Exported';
+
+  @override
+  String get projectInfoStatusPending => 'Pending review';
+
+  @override
+  String get projectInfoStatusEmpty => 'No clips';
+
+  @override
+  String get projectInfoStatusAnalyzing => 'Analyzing';
+
+  @override
+  String get projectInfoLoading => 'Loading project details…';
 }

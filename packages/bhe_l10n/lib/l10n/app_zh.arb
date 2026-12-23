@@ -2112,5 +2112,202 @@
       }
     }
   },
-  "shooterRosterChipEmpty": "选名单"
+  "shooterRosterChipEmpty": "选名单",
+  "projectDetails": "项目详情",
+  "openSourceVideoLocation": "打开原视频位置",
+  "openSourceVideoMissingHint": "原视频已移位",
+  "openProjectDataFolder": "打开项目数据目录",
+  "projectInfoMetaCreatedUpdated": "创建于 {created} · 更新于 {updated}",
+  "@projectInfoMetaCreatedUpdated": {
+    "placeholders": {
+      "created": { "type": "String" },
+      "updated": { "type": "String" }
+    }
+  },
+  "projectInfoSourceSection": "原视频信息",
+  "projectInfoSourceCount": "原视频信息（共 {count} 段）",
+  "@projectInfoSourceCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoExpandVideos": "展开查看全部 {count} 段",
+  "@projectInfoExpandVideos": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoCollapseVideos": "收起",
+  "projectInfoSourceMovedTitle": "原视频已移位",
+  "projectInfoSourceMovedDesc": "原视频已被移动或删除；仍可查看已有分析记录，重新定位后即可恢复播放与导出。",
+  "projectInfoSourceMissingShort": "原路径未找到文件",
+  "projectInfoRelink": "重新定位",
+  "projectInfoOpenLocation": "打开位置",
+  "projectInfoCopyPath": "复制路径",
+  "projectInfoCopied": "已复制路径",
+  "projectInfoLandscape": "横屏",
+  "projectInfoPortrait": "竖屏",
+  "projectInfoCodecColor": "编码：{codec} · 色彩：{color}",
+  "@projectInfoCodecColor": {
+    "placeholders": {
+      "codec": { "type": "String" },
+      "color": { "type": "String" }
+    }
+  },
+  "projectInfoCodecOnly": "编码：{codec}",
+  "@projectInfoCodecOnly": {
+    "placeholders": {
+      "codec": { "type": "String" }
+    }
+  },
+  "projectInfoColorDolbyVision": "杜比视界",
+  "projectInfoAnalysisSection": "分析与识别记录",
+  "projectInfoAnalysisModeLabel": "分析模式",
+  "projectInfoAnalysisModeStandard": "标准分析",
+  "projectInfoAnalysisModeFast": "快速分析",
+  "projectInfoAnalysisDurationLabel": "分析耗时",
+  "projectInfoAnalysisCompletedLabel": "完成时间",
+  "projectInfoAnalysisDeviceLabel": "加速设备",
+  "projectInfoGpuAccelerated": "GPU 加速",
+  "projectInfoCpuMode": "CPU 模式",
+  "projectInfoNotRecorded": "未记录",
+  "projectInfoClipsTotal": "共 {count} 段",
+  "@projectInfoClipsTotal": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsGoals": "进球 {count}",
+  "@projectInfoClipsGoals": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsSuspect": "疑似 {count}",
+  "@projectInfoClipsSuspect": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsExcluded": "未进 {count}",
+  "@projectInfoClipsExcluded": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsNonShot": "非投篮 {count}",
+  "@projectInfoClipsNonShot": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoClipsReviewed": "已审 {count}",
+  "@projectInfoClipsReviewed": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "projectInfoShooterLabel": "投篮人分组",
+  "projectInfoShooterNotRun": "尚未运行投篮人分组",
+  "projectInfoShooterSummary": "已分 {groups} 组 · {pending} 段待辨认",
+  "@projectInfoShooterSummary": {
+    "placeholders": {
+      "groups": { "type": "int" },
+      "pending": { "type": "int" }
+    }
+  },
+  "projectInfoShooterSummaryWithTime": "已分 {groups} 组 · {pending} 段待辨认 · 用时 {time}",
+  "@projectInfoShooterSummaryWithTime": {
+    "placeholders": {
+      "groups": { "type": "int" },
+      "pending": { "type": "int" },
+      "time": { "type": "String" }
+    }
+  },
+  "projectInfoRosterLabel": "本场名单",
+  "projectInfoNoRoster": "未选名单",
+  "projectInfoStorageSection": "项目数据与空间占用",
+  "projectInfoStorageNote": "不删除原视频",
+  "projectInfoOpenDataDir": "打开目录",
+  "projectInfoCleanableLabel": "可清理缓存",
+  "projectInfoCleanableBreakdown": "代理视频 {proxies} · 竖屏预览 {portrait} · 审核预览 {previews} · 中间检测 {detections}",
+  "@projectInfoCleanableBreakdown": {
+    "placeholders": {
+      "proxies": { "type": "String" },
+      "portrait": { "type": "String" },
+      "previews": { "type": "String" },
+      "detections": { "type": "String" }
+    }
+  },
+  "projectInfoRetainedLabel": "安全保留",
+  "projectInfoRetainedBreakdown": "数据库 {db} · 投篮人图 {shooter} · 已导出成品 {exports}",
+  "@projectInfoRetainedBreakdown": {
+    "placeholders": {
+      "db": { "type": "String" },
+      "shooter": { "type": "String" },
+      "exports": { "type": "String" }
+    }
+  },
+  "projectInfoCleanCacheButton": "清理预览缓存（可释放 {size}）",
+  "@projectInfoCleanCacheButton": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "projectInfoCleanCacheZero": "暂无可清理缓存",
+  "projectInfoCleanCacheBusy": "任务运行中，暂不可清理",
+  "projectInfoCleanConfirmTitle": "清理预览缓存？",
+  "projectInfoCleanConfirmBody": "将清理可释放的缓存文件（约 {size}），不会删除审核记录、投篮人分组和已导出成品。需要看预览时会自动重建。",
+  "@projectInfoCleanConfirmBody": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "projectInfoCleanConfirmMissingWarning": "检测到原视频已移位：清理本地预览后，在重新定位原视频前将无法回看缓存片段。",
+  "projectInfoCleanConfirmAction": "确认清理",
+  "projectInfoCleanSuccess": "已清理预览缓存，释放 {size}",
+  "@projectInfoCleanSuccess": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "projectInfoCleanFailed": "清理缓存失败：{error}",
+  "@projectInfoCleanFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "projectInfoRecentExport": "最近导出：{mode} · {count} 段 · {size} · {time}",
+  "@projectInfoRecentExport": {
+    "placeholders": {
+      "mode": { "type": "String" },
+      "count": { "type": "int" },
+      "size": { "type": "String" },
+      "time": { "type": "String" }
+    }
+  },
+  "projectInfoNoExports": "暂无导出记录",
+  "projectInfoExportModeMerge": "合并导出",
+  "projectInfoExportModeSeparate": "分别导出",
+  "projectInfoExportModeByShooter": "按投篮人导出",
+  "projectInfoExportModeByTag": "按标签导出",
+  "projectInfoLoadFailed": "读取项目详情失败：{error}",
+  "@projectInfoLoadFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "projectInfoRelinkSuccess": "已重新定位原视频",
+  "projectInfoRelinkFailed": "重新定位失败：{error}",
+  "@projectInfoRelinkFailed": {
+    "placeholders": {
+      "error": { "type": "String" }
+    }
+  },
+  "projectInfoStatusMissing": "原视频缺失",
+  "projectInfoStatusExported": "已导出",
+  "projectInfoStatusPending": "待审核",
+  "projectInfoStatusEmpty": "暂无片段",
+  "projectInfoStatusAnalyzing": "分析中",
+  "projectInfoLoading": "正在读取项目详情…"
 }

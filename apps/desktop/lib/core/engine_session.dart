@@ -149,6 +149,18 @@ class EngineSession {
     });
   }
 
+  Future<JsonMap> relinkVideoSource({
+    required String projectRoot,
+    required String videoId,
+    required String newPath,
+  }) {
+    return client.request('relink_video_source', <String, dynamic>{
+      'project_root': projectRoot,
+      'video_id': videoId,
+      'new_path': newPath,
+    });
+  }
+
   Future<JsonMap> reorderVideos({
     required String projectRoot,
     required List<String> videoIds,
@@ -695,6 +707,22 @@ class EngineSession {
   Future<JsonMap> getStatistics({required String projectRoot}) {
     return client.request('get_statistics', <String, dynamic>{
       'project_root': projectRoot,
+    });
+  }
+
+  Future<JsonMap> getProjectDetails({required String projectRoot}) {
+    return client.request('get_project_details', <String, dynamic>{
+      'project_root': projectRoot,
+    });
+  }
+
+  Future<JsonMap> cleanupArtifacts({
+    required String projectRoot,
+    bool includeExports = false,
+  }) {
+    return client.request('cleanup_artifacts', <String, dynamic>{
+      'project_root': projectRoot,
+      'include_exports': includeExports,
     });
   }
 

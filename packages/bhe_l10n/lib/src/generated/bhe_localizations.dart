@@ -5210,6 +5210,468 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'选名单'**
   String get shooterRosterChipEmpty;
+
+  /// No description provided for @projectDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目详情'**
+  String get projectDetails;
+
+  /// No description provided for @openSourceVideoLocation.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开原视频位置'**
+  String get openSourceVideoLocation;
+
+  /// No description provided for @openSourceVideoMissingHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'原视频已移位'**
+  String get openSourceVideoMissingHint;
+
+  /// No description provided for @openProjectDataFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开项目数据目录'**
+  String get openProjectDataFolder;
+
+  /// No description provided for @projectInfoMetaCreatedUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建于 {created} · 更新于 {updated}'**
+  String projectInfoMetaCreatedUpdated(String created, String updated);
+
+  /// No description provided for @projectInfoSourceSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'原视频信息'**
+  String get projectInfoSourceSection;
+
+  /// No description provided for @projectInfoSourceCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'原视频信息（共 {count} 段）'**
+  String projectInfoSourceCount(int count);
+
+  /// No description provided for @projectInfoExpandVideos.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开查看全部 {count} 段'**
+  String projectInfoExpandVideos(int count);
+
+  /// No description provided for @projectInfoCollapseVideos.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起'**
+  String get projectInfoCollapseVideos;
+
+  /// No description provided for @projectInfoSourceMovedTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'原视频已移位'**
+  String get projectInfoSourceMovedTitle;
+
+  /// No description provided for @projectInfoSourceMovedDesc.
+  ///
+  /// In zh, this message translates to:
+  /// **'原视频已被移动或删除；仍可查看已有分析记录，重新定位后即可恢复播放与导出。'**
+  String get projectInfoSourceMovedDesc;
+
+  /// No description provided for @projectInfoSourceMissingShort.
+  ///
+  /// In zh, this message translates to:
+  /// **'原路径未找到文件'**
+  String get projectInfoSourceMissingShort;
+
+  /// No description provided for @projectInfoRelink.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新定位'**
+  String get projectInfoRelink;
+
+  /// No description provided for @projectInfoOpenLocation.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开位置'**
+  String get projectInfoOpenLocation;
+
+  /// No description provided for @projectInfoCopyPath.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制路径'**
+  String get projectInfoCopyPath;
+
+  /// No description provided for @projectInfoCopied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已复制路径'**
+  String get projectInfoCopied;
+
+  /// No description provided for @projectInfoLandscape.
+  ///
+  /// In zh, this message translates to:
+  /// **'横屏'**
+  String get projectInfoLandscape;
+
+  /// No description provided for @projectInfoPortrait.
+  ///
+  /// In zh, this message translates to:
+  /// **'竖屏'**
+  String get projectInfoPortrait;
+
+  /// No description provided for @projectInfoCodecColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'编码：{codec} · 色彩：{color}'**
+  String projectInfoCodecColor(String codec, String color);
+
+  /// No description provided for @projectInfoCodecOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'编码：{codec}'**
+  String projectInfoCodecOnly(String codec);
+
+  /// No description provided for @projectInfoColorDolbyVision.
+  ///
+  /// In zh, this message translates to:
+  /// **'杜比视界'**
+  String get projectInfoColorDolbyVision;
+
+  /// No description provided for @projectInfoAnalysisSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析与识别记录'**
+  String get projectInfoAnalysisSection;
+
+  /// No description provided for @projectInfoAnalysisModeLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析模式'**
+  String get projectInfoAnalysisModeLabel;
+
+  /// No description provided for @projectInfoAnalysisModeStandard.
+  ///
+  /// In zh, this message translates to:
+  /// **'标准分析'**
+  String get projectInfoAnalysisModeStandard;
+
+  /// No description provided for @projectInfoAnalysisModeFast.
+  ///
+  /// In zh, this message translates to:
+  /// **'快速分析'**
+  String get projectInfoAnalysisModeFast;
+
+  /// No description provided for @projectInfoAnalysisDurationLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析耗时'**
+  String get projectInfoAnalysisDurationLabel;
+
+  /// No description provided for @projectInfoAnalysisCompletedLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'完成时间'**
+  String get projectInfoAnalysisCompletedLabel;
+
+  /// No description provided for @projectInfoAnalysisDeviceLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'加速设备'**
+  String get projectInfoAnalysisDeviceLabel;
+
+  /// No description provided for @projectInfoGpuAccelerated.
+  ///
+  /// In zh, this message translates to:
+  /// **'GPU 加速'**
+  String get projectInfoGpuAccelerated;
+
+  /// No description provided for @projectInfoCpuMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'CPU 模式'**
+  String get projectInfoCpuMode;
+
+  /// No description provided for @projectInfoNotRecorded.
+  ///
+  /// In zh, this message translates to:
+  /// **'未记录'**
+  String get projectInfoNotRecorded;
+
+  /// No description provided for @projectInfoClipsTotal.
+  ///
+  /// In zh, this message translates to:
+  /// **'共 {count} 段'**
+  String projectInfoClipsTotal(int count);
+
+  /// No description provided for @projectInfoClipsGoals.
+  ///
+  /// In zh, this message translates to:
+  /// **'进球 {count}'**
+  String projectInfoClipsGoals(int count);
+
+  /// No description provided for @projectInfoClipsSuspect.
+  ///
+  /// In zh, this message translates to:
+  /// **'疑似 {count}'**
+  String projectInfoClipsSuspect(int count);
+
+  /// No description provided for @projectInfoClipsExcluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'未进 {count}'**
+  String projectInfoClipsExcluded(int count);
+
+  /// No description provided for @projectInfoClipsNonShot.
+  ///
+  /// In zh, this message translates to:
+  /// **'非投篮 {count}'**
+  String projectInfoClipsNonShot(int count);
+
+  /// No description provided for @projectInfoClipsReviewed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已审 {count}'**
+  String projectInfoClipsReviewed(int count);
+
+  /// No description provided for @projectInfoShooterLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'投篮人分组'**
+  String get projectInfoShooterLabel;
+
+  /// No description provided for @projectInfoShooterNotRun.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚未运行投篮人分组'**
+  String get projectInfoShooterNotRun;
+
+  /// No description provided for @projectInfoShooterSummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'已分 {groups} 组 · {pending} 段待辨认'**
+  String projectInfoShooterSummary(int groups, int pending);
+
+  /// No description provided for @projectInfoShooterSummaryWithTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'已分 {groups} 组 · {pending} 段待辨认 · 用时 {time}'**
+  String projectInfoShooterSummaryWithTime(
+    int groups,
+    int pending,
+    String time,
+  );
+
+  /// No description provided for @projectInfoRosterLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'本场名单'**
+  String get projectInfoRosterLabel;
+
+  /// No description provided for @projectInfoNoRoster.
+  ///
+  /// In zh, this message translates to:
+  /// **'未选名单'**
+  String get projectInfoNoRoster;
+
+  /// No description provided for @projectInfoStorageSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'项目数据与空间占用'**
+  String get projectInfoStorageSection;
+
+  /// No description provided for @projectInfoStorageNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'不删除原视频'**
+  String get projectInfoStorageNote;
+
+  /// No description provided for @projectInfoOpenDataDir.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开目录'**
+  String get projectInfoOpenDataDir;
+
+  /// No description provided for @projectInfoCleanableLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'可清理缓存'**
+  String get projectInfoCleanableLabel;
+
+  /// No description provided for @projectInfoCleanableBreakdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理视频 {proxies} · 竖屏预览 {portrait} · 审核预览 {previews} · 中间检测 {detections}'**
+  String projectInfoCleanableBreakdown(
+    String proxies,
+    String portrait,
+    String previews,
+    String detections,
+  );
+
+  /// No description provided for @projectInfoRetainedLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'安全保留'**
+  String get projectInfoRetainedLabel;
+
+  /// No description provided for @projectInfoRetainedBreakdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'数据库 {db} · 投篮人图 {shooter} · 已导出成品 {exports}'**
+  String projectInfoRetainedBreakdown(
+    String db,
+    String shooter,
+    String exports,
+  );
+
+  /// No description provided for @projectInfoCleanCacheButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理预览缓存（可释放 {size}）'**
+  String projectInfoCleanCacheButton(String size);
+
+  /// No description provided for @projectInfoCleanCacheZero.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无可清理缓存'**
+  String get projectInfoCleanCacheZero;
+
+  /// No description provided for @projectInfoCleanCacheBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务运行中，暂不可清理'**
+  String get projectInfoCleanCacheBusy;
+
+  /// No description provided for @projectInfoCleanConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理预览缓存？'**
+  String get projectInfoCleanConfirmTitle;
+
+  /// No description provided for @projectInfoCleanConfirmBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'将清理可释放的缓存文件（约 {size}），不会删除审核记录、投篮人分组和已导出成品。需要看预览时会自动重建。'**
+  String projectInfoCleanConfirmBody(String size);
+
+  /// No description provided for @projectInfoCleanConfirmMissingWarning.
+  ///
+  /// In zh, this message translates to:
+  /// **'检测到原视频已移位：清理本地预览后，在重新定位原视频前将无法回看缓存片段。'**
+  String get projectInfoCleanConfirmMissingWarning;
+
+  /// No description provided for @projectInfoCleanConfirmAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认清理'**
+  String get projectInfoCleanConfirmAction;
+
+  /// No description provided for @projectInfoCleanSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已清理预览缓存，释放 {size}'**
+  String projectInfoCleanSuccess(String size);
+
+  /// No description provided for @projectInfoCleanFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'清理缓存失败：{error}'**
+  String projectInfoCleanFailed(String error);
+
+  /// No description provided for @projectInfoRecentExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近导出：{mode} · {count} 段 · {size} · {time}'**
+  String projectInfoRecentExport(
+    String mode,
+    int count,
+    String size,
+    String time,
+  );
+
+  /// No description provided for @projectInfoNoExports.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无导出记录'**
+  String get projectInfoNoExports;
+
+  /// No description provided for @projectInfoExportModeMerge.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并导出'**
+  String get projectInfoExportModeMerge;
+
+  /// No description provided for @projectInfoExportModeSeparate.
+  ///
+  /// In zh, this message translates to:
+  /// **'分别导出'**
+  String get projectInfoExportModeSeparate;
+
+  /// No description provided for @projectInfoExportModeByShooter.
+  ///
+  /// In zh, this message translates to:
+  /// **'按投篮人导出'**
+  String get projectInfoExportModeByShooter;
+
+  /// No description provided for @projectInfoExportModeByTag.
+  ///
+  /// In zh, this message translates to:
+  /// **'按标签导出'**
+  String get projectInfoExportModeByTag;
+
+  /// No description provided for @projectInfoLoadFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取项目详情失败：{error}'**
+  String projectInfoLoadFailed(String error);
+
+  /// No description provided for @projectInfoRelinkSuccess.
+  ///
+  /// In zh, this message translates to:
+  /// **'已重新定位原视频'**
+  String get projectInfoRelinkSuccess;
+
+  /// No description provided for @projectInfoRelinkFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新定位失败：{error}'**
+  String projectInfoRelinkFailed(String error);
+
+  /// No description provided for @projectInfoStatusMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'原视频缺失'**
+  String get projectInfoStatusMissing;
+
+  /// No description provided for @projectInfoStatusExported.
+  ///
+  /// In zh, this message translates to:
+  /// **'已导出'**
+  String get projectInfoStatusExported;
+
+  /// No description provided for @projectInfoStatusPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'待审核'**
+  String get projectInfoStatusPending;
+
+  /// No description provided for @projectInfoStatusEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无片段'**
+  String get projectInfoStatusEmpty;
+
+  /// No description provided for @projectInfoStatusAnalyzing.
+  ///
+  /// In zh, this message translates to:
+  /// **'分析中'**
+  String get projectInfoStatusAnalyzing;
+
+  /// No description provided for @projectInfoLoading.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在读取项目详情…'**
+  String get projectInfoLoading;
 }
 
 class _BheLocalizationsDelegate

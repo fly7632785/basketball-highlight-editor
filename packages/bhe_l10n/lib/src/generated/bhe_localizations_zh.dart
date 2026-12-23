@@ -2952,4 +2952,290 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get shooterRosterChipEmpty => '选名单';
+
+  @override
+  String get projectDetails => '项目详情';
+
+  @override
+  String get openSourceVideoLocation => '打开原视频位置';
+
+  @override
+  String get openSourceVideoMissingHint => '原视频已移位';
+
+  @override
+  String get openProjectDataFolder => '打开项目数据目录';
+
+  @override
+  String projectInfoMetaCreatedUpdated(String created, String updated) {
+    return '创建于 $created · 更新于 $updated';
+  }
+
+  @override
+  String get projectInfoSourceSection => '原视频信息';
+
+  @override
+  String projectInfoSourceCount(int count) {
+    return '原视频信息（共 $count 段）';
+  }
+
+  @override
+  String projectInfoExpandVideos(int count) {
+    return '展开查看全部 $count 段';
+  }
+
+  @override
+  String get projectInfoCollapseVideos => '收起';
+
+  @override
+  String get projectInfoSourceMovedTitle => '原视频已移位';
+
+  @override
+  String get projectInfoSourceMovedDesc =>
+      '原视频已被移动或删除；仍可查看已有分析记录，重新定位后即可恢复播放与导出。';
+
+  @override
+  String get projectInfoSourceMissingShort => '原路径未找到文件';
+
+  @override
+  String get projectInfoRelink => '重新定位';
+
+  @override
+  String get projectInfoOpenLocation => '打开位置';
+
+  @override
+  String get projectInfoCopyPath => '复制路径';
+
+  @override
+  String get projectInfoCopied => '已复制路径';
+
+  @override
+  String get projectInfoLandscape => '横屏';
+
+  @override
+  String get projectInfoPortrait => '竖屏';
+
+  @override
+  String projectInfoCodecColor(String codec, String color) {
+    return '编码：$codec · 色彩：$color';
+  }
+
+  @override
+  String projectInfoCodecOnly(String codec) {
+    return '编码：$codec';
+  }
+
+  @override
+  String get projectInfoColorDolbyVision => '杜比视界';
+
+  @override
+  String get projectInfoAnalysisSection => '分析与识别记录';
+
+  @override
+  String get projectInfoAnalysisModeLabel => '分析模式';
+
+  @override
+  String get projectInfoAnalysisModeStandard => '标准分析';
+
+  @override
+  String get projectInfoAnalysisModeFast => '快速分析';
+
+  @override
+  String get projectInfoAnalysisDurationLabel => '分析耗时';
+
+  @override
+  String get projectInfoAnalysisCompletedLabel => '完成时间';
+
+  @override
+  String get projectInfoAnalysisDeviceLabel => '加速设备';
+
+  @override
+  String get projectInfoGpuAccelerated => 'GPU 加速';
+
+  @override
+  String get projectInfoCpuMode => 'CPU 模式';
+
+  @override
+  String get projectInfoNotRecorded => '未记录';
+
+  @override
+  String projectInfoClipsTotal(int count) {
+    return '共 $count 段';
+  }
+
+  @override
+  String projectInfoClipsGoals(int count) {
+    return '进球 $count';
+  }
+
+  @override
+  String projectInfoClipsSuspect(int count) {
+    return '疑似 $count';
+  }
+
+  @override
+  String projectInfoClipsExcluded(int count) {
+    return '未进 $count';
+  }
+
+  @override
+  String projectInfoClipsNonShot(int count) {
+    return '非投篮 $count';
+  }
+
+  @override
+  String projectInfoClipsReviewed(int count) {
+    return '已审 $count';
+  }
+
+  @override
+  String get projectInfoShooterLabel => '投篮人分组';
+
+  @override
+  String get projectInfoShooterNotRun => '尚未运行投篮人分组';
+
+  @override
+  String projectInfoShooterSummary(int groups, int pending) {
+    return '已分 $groups 组 · $pending 段待辨认';
+  }
+
+  @override
+  String projectInfoShooterSummaryWithTime(
+    int groups,
+    int pending,
+    String time,
+  ) {
+    return '已分 $groups 组 · $pending 段待辨认 · 用时 $time';
+  }
+
+  @override
+  String get projectInfoRosterLabel => '本场名单';
+
+  @override
+  String get projectInfoNoRoster => '未选名单';
+
+  @override
+  String get projectInfoStorageSection => '项目数据与空间占用';
+
+  @override
+  String get projectInfoStorageNote => '不删除原视频';
+
+  @override
+  String get projectInfoOpenDataDir => '打开目录';
+
+  @override
+  String get projectInfoCleanableLabel => '可清理缓存';
+
+  @override
+  String projectInfoCleanableBreakdown(
+    String proxies,
+    String portrait,
+    String previews,
+    String detections,
+  ) {
+    return '代理视频 $proxies · 竖屏预览 $portrait · 审核预览 $previews · 中间检测 $detections';
+  }
+
+  @override
+  String get projectInfoRetainedLabel => '安全保留';
+
+  @override
+  String projectInfoRetainedBreakdown(
+    String db,
+    String shooter,
+    String exports,
+  ) {
+    return '数据库 $db · 投篮人图 $shooter · 已导出成品 $exports';
+  }
+
+  @override
+  String projectInfoCleanCacheButton(String size) {
+    return '清理预览缓存（可释放 $size）';
+  }
+
+  @override
+  String get projectInfoCleanCacheZero => '暂无可清理缓存';
+
+  @override
+  String get projectInfoCleanCacheBusy => '任务运行中，暂不可清理';
+
+  @override
+  String get projectInfoCleanConfirmTitle => '清理预览缓存？';
+
+  @override
+  String projectInfoCleanConfirmBody(String size) {
+    return '将清理可释放的缓存文件（约 $size），不会删除审核记录、投篮人分组和已导出成品。需要看预览时会自动重建。';
+  }
+
+  @override
+  String get projectInfoCleanConfirmMissingWarning =>
+      '检测到原视频已移位：清理本地预览后，在重新定位原视频前将无法回看缓存片段。';
+
+  @override
+  String get projectInfoCleanConfirmAction => '确认清理';
+
+  @override
+  String projectInfoCleanSuccess(String size) {
+    return '已清理预览缓存，释放 $size';
+  }
+
+  @override
+  String projectInfoCleanFailed(String error) {
+    return '清理缓存失败：$error';
+  }
+
+  @override
+  String projectInfoRecentExport(
+    String mode,
+    int count,
+    String size,
+    String time,
+  ) {
+    return '最近导出：$mode · $count 段 · $size · $time';
+  }
+
+  @override
+  String get projectInfoNoExports => '暂无导出记录';
+
+  @override
+  String get projectInfoExportModeMerge => '合并导出';
+
+  @override
+  String get projectInfoExportModeSeparate => '分别导出';
+
+  @override
+  String get projectInfoExportModeByShooter => '按投篮人导出';
+
+  @override
+  String get projectInfoExportModeByTag => '按标签导出';
+
+  @override
+  String projectInfoLoadFailed(String error) {
+    return '读取项目详情失败：$error';
+  }
+
+  @override
+  String get projectInfoRelinkSuccess => '已重新定位原视频';
+
+  @override
+  String projectInfoRelinkFailed(String error) {
+    return '重新定位失败：$error';
+  }
+
+  @override
+  String get projectInfoStatusMissing => '原视频缺失';
+
+  @override
+  String get projectInfoStatusExported => '已导出';
+
+  @override
+  String get projectInfoStatusPending => '待审核';
+
+  @override
+  String get projectInfoStatusEmpty => '暂无片段';
+
+  @override
+  String get projectInfoStatusAnalyzing => '分析中';
+
+  @override
+  String get projectInfoLoading => '正在读取项目详情…';
 }

@@ -56,6 +56,70 @@ def review_duration_ms(started_at: str | None, finished_at: str) -> int:
     return max(0, int((finished - started).total_seconds() * 1000))
 
 
+def _dir_size_bytes(path: Path) -> int:
+    total = 0
+    if not path.is_dir():
+        return 0
+    try:
+        for root, _dirs, files in os.walk(path, followlinks=False):
+            for name in files:
+                file_path = Path(root) / name
+                try:
+                    if not file_path.is_symlink():
+                        total += file_path.stat().st_size
+                except OSError:
+                    continue
+    except OSError:
+        return total
+    return total
+
+
+def _file_size_bytes(path: Path) -> int:
+    try:
+        if path.is_file() and not path.is_symlink():
+            return path.stat().st_size
+    except OSError:
+        pass
+    return 0
+
+
+def hdr_label_for_video(video: Dict[str, Any]) -> str | None:
+    transfer = str(video.get("color_transfer") or "").strip().lower()
+    pix_fmt = str(video.get("pix_fmt") or "").strip().lower()
+    side_data = video.get("side_data_list") or []
+    is_dv = any(
+        isinstance(item, dict)
+        and (
+            "dovi" in str(item.get("side_data_type", "")).lower()
+            or "dolby vision" in str(item.get("side_data_type", "")).lower()
+            or item.get("dv_profile") is not None
+        )
+        for item in side_data
+    )
+    if is_dv:
+        return "杜比视界"
+    if transfer == "smpte2084":
+        return "HDR10"
+    if transfer == "arib-std-b67":
+        return "HLG"
+    if transfer in {"bt709", "iec61966-2-1", "gamma22", "gamma28", "smpte170m"}:
+        return "SDR"
+    if not transfer and not pix_fmt:
+        return None
+    if transfer in {"unknown", ""}:
+        return None
+    return "HDR" if any(token in pix_fmt for token in ("p10", "p010")) else "SDR"
+
+
+_CLEANABLE_CHECKPOINT_PATHS = (
+    "proxy_video",
+    "coarse_detections",
+    "coarse_candidates",
+    "refined_output",
+    "manifest",
+)
+
+
 def has_evidence_conflict(evidence_json: str | None) -> bool:
     try:
         evidence = json.loads(evidence_json or "{}")
@@ -796,6 +860,32 @@ class ProjectStore:
         video["source_exists"] = True
         video["source_status"] = "linked"
         video["analysis_invalidated"] = analysis_invalidated
+        return video
+
+    def relink_video_source(self, video_id: str, new_path: str) -> Dict[str, Any]:
+        """Relink a relocated original video path without discarding analysis data."""
+        if not isinstance(new_path, str) or not new_path.strip():
+            raise ValueError("VIDEO_PATH_INVALID")
+        resolved = Path(new_path).expanduser().resolve()
+        if not os.path.isfile(resolved):
+            raise FileNotFoundError("VIDEO_NOT_FOUND")
+        timestamp = now_iso()
+        with self.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE videos SET source_path = ?, status = 'linked', updated_at = ?
+                WHERE id = ?
+                """,
+                (str(resolved), timestamp, video_id),
+            )
+            if cursor.rowcount != 1:
+                raise LookupError("VIDEO_NOT_FOUND")
+        video = self.video(video_id)
+        if not video:
+            raise LookupError("VIDEO_NOT_FOUND")
+        video["exists"] = True
+        video["source_exists"] = True
+        video["source_status"] = "linked"
         return video
 
     def save_roi(self, video_id: str, roi: Dict[str, Any]) -> Dict[str, Any]:
@@ -1913,10 +2003,442 @@ class ProjectStore:
             exports.append(item)
         return exports
 
+    def artifact_storage_summary(self, *, is_busy: bool = False) -> Dict[str, Any]:
+        artifacts = self.root / "artifacts"
+        proxies_bytes = _dir_size_bytes(artifacts / "proxies")
+        portrait_bytes = _dir_size_bytes(artifacts / "portrait_previews")
+        previews_bytes = _dir_size_bytes(artifacts / "previews") + _dir_size_bytes(
+            artifacts / "review_clips"
+        )
+        detections_bytes = _dir_size_bytes(artifacts / "detections")
+        project_db_bytes = sum(
+            _file_size_bytes(Path(f"{self.db_path}{suffix}"))
+            for suffix in ("", "-wal", "-shm")
+        )
+        shooter_bytes = _dir_size_bytes(artifacts / "shooter")
+        exports_bytes = _dir_size_bytes(artifacts / "exports")
+        cleanable_bytes = (
+            proxies_bytes + portrait_bytes + previews_bytes + detections_bytes
+        )
+        total_bytes = cleanable_bytes + project_db_bytes + shooter_bytes + exports_bytes
+        return {
+            "project_root": str(self.root),
+            "total_bytes": total_bytes,
+            "cleanable_bytes": cleanable_bytes,
+            "proxies": proxies_bytes,
+            "portrait_previews": portrait_bytes,
+            "previews": previews_bytes,
+            "detections": detections_bytes,
+            "project_db": project_db_bytes,
+            "shooter_assets": shooter_bytes,
+            "exports": exports_bytes,
+            "is_busy": bool(is_busy),
+        }
+
+    def project_details(
+        self,
+        *,
+        is_busy_override: bool = False,
+        rosters_db_path: Path | None = None,
+    ) -> Dict[str, Any]:
+        """Read full project details via WAL-safe read-only snapshot without writing."""
+        wal = Path(f"{self.db_path}-wal")
+        if not wal.exists() or wal.stat().st_size == 0:
+            return self._read_project_details(
+                self.db_path,
+                immutable=True,
+                is_busy_override=is_busy_override,
+                rosters_db_path=rosters_db_path,
+            )
+        files = [self.db_path, wal, Path(f"{self.db_path}-shm")]
+        with tempfile.TemporaryDirectory(prefix="bhe-details-") as directory:
+            snapshot = Path(directory) / self.db_path.name
+            for path in files:
+                if path.exists():
+                    shutil.copyfile(path, Path(directory) / path.name)
+            return self._read_project_details(
+                snapshot,
+                immutable=False,
+                is_busy_override=is_busy_override,
+                rosters_db_path=rosters_db_path,
+            )
+
+    @staticmethod
+    def _decode_json_dict(raw: Any) -> Dict[str, Any]:
+        if isinstance(raw, dict):
+            return raw
+        if not isinstance(raw, str) or not raw:
+            return {}
+        try:
+            value = json.loads(raw)
+        except (TypeError, json.JSONDecodeError):
+            return {}
+        return value if isinstance(value, dict) else {}
+
+    @classmethod
+    def _read_roster_name(cls, rosters_db_path: Path | None, roster_id: str | None) -> str | None:
+        if not roster_id or rosters_db_path is None or not rosters_db_path.is_file():
+            return None
+        try:
+            wal = Path(f"{rosters_db_path}-wal")
+            if wal.exists() and wal.stat().st_size > 0:
+                with tempfile.TemporaryDirectory(prefix="bhe-roster-ro-") as directory:
+                    snapshot = Path(directory) / rosters_db_path.name
+                    for suffix in ("", "-wal", "-shm"):
+                        src = Path(f"{rosters_db_path}{suffix}")
+                        if src.exists():
+                            shutil.copyfile(src, Path(directory) / src.name)
+                    uri = snapshot.as_uri() + "?mode=ro"
+                    with sqlite3.connect(uri, uri=True, factory=_ClosingConnection) as db:
+                        row = db.execute("SELECT name FROM rosters WHERE id = ?", (roster_id,)).fetchone()
+                        return str(row[0]) if row and row[0] else None
+            uri = rosters_db_path.as_uri() + "?mode=ro&immutable=1"
+            with sqlite3.connect(uri, uri=True, factory=_ClosingConnection) as db:
+                row = db.execute("SELECT name FROM rosters WHERE id = ?", (roster_id,)).fetchone()
+                return str(row[0]) if row and row[0] else None
+        except (OSError, sqlite3.Error, ValueError):
+            return None
+
+    def _read_project_details(
+        self,
+        db_path: Path,
+        *,
+        immutable: bool,
+        is_busy_override: bool,
+        rosters_db_path: Path | None,
+    ) -> Dict[str, Any]:
+        uri = db_path.as_uri() + ("?mode=ro&immutable=1" if immutable else "?mode=ro")
+        with sqlite3.connect(uri, uri=True, factory=_ClosingConnection) as connection:
+            connection.row_factory = sqlite3.Row
+            project_row = connection.execute("SELECT * FROM projects LIMIT 1").fetchone()
+            if project_row is None:
+                raise ValueError("PROJECT_NOT_FOUND")
+            project = dict(project_row)
+            tables = {
+                row[0]
+                for row in connection.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                )
+            }
+            project_columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(projects)")
+            }
+            rule_version = (
+                project.get("tier_rule_version")
+                if "tier_rule_version" in project_columns and project.get("tier_rule_version")
+                else RULE_VERSION
+            )
+
+            raw_videos = (
+                [dict(row) for row in connection.execute("SELECT * FROM videos")]
+                if "videos" in tables
+                else []
+            )
+            raw_videos.sort(
+                key=lambda row: (row.get("sort_index") or 0, row.get("created_at") or "", row["id"])
+            )
+            videos: list[Dict[str, Any]] = []
+            for row in raw_videos:
+                source_path = str(row.get("source_path") or "")
+                exists = bool(source_path) and Path(source_path).is_file()
+                videos.append({
+                    "id": row["id"],
+                    "source_path": source_path,
+                    "exists": exists,
+                    "source_size_bytes": row.get("source_size_bytes"),
+                    "duration_ms": row.get("duration_ms"),
+                    "width": row.get("width"),
+                    "height": row.get("height"),
+                    "rotation": int(row.get("rotation") or 0),
+                    "fps": row.get("fps"),
+                    "video_codec": row.get("video_codec"),
+                    "audio_codec": row.get("audio_codec"),
+                    "pix_fmt": row.get("pix_fmt"),
+                    "color_transfer": row.get("color_transfer"),
+                    "color_primaries": row.get("color_primaries"),
+                    "color_space": row.get("color_space"),
+                    "hdr_label": hdr_label_for_video(row),
+                })
+
+            # Candidate counts
+            has_reviews = "candidate_reviews" in tables
+            review_columns = (
+                {row[1] for row in connection.execute("PRAGMA table_info(candidate_reviews)")}
+                if has_reviews
+                else set()
+            )
+            has_non_shot = "non_shot_at" in review_columns
+            has_reason = "reason" in review_columns
+            candidate_rows = []
+            if "candidates" in tables:
+                if has_reviews:
+                    query = (
+                        "SELECT c.id, c.evidence_json, "
+                        "COALESCE(r.status, 'pending') AS review_status, "
+                        + ("r.reason AS review_reason, " if has_reason else "NULL AS review_reason, ")
+                        + ("r.non_shot_at IS NOT NULL AS is_non_shot " if has_non_shot else "0 AS is_non_shot ")
+                        + "FROM candidates c LEFT JOIN candidate_reviews r ON r.candidate_id = c.id"
+                    )
+                else:
+                    query = (
+                        "SELECT c.id, c.evidence_json, 'pending' AS review_status, "
+                        "NULL AS review_reason, 0 AS is_non_shot FROM candidates c"
+                    )
+                candidate_rows = [dict(row) for row in connection.execute(query)]
+
+            baseline = calibration_from_rows(candidate_rows) if candidate_rows else None
+            total = len(candidate_rows)
+            must = suspect = excluded = non_shot = reviewed = 0
+            classified_candidates: list[Dict[str, Any]] = []
+            for row in candidate_rows:
+                is_ns = bool(row.get("is_non_shot"))
+                if row.get("review_status") != "pending":
+                    reviewed += 1
+                evidence = evidence_dict(row.get("evidence_json"))
+                evidence.update(
+                    review_status=row.get("review_status"),
+                    review_reason=row.get("review_reason"),
+                )
+                saved = evidence_dict(
+                    evidence_dict(evidence_dict(evidence.get("rim_check")).get("experiment")).get(
+                        "net_calibration"
+                    )
+                )
+                if (
+                    baseline is not None
+                    and not evidence_dict(evidence.get("tier_calibration"))
+                    and saved.get("scope") != "analysis_run_baseline_made"
+                ):
+                    evidence["tier_calibration"] = baseline
+                tier_info = classify(
+                    evidence,
+                    evidence.get("analysis_mode", "standard"),
+                    rule_version,
+                )
+                tier = tier_info["tier"]
+                if is_ns:
+                    non_shot += 1
+                elif tier == "must":
+                    must += 1
+                elif tier == "suspect":
+                    suspect += 1
+                elif tier == "excluded":
+                    excluded += 1
+                classified_candidates.append({
+                    "id": row["id"],
+                    "tier": tier,
+                    "tier_reason": tier_info["reason"],
+                    "review_status": row.get("review_status"),
+                    "is_non_shot": is_ns,
+                    "likely_miss": tier == "suspect" and likely_miss(evidence),
+                    "evidence_json": row.get("evidence_json"),
+                })
+
+            candidates_summary = {
+                "total": total,
+                "must": must,
+                "suspect": suspect,
+                "excluded": excluded,
+                "non_shot": non_shot,
+                "reviewed": reviewed,
+            }
+
+            # Analysis mode & latest job
+            default_mode = "standard"
+            if "settings" in tables:
+                mode_row = connection.execute(
+                    "SELECT value_json FROM settings WHERE key = ?",
+                    (f"project:{project['id']}:analysis_mode",),
+                ).fetchone()
+                if mode_row and mode_row["value_json"]:
+                    try:
+                        parsed_mode = json.loads(mode_row["value_json"])
+                        if parsed_mode in {"fast", "standard"}:
+                            default_mode = parsed_mode
+                    except (TypeError, json.JSONDecodeError):
+                        pass
+
+            has_active_db_job = False
+            analysis_info: Dict[str, Any] = {
+                "mode": default_mode,
+                "state": None,
+                "started_at": None,
+                "finished_at": None,
+                "elapsed_ms": None,
+                "device": None,
+                "accelerated": None,
+            }
+            shooter_job_row = None
+            if "jobs" in tables:
+                active_row = connection.execute(
+                    "SELECT 1 FROM jobs WHERE state IN ('queued', 'running') LIMIT 1"
+                ).fetchone()
+                has_active_db_job = active_row is not None
+                analysis_row = connection.execute(
+                    "SELECT * FROM jobs WHERE type = 'analysis' AND state = 'completed' "
+                    "ORDER BY COALESCE(finished_at, created_at) DESC, rowid DESC LIMIT 1"
+                ).fetchone()
+                if analysis_row is None:
+                    analysis_row = connection.execute(
+                        "SELECT * FROM jobs WHERE type = 'analysis' "
+                        "ORDER BY created_at DESC, rowid DESC LIMIT 1"
+                    ).fetchone()
+                if analysis_row is not None:
+                    cp = self._decode_json_dict(analysis_row["checkpoint_json"])
+                    mode = cp.get("mode") if cp.get("mode") in {"fast", "standard"} else default_mode
+                    started_at = analysis_row["started_at"]
+                    finished_at = analysis_row["finished_at"]
+                    elapsed_ms: int | None = None
+                    if started_at and finished_at:
+                        elapsed_ms = review_duration_ms(started_at, finished_at)
+                    elif isinstance(cp.get("total_elapsed_ms"), (int, float)) and cp["total_elapsed_ms"] > 0:
+                        elapsed_ms = int(cp["total_elapsed_ms"])
+                    device = cp.get("inference_device")
+                    if not isinstance(device, str) or not device.strip():
+                        device = None
+                    else:
+                        device = device.strip().lower()
+                    raw_accel = cp.get("accelerated")
+                    if isinstance(raw_accel, bool):
+                        accelerated: bool | None = raw_accel
+                    elif device is not None:
+                        accelerated = device in {"cuda", "mps", "dml", "coreml"}
+                    else:
+                        accelerated = None
+                    analysis_info = {
+                        "mode": mode,
+                        "state": analysis_row["state"],
+                        "started_at": started_at,
+                        "finished_at": finished_at,
+                        "elapsed_ms": elapsed_ms,
+                        "device": device,
+                        "accelerated": accelerated,
+                    }
+                shooter_job_row = connection.execute(
+                    "SELECT * FROM jobs WHERE type = 'shooter_grouping' AND state = 'completed' "
+                    "ORDER BY COALESCE(finished_at, created_at) DESC, rowid DESC LIMIT 1"
+                ).fetchone()
+                if shooter_job_row is None:
+                    shooter_job_row = connection.execute(
+                        "SELECT * FROM jobs WHERE type = 'shooter_grouping' "
+                        "ORDER BY created_at DESC, rowid DESC LIMIT 1"
+                    ).fetchone()
+
+            # Shooter summary (without touching rosters.db for writes)
+            from .shooters import DEFAULT_SHOOTER_SCOPE, SHOOTER_SCOPES, in_scope
+
+            shooter_device = None
+            shooter_providers = None
+            shooter_elapsed_ms = None
+            shooter_finished_at = None
+            shooter_scope = DEFAULT_SHOOTER_SCOPE
+            if shooter_job_row is not None:
+                scp = self._decode_json_dict(shooter_job_row["checkpoint_json"])
+                raw_sdev = scp.get("shooter_device")
+                shooter_device = str(raw_sdev).strip() if isinstance(raw_sdev, str) and raw_sdev.strip() else None
+                raw_prov = scp.get("shooter_providers")
+                shooter_providers = [str(p) for p in raw_prov] if isinstance(raw_prov, list) else None
+                raw_scope = scp.get("scope")
+                if isinstance(raw_scope, str) and raw_scope in SHOOTER_SCOPES:
+                    shooter_scope = raw_scope
+                if shooter_job_row["started_at"] and shooter_job_row["finished_at"]:
+                    shooter_elapsed_ms = review_duration_ms(
+                        shooter_job_row["started_at"], shooter_job_row["finished_at"]
+                    )
+                shooter_finished_at = shooter_job_row["finished_at"]
+
+            group_count = 0
+            pending_count = 0
+            roster_name = None
+            if "shooter_settings" in tables:
+                srow = connection.execute(
+                    "SELECT roster_id FROM shooter_settings WHERE singleton = 1"
+                ).fetchone()
+                if srow and srow["roster_id"]:
+                    roster_name = self._read_roster_name(rosters_db_path, srow["roster_id"])
+                manual_map: Dict[str, tuple[str | None, int]] = {}
+                if "shooter_manual" in tables:
+                    for r in connection.execute("SELECT candidate_id, shooter_id, needs_recheck FROM shooter_manual"):
+                        manual_map[r["candidate_id"]] = (r["shooter_id"], int(r["needs_recheck"] or 0))
+                auto_map: Dict[str, str | None] = {}
+                if "shooter_auto" in tables:
+                    for r in connection.execute("SELECT candidate_id, shooter_id FROM shooter_auto"):
+                        auto_map[r["candidate_id"]] = r["shooter_id"]
+                group_ids: set[str] = set()
+                if "shooter_local_groups" in tables:
+                    for r in connection.execute("SELECT shooter_id FROM shooter_local_groups"):
+                        if r["shooter_id"]:
+                            group_ids.add(r["shooter_id"])
+                for cand in classified_candidates:
+                    cid = cand["id"]
+                    if cid in manual_map:
+                        m_sid, needs_recheck = manual_map[cid]
+                        sid = None if needs_recheck else m_sid
+                    else:
+                        sid = auto_map.get(cid)
+                    if sid:
+                        group_ids.add(sid)
+                    elif in_scope(cand, shooter_scope):
+                        pending_count += 1
+                group_count = len(group_ids)
+
+            shooter_info = {
+                "group_count": group_count,
+                "pending_count": pending_count,
+                "roster_name": roster_name,
+                "device": shooter_device,
+                "providers": shooter_providers,
+                "elapsed_ms": shooter_elapsed_ms,
+                "finished_at": shooter_finished_at,
+                "has_run": shooter_job_row is not None,
+            }
+
+            # Recent exports (up to 3)
+            recent_exports: list[Dict[str, Any]] = []
+            if "exports" in tables:
+                export_rows = connection.execute(
+                    "SELECT id, created_at, mode, candidate_count, output_path, "
+                    "file_size_bytes, duration_ms, metadata_json "
+                    "FROM exports ORDER BY created_at DESC, rowid DESC LIMIT 3"
+                ).fetchall()
+                for row in export_rows:
+                    out_path = str(row["output_path"] or "")
+                    meta = self._decode_json_dict(row["metadata_json"])
+                    recent_exports.append({
+                        "id": row["id"],
+                        "created_at": row["created_at"],
+                        "mode": row["mode"],
+                        "player_scope": meta.get("player_scope"),
+                        "candidate_count": int(row["candidate_count"] or 0),
+                        "output_path": out_path,
+                        "output_exists": bool(out_path) and Path(out_path).is_file(),
+                        "file_size_bytes": row["file_size_bytes"],
+                        "duration_ms": row["duration_ms"],
+                    })
+
+        return {
+            "project": {
+                "id": project.get("id"),
+                "name": project.get("name"),
+                "root_path": str(self.root),
+                "created_at": project.get("created_at"),
+                "updated_at": project.get("updated_at"),
+            },
+            "videos": videos,
+            "analysis": analysis_info,
+            "candidates": candidates_summary,
+            "shooter": shooter_info,
+            "storage": self.artifact_storage_summary(
+                is_busy=is_busy_override or has_active_db_job
+            ),
+            "recent_exports": recent_exports,
+        }
+
     def cleanup_artifacts(self, include_exports: bool = False) -> Dict[str, Any]:
         names = ["proxies", "detections", "review_clips", "previews", "portrait_previews"]
         if include_exports:
             names.append("exports")
+        before_bytes = sum(_dir_size_bytes(self.root / "artifacts" / name) for name in names)
         removed = []
         for name in names:
             path = self.root / "artifacts" / name
@@ -1929,4 +2451,26 @@ class ProjectStore:
                 removed.append(str(path))
         with self.connect() as connection:
             connection.execute("DELETE FROM portrait_previews")
-        return {"removed": removed}
+            rows = connection.execute(
+                "SELECT id, checkpoint_json FROM jobs WHERE type = 'analysis'"
+            ).fetchall()
+            for row in rows:
+                cp = self._decode_json_dict(row["checkpoint_json"])
+                changed = False
+                for key in _CLEANABLE_CHECKPOINT_PATHS:
+                    if key in cp and cp[key] is not None:
+                        cp[key] = None
+                        changed = True
+                if changed:
+                    connection.execute(
+                        "UPDATE jobs SET checkpoint_json = ?, updated_at = ? WHERE id = ?",
+                        (json.dumps(cp, ensure_ascii=False), now_iso(), row["id"]),
+                    )
+        after_bytes = sum(_dir_size_bytes(self.root / "artifacts" / name) for name in names)
+        freed_bytes = max(0, before_bytes - after_bytes)
+        storage = self.artifact_storage_summary(is_busy=False)
+        return {
+            "removed": removed,
+            "freed_bytes": freed_bytes,
+            "storage": storage,
+        }

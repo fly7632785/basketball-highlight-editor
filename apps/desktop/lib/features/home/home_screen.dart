@@ -229,14 +229,26 @@ class HomeScreen extends ConsumerWidget {
                         tooltip: l10n?.projectInfo ?? '项目信息',
                         visualDensity: VisualDensity.compact,
                         color: c.textTertiary,
-                        onPressed: () => ProjectInfoDialog.show(
-                          context,
-                          name: currentName,
-                          statistics: statistics,
-                          videos: state.videos,
-                          candidates: state.candidates,
-                          onRename: (name) => notifier.renameProject(name),
-                        ),
+                        onPressed: () {
+                          final currentRoot =
+                              _map(statistics['project'])['root_path']
+                                  ?.toString() ??
+                              '';
+                          ProjectInfoDialog.show(
+                            context,
+                            projectRoot: currentRoot,
+                            initialName: currentName,
+                            isAnalyzing: state.analysisRunning,
+                            onLoadDetails: () => notifier.getProjectDetails(),
+                            onRename: (name) => notifier.renameProject(name),
+                            onCleanCache: () => notifier.cleanupProjectCache(),
+                            onRelinkVideo: (videoId, newPath) =>
+                                notifier.relinkProjectVideoSource(
+                                  videoId: videoId,
+                                  newPath: newPath,
+                                ),
+                          );
+                        },
                       ),
                       _RenameProjectButton(
                         name: currentName,
@@ -463,6 +475,30 @@ class HomeScreen extends ConsumerWidget {
                 onCreate: busy ? () {} : startNewProject,
                 onRename: (root, name) =>
                     notifier.renameProject(name, projectRoot: root),
+                onShowDetails: (item) {
+                  final root = item['project_root']?.toString() ?? '';
+                  final name =
+                      _map(item['project'])['name']?.toString() ??
+                      context.bheText('未命名项目');
+                  if (root.isEmpty) return;
+                  ProjectInfoDialog.show(
+                    context,
+                    projectRoot: root,
+                    initialName: name,
+                    onLoadDetails: () =>
+                        notifier.getProjectDetails(projectRoot: root),
+                    onRename: (next) =>
+                        notifier.renameProject(next, projectRoot: root),
+                    onCleanCache: () =>
+                        notifier.cleanupProjectCache(projectRoot: root),
+                    onRelinkVideo: (videoId, newPath) =>
+                        notifier.relinkProjectVideoSource(
+                          videoId: videoId,
+                          newPath: newPath,
+                          projectRoot: root,
+                        ),
+                  );
+                },
               ),
               const SizedBox(height: Spacing.xl),
             ],
@@ -766,6 +802,7 @@ class _RecentProjects extends StatelessWidget {
     required this.onDelete,
     required this.onCreate,
     this.onRename,
+    this.onShowDetails,
   });
 
   final ProjectState state;
@@ -774,6 +811,7 @@ class _RecentProjects extends StatelessWidget {
   final Future<void> Function(Map<String, dynamic> item) onDelete;
   final VoidCallback onCreate;
   final Future<bool> Function(String root, String name)? onRename;
+  final void Function(Map<String, dynamic> item)? onShowDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -801,6 +839,7 @@ class _RecentProjects extends StatelessWidget {
       onOpen: busy ? null : onOpen,
       onDelete: busy ? null : onDelete,
       onRename: busy ? null : onRename,
+      onShowDetails: onShowDetails,
     );
   }
 }
@@ -811,12 +850,14 @@ class _RecentGrid extends StatelessWidget {
     required this.onOpen,
     required this.onDelete,
     this.onRename,
+    this.onShowDetails,
   });
 
   final List<Map<String, dynamic>> projects;
   final Future<void> Function(Map<String, dynamic> item)? onOpen;
   final Future<void> Function(Map<String, dynamic> item)? onDelete;
   final Future<bool> Function(String root, String name)? onRename;
+  final void Function(Map<String, dynamic> item)? onShowDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -843,6 +884,7 @@ class _RecentGrid extends StatelessWidget {
                     onOpen: onOpen,
                     onDelete: onDelete,
                     onRename: onRename,
+                    onShowDetails: onShowDetails,
                   ),
                 ),
               );
@@ -877,12 +919,14 @@ class _ProjectCard extends StatelessWidget {
     required this.onOpen,
     required this.onDelete,
     this.onRename,
+    this.onShowDetails,
   });
 
   final Map<String, dynamic> item;
   final Future<void> Function(Map<String, dynamic> item)? onOpen;
   final Future<void> Function(Map<String, dynamic> item)? onDelete;
   final Future<bool> Function(String root, String name)? onRename;
+  final void Function(Map<String, dynamic> item)? onShowDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -998,7 +1042,7 @@ class _ProjectCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (onDelete != null && root.isNotEmpty)
+                      if (root.isNotEmpty)
                         PopupMenuButton<String>(
                           tooltip: l10n?.homeProjectActions ?? '项目操作',
                           icon: Icon(
@@ -1007,44 +1051,166 @@ class _ProjectCard extends StatelessWidget {
                             color: c.textSecondary,
                           ),
                           onSelected: (value) {
-                            if (value == 'rename') {
-                              showProjectNameDialog(
-                                context,
-                                initialName: name,
-                                onSubmit: (next) => onRename == null
-                                    ? Future<bool>.value(false)
-                                    : onRename!(root, next),
-                              );
-                            } else {
-                              onDelete!(item);
+                            switch (value) {
+                              case 'details':
+                                onShowDetails?.call(item);
+                              case 'reveal_source':
+                                if (source != null && source.isNotEmpty) {
+                                  unawaited(
+                                    revealProjectPath(
+                                      context,
+                                      source,
+                                      selectFile: true,
+                                    ),
+                                  );
+                                }
+                              case 'open_data':
+                                unawaited(revealProjectPath(context, root));
+                              case 'rename':
+                                showProjectNameDialog(
+                                  context,
+                                  initialName: name,
+                                  onSubmit: (next) => onRename == null
+                                      ? Future<bool>.value(false)
+                                      : onRename!(root, next),
+                                );
+                              case 'delete':
+                                onDelete?.call(item);
                             }
                           },
                           itemBuilder: (context) => [
                             PopupMenuItem(
-                              value: 'rename',
-                              child: Text(
-                                l10n?.renameProject ?? '重命名项目',
-                              ),
-                            ),
-                            PopupMenuItem(
-                              value: 'delete',
-                              enabled: !deleteBlocked,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
+                              value: 'details',
+                              child: Row(
                                 children: [
-                                  Text(l10n?.deleteProject ?? '删除项目'),
-                                  if (deleteBlocked)
-                                    Text(
-                                      l10n?.deleteProjectRedirected ??
-                                          '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: c.textSecondary,
-                                      ),
-                                    ),
+                                  Icon(
+                                    LucideIcons.info,
+                                    size: 15,
+                                    color: c.textSecondary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(l10n?.projectDetails ?? '项目详情'),
                                 ],
                               ),
                             ),
+                            PopupMenuItem(
+                              value: 'reveal_source',
+                              enabled:
+                                  !missing && source != null && source.isNotEmpty,
+                              child: Row(
+                                crossAxisAlignment: missing
+                                    ? CrossAxisAlignment.start
+                                    : CrossAxisAlignment.center,
+                                children: [
+                                  Padding(
+                                    padding: EdgeInsets.only(
+                                      top: missing ? 2 : 0,
+                                    ),
+                                    child: Icon(
+                                      LucideIcons.film,
+                                      size: 15,
+                                      color: missing
+                                          ? c.textTertiary
+                                          : c.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          l10n?.openSourceVideoLocation ??
+                                              '打开原视频位置',
+                                        ),
+                                        if (missing)
+                                          Text(
+                                            l10n?.openSourceVideoMissingHint ??
+                                                '原视频已移位',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color: c.textTertiary,
+                                                ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'open_data',
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    LucideIcons.folderOpen,
+                                    size: 15,
+                                    color: c.textSecondary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    l10n?.openProjectDataFolder ?? '打开项目数据目录',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'rename',
+                              enabled: onRename != null,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    LucideIcons.pencil,
+                                    size: 15,
+                                    color: c.textSecondary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(l10n?.renameProject ?? '重命名项目'),
+                                ],
+                              ),
+                            ),
+                            if (onDelete != null) ...[
+                              const PopupMenuDivider(),
+                              PopupMenuItem(
+                                value: 'delete',
+                                enabled: !deleteBlocked,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          LucideIcons.trash2,
+                                          size: 15,
+                                          color: deleteBlocked
+                                              ? c.textTertiary
+                                              : c.error,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(
+                                          l10n?.deleteProject ?? '删除项目',
+                                          style: TextStyle(
+                                            color: deleteBlocked
+                                                ? null
+                                                : c.error,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    if (deleteBlocked)
+                                      Text(
+                                        l10n?.deleteProjectRedirected ??
+                                            '项目路径异常（可能经过快捷方式/链接），请从原始位置打开后再删除',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(color: c.textSecondary),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                     ],

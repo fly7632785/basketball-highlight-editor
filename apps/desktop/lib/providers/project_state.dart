@@ -2674,6 +2674,134 @@ class ProjectNotifier extends Notifier<ProjectState> {
     }
   }
 
+  /// 只读查询任意项目详情，不切换或污染当前已打开项目状态。
+  Future<JsonMap> getProjectDetails({String? projectRoot}) async {
+    await ref.read(engineBootstrapProvider.notifier).ensure();
+    final session = ref.read(projectSessionProvider);
+    final target = (projectRoot?.trim().isNotEmpty ?? false)
+        ? projectRoot!.trim()
+        : (session.projectRoot ?? '');
+    if (target.isEmpty) {
+      throw const SessionStateException('缺少项目路径');
+    }
+    return session.engine.getProjectDetails(projectRoot: target);
+  }
+
+  /// 安全清理指定项目的可重建预览/中间缓存（绝不删除数据库、投篮人素材与导出成品）。
+  Future<JsonMap> cleanupProjectCache({String? projectRoot}) async {
+    await ref.read(engineBootstrapProvider.notifier).ensure();
+    final session = ref.read(projectSessionProvider);
+    final target = (projectRoot?.trim().isNotEmpty ?? false)
+        ? projectRoot!.trim()
+        : (session.projectRoot ?? '');
+    if (target.isEmpty) {
+      throw const SessionStateException('缺少项目路径');
+    }
+    final result = await session.engine.cleanupArtifacts(
+      projectRoot: target,
+      includeExports: false,
+    );
+    final currentRoot = session.projectRoot;
+    if (!_disposed &&
+        currentRoot != null &&
+        canonicalProjectPath(target) == canonicalProjectPath(currentRoot)) {
+      // 仅清空内存中指向已删缓存的预览路径；审核标注/投篮人/导出记录保持不动。
+      state = state.copyWith(previewPath: null, reviewVideoPath: null);
+    }
+    return result;
+  }
+
+  /// 仅更新移位原视频的 source_path，保留全部已有分析记录与审核结果。
+  Future<JsonMap> relinkProjectVideoSource({
+    required String videoId,
+    required String newPath,
+    String? projectRoot,
+  }) async {
+    await ref.read(engineBootstrapProvider.notifier).ensure();
+    final session = ref.read(projectSessionProvider);
+    final target = (projectRoot?.trim().isNotEmpty ?? false)
+        ? projectRoot!.trim()
+        : (session.projectRoot ?? '');
+    if (target.isEmpty) {
+      throw const SessionStateException('缺少项目路径');
+    }
+    final result = await session.engine.relinkVideoSource(
+      projectRoot: target,
+      videoId: videoId,
+      newPath: newPath,
+    );
+    final updatedVideo = (result['video'] as Map?)?.cast<String, dynamic>();
+    final details = (result['details'] as Map?)?.cast<String, dynamic>();
+    if (!_disposed && updatedVideo != null) {
+      final currentRoot = session.projectRoot;
+      final isCurrent =
+          currentRoot != null &&
+          canonicalProjectPath(target) == canonicalProjectPath(currentRoot);
+      final normalizedTarget = canonicalProjectPath(target);
+      final nextRecent = [
+        for (final item in state.recentProjects)
+          canonicalProjectPath(item['project_root']?.toString() ?? '') ==
+                  normalizedTarget
+              ? {
+                  ...item,
+                  if ((item['video'] as Map?)?['id'] == videoId)
+                    'video': {
+                      ...?(item['video'] as Map?)?.cast<String, dynamic>(),
+                      ...updatedVideo,
+                      'source_exists': true,
+                      'source_status': 'linked',
+                    },
+                  if (item['videos'] is List)
+                    'videos': [
+                      for (final raw in item['videos'] as List)
+                        if (raw is Map && raw['id'] == videoId)
+                          {
+                            ...raw.cast<String, dynamic>(),
+                            ...updatedVideo,
+                            'source_exists': true,
+                            'source_status': 'linked',
+                          }
+                        else
+                          raw,
+                    ],
+                }
+              : item,
+      ];
+      if (isCurrent) {
+        final nextVideos = [
+          for (final row in state.videos)
+            row['id'] == videoId
+                ? {
+                    ...row,
+                    ...updatedVideo,
+                    'source_exists': true,
+                    'source_status': 'linked',
+                  }
+                : row,
+        ];
+        final isPrimary = state.video?['id'] == videoId;
+        state = state.copyWith(
+          videos: nextVideos,
+          video: isPrimary
+              ? {
+                  ...?state.video,
+                  ...updatedVideo,
+                  'source_exists': true,
+                  'source_status': 'linked',
+                }
+              : state.video,
+          videoPath: isPrimary
+              ? updatedVideo['source_path']?.toString() ?? newPath
+              : state.videoPath,
+          recentProjects: nextRecent,
+        );
+      } else {
+        state = state.copyWith(recentProjects: nextRecent);
+      }
+    }
+    return details ?? result;
+  }
+
   /// 改项目显示名。只改数据库里的 name，不动磁盘目录：
   /// 目录名被最近项目列表和导出路径引用，重命名会让已保存的路径失效。
   /// 返回 false 表示名字不合法或保存失败，未改动任何数据。
