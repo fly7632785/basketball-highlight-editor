@@ -11,11 +11,27 @@ List<JsonMap> shooterRows(Object? rows) => rows is List
     ? rows.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList()
     : [];
 
-bool shooterEligible(JsonMap clip, {bool includeExcluded = false}) =>
-    !isCandidateNonShot(clip) &&
-    (includeExcluded || candidateTier(clip) != 'excluded') &&
-    (includeExcluded || clip['review_status'] != 'excluded') &&
-    clip['tier_reason'] != 'never_near_rim';
+bool shooterEligible(
+  JsonMap clip, {
+  bool includeExcluded = false,
+  bool? includeLikelyMiss,
+  String? scope,
+}) {
+  if (isCandidateNonShot(clip)) return false;
+  if (!includeExcluded &&
+      (candidateTier(clip) == 'excluded' ||
+          clip['review_status'] == 'excluded')) {
+    return false;
+  }
+  if (clip['tier_reason'] == 'never_near_rim') return false;
+  final effectiveLikelyMiss =
+      includeLikelyMiss ?? (includeExcluded || scope == 'all_eligible');
+  if (!effectiveLikelyMiss && candidateLikelyMiss(clip)) return false;
+  if (!includeExcluded && scope == 'goals' && candidateTier(clip) != 'must') {
+    return false;
+  }
+  return true;
+}
 
 /// 审核页手动归属投篮人放开给「未进」与非投篮片段，仅排除自动未近筐。
 bool shooterManualAssignable(JsonMap clip) => !candidateNeverNearRim(clip);
@@ -24,7 +40,8 @@ bool _sameEligibility(List<JsonMap> before, List<JsonMap> after) {
   if (before.length != after.length) return false;
   for (var i = 0; i < before.length; i++) {
     if (before[i]['id'] != after[i]['id'] ||
-        shooterEligible(before[i]) != shooterEligible(after[i])) {
+        shooterEligible(before[i]) != shooterEligible(after[i]) ||
+        candidateTier(before[i]) != candidateTier(after[i])) {
       return false;
     }
   }
@@ -167,6 +184,13 @@ class ShooterGrouping extends ChangeNotifier {
   List<JsonMap> get assignments => shooterRows(data['assignments']);
   List<JsonMap> get orphans => shooterRows(data['orphans']);
   List<JsonMap> get rosters => shooterRows(data['rosters']);
+  String get scope {
+    final raw = data['scope'];
+    if (raw == 'goals' || raw == 'goals_and_suspect' || raw == 'all_eligible') {
+      return raw as String;
+    }
+    return 'goals_and_suspect';
+  }
   JsonMap? get roster =>
       rosters.where((r) => r['id'] == data['roster_id']).firstOrNull;
   List<JsonMap> get members => shooterRows(roster?['members']);
@@ -233,7 +257,7 @@ class ShooterGrouping extends ChangeNotifier {
 
   Future<void> start(
     Future<void> Function() flushReview, {
-    String scope = 'goals',
+    String scope = 'goals_and_suspect',
     bool forceFull = false,
   }) async {
     if (!editable) return;

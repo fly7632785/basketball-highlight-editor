@@ -159,7 +159,7 @@ def start_owned(service, store, identity, owner, prepare_id=None, *, lease=None,
     effective_scope = scope
     with shooters.session(store) as db:
         candidates = [c for c in store.list_candidates(connection=db) if shooters.in_scope(c, effective_scope)]
-        if not candidates and scope == "goals":
+        if not candidates and scope in {"goals", "goals_and_suspect"}:
             fallback = [
                 c for c in store.list_candidates(connection=db) if shooters.in_scope(c, "all_eligible")
             ]
@@ -376,7 +376,11 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
         and all(current_videos[v["id"]][key] == v[key] for key in fields)
     }
     original = {c["id"]: c for c in items}
-    current = {c["id"]: c for c in store.list_candidates(connection=db) if shooters.eligible(c)}
+    current = {
+        c["id"]: c
+        for c in store.list_candidates(connection=db)
+        if shooters.eligible(c, include_likely_miss=True)
+    }
     roster_known = {r["shooter_id"] for r in refs}
     proto_known = {p["shooter_id"] for p in prototypes}
     known = roster_known | proto_known

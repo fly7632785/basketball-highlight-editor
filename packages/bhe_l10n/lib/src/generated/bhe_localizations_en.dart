@@ -50,7 +50,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get prepareShooterDescription =>
-      'Automatically group made shots by shooter (goals only by default). Adds extra processing time.';
+      'Automatically group goals and suspect clips (skipping likely misses) by shooter. Adds processing time.';
 
   @override
   String get prepareExportLocked =>
@@ -2821,6 +2821,9 @@ class BheLocalizationsEn extends BheLocalizations {
   String get shooterOpenRoster => 'Open game roster';
 
   @override
+  String get shooterAutoStart => 'Auto-ID';
+
+  @override
   String get shooterAutoGoals => 'Auto-ID (Goals)';
 
   @override
@@ -2828,18 +2831,19 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterAutoGoalsHint =>
-      'Goals-only is faster. You can also skip recognition and use Change shooter on a clip to label players by hand.';
+      'Defaults to goals and top suspect clips (skipping likely misses). You can also label clips by hand with Change shooter.';
 
   @override
   String get shooterManualHint =>
       'Choose or create a roster to assign players without automatic recognition.';
 
   @override
-  String get shooterAutoIncludeSuspect => 'Include uncertain clips too';
+  String get shooterAutoIncludeSuspect =>
+      'Include suspect clips (skip likely misses)';
 
   @override
   String get shooterAutoSupplement =>
-      'Added goals? Open ⋯ → “Re-run shooter recognition” to cover them.';
+      'New clips? Open ⋯ → “Run shooter recognition again” to cover them.';
 
   @override
   String get shooterFoldSmallGroups => 'Fold small';
@@ -2851,7 +2855,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get shooterGuideManualAuto =>
-      'Run recognition for goals only to save time, or skip it and label players by hand with Change shooter or letter keys.';
+      'Defaults to goals and top suspect clips (skipping likely misses), or skip recognition and label players by hand with Change shooter or letter keys.';
 
   @override
   String get shooterNoReferenceAvailable =>

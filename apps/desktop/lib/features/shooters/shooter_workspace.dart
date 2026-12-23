@@ -884,8 +884,18 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     final assignments = {
       for (final row in model.assignments) row['candidate_id']: row,
     };
+    final manualIds = {
+      for (final row in model.assignments)
+        if (row['source'] == 'manual' && row['shooter_id'] != null)
+          row['candidate_id'],
+    };
     final grouped = <String?, List<_WorkspaceClip>>{};
-    for (final candidate in project.candidates.where(shooterEligible)) {
+    for (final candidate in project.candidates.where(
+      (c) =>
+          shooterEligible(c, scope: model.scope) ||
+          (manualIds.contains(c['id']) &&
+              shooterEligible(c, includeExcluded: true, scope: 'all_eligible')),
+    )) {
       final assignment = assignments[candidate['id']];
       final videoId = candidate['video_id'] ?? project.video?['id'];
       final clip = _WorkspaceClip(

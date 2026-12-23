@@ -12,10 +12,10 @@ from pathlib import Path
 
 from .protocol import ProtocolError
 from .storage import new_id
-from .tiers import evidence_dict, filter_candidates
+from .tiers import evidence_dict, filter_candidates, likely_miss
 
 SHOOTER_SCOPES = ("goals", "goals_and_suspect", "all_eligible")
-DEFAULT_SHOOTER_SCOPE = "goals"
+DEFAULT_SHOOTER_SCOPE = "goals_and_suspect"
 # Bump when detector/ReID extraction changes so recorded "no clear portrait" results are retried.
 SHOOTER_EXTRACT_VERSION = 2
 
@@ -68,12 +68,15 @@ def library_dir():
     return base / "BHE" / "Shooters"
 
 
-def eligible(row, *, allow_excluded=False):
+def eligible(row, *, allow_excluded=False, include_likely_miss=None):
+    if include_likely_miss is None:
+        include_likely_miss = allow_excluded
     return (
         (allow_excluded or row["tier"] != "excluded")
         and (allow_excluded or row["review_status"] != "excluded")
         and row["tier_reason"] != "never_near_rim"
         and not row.get("is_non_shot")
+        and (include_likely_miss or not is_low_evidence_suspect(row))
     )
 
 
@@ -88,30 +91,23 @@ def normalize_scope(scope=None):
 def is_low_evidence_suspect(row):
     if row.get("tier") != "suspect":
         return False
-    score = row.get("score")
-    if score is None:
-        return False
-    try:
-        if float(score) != 0.0:
-            return False
-    except (TypeError, ValueError):
-        return False
+    if row.get("likely_miss") is True:
+        return True
     ev = evidence_dict(row.get("evidence_json") or row.get("evidence"))
-    rc = evidence_dict(ev.get("rim_check"))
-    return rc.get("status") in {"unsure", "skipped"}
+    if "score" not in ev and "score" in row:
+        ev["score"] = row["score"]
+    return likely_miss(ev)
 
 
 def in_scope(row, scope=DEFAULT_SHOOTER_SCOPE):
+    if scope == "all_eligible":
+        return eligible(row, include_likely_miss=True)
     if not eligible(row):
         return False
-    if scope == "all_eligible":
-        return True
     if scope == "goals":
         return row.get("tier") == "must"
     if scope == "goals_and_suspect":
-        return row.get("tier") == "must" or (
-            row.get("tier") == "suspect" and not is_low_evidence_suspect(row)
-        )
+        return row.get("tier") in {"must", "suspect"}
     raise ProtocolError("INVALID_REQUEST", f"不支持的投篮人识别范围: {scope}")
 
 
@@ -219,8 +215,7 @@ def session(store):
         attach_library(db)
         db.executescript(PROJECT_SCHEMA + LIBRARY_SCHEMA)
         db.execute("BEGIN IMMEDIATE")
-        db.execute("""INSERT OR IGNORE INTO shooter_settings(singleton,roster_id)
-                      VALUES(1,(SELECT roster_id FROM lib.settings WHERE singleton=1))""")
+        db.execute("INSERT OR IGNORE INTO shooter_settings(singleton,roster_id) VALUES(1,NULL)")
         yield db
 
 
@@ -315,9 +310,25 @@ def shot_image_path(store, stored):
     return path if path.is_relative_to(store.root / "artifacts/shooter/runs") else None
 
 
+def effective_scope(db):
+    row = db.execute(
+        "SELECT checkpoint_json FROM jobs WHERE type='shooter_grouping' AND state='completed' "
+        "ORDER BY created_at DESC, id DESC LIMIT 1"
+    ).fetchone()
+    if row and row["checkpoint_json"]:
+        try:
+            scope = json.loads(row["checkpoint_json"]).get("scope")
+        except (TypeError, ValueError):
+            scope = None
+        if isinstance(scope, str) and scope in SHOOTER_SCOPES:
+            return scope
+    return DEFAULT_SHOOTER_SCOPE
+
+
 def snapshot(store, db, candidates=None):
     if candidates is None:
         candidates = store.list_candidates(include_non_shot=True, connection=db)
+    scope = effective_scope(db)
     people = identities(db)
     rows = {r["candidate_id"]: r for r in effective_rows(db)}
     groups, assignments = {}, []
@@ -329,6 +340,7 @@ def snapshot(store, db, candidates=None):
         preview = shot_image_path(store, row["preview"])
         has_image = preview is not None and preview.is_file()
         can_use_appearance = has_image and row["vector"] is not None and not row["rejected"]
+        in_view = in_scope(candidate, scope)
         assignment = {
             "candidate_id": candidate["id"],
             "shooter_id": sid,
@@ -336,7 +348,7 @@ def snapshot(store, db, candidates=None):
             "needs_recheck": bool(row["needs_recheck"]),
             "previous_shooter_id": prior,
             "previous_shooter_name": people.get(prior, {}).get("name"),
-            "eligible": eligible(candidate),
+            "eligible": in_view,
             "preview_path": str(preview) if has_image else None,
             **({"preview_missing": True} if row["preview"] and not has_image else {}),
             **({"reference_rejected": True} if row["rejected"] else {}),
@@ -346,7 +358,11 @@ def snapshot(store, db, candidates=None):
         assignments.append(assignment)
         if can_use_appearance and assignment["eligible"]:
             appearance.append((candidate, row, assignment))
-        if sid and sid in people and (eligible(candidate, allow_excluded=True) or candidate.get("is_non_shot")):
+        if sid and sid in people and (
+            row["source"] == "manual"
+            or eligible(candidate, allow_excluded=True)
+            or candidate.get("is_non_shot")
+        ):
             group = groups.setdefault(
                 sid, {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "candidate_ids": []}
             )
@@ -378,6 +394,7 @@ def snapshot(store, db, candidates=None):
         )
     current = settings(db)
     return {
+        "scope": scope,
         "unsynced_members": unsynced_members(db, groups),
         "groups": list(groups.values()),
         "group_suggestions": group_suggestions,

@@ -173,7 +173,7 @@ abstract class BheLocalizations {
   /// No description provided for @prepareShooterDescription.
   ///
   /// In zh, this message translates to:
-  /// **'自动把进球片段按投篮人分组（默认只识别进球），会增加分析时间'**
+  /// **'自动把进球和疑似片段（跳过可能没进）按投篮人分组，会增加分析时间'**
   String get prepareShooterDescription;
 
   /// No description provided for @prepareExportLocked.
@@ -4599,6 +4599,12 @@ abstract class BheLocalizations {
   /// **'打开本场名单'**
   String get shooterOpenRoster;
 
+  /// No description provided for @shooterAutoStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动识别'**
+  String get shooterAutoStart;
+
   /// No description provided for @shooterAutoGoals.
   ///
   /// In zh, this message translates to:
@@ -4614,7 +4620,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterAutoGoalsHint.
   ///
   /// In zh, this message translates to:
-  /// **'仅识别进球更快；也可以不识别，直接点片段上的「换人」手动标人。'**
+  /// **'默认识别进球和疑似前面（自动跳过可能没进）；也可以不识别，直接点「换人」手动标人。'**
   String get shooterAutoGoalsHint;
 
   /// No description provided for @shooterManualHint.
@@ -4626,13 +4632,13 @@ abstract class BheLocalizations {
   /// No description provided for @shooterAutoIncludeSuspect.
   ///
   /// In zh, this message translates to:
-  /// **'同时包含疑似片段'**
+  /// **'包含疑似片段（跳过可能没进）'**
   String get shooterAutoIncludeSuspect;
 
   /// No description provided for @shooterAutoSupplement.
   ///
   /// In zh, this message translates to:
-  /// **'新增进球后，点右侧 ⋯ →「重新识别投篮人」补识别'**
+  /// **'有新增片段后，点右侧 ⋯ →「重新识别投篮人」补识别'**
   String get shooterAutoSupplement;
 
   /// No description provided for @shooterFoldSmallGroups.
@@ -4650,7 +4656,7 @@ abstract class BheLocalizations {
   /// No description provided for @shooterGuideManualAuto.
   ///
   /// In zh, this message translates to:
-  /// **'可先只识别进球来提速，也可以不识别，直接点「换人」或按字母键手动标人。'**
+  /// **'默认识别进球和疑似前面（跳过可能没进），也可以不识别，直接点「换人」或按字母键手动标人。'**
   String get shooterGuideManualAuto;
 
   /// No description provided for @shooterNoReferenceAvailable.

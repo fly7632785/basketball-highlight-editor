@@ -213,7 +213,14 @@ def _launch_phase(service, store, batch, checkpoint, phase):
         if owner is None:
             raise ProtocolError("JOB_ALREADY_RUNNING", "本项目正在识别投篮人")
         try:
-            return shooter_jobs.start_owned(service, store, service._project_identity(store), owner, batch_id)["job"]
+            return shooter_jobs.start_owned(
+                service,
+                store,
+                service._project_identity(store),
+                owner,
+                batch_id,
+                scope=shooters.DEFAULT_SHOOTER_SCOPE,
+            )["job"]
         except BaseException:
             owner.close()
             raise

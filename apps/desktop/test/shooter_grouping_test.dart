@@ -2988,7 +2988,7 @@ void main() {
         expect(key('shooter-first-help'), findsOneWidget);
         expect(key('shooter-manual-entry'), findsOneWidget);
         expect(
-          find.text(english ? 'Auto-ID (Goals)' : '自动识别（仅进球）'),
+          find.text(english ? 'Auto-ID' : '自动识别'),
           findsOneWidget,
         );
         expect(key('shooter-roster'), findsNothing);

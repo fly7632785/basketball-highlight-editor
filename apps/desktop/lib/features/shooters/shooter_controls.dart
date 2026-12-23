@@ -142,7 +142,7 @@ List<JsonMap> _pending(ShooterGrouping model, Iterable<JsonMap> clips) {
   final assignments = {for (final a in model.assignments) a['candidate_id']: a};
   return [
     for (final clip in clips)
-      if (shooterEligible(clip) &&
+      if (shooterEligible(clip, scope: model.scope) &&
           assignments[clip['id']]?['shooter_id'] == null)
         assignments[clip['id']] ?? {'candidate_id': clip['id']},
   ];
@@ -170,7 +170,7 @@ class ShooterToolbar extends ConsumerStatefulWidget {
 
 class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
   bool? _showHelp;
-  bool _includeSuspects = false;
+  bool _includeSuspects = true;
 
   Future<void> _dismissHelp() async {
     setState(() => _showHelp = false);
@@ -195,7 +195,14 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     final checkpoint = m.job?['checkpoint'] as Map?;
     final failedSources = (checkpoint?['failed_sources'] as List?)?.length ?? 0;
     final dropped = (checkpoint?['dropped_count'] as num?)?.toInt() ?? 0;
-    final count = widget.candidates.where(shooterEligible).length;
+    final count = widget.candidates
+        .where(
+          (c) => shooterEligible(
+            c,
+            scope: _includeSuspects ? 'goals_and_suspect' : 'goals',
+          ),
+        )
+        .length;
     final waiting = m.waitingForProject;
     final failed = m.job?['state'] == 'failed';
     final cancelled = m.job?['state'] == 'cancelled';
@@ -215,7 +222,13 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
     final stopped = failed || cancelled;
     final results = m.hasResults;
     final pending = results ? _pending(m, widget.candidates).length : 0;
-    final canStart = m.editable && !blocked && count > 0;
+    final canStart =
+        m.editable &&
+        !blocked &&
+        (count > 0 ||
+            widget.candidates.any(
+              (c) => shooterEligible(c, scope: 'all_eligible'),
+            ));
     void start({String? scope, bool forceFull = false}) {
       if (!mounted || !identical(ref.read(shooterGroupingProvider), m)) return;
       final project = ref.read(projectProvider);
@@ -324,7 +337,7 @@ class _ShooterToolbarState extends ConsumerState<ShooterToolbar> {
         s.shooterCount(count),
         Icons.person_search_outlined,
         c.textSecondary,
-        s.shooterAutoGoals,
+        _includeSuspects ? s.shooterAutoStart : s.shooterAutoGoals,
         'shooter-start',
         canStart ? start : null,
       ),

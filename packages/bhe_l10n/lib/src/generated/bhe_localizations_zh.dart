@@ -47,7 +47,7 @@ class BheLocalizationsZh extends BheLocalizations {
   String get preparePortraitDescription => '分析完顺便生成 9:16 竖屏预览，会增加分析时间';
 
   @override
-  String get prepareShooterDescription => '自动把进球片段按投篮人分组（默认只识别进球），会增加分析时间';
+  String get prepareShooterDescription => '自动把进球和疑似片段（跳过可能没进）按投篮人分组，会增加分析时间';
 
   @override
   String get prepareExportLocked => '等分析与后台处理完即可导出';
@@ -2574,22 +2574,26 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterOpenRoster => '打开本场名单';
 
   @override
+  String get shooterAutoStart => '自动识别';
+
+  @override
   String get shooterAutoGoals => '自动识别（仅进球）';
 
   @override
   String get shooterManual => '手动标人';
 
   @override
-  String get shooterAutoGoalsHint => '仅识别进球更快；也可以不识别，直接点片段上的「换人」手动标人。';
+  String get shooterAutoGoalsHint =>
+      '默认识别进球和疑似前面（自动跳过可能没进）；也可以不识别，直接点「换人」手动标人。';
 
   @override
   String get shooterManualHint => '选定或新建名单后即可手动标人，无需等待自动识别。';
 
   @override
-  String get shooterAutoIncludeSuspect => '同时包含疑似片段';
+  String get shooterAutoIncludeSuspect => '包含疑似片段（跳过可能没进）';
 
   @override
-  String get shooterAutoSupplement => '新增进球后，点右侧 ⋯ →「重新识别投篮人」补识别';
+  String get shooterAutoSupplement => '有新增片段后，点右侧 ⋯ →「重新识别投篮人」补识别';
 
   @override
   String get shooterFoldSmallGroups => '折叠零散';
@@ -2600,7 +2604,8 @@ class BheLocalizationsZh extends BheLocalizations {
   }
 
   @override
-  String get shooterGuideManualAuto => '可先只识别进球来提速，也可以不识别，直接点「换人」或按字母键手动标人。';
+  String get shooterGuideManualAuto =>
+      '默认识别进球和疑似前面（跳过可能没进），也可以不识别，直接点「换人」或按字母键手动标人。';
 
   @override
   String get shooterNoReferenceAvailable =>

@@ -64,6 +64,7 @@ class _TriageTransport implements EngineTransport {
   _TriageTransport({
     required this.candidates,
     this.jobState,
+    this.scope,
     this.rosterId,
     this.rosters = const [],
     this.groups = const [],
@@ -75,6 +76,7 @@ class _TriageTransport implements EngineTransport {
   final List<JsonMap> candidates;
   double? jobProgress;
   String? jobState;
+  String? scope;
   String? rosterId;
   List<JsonMap> rosters;
   List<JsonMap> groups;
@@ -86,6 +88,7 @@ class _TriageTransport implements EngineTransport {
   final calls = <(String, JsonMap)>[];
 
   JsonMap _snapshot() => {
+    if (scope != null) 'scope': scope,
     'roster_id': rosterId,
     'rosters': rosters,
     'groups': groups,
@@ -245,7 +248,10 @@ ProjectSession _session(_TriageTransport transport) =>
       ),
     );
 
-List<JsonMap> _candidates({required bool english}) => [
+List<JsonMap> _candidates({
+  required bool english,
+  bool foldLowEvidence = true,
+}) => [
   {
     'id': 'g1',
     'video_id': 'v1',
@@ -296,7 +302,7 @@ List<JsonMap> _candidates({required bool english}) => [
     'tier_source': 'algorithm',
     'tier_reason': 'no_crossing',
     'review_status': 'pending',
-    'likely_miss': true,
+    'likely_miss': foldLowEvidence,
     'player_ids': const <String>[],
     'player_names': const <String>[],
   },
@@ -310,14 +316,17 @@ List<JsonMap> _candidates({required bool english}) => [
     'tier_source': 'algorithm',
     'tier_reason': 'low_score',
     'review_status': 'pending',
-    'likely_miss': true,
+    'likely_miss': foldLowEvidence,
     'player_ids': const <String>[],
     'player_names': const <String>[],
   },
 ];
 
-harness.FakeProject _project({required bool english}) {
-  final cands = _candidates(english: english);
+harness.FakeProject _project({
+  required bool english,
+  bool foldLowEvidence = true,
+}) {
+  final cands = _candidates(english: english, foldLowEvidence: foldLowEvidence);
   final p = harness.FakeProject();
   p.initial = harness.fixture().copyWith(
     players: [
@@ -385,7 +394,7 @@ void main() {
       expect(find.byKey(const Key('shooter-start')), findsOneWidget);
       expect(find.byKey(const Key('shooter-manual-entry')), findsOneWidget);
       expect(
-        find.text(english ? 'Auto-ID (Goals)' : '自动识别（仅进球）'),
+        find.text(english ? 'Auto-ID' : '自动识别'),
         findsOneWidget,
       );
       expect(find.text(english ? 'Manual' : '手动标人'), findsOneWidget);
@@ -911,7 +920,12 @@ void _likenessTests() {
       t,
     ) async {
       final transport = await _likenessTransport(t, english: english);
-      await _openWorkspace(t, transport, english);
+      await _openWorkspace(
+        t,
+        transport,
+        english,
+        project: _project(english: english, foldLowEvidence: false),
+      );
       expect(find.byKey(const Key('shooter-like-bar')), findsOneWidget);
       expect(
         find.byKey(const Key('shooter-group-suggestion-u1')),
@@ -985,7 +999,12 @@ void _likenessTests() {
       t,
     ) async {
       final transport = await _likenessTransport(t, english: english);
-      await _openWorkspace(t, transport, english);
+      await _openWorkspace(
+        t,
+        transport,
+        english,
+        project: _project(english: english, foldLowEvidence: false),
+      );
       await t.tap(find.byKey(const Key('shooter-like-dismiss')));
       await t.pumpAndSettle();
       // With <= 5 zero-clip regulars, Ben stays visible directly in the sidebar.
@@ -1122,7 +1141,7 @@ void _likenessTests() {
       );
       await harness.pump(
         t,
-        _project(english: english),
+        _project(english: english, foldLowEvidence: false),
         session: _session(transport),
         size: _size,
         locale: Locale(lang),
@@ -1176,7 +1195,7 @@ void _likenessTests() {
     );
     await harness.pump(
       t,
-      _project(english: false),
+      _project(english: false, foldLowEvidence: false),
       session: _session(transport),
       size: _size,
       locale: const Locale('zh'),
@@ -2371,8 +2390,8 @@ void _sidebarAndFlowTests() {
         expect(
           find.text(
             english
-                ? '3 more clips are unidentified and will not be exported'
-                : '另有 3 段待辨认，不会导出',
+                ? '1 more clip is unidentified and will not be exported'
+                : '另有 1 段待辨认，不会导出',
           ),
           findsOneWidget,
         );
@@ -2780,14 +2799,234 @@ void _sidebarAndFlowTests() {
       expect(s.shooterSearch.toLowerCase(), isNot(contains('number')));
       expect(s.shortcutsShooterAssign, contains('1–18'));
       expect(s.shortcutsShooterAssign, isNot(contains('19')));
-      expect(s.prepareShooterDescription, isNot(contains('疑似')));
-      expect(
-        s.prepareShooterDescription.toLowerCase(),
-        isNot(contains('uncertain')),
-      );
+      if (locale.languageCode == 'zh') {
+        expect(s.prepareShooterDescription, contains('跳过可能没进'));
+      } else {
+        expect(
+          s.prepareShooterDescription.toLowerCase(),
+          contains('likely misses'),
+        );
+      }
       expect(s.shooterRosterSwitchedKeep('X'), isNot(contains('保持不变')));
       expect(s.shooterRosterSwitchedKeep('X'), isNot(contains('Regroup')));
       expect(s.shooterRerunConfirm, s.shooterRerun);
     }
+  });
+
+  testWidgets('default scope is goals_and_suspect, likely_miss excluded from pending unless promoted or manual', (
+    t,
+  ) async {
+    final freshTransport = _TriageTransport(
+      candidates: _candidates(english: false),
+      rosterId: 'wed',
+      rosters: const [
+        {
+          'id': 'wed',
+          'name': '周三球局',
+          'members': [
+            {'id': 'alex', 'name': 'Alex', 'reference_count': 0},
+          ],
+        },
+      ],
+    );
+    await harness.pump(
+      t,
+      _project(english: false),
+      session: _session(freshTransport),
+      size: _size,
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    // Default checkbox is checked and button triggers scope=goals_and_suspect.
+    expect(find.text('自动识别'), findsOneWidget);
+    expect(
+      find.textContaining('包含疑似片段（跳过可能没进）'),
+      findsOneWidget,
+    );
+    await harness.screenshot(t, '17-review-toolbar-default-scope-zh-dark');
+
+    await t.tap(find.byKey(const Key('shooter-start')));
+    await t.pumpAndSettle();
+    final startCall = freshTransport.calls.lastWhere(
+      (c) => c.$1 == 'start_shooter_grouping',
+    );
+    expect(startCall.$2['scope'], 'goals_and_suspect');
+
+    // Open workspace with a manually assigned likely_miss (s_fold_1) and an
+    // unassigned likely_miss (s_fold_2): s_fold_2 is excluded from pending,
+    // while s_fold_1 stays visible under Alex.
+    final transport = _TriageTransport(
+      candidates: _candidates(english: false),
+      rosterId: 'wed',
+      rosters: const [
+        {
+          'id': 'wed',
+          'name': '周三球局',
+          'members': [
+            {'id': 'alex', 'name': 'Alex', 'reference_count': 0},
+          ],
+        },
+      ],
+      assignments: const [
+        {'candidate_id': 's_fold_1', 'shooter_id': 'alex', 'source': 'manual'},
+      ],
+    );
+    await _openWorkspace(t, transport, false);
+    expect(find.byKey(const Key('shooter-workspace-clip-s_fold_2')), findsNothing);
+    expect(find.byKey(const Key('shooter-workspace-clip-s1')), findsOneWidget);
+    await t.tap(find.byKey(const Key('shooter-workspace-group-alex')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('shooter-workspace-clip-s_fold_1')), findsOneWidget);
+
+    // Promoting s_fold_2 to confirmed goal ('must') brings it straight into pending.
+    final promotedProj = _project(english: false);
+    promotedProj.initial = promotedProj.initial.copyWith(
+      candidates: [
+        for (final c in _candidates(english: false))
+          if (c['id'] == 's_fold_2')
+            {...c, 'tier': 'must', 'tier_source': 'user', 'review_status': 'goal'}
+          else
+            c,
+      ],
+    );
+    await harness.pump(
+      t,
+      promotedProj,
+      session: _session(transport),
+      size: _size,
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    await t.tap(find.byKey(const Key('shooter-show-groups')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('shooter-workspace-clip-s_fold_2')), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('unchecking include suspects switches to goals-only scope', (
+    t,
+  ) async {
+    final transport = _TriageTransport(candidates: _candidates(english: false));
+    await harness.pump(
+      t,
+      _project(english: false),
+      session: _session(transport),
+      size: _size,
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('shooter-include-suspects')));
+    await t.pumpAndSettle();
+    expect(find.text('自动识别（仅进球）'), findsOneWidget);
+    await t.tap(find.byKey(const Key('shooter-start')));
+    await t.pumpAndSettle();
+    final startCall = transport.calls.lastWhere(
+      (c) => c.$1 == 'start_shooter_grouping',
+    );
+    expect(startCall.$2['scope'], 'goals');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('workspace and pending count follow snapshot scope (goals excludes unrun suspects, keeps manual)', (
+    t,
+  ) async {
+    final goalsTransport = _TriageTransport(
+      candidates: _candidates(english: false),
+      jobState: 'completed',
+      scope: 'goals',
+      rosterId: 'wed',
+      rosters: const [
+        {
+          'id': 'wed',
+          'name': '周三球局',
+          'members': [
+            {'id': 'alex', 'name': 'Alex', 'reference_count': 0},
+          ],
+        },
+      ],
+      groups: const [
+        {
+          'id': 'alex',
+          'name': 'Alex',
+          'anonymous': false,
+          'candidate_ids': ['g1', 's_fold_1'],
+        },
+      ],
+      assignments: const [
+        {'candidate_id': 'g1', 'shooter_id': 'alex', 'source': 'auto'},
+        {'candidate_id': 'g2', 'shooter_id': null, 'source': 'unknown'},
+        {'candidate_id': 's1', 'shooter_id': null, 'source': 'unknown'},
+        {'candidate_id': 's_fold_1', 'shooter_id': 'alex', 'source': 'manual'},
+        {'candidate_id': 's_fold_2', 'shooter_id': null, 'source': 'unknown'},
+      ],
+    );
+    await harness.pump(
+      t,
+      _project(english: false),
+      session: _session(goalsTransport),
+      size: _size,
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    await t.pumpAndSettle();
+    // Only g2 is pending under scope=goals (s1, s_fold_1, s_fold_2 excluded from pending).
+    expect(find.textContaining('1 段待辨认'), findsOneWidget);
+
+    await t.tap(find.byKey(const Key('shooter-show-groups')));
+    await t.pumpAndSettle();
+    // Pending shows g2 only; unrun suspect s1 and folded s_fold_2 stay out.
+    expect(find.byKey(const Key('shooter-workspace-clip-g2')), findsOneWidget);
+    expect(find.byKey(const Key('shooter-workspace-clip-s1')), findsNothing);
+    expect(find.byKey(const Key('shooter-workspace-clip-s_fold_2')), findsNothing);
+    // Manually assigned likely_miss (s_fold_1) stays visible under Alex.
+    await t.tap(find.byKey(const Key('shooter-workspace-group-alex')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('shooter-workspace-clip-s_fold_1')), findsOneWidget);
+
+    // When snapshot scope switches to goals_and_suspect, top suspect s1 shows
+    // in pending while folded likely_miss s_fold_2 remains excluded.
+    final mixedTransport = _TriageTransport(
+      candidates: _candidates(english: false),
+      jobState: 'completed',
+      scope: 'goals_and_suspect',
+      rosterId: 'wed',
+      rosters: goalsTransport.rosters,
+      groups: goalsTransport.groups,
+      assignments: goalsTransport.assignments,
+    );
+    await harness.pump(
+      t,
+      _project(english: false),
+      session: _session(mixedTransport),
+      size: _size,
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.textContaining('2 段待辨认'), findsOneWidget);
+    await t.tap(find.byKey(const Key('shooter-show-groups')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('shooter-workspace-clip-g2')), findsOneWidget);
+    expect(find.byKey(const Key('shooter-workspace-clip-s1')), findsOneWidget);
+    expect(find.byKey(const Key('shooter-workspace-clip-s_fold_2')), findsNothing);
+    expect(t.takeException(), isNull);
   });
 }

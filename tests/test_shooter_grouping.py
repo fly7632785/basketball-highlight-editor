@@ -296,6 +296,8 @@ def test_two_projects_reuse_only_consented_references(project, monkeypatch, tmp_
     def other(cmd, **kw):
         return service.handle(cmd, {"project_root": str(second_root), **kw})
 
+    assert other("list_shooters")["roster_id"] is None
+    other("edit_shooters", op="select_roster", roster_id=linked["roster_id"])
     assert other("list_shooters")["roster_id"] == linked["roster_id"]
     named = group(other, second)
     assert owners(named)["c1000"] == (alex, "auto")
@@ -575,6 +577,7 @@ def test_remember_group_saves_only_selected_photos_and_preserves_manual_owners(p
     second_root = tmp_path / "second-roster-project"
     service.handle("create_project", {"name": "second roster", "root_path": str(second_root)})
     other = service.handle("list_shooters", {"project_root": str(second_root)})
+    assert other["roster_id"] is None
     other_member = next(m for m in other["rosters"][0]["members"] if m["id"] == sid)
     assert other_member["reference_count"] == 2
 
@@ -647,17 +650,17 @@ def test_shooter_grouping_scope_defaults_to_goals_and_filters_low_evidence(proje
 
     monkeypatch.setattr(shooter_jobs, "run_adapter", spy_adapter)
 
-    # Default scope="goals": only tier == 'must' (c1000)
+    # Default scope="goals_and_suspect": c1000 (goal) + c3000 (non-low-evidence suspect); skips c5000 & c7000
     job_default = call("start_shooter_grouping")["job"]
     final_default = wait_job(store, job_default["id"])
     assert final_default["state"] == "completed"
-    assert json.loads(final_default["checkpoint_json"])["scope"] == "goals"
-    assert seen_batches[-1] == ["c1000"]
-
-    # scope="goals_and_suspect": c1000 (goal) + c3000 (non-low-evidence suspect); skips c5000 & c7000
-    job_gs = call("start_shooter_grouping", scope="goals_and_suspect")["job"]
-    assert wait_job(store, job_gs["id"])["state"] == "completed"
+    assert json.loads(final_default["checkpoint_json"])["scope"] == "goals_and_suspect"
     assert seen_batches[-1] == ["c1000", "c3000"]
+
+    # Explicit scope="goals": only tier == 'must' (c1000)
+    job_goals = call("start_shooter_grouping", scope="goals")["job"]
+    assert wait_job(store, job_goals["id"])["state"] == "completed"
+    assert seen_batches[-1] == ["c1000"]
 
     # scope="all_eligible": c1000 + c3000 + c5000 (skips excluded c7000)
     job_all = call("start_shooter_grouping", scope="all_eligible")["job"]
@@ -715,7 +718,7 @@ def test_incremental_cache_reuse_across_runs_and_group_suggestions_snapshot(proj
     monkeypatch.setattr(vision, "describe", fake_describe)
 
     # First run on 2 goals: runs inference on both c1000 and c5000
-    job1 = call("start_shooter_grouping")["job"]
+    job1 = call("start_shooter_grouping", scope="goals")["job"]
     final1 = wait_job(store, job1["id"])
     assert final1["state"] == "completed", final1
     cp1 = json.loads(final1["checkpoint_json"])
@@ -724,7 +727,7 @@ def test_incremental_cache_reuse_across_runs_and_group_suggestions_snapshot(proj
 
     # User marks c7000 as a new goal and re-runs -> c1000 and c5000 hit cache, only c7000 runs inference!
     store.review_candidate("c7000", "goal")
-    job2 = call("start_shooter_grouping")["job"]
+    job2 = call("start_shooter_grouping", scope="goals")["job"]
     final2 = wait_job(store, job2["id"])
     assert final2["state"] == "completed", final2
     cp2 = json.loads(final2["checkpoint_json"])
@@ -745,7 +748,7 @@ def test_incremental_cache_reuse_across_runs_and_group_suggestions_snapshot(proj
 
     # Unassigned clip with vector < 0.55 gets no noisy suggestion
     store.review_candidate("c3000", "goal")
-    job3 = call("start_shooter_grouping")["job"]
+    job3 = call("start_shooter_grouping", scope="goals")["job"]
     assert wait_job(store, job3["id"])["state"] == "completed"
     state3 = call("list_shooters")
     c3000 = next(a for a in state3["assignments"] if a["candidate_id"] == "c3000")
@@ -807,33 +810,33 @@ def test_clips_without_a_clear_portrait_are_skipped_until_range_source_or_force_
         store.review_candidate(cid, "goal")
     located = _stub_vision(monkeypatch, {"c3000": _vec((0, 1))}, empty={"c1000"})
 
-    first = _checkpoint(call, store)
+    first = _checkpoint(call, store, scope="goals")
     assert (first["inferred_count"], first["reused_count"], first["skipped_empty_count"]) == (2, 0, 0)
     assert sorted(located) == ["c1000", "c3000"]
 
     del located[:]
-    again = _checkpoint(call, store)
+    again = _checkpoint(call, store, scope="goals")
     assert (again["inferred_count"], again["reused_count"], again["skipped_empty_count"]) == (0, 1, 1)
     assert located == []
     assert next(a for a in call("list_shooters")["assignments"] if a["candidate_id"] == "c1000")["preview_path"] is None
 
     with store.connect() as db:
         db.execute("UPDATE candidates SET review_end_ms=review_end_ms+500 WHERE id='c1000'")
-    adjusted = _checkpoint(call, store)
+    adjusted = _checkpoint(call, store, scope="goals")
     assert adjusted["skipped_empty_count"] == 0 and adjusted["inferred_count"] == 1
     assert located == ["c1000"]
-    assert _checkpoint(call, store)["skipped_empty_count"] == 1
+    assert _checkpoint(call, store, scope="goals")["skipped_empty_count"] == 1
 
     # The record was made against another source file / an older extraction version.
     for column, value in (("source_fingerprint", "previous-source"), ("extract_version", 0)):
         with store.connect() as db:
             db.execute(f"UPDATE shooter_empty SET {column}=?", (value,))
         del located[:]
-        changed = _checkpoint(call, store)
+        changed = _checkpoint(call, store, scope="goals")
         assert changed["skipped_empty_count"] == 0 and located == ["c1000"], column
 
     del located[:]
-    forced = _checkpoint(call, store, force_full=True)
+    forced = _checkpoint(call, store, scope="goals", force_full=True)
     assert forced["skipped_empty_count"] == 0 and forced["reused_count"] == 0
     assert sorted(located) == ["c1000", "c3000"]
     with pytest.raises(ProtocolError) as err:
@@ -1041,7 +1044,7 @@ def test_extract_version_bump_invalidates_v1_empty_cache_and_forwards_hoop_bbox(
     monkeypatch.setattr(vision, "_locate", fake_locate)
     monkeypatch.setattr(vision, "describe", lambda _e, img: (_vec((0, 1)), vision.extract_palette(img)))
 
-    cp = _checkpoint(call, store)
+    cp = _checkpoint(call, store, scope="goals")
     assert cp["skipped_empty_count"] == 0 and cp["inferred_count"] == 1
     assert seen_hoops == [("c1000", tuple(expected_hoop))]
     with store.connect() as db:
@@ -1218,3 +1221,133 @@ def test_start_shooter_grouping_goals_falls_back_to_suspects_when_no_goals(proje
     with pytest.raises(ProtocolError) as err:
         call("start_shooter_grouping", scope="goals")
     assert err.value.code == "NO_SHOOTER_CANDIDATES"
+
+
+def test_new_project_defaults_without_roster_while_existing_keeps_selection(project, tmp_path):
+    call, service, _, _ = project
+    pick_roster(call)
+    old_rid = call("list_shooters")["roster_id"]
+    assert old_rid is not None
+
+    new_root = tmp_path / "fresh-project"
+    service.handle("create_project", {"name": "fresh", "root_path": str(new_root)})
+    fresh = service.handle("list_shooters", {"project_root": str(new_root)})
+    assert fresh["roster_id"] is None
+    assert any(r["id"] == old_rid for r in fresh["rosters"])
+    assert call("list_shooters")["roster_id"] == old_rid
+
+
+def test_likely_miss_excluded_from_scope_and_eligible_until_promoted_or_manual(project):
+    from engine.python.basketball_engine import shooters
+
+    call, _, store, _ = project
+    alex, _ = pick_roster(call)
+    c_zero, c_nocross, c_far, c_keep = [c["id"] for c in store.list_candidates()[:4]]
+
+    with store.connect() as db:
+        db.execute(
+            "UPDATE candidates SET score=0.0, evidence_json=? WHERE id=?",
+            (json.dumps({"rim_check": {"status": "skipped"}}), c_zero),
+        )
+        db.execute(
+            "UPDATE candidates SET score=0.8, evidence_json=? WHERE id=?",
+            (json.dumps({"rim_check": {"status": "unsure", "reason": "no_crossing"}}), c_nocross),
+        )
+        db.execute(
+            "UPDATE candidates SET score=0.8, evidence_json=? WHERE id=?",
+            (
+                json.dumps({
+                    "rim_check": {"status": "unsure", "reason": "no_entry"},
+                    "overlay": {
+                        "rim": {"center_x": 100, "rim_y": 100, "width": 20},
+                        "trajectory": [{"x": 500, "y": 500}],
+                    },
+                }),
+                c_far,
+            ),
+        )
+
+    snap = call("list_shooters")
+    by_id = {a["candidate_id"]: a for a in snap["assignments"]}
+    assert by_id[c_zero]["eligible"] is False
+    assert by_id[c_nocross]["eligible"] is False
+    assert by_id[c_far]["eligible"] is False
+    assert by_id[c_keep]["eligible"] is True
+
+    # Manually promoting a likely_miss clip to goal makes it immediately eligible.
+    store.review_candidate(c_nocross, "goal")
+    assert next(a for a in call("list_shooters")["assignments"] if a["candidate_id"] == c_nocross)["eligible"] is True
+
+    # Manually assigning a likely_miss clip preserves it in the shooter's group.
+    assigned = call("edit_shooters", op="assign", candidate_ids=[c_zero], shooter_id=alex)
+    alex_group = next(g for g in assigned["groups"] if g["id"] == alex)
+    assert c_zero in alex_group["candidate_ids"]
+    assert shooters.in_scope(
+        next(c for c in store.list_candidates() if c["id"] == c_zero),
+        "goals_and_suspect",
+    ) is False
+    assert shooters.in_scope(
+        next(c for c in store.list_candidates() if c["id"] == c_zero),
+        "all_eligible",
+    ) is True
+
+
+def test_goals_and_suspect_falls_back_when_only_folded_suspects_exist(project, monkeypatch):
+    call, _, store, _ = project
+    all_ids = [c["id"] for c in store.list_candidates()]
+    with store.connect() as db:
+        for cid in all_ids:
+            db.execute(
+                "UPDATE candidates SET score=0.0, evidence_json=? WHERE id=?",
+                (json.dumps({"rim_check": {"status": "unsure", "reason": "no_crossing"}}), cid),
+            )
+    _stub_vision(monkeypatch, {all_ids[0]: _vec((0, 1))}, empty=set(all_ids[1:]))
+
+    cp = _checkpoint(call, store, scope="goals_and_suspect")
+    assert cp["scope"] == "all_eligible"
+    assert cp["total"] == len(all_ids)
+    assert cp["dropped_count"] == 0
+
+
+def test_snapshot_scope_follows_last_completed_run_and_keeps_manual_assignments(project, monkeypatch):
+    call, _, store, _ = project
+    alex, _ = pick_roster(call)
+    # Default before any completed job is goals_and_suspect.
+    assert call("list_shooters")["scope"] == "goals_and_suspect"
+
+    # c1000 is confirmed goal; c3000 is top suspect; c5000 is folded likely_miss.
+    store.review_candidate("c1000", "goal")
+    with store.connect() as db:
+        db.execute(
+            "UPDATE candidates SET score=0.0, evidence_json=? WHERE id='c5000'",
+            (json.dumps({"rim_check": {"status": "unsure", "reason": "no_crossing"}}),),
+        )
+    _stub_vision(
+        monkeypatch,
+        {"c1000": _vec((0, 1)), "c3000": _vec((1, 1)), "c7000": _vec((2, 1))},
+        empty={"c5000"},
+    )
+
+    # Run goals-only: snapshot scope becomes 'goals', unrun suspect c3000 is NOT eligible.
+    cp_goals = _checkpoint(call, store, scope="goals")
+    assert cp_goals["scope"] == "goals"
+    snap_goals = call("list_shooters")
+    assert snap_goals["scope"] == "goals"
+    by_id = {a["candidate_id"]: a for a in snap_goals["assignments"]}
+    assert by_id["c1000"]["eligible"] is True
+    assert by_id["c3000"]["eligible"] is False
+    assert by_id["c5000"]["eligible"] is False
+
+    # Manually assigned suspect remains visible in its shooter group even while scope='goals'.
+    assigned = call("edit_shooters", op="assign", candidate_ids=["c3000"], shooter_id=alex)
+    assert "c3000" in next(g for g in assigned["groups"] if g["id"] == alex)["candidate_ids"]
+
+    # Re-run goals_and_suspect: top suspect c3000 enters scope, folded likely_miss c5000 stays out.
+    cp_mixed = _checkpoint(call, store, scope="goals_and_suspect")
+    assert cp_mixed["scope"] == "goals_and_suspect"
+    snap_mixed = call("list_shooters")
+    assert snap_mixed["scope"] == "goals_and_suspect"
+    by_id2 = {a["candidate_id"]: a for a in snap_mixed["assignments"]}
+    assert by_id2["c1000"]["eligible"] is True
+    assert by_id2["c3000"]["eligible"] is True
+    assert by_id2["c5000"]["eligible"] is False

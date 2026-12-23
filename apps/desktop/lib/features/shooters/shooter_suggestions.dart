@@ -46,7 +46,7 @@ List<ShooterLikeness> shooterLikenesses(
   final byId = {for (final c in candidates) c['id'] as String: c};
   final eligible = {
     for (final c in candidates)
-      if (shooterEligible(c)) c['id'] as String,
+      if (shooterEligible(c, scope: model.scope)) c['id'] as String,
   };
   final people = <String, JsonMap>{
     for (final g in model.groups) g['id'] as String: g,
