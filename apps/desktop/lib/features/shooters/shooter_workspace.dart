@@ -302,9 +302,15 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     });
   }
 
+  /// Position of a person in the project's own group order.
+  int _snapshotRank(JsonMap person) {
+    final index = _personOrder.indexOf('${person['id']}');
+    return index < 0 ? 1 << 30 : index;
+  }
+
   String _groupName(JsonMap group) => group['id'] == null
       ? shooterStrings(context).shooterPending
-      : shooterName(context, group);
+      : shooterName(context, group, widget.model.groups);
 
   void _chooseGroup(JsonMap group) {
     if (_choosing) {
@@ -410,6 +416,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     if (!model.editable) return;
     final id = _currentId;
     if (id == null) return;
+    // Entering nothing while renaming an unnamed group keeps the old name.
+    if (name.isEmpty) {
+      _cancelRename();
+      return;
+    }
     final same = _sameNamePerson(model, id, name);
     if (same != null) {
       await _mergeInto(model, id, same);
@@ -479,7 +490,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     final regularIds = {for (final m in model.members) m['id']};
     for (final person in [...model.groups, ...model.members]) {
       if (person['id'] == id || person['anonymous'] == true) continue;
-      if (shooterName(context, person) != name) continue;
+      if (shooterName(context, person, model.groups) != name) continue;
       if (_rememberToRoster &&
           (_existingRosterMemberId != null ||
               regularIds.contains(person['id']))) {
@@ -496,7 +507,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     JsonMap target,
   ) async {
     final s = shooterStrings(context);
-    final name = shooterName(context, target);
+    final name = shooterName(context, target, model.groups);
     final source = model.groups.where((g) => g['id'] == id).firstOrNull;
     final count = (source?['candidate_ids'] as List?)?.length ?? 0;
     final confirmed = await showDialog<bool>(
@@ -725,7 +736,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     List<String> ids,
   ) async {
     if (!model.manualEditable || ids.isEmpty) return;
-    final name = shooterName(context, person);
+    final name = shooterName(context, person, model.groups);
     await model.edit({
       'op': 'assign',
       'candidate_ids': ids,
@@ -754,6 +765,27 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     final added = (model.data['synced_member_ids'] as List?)?.length ?? 0;
     setState(() {
       _notice = shooterStrings(context).shooterRosterSynced(added, roster);
+      _canUndoMove = false;
+    });
+  }
+
+  // Saves this game's named players as a new roster in one dialog; the engine
+  // picks a reference photo for each of them.
+  Future<void> _saveCurrentAsRoster(ShooterGrouping model) async {
+    if (!model.editable) return;
+    final s = shooterStrings(context);
+    final create = await _newRosterDialog(
+      context,
+      s,
+      hasNamed: true,
+      fromCurrentNamed: true,
+    );
+    if (create == null || !mounted) return;
+    await model.edit(create, allowWhileRunning: true);
+    if (!mounted || model.error != null) return;
+    final name = model.roster?['name']?.toString() ?? '${create['name']}';
+    setState(() {
+      _notice = s.shooterRosterSavedNamed(name);
       _canUndoMove = false;
     });
   }
@@ -797,7 +829,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       _picks.remove(clip.id);
       _notice = shooterStrings(
         context,
-      ).shooterWorkspaceMoved(1, shooterName(context, person));
+      ).shooterWorkspaceMoved(1, shooterName(context, person, model.groups));
       _canUndoMove = true;
       _lastActionWasNonShot = false;
     });
@@ -982,11 +1014,15 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
         [
           for (final group in groups.values)
             if (group['id'] != null && group['anonymous'] == true) group,
-        ]..sort(
-          (a, b) => ((b['candidate_ids'] as List?)?.length ?? 0).compareTo(
+        ]..sort((a, b) {
+          final clips = ((b['candidate_ids'] as List?)?.length ?? 0).compareTo(
             (a['candidate_ids'] as List?)?.length ?? 0,
-          ),
-        );
+          );
+          if (clips != 0) return clips;
+          // Color names are numbered in this same order, so equal clip counts
+          // keep the snapshot order instead of reshuffling between builds.
+          return _snapshotRank(a).compareTo(_snapshotRank(b));
+        });
     final visibleUnnamed = _foldSmallGroups
         ? unnamedPeople
               .where(
@@ -1139,6 +1175,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                   canRerun: widget.onRerun != null,
                   onRoster: () => _rosterPicker(context, ref, model),
                   onSync: () => _syncRoster(model),
+                  onSaveRoster: () => _saveCurrentAsRoster(model),
                 ),
                 if (showLikeness) ...[
                   ShooterLikenessBar(
@@ -1634,6 +1671,13 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
           .where((clip) => clip.crop != null && !clip.referenceRejected)
           .take(16)
           .toList();
+      // An unnamed group opens blank: its 球员 5 / 黑衣 1 label is a
+      // placeholder, and typing straight away should replace it.
+      final unnamed =
+          _existingRosterMemberId == null && current['anonymous'] == true;
+      final existingName = model.members
+          .where((m) => m['id'] == _existingRosterMemberId)
+          .firstOrNull?['name'];
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -1642,9 +1686,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
             key: ValueKey(
               'shooter-name-editor-$_currentId-${_existingRosterMemberId ?? 'new'}',
             ),
-            initial: _existingRosterMemberId == null
-                ? _groupName(current)
-                : '${model.members.where((m) => m['id'] == _existingRosterMemberId).firstOrNull?['name'] ?? _groupName(current)}',
+            initial: unnamed
+                ? ''
+                : existingName?.toString() ?? _groupName(current),
+            hintText: unnamed ? s.shooterNameHint : null,
+            emptyCancels: unnamed,
             fieldKey: const Key('shooter-workspace-name'),
             dense: true,
             enabled: model.editable,
@@ -1938,6 +1984,7 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                                         shooterName(
                                           context,
                                           section.first.batchPerson!,
+                                          model.groups,
                                         ),
                                       ),
                                 maxLines: 1,
@@ -2468,6 +2515,9 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
   }
 }
 
+/// Below this window width the header's one-click roster save drops its label.
+const _saveRosterLabelWidth = 720.0;
+
 class _WorkspaceHeader extends StatelessWidget {
   const _WorkspaceHeader({
     required this.model,
@@ -2480,10 +2530,12 @@ class _WorkspaceHeader extends StatelessWidget {
     required this.onHelp,
     required this.onRoster,
     required this.onSync,
+    required this.onSaveRoster,
   });
 
   final VoidCallback onRoster;
   final VoidCallback onSync;
+  final VoidCallback onSaveRoster;
 
   final ShooterGrouping model;
   final ProjectState project;
@@ -2556,6 +2608,29 @@ class _WorkspaceHeader extends StatelessWidget {
               ),
             ),
           ),
+          // This game already has named players but no roster: saving them is
+          // one click from where the roster would be shown. A narrow window
+          // keeps only the icon so the header row never overflows.
+          if (model.roster == null &&
+              model.groups.any((g) => g['anonymous'] != true))
+            if (MediaQuery.sizeOf(context).width < _saveRosterLabelWidth)
+              IconButton(
+                key: const Key('shooter-save-current-as-roster'),
+                tooltip: s.shooterSaveCurrentAsRoster,
+                onPressed: model.editable && !choosing ? onSaveRoster : null,
+                icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+              )
+            else
+              TextButton.icon(
+                key: const Key('shooter-save-current-as-roster'),
+                style: shooterActionStyle(
+                  context,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: model.editable && !choosing ? onSaveRoster : null,
+                icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+                label: Text(s.shooterSaveCurrentAsRoster),
+              ),
           if (model.unsyncedMembers.isNotEmpty)
             Tooltip(
               message: s.shooterRosterSyncTip(

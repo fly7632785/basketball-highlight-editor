@@ -1738,6 +1738,88 @@
   "shooterNewRoster": "+ 新建名单",
   "shooterNewRosterName": "名单名称",
   "shooterSaveNamedAsRoster": "把本场已命名球友存为名单",
+  "shooterSaveCurrentAsRoster": "存为常用名单",
+  "shooterRosterSavedNamed": "已存为「{name}」，本场已命名球友都在里面了。",
+  "@shooterRosterSavedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shooterNameHint": "输入球友名字...",
+  "shooterShirtBlack": "黑衣 {n}",
+  "@shooterShirtBlack": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterShirtWhite": "白衣 {n}",
+  "@shooterShirtWhite": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterShirtGray": "灰衣 {n}",
+  "@shooterShirtGray": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterShirtRed": "红衣 {n}",
+  "@shooterShirtRed": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterShirtOrange": "橙衣 {n}",
+  "@shooterShirtOrange": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterShirtYellow": "黄衣 {n}",
+  "@shooterShirtYellow": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterShirtGreen": "绿衣 {n}",
+  "@shooterShirtGreen": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterShirtBlue": "蓝衣 {n}",
+  "@shooterShirtBlue": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "shooterShirtPurple": "紫衣 {n}",
+  "@shooterShirtPurple": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "shooterRosterCreateError": "名单名称不能为空或已存在，请修改后重试。",
   "shooterNoRosterGuide": "选定或新建常用名单后，可跨场复用名字和快捷键。",
   "shooterOpenRoster": "打开本场名单",

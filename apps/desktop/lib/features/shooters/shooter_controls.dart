@@ -114,12 +114,60 @@ String _friendlyShooterError(
   };
 }
 
-String shooterName(BuildContext context, JsonMap person) {
+/// Anonymous groups are labeled by the jersey color most of their clips show,
+/// numbered per color in the sidebar's order (黑衣 1, 黑衣 2, 蓝衣 1). Pass the
+/// project's groups for that numbering; without it, or without a color, the
+/// stored 球员 N name is shown instead.
+String shooterName(
+  BuildContext context,
+  JsonMap person, [
+  Iterable<JsonMap>? groups,
+]) {
+  final color = _shirtColorName(shooterStrings(context), person, groups);
+  if (color != null) return color;
   final name = person['name']?.toString() ?? '';
   final number = RegExp(r'^球员\s*(\d+)$').firstMatch(name);
   return person['anonymous'] == true && number != null
       ? shooterStrings(context).shooterAnonymous(int.parse(number[1]!))
       : name;
+}
+
+String? _shirtColorName(
+  BheLocalizations s,
+  JsonMap person,
+  Iterable<JsonMap>? groups,
+) {
+  final color = person['shirt_color'];
+  final id = person['id'];
+  if (person['anonymous'] != true || color is! String || id == null) {
+    return null;
+  }
+  final label = switch (color) {
+    'black' => s.shooterShirtBlack,
+    'white' => s.shooterShirtWhite,
+    'gray' => s.shooterShirtGray,
+    'red' => s.shooterShirtRed,
+    'orange' => s.shooterShirtOrange,
+    'yellow' => s.shooterShirtYellow,
+    'green' => s.shooterShirtGreen,
+    'blue' => s.shooterShirtBlue,
+    'purple' => s.shooterShirtPurple,
+    _ => null,
+  };
+  if (label == null) return null;
+  // Same order as the sidebar: most clips first, ties in snapshot order.
+  final same = [
+    for (final (index, group) in (groups ?? const <JsonMap>[]).indexed)
+      if (group['anonymous'] == true &&
+          group['shirt_color'] == color &&
+          group['id'] != null)
+        (group['id'], index, (group['candidate_ids'] as List?)?.length ?? 0),
+  ]..sort((a, b) {
+      final clips = b.$3.compareTo(a.$3);
+      return clips == 0 ? a.$2.compareTo(b.$2) : clips;
+    });
+  final number = same.indexWhere((row) => row.$1 == id) + 1;
+  return number == 0 ? null : label(number);
 }
 
 String? _clipTime(JsonMap clip) {
@@ -968,7 +1016,7 @@ class ShooterInline extends ConsumerWidget {
     final canEdit = enabled && m.manualEditable;
     final displayName = person == null
         ? s.shooterPending
-        : shooterName(context, person);
+        : shooterName(context, person, m.groups);
 
     if (compact) {
       final line = Wrap(
@@ -1299,12 +1347,21 @@ class _ShooterNameEditor extends StatefulWidget {
     this.enabled = true,
     this.dense = false,
     this.fieldKey,
+    this.hintText,
+    this.emptyCancels = false,
   });
 
   final String initial;
   final bool enabled;
   final bool dense;
   final Key? fieldKey;
+
+  /// Placeholder shown while the field is empty, e.g. for unnamed groups.
+  final String? hintText;
+
+  /// Enter on an empty field submits "" so the caller can cancel instead of
+  /// saving the placeholder name of an unnamed group.
+  final bool emptyCancels;
   final ValueChanged<String> onSubmit;
   final Widget Function(Widget field, VoidCallback? submit) builder;
 
@@ -1330,8 +1387,15 @@ class _ShooterNameEditorState extends State<_ShooterNameEditor> {
   bool get _canSubmit =>
       widget.enabled && !_composing && _controller.text.trim().isNotEmpty;
 
+  bool get _canCancelEmpty =>
+      widget.enabled && widget.emptyCancels && !_composing;
+
   void _submit() {
-    if (_canSubmit) widget.onSubmit(_controller.text.trim());
+    if (_canSubmit) {
+      widget.onSubmit(_controller.text.trim());
+    } else if (_canCancelEmpty) {
+      widget.onSubmit('');
+    }
   }
 
   @override
@@ -1361,6 +1425,7 @@ class _ShooterNameEditorState extends State<_ShooterNameEditor> {
         onEditingComplete: _submit,
         decoration: InputDecoration(
           labelText: shooterStrings(context).shooterName,
+          hintText: widget.hintText,
           isDense: widget.dense,
         ),
       ),
@@ -1446,8 +1511,11 @@ Future<bool> _assign(
 
   Widget panel(BuildContext ctx, StateSetter update, {required bool popover}) {
     final matches = people.where(
-      (p) =>
-          shooterName(context, p).toLowerCase().contains(query.toLowerCase()),
+      (p) => shooterName(
+        context,
+        p,
+        m.groups,
+      ).toLowerCase().contains(query.toLowerCase()),
     );
     final eligible = keep
         ? matches.where(
@@ -1511,7 +1579,7 @@ Future<bool> _assign(
                       ShooterPhoto(
                         key: Key("shooter-person-photo-${p['id']}"),
                         path: p['reference_path'],
-                        label: shooterName(ctx, p),
+                        label: shooterName(ctx, p, m.groups),
                         strings: s,
                         width: popover ? 44 : 72,
                         height: popover ? 56 : 96,
@@ -1525,7 +1593,7 @@ Future<bool> _assign(
                             ? const EdgeInsets.symmetric(horizontal: 4)
                             : null,
                         title: Text(
-                          shooterName(ctx, p),
+                          shooterName(ctx, p, m.groups),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

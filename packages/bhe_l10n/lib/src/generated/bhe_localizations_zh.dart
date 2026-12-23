@@ -2565,6 +2565,62 @@ class BheLocalizationsZh extends BheLocalizations {
   String get shooterSaveNamedAsRoster => '把本场已命名球友存为名单';
 
   @override
+  String get shooterSaveCurrentAsRoster => '存为常用名单';
+
+  @override
+  String shooterRosterSavedNamed(String name) {
+    return '已存为「$name」，本场已命名球友都在里面了。';
+  }
+
+  @override
+  String get shooterNameHint => '输入球友名字...';
+
+  @override
+  String shooterShirtBlack(int n) {
+    return '黑衣 $n';
+  }
+
+  @override
+  String shooterShirtWhite(int n) {
+    return '白衣 $n';
+  }
+
+  @override
+  String shooterShirtGray(int n) {
+    return '灰衣 $n';
+  }
+
+  @override
+  String shooterShirtRed(int n) {
+    return '红衣 $n';
+  }
+
+  @override
+  String shooterShirtOrange(int n) {
+    return '橙衣 $n';
+  }
+
+  @override
+  String shooterShirtYellow(int n) {
+    return '黄衣 $n';
+  }
+
+  @override
+  String shooterShirtGreen(int n) {
+    return '绿衣 $n';
+  }
+
+  @override
+  String shooterShirtBlue(int n) {
+    return '蓝衣 $n';
+  }
+
+  @override
+  String shooterShirtPurple(int n) {
+    return '紫衣 $n';
+  }
+
+  @override
   String get shooterRosterCreateError => '名单名称不能为空或已存在，请修改后重试。';
 
   @override
@@ -5799,6 +5855,62 @@ class BheLocalizationsZhHant extends BheLocalizationsZh {
 
   @override
   String get shooterSaveNamedAsRoster => '把本場已命名球友存為名單';
+
+  @override
+  String get shooterSaveCurrentAsRoster => '存為常用名單';
+
+  @override
+  String shooterRosterSavedNamed(String name) {
+    return '已存為「$name」，本場已命名球友都在裡面了。';
+  }
+
+  @override
+  String get shooterNameHint => '輸入球友名字...';
+
+  @override
+  String shooterShirtBlack(int n) {
+    return '黑衣 $n';
+  }
+
+  @override
+  String shooterShirtWhite(int n) {
+    return '白衣 $n';
+  }
+
+  @override
+  String shooterShirtGray(int n) {
+    return '灰衣 $n';
+  }
+
+  @override
+  String shooterShirtRed(int n) {
+    return '紅衣 $n';
+  }
+
+  @override
+  String shooterShirtOrange(int n) {
+    return '橙衣 $n';
+  }
+
+  @override
+  String shooterShirtYellow(int n) {
+    return '黃衣 $n';
+  }
+
+  @override
+  String shooterShirtGreen(int n) {
+    return '綠衣 $n';
+  }
+
+  @override
+  String shooterShirtBlue(int n) {
+    return '藍衣 $n';
+  }
+
+  @override
+  String shooterShirtPurple(int n) {
+    return '紫衣 $n';
+  }
 
   @override
   String get shooterRosterCreateError => '名單名稱不能為空或已存在，請修改後重試。';

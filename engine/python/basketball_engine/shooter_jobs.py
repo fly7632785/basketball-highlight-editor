@@ -434,7 +434,11 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
             if not path.is_relative_to(directory) or not path.is_file():
                 raise ValueError("识别返回了无效的出手图")
             preview = path.relative_to(store.root).as_posix()
-        evidence = {k: result[k] for k in ("bbox_xyxy", "frame_time_ms", "reason") if k in result}
+        evidence = {
+            k: result[k]
+            for k in ("bbox_xyxy", "frame_time_ms", "reason", "shirt_color")
+            if k in result
+        }
         evidence["extract_version"] = shooters.SHOOTER_EXTRACT_VERSION
         pending.append((cid, sid, key, preview, json.dumps(evidence), result.get("appearance")))
     by_key = {}

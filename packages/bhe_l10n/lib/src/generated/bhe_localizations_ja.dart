@@ -2592,6 +2592,62 @@ class BheLocalizationsJa extends BheLocalizations {
   String get shooterSaveNamedAsRoster => 'この試合の名前付きメンバーをリストに保存';
 
   @override
+  String get shooterSaveCurrentAsRoster => 'リストとして保存';
+
+  @override
+  String shooterRosterSavedNamed(String name) {
+    return '「$name」として保存しました。この試合の名前付きメンバーが入っています。';
+  }
+
+  @override
+  String get shooterNameHint => '選手名を入力...';
+
+  @override
+  String shooterShirtBlack(int n) {
+    return '黒シャツ $n';
+  }
+
+  @override
+  String shooterShirtWhite(int n) {
+    return '白シャツ $n';
+  }
+
+  @override
+  String shooterShirtGray(int n) {
+    return 'グレー $n';
+  }
+
+  @override
+  String shooterShirtRed(int n) {
+    return '赤シャツ $n';
+  }
+
+  @override
+  String shooterShirtOrange(int n) {
+    return 'オレンジ $n';
+  }
+
+  @override
+  String shooterShirtYellow(int n) {
+    return '黄シャツ $n';
+  }
+
+  @override
+  String shooterShirtGreen(int n) {
+    return '緑シャツ $n';
+  }
+
+  @override
+  String shooterShirtBlue(int n) {
+    return '青シャツ $n';
+  }
+
+  @override
+  String shooterShirtPurple(int n) {
+    return '紫シャツ $n';
+  }
+
+  @override
   String get shooterRosterCreateError => 'リスト名が空か既に存在します。変更して再試行してください。';
 
   @override

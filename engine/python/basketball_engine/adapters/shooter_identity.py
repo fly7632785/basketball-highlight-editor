@@ -32,6 +32,16 @@ GROUP_CLAIM_MIN_SOFT = 0.74
 SUGGESTION_MIN_SCORE = 0.55
 GROUP_SUGGESTION_MIN_MARGIN = 0.06
 
+# Upper-garment bins 0-11 are hue (h // 15), bins 12-15 are low-saturation
+# greys ordered dark to bright: black, grey, grey, white.
+_SHIRT_HUE_COLORS = (
+    "red", "orange", "yellow", "green", "green", "green",
+    "blue", "blue", "blue", "purple", "purple", "red",
+)
+_SHIRT_NEUTRAL_COLORS = ("black", "gray", "gray", "white")
+_SHIRT_MIN_SHARE = 0.35
+_SHIRT_MIN_LEAD = 0.10
+
 
 def extract_palette(crop):
     """Compute upper/lower garment HSV Bhattacharyya histograms from a shooter crop."""
@@ -47,6 +57,31 @@ def extract_palette(crop):
         freq = np.bincount(bins.ravel(), minlength=16)
         palette.append(np.sqrt(freq / freq.sum()))
     return palette
+
+
+def shirt_color(palette):
+    """Dominant jersey colour of a shirt from extract_palette's upper histogram."""
+    if not palette:
+        return None
+    try:
+        bins = np.asarray(palette[0], dtype=np.float64).ravel()
+    except (IndexError, TypeError, ValueError):
+        return None
+    if bins.size != 16 or not np.all(np.isfinite(bins)):
+        return None
+    # The histogram is stored as sqrt(frequency) so Bhattacharyya stays L2.
+    shares = np.square(np.maximum(bins, 0.0))
+    totals = {}
+    for index, share in enumerate(shares):
+        key = _SHIRT_HUE_COLORS[index] if index < 12 else _SHIRT_NEUTRAL_COLORS[index - 12]
+        totals[key] = totals.get(key, 0.0) + float(share)
+    ranked = sorted(totals.items(), key=lambda item: -item[1])
+    if not ranked or ranked[0][1] < _SHIRT_MIN_SHARE:
+        return None
+    # Two-tone or washed-out jerseys have no honest name.
+    if len(ranked) > 1 and ranked[0][1] - ranked[1][1] < _SHIRT_MIN_LEAD:
+        return None
+    return ranked[0][0]
 
 
 def describe(session, crop):

@@ -4584,6 +4584,78 @@ abstract class BheLocalizations {
   /// **'把本场已命名球友存为名单'**
   String get shooterSaveNamedAsRoster;
 
+  /// No description provided for @shooterSaveCurrentAsRoster.
+  ///
+  /// In zh, this message translates to:
+  /// **'存为常用名单'**
+  String get shooterSaveCurrentAsRoster;
+
+  /// No description provided for @shooterRosterSavedNamed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已存为「{name}」，本场已命名球友都在里面了。'**
+  String shooterRosterSavedNamed(String name);
+
+  /// No description provided for @shooterNameHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'输入球友名字...'**
+  String get shooterNameHint;
+
+  /// No description provided for @shooterShirtBlack.
+  ///
+  /// In zh, this message translates to:
+  /// **'黑衣 {n}'**
+  String shooterShirtBlack(int n);
+
+  /// No description provided for @shooterShirtWhite.
+  ///
+  /// In zh, this message translates to:
+  /// **'白衣 {n}'**
+  String shooterShirtWhite(int n);
+
+  /// No description provided for @shooterShirtGray.
+  ///
+  /// In zh, this message translates to:
+  /// **'灰衣 {n}'**
+  String shooterShirtGray(int n);
+
+  /// No description provided for @shooterShirtRed.
+  ///
+  /// In zh, this message translates to:
+  /// **'红衣 {n}'**
+  String shooterShirtRed(int n);
+
+  /// No description provided for @shooterShirtOrange.
+  ///
+  /// In zh, this message translates to:
+  /// **'橙衣 {n}'**
+  String shooterShirtOrange(int n);
+
+  /// No description provided for @shooterShirtYellow.
+  ///
+  /// In zh, this message translates to:
+  /// **'黄衣 {n}'**
+  String shooterShirtYellow(int n);
+
+  /// No description provided for @shooterShirtGreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'绿衣 {n}'**
+  String shooterShirtGreen(int n);
+
+  /// No description provided for @shooterShirtBlue.
+  ///
+  /// In zh, this message translates to:
+  /// **'蓝衣 {n}'**
+  String shooterShirtBlue(int n);
+
+  /// No description provided for @shooterShirtPurple.
+  ///
+  /// In zh, this message translates to:
+  /// **'紫衣 {n}'**
+  String shooterShirtPurple(int n);
+
   /// No description provided for @shooterRosterCreateError.
   ///
   /// In zh, this message translates to:

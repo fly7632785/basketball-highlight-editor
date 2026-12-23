@@ -333,6 +333,7 @@ def snapshot(store, db, candidates=None):
     rows = {r["candidate_id"]: r for r in effective_rows(db)}
     groups, assignments = {}, []
     appearance = []
+    colors = {}
     for candidate in candidates:
         row = rows[candidate["id"]]
         sid = row["shooter_id"]
@@ -367,10 +368,21 @@ def snapshot(store, db, candidates=None):
                 sid, {**people[sid], "anonymous": bool(people[sid]["anonymous"]), "candidate_ids": []}
             )
             group["candidate_ids"].append(candidate["id"])
+            color = assignment.get("shirt_color")
+            if color:
+                votes = colors.setdefault(sid, {})
+                votes[color] = votes.get(color, 0) + 1
     # Explicit game groups and selected roster members can be used before recognition.
     for (sid,) in db.execute("SELECT shooter_id FROM shooter_local_groups ORDER BY rowid"):
         group = groups.pop(sid, None) or {**people[sid], "anonymous": False, "candidate_ids": []}
         groups[sid] = {**group, "local_group": True}
+    # An unnamed group is named after the jersey most of its clips show. Ties go
+    # to the alphabetically first colour so the label never flips between runs.
+    for sid, group in groups.items():
+        votes = colors.get(sid) or {}
+        group["shirt_color"] = (
+            min(votes.items(), key=lambda item: (-item[1], item[0]))[0] if votes else None
+        )
     group_suggestions = add_suggestions(appearance, people, groups) if appearance else []
     rosters = {
         r["id"]: {**dict(r), "members": []} for r in db.execute("SELECT * FROM lib.rosters ORDER BY name")
@@ -562,6 +574,26 @@ def _merge_local_groups_into_active_roster(db, rid):
             remember_identity(db, member["id"], member["name"], False)
 
 
+def _backfill_references(store, db, rid):
+    """Give roster members without a usable reference photo one from this project."""
+    for row in db.execute(
+        "SELECT id FROM lib.members WHERE roster_id=? ORDER BY rowid", (rid,)
+    ).fetchall():
+        sid = row["id"]
+        if any(
+            path and Path(path).is_file()
+            for (path,) in db.execute("SELECT path FROM lib.refs WHERE shooter_id=?", (sid,))
+        ):
+            continue
+        best_cid = _pick_best_reference_candidate(store, db, sid)
+        if best_cid is None:
+            continue
+        try:
+            save_reference(store, db, best_cid, sid)
+        except ProtocolError:
+            continue
+
+
 def sync_roster_members(store, db, payload):
     """Append this game's new named players to the selected roster; never touch existing members."""
     rid = settings(db)["roster_id"]
@@ -584,10 +616,11 @@ def sync_roster_members(store, db, payload):
             except ProtocolError:
                 pass
         added.append(item["id"])
+    _backfill_references(store, db, rid)
     return added
 
 
-def select_roster(db, payload):
+def select_roster(store, db, payload):
     rid = payload.get("roster_id")
     if "roster_name" in payload:
         name = clean_name(payload["roster_name"])
@@ -619,6 +652,7 @@ def select_roster(db, payload):
     db.execute("INSERT OR REPLACE INTO lib.settings VALUES(1,?)", (rid,))
     if rid is not None:
         _merge_local_groups_into_active_roster(db, rid)
+        _backfill_references(store, db, rid)
 
 
 def remember_identity(db, sid, name, anonymous=False):
@@ -809,9 +843,9 @@ def edit(store, payload):
     with session(store) as db:
         op = payload.get("op")
         if op == "select_roster":
-            select_roster(db, payload)
+            select_roster(store, db, payload)
         elif op == "create_roster":
-            change = create_roster(db, payload)
+            change = create_roster(store, db, payload)
         elif op == "rename_roster":
             change = rename_roster(db, payload)
         elif op == "delete_roster":
@@ -955,7 +989,7 @@ def remove_roster_member(db, payload):
     return {"member_id": sid}
 
 
-def create_roster(db, payload):
+def create_roster(store, db, payload):
     name = clean_name(payload.get("name"))
     require(
         db.execute("SELECT 1 FROM lib.rosters WHERE name=?", (name,)).fetchone() is None,
@@ -975,6 +1009,8 @@ def create_roster(db, payload):
             )
     db.execute("UPDATE shooter_settings SET roster_id=?,undo_json=NULL", (rid,))
     db.execute("INSERT OR REPLACE INTO lib.settings VALUES(1,?)", (rid,))
+    # The new roster only holds the imported players: each gets its clearest shot.
+    _backfill_references(store, db, rid)
     return {"roster_id": rid}
 
 

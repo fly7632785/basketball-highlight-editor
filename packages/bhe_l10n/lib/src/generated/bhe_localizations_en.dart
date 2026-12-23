@@ -2810,6 +2810,62 @@ class BheLocalizationsEn extends BheLocalizations {
       'Save named players from this game as a roster';
 
   @override
+  String get shooterSaveCurrentAsRoster => 'Save as roster';
+
+  @override
+  String shooterRosterSavedNamed(String name) {
+    return 'Saved as “$name” with this game\'s named players.';
+  }
+
+  @override
+  String get shooterNameHint => 'Enter player name...';
+
+  @override
+  String shooterShirtBlack(int n) {
+    return 'Black $n';
+  }
+
+  @override
+  String shooterShirtWhite(int n) {
+    return 'White $n';
+  }
+
+  @override
+  String shooterShirtGray(int n) {
+    return 'Gray $n';
+  }
+
+  @override
+  String shooterShirtRed(int n) {
+    return 'Red $n';
+  }
+
+  @override
+  String shooterShirtOrange(int n) {
+    return 'Orange $n';
+  }
+
+  @override
+  String shooterShirtYellow(int n) {
+    return 'Yellow $n';
+  }
+
+  @override
+  String shooterShirtGreen(int n) {
+    return 'Green $n';
+  }
+
+  @override
+  String shooterShirtBlue(int n) {
+    return 'Blue $n';
+  }
+
+  @override
+  String shooterShirtPurple(int n) {
+    return 'Purple $n';
+  }
+
+  @override
   String get shooterRosterCreateError =>
       'Enter a unique roster name and try again.';
 

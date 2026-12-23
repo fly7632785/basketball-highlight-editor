@@ -2253,6 +2253,7 @@ Finder _row(String id) => find.byKey(Key('shooter-workspace-group-$id'));
 void _sidebarAndFlowTests() {
   for (final english in [false, true]) {
     final lang = english ? 'en' : 'zh';
+    final tag = english ? 'en-light' : 'zh-dark';
     final cara = english ? 'Cara' : '小嘉';
     final alex = english ? 'Alex' : '阿力';
 
@@ -2370,6 +2371,8 @@ void _sidebarAndFlowTests() {
       await t.tap(find.byKey(const Key('shooter-workspace-rename')));
       await t.pumpAndSettle();
       await t.enterText(nameField, alex);
+      // The unnamed group opens blank, so Save enables on the frame after typing.
+      await t.pumpAndSettle();
       await t.tap(save);
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('shooter-merge-rename-confirm')));
@@ -2382,6 +2385,7 @@ void _sidebarAndFlowTests() {
       await t.tap(find.byKey(const Key('shooter-workspace-rename')));
       await t.pumpAndSettle();
       await t.enterText(nameField, 'Zed');
+      await t.pumpAndSettle();
       await t.tap(save);
       await t.pumpAndSettle();
       expect(
@@ -2389,6 +2393,201 @@ void _sidebarAndFlowTests() {
         findsNothing,
       );
       expect(edits('rename').single['name'], 'Zed');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('renaming opens blank for an unnamed group ($lang)', (t) async {
+      final transport = await _mixedShortcutTransport(t, english: english);
+      await _openWorkspace(t, transport, english);
+      final nameField = find.byKey(const Key('shooter-workspace-name'));
+      TextField field() => t.widget<TextField>(nameField);
+
+      await t.tap(_row('u1'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-workspace-rename')));
+      await t.pumpAndSettle();
+      // The 球员 N label is a placeholder: the field opens empty and focused.
+      expect(field().controller!.text, isEmpty);
+      expect(
+        find.text(english ? 'Enter player name...' : '输入球友名字...'),
+        findsOneWidget,
+      );
+      expect(field().autofocus, isTrue);
+      expect(
+        t
+            .widget<EditableText>(
+              find.descendant(
+                of: nameField,
+                matching: find.byType(EditableText),
+              ),
+            )
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      await harness.screenshot(t, '20-rename-blank-$tag');
+
+      // Enter on the empty field cancels instead of saving the placeholder.
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(nameField, findsNothing);
+      expect(
+        transport.calls.any(
+          (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'rename',
+        ),
+        isFalse,
+      );
+      expect(
+        find.descendant(
+          of: _row('u1'),
+          matching: find.text(english ? 'Player 1' : '球员 1'),
+        ),
+        findsOneWidget,
+      );
+
+      // A named player opens with the current name selected for overwriting.
+      await t.tap(_row('carl'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-workspace-rename')));
+      await t.pumpAndSettle();
+      final name = english ? 'Carl' : '老陈';
+      expect(field().controller!.text, name);
+      expect(field().controller!.selection, TextSelection(
+        baseOffset: 0,
+        extentOffset: name.length,
+      ));
+      expect(field().autofocus, isTrue);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '21-rename-named-$tag');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('unnamed groups are named by their jersey color ($lang)', (
+      t,
+    ) async {
+      final transport = await _mixedShortcutTransport(t, english: english);
+      transport.groups = [
+        for (final group in transport.groups)
+          if (group['id'] == 'u1') {...group, 'shirt_color': 'black'} else group,
+        {
+          'id': 'u2',
+          'name': '球员 2',
+          'anonymous': true,
+          'shirt_color': 'black',
+          'candidate_ids': const ['s1', 's_fold_1'],
+        },
+        {
+          'id': 'u3',
+          'name': '球员 3',
+          'anonymous': true,
+          'shirt_color': 'blue',
+          'candidate_ids': const ['s_fold_2'],
+        },
+        // Recognition from an older version recorded no color.
+        {
+          'id': 'u4',
+          'name': '球员 4',
+          'anonymous': true,
+          'candidate_ids': const [],
+        },
+      ];
+      transport.assignments = [
+        for (final row in transport.assignments)
+          if (row['candidate_id'] == 's1')
+            {...row, 'shooter_id': 'u2', 'source': 'auto'}
+          else if (row['candidate_id'] == 's_fold_1')
+            {...row, 'shooter_id': 'u2', 'source': 'auto'}
+          else if (row['candidate_id'] == 's_fold_2')
+            {...row, 'shooter_id': 'u3', 'source': 'auto'}
+          else
+            row,
+      ];
+      await _openWorkspace(t, transport, english);
+
+      Finder label(String id, String text) =>
+          find.descendant(of: _row(id), matching: find.text(text));
+      // Same color counts from 1 in sidebar order; the most clips comes first.
+      expect(label('u2', english ? 'Black 1' : '黑衣 1'), findsOneWidget);
+      expect(label('u1', english ? 'Black 2' : '黑衣 2'), findsOneWidget);
+      expect(label('u3', english ? 'Blue 1' : '蓝衣 1'), findsOneWidget);
+      expect(label('u4', english ? 'Player 4' : '球员 4'), findsOneWidget);
+
+      // The workspace header uses the same name as the row.
+      await t.tap(_row('u3'));
+      await t.pumpAndSettle();
+      expect(find.text(english ? 'Blue 1' : '蓝衣 1'), findsWidgets);
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '22-shirt-color-names-$tag');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('saves the game as a roster from the header ($lang)', (
+      t,
+    ) async {
+      final transport = await _mixedShortcutTransport(t, english: english);
+      transport.rosters = const [];
+      transport.rosterId = null;
+      transport.unsynced = const [];
+      await _openWorkspace(t, transport, english);
+      final save = find.byKey(const Key('shooter-save-current-as-roster'));
+      expect(save, findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('shooter-workspace-roster')),
+          matching: find.text(
+            english ? 'Game roster · No roster' : '本场名单 · 不选名单',
+          ),
+        ),
+        findsOneWidget,
+      );
+      if (english) _expectNoChinese(t);
+      await harness.screenshot(t, '23-save-roster-entry-$tag');
+
+      await t.tap(save);
+      await t.pumpAndSettle();
+      final name = english ? 'Monday Run' : '周一球局';
+      await t.enterText(find.byKey(const Key('shooter-roster-name')), name);
+      await t.tap(find.byKey(const Key('shooter-roster-create-confirm')));
+      await t.pumpAndSettle();
+      final created = transport.calls.where(
+        (c) => c.$1 == 'edit_shooters' && c.$2['op'] == 'create_roster',
+      );
+      expect(created.single.$2['from_current_named'], isTrue);
+      expect(created.single.$2['name'], name);
+      expect(
+        find.text(
+          english
+              ? "Saved as “Monday Run” with this game's named players."
+              : '已存为「周一球局」，本场已命名球友都在里面了。',
+        ),
+        findsOneWidget,
+      );
+      // The roster now exists, so the one-click save is gone.
+      expect(save, findsNothing);
+      await harness.screenshot(t, '24-save-roster-saved-$tag');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('no one-click roster save while everyone is still unnamed ($lang)', (
+      t,
+    ) async {
+      final transport = await _likenessTransport(t, english: english);
+      transport.rosters = const [];
+      transport.rosterId = null;
+      transport.unsynced = const [];
+      transport.groups = [
+        {
+          'id': 'u1',
+          'name': '球员 1',
+          'anonymous': true,
+          'candidate_ids': const ['g2'],
+        },
+      ];
+      await _openWorkspace(t, transport, english);
+      expect(
+        find.byKey(const Key('shooter-save-current-as-roster')),
+        findsNothing,
+      );
       expect(t.takeException(), isNull);
     });
 

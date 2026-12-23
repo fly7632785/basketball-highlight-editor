@@ -2358,6 +2358,8 @@ void main() {
       expect(transport.owners['c3'], 'a');
       await _tap(t, key('shooter-workspace-rename'));
       await t.enterText(key('shooter-workspace-name'), 'Captain');
+      // The unnamed group opens blank, so Save enables on the frame after typing.
+      await t.pumpAndSettle();
       await _tap(t, find.text('Save'));
       await _tap(t, more);
       await _tap(t, remove);
@@ -2460,6 +2462,8 @@ void main() {
       await _tap(t, key('shooter-workspace-group-a'));
       await _tap(t, key('shooter-workspace-rename'));
       await t.enterText(key('shooter-workspace-name'), 'Captain');
+      // The unnamed group opens blank, so Save enables on the frame after typing.
+      await t.pumpAndSettle();
       await _tap(t, find.text('Save'));
       expect(transport.names['a'], 'Captain');
       expect(key('shooter-workspace-clip-c3'), findsOneWidget);
@@ -2854,7 +2858,8 @@ void main() {
       }
 
       await _tap(t, rename);
-      expect(t.widget<TextField>(name).controller!.text, 'A');
+      // The unnamed group opens blank: its label is only a placeholder.
+      expect(t.widget<TextField>(name).controller!.text, isEmpty);
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       await _tap(t, key('shooter-workspace-select'));

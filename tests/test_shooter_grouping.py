@@ -788,6 +788,40 @@ def _stub_vision(monkeypatch, vecs, empty=()):
     return located
 
 
+def _jersey_vision(monkeypatch, crops, vecs, empty=()):
+    """Like _stub_vision but each candidate is located on a given jersey crop."""
+    import cv2
+    from engine.python.basketball_engine.adapters import shooter_grouping as vision
+
+    located = []
+
+    class FakeCap:
+        def isOpened(self):
+            return True
+
+        def get(self, _):
+            return 30.0
+
+        def release(self):
+            pass
+
+    monkeypatch.setattr(vision, "_sessions", lambda: (None, None))
+    monkeypatch.setattr(cv2, "VideoCapture", lambda _: FakeCap())
+
+    def fake_locate(_cap, _fps, candidate, _det, _cancel):
+        located.append(candidate["id"])
+        if candidate["id"] in empty:
+            return None
+        return {"box": (10, 10, 50, 90), "ms": candidate["event_time_ms"],
+                "crop": crops[candidate["id"]]}
+
+    monkeypatch.setattr(vision, "_locate", fake_locate)
+    monkeypatch.setattr(
+        vision, "describe", lambda _e, img: (vecs[located[-1]], vision.extract_palette(img))
+    )
+    return located
+
+
 def _vec(*pairs):
     import numpy as np
 
@@ -842,6 +876,110 @@ def test_clips_without_a_clear_portrait_are_skipped_until_range_source_or_force_
     with pytest.raises(ProtocolError) as err:
         call("start_shooter_grouping", force_full="yes")
     assert err.value.code == "INVALID_REQUEST"
+
+
+def test_shirt_color_names_the_upper_garment_bins():
+    import numpy as np
+    from engine.python.basketball_engine.adapters.shooter_identity import (
+        extract_palette,
+        shirt_color,
+    )
+
+    def bins(index):
+        values = np.zeros(16)
+        values[index] = 1.0
+        return [values, values.copy()]
+
+    assert {index: shirt_color(bins(index)) for index in (0, 1, 2, 4, 8, 10)} == {
+        0: "red", 1: "orange", 2: "yellow", 4: "green", 8: "blue", 10: "purple",
+    }
+    # Bins 12-15 are the low-saturation greys, dark to bright.
+    assert {index: shirt_color(bins(index)) for index in (12, 13, 14, 15)} == {
+        12: "black", 13: "gray", 14: "gray", 15: "white",
+    }
+    assert shirt_color(None) is None
+    assert shirt_color([]) is None
+    assert shirt_color([np.zeros(7)]) is None
+    assert shirt_color([np.full(16, np.nan)]) is None
+    # Two strong colours, or a weak lead, stay unnamed.
+    mixed = np.zeros(16)
+    mixed[0], mixed[8] = np.sqrt(.45), np.sqrt(.45)
+    assert shirt_color([mixed, mixed]) is None
+    weak = np.zeros(16)
+    weak[0], weak[8] = np.sqrt(.30), np.sqrt(.25)
+    assert shirt_color([weak, weak]) is None
+
+    for bgr, name in (
+        ((0, 0, 255), "red"),
+        ((0, 0, 0), "black"),
+        ((255, 255, 255), "white"),
+        ((255, 0, 0), "blue"),
+    ):
+        crop = np.full((80, 40, 3), bgr, dtype=np.uint8)
+        assert shirt_color(extract_palette(crop)) == name, bgr
+
+
+def test_grouping_records_jersey_color_for_new_and_cached_clips(project, monkeypatch):
+    import numpy as np
+
+    call, _, store, _ = project
+    for cid in ("c1000", "c5000"):
+        store.review_candidate(cid, "goal")
+    red = np.full((80, 40, 3), (0, 0, 200), dtype=np.uint8)
+    located = _jersey_vision(
+        monkeypatch,
+        {"c1000": red, "c5000": red},
+        {"c1000": _vec((0, 1)), "c5000": _vec((0, 1))},
+    )
+    first = _checkpoint(call, store, scope="goals")
+    assert (first["inferred_count"], first["reused_count"]) == (2, 0)
+    assert located == ["c1000", "c5000"]
+    state = call("list_shooters")
+    shots = {a["candidate_id"]: a for a in state["assignments"]}
+    assert (shots["c1000"]["shirt_color"], shots["c5000"]["shirt_color"]) == ("red", "red")
+    (anon,) = [g for g in state["groups"] if g["anonymous"]]
+    assert anon["shirt_color"] == "red"
+
+    # Reused clips recompute the colour from their stored shot image.
+    del located[:]
+    again = _checkpoint(call, store, scope="goals")
+    assert (again["inferred_count"], again["reused_count"]) == (0, 2)
+    assert located == []
+    shots = {a["candidate_id"]: a for a in call("list_shooters")["assignments"]}
+    assert (shots["c1000"]["shirt_color"], shots["c5000"]["shirt_color"]) == ("red", "red")
+
+
+def test_unnamed_group_is_named_by_its_clips_majority_jersey_color(project, monkeypatch):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+
+    def adapter(**kwargs):
+        results = fake_adapter(**kwargs)
+        colors = {"c1000": "red", "c3000": "blue", "c5000": "red", "c7000": "red"}
+        for row in results:
+            row.pop("group_key", None)
+            row["group_key"] = "one-shirt"
+            row["shirt_color"] = colors[row["candidate_id"]]
+        return results
+
+    monkeypatch.setattr(shooter_jobs, "run_adapter", adapter)
+    state = group(call, store)
+    (anon,) = [g for g in state["groups"] if g["anonymous"]]
+    assert anon["anonymous"] and anon["shirt_color"] == "red"
+    shots = {a["candidate_id"]: a for a in state["assignments"]}
+    assert shots["c3000"]["shirt_color"] == "blue"
+
+
+def test_unnamed_group_has_no_color_until_recognition_records_one(project, monkeypatch):
+    from engine.python.basketball_engine import shooter_jobs
+
+    call, _, store, _ = project
+    monkeypatch.setattr(shooter_jobs, "run_adapter", fake_adapter)
+    state = group(call, store)
+    (anon,) = [g for g in state["groups"] if g["anonymous"]]
+    assert anon["shirt_color"] is None
+    assert all("shirt_color" not in a for a in state["assignments"])
 
 
 def test_negative_cache_table_is_added_to_a_legacy_project_db(project):
@@ -1171,6 +1309,70 @@ def test_sync_roster_members_auto_saves_best_reference_photo(project):
     assert by_name["Leo"]["reference_path"] is not None
     # Mia has no preview; sync silently keeps name only without failing.
     assert by_name["Mia"]["reference_count"] == 0
+
+
+def _seed_shot_preview(store, cid, payload, *, rejected=False):
+    """Give a candidate a stored shot image so it can become a reference photo."""
+    image = store.root / "artifacts" / "shooter" / "runs" / "job_reference" / f"{cid}.jpg"
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.write_bytes(payload)
+    with store.connect() as db:
+        db.execute(
+            "INSERT OR REPLACE INTO shooter_auto(candidate_id, preview) VALUES (?,?)",
+            (cid, image.relative_to(store.root).as_posix()),
+        )
+        if rejected:
+            db.execute(
+                "INSERT OR REPLACE INTO shooter_appearance(candidate_id, rejected) VALUES (?,1)",
+                (cid,),
+            )
+    return image
+
+
+def test_create_roster_from_current_named_gives_each_member_a_reference_photo(project):
+    call, _, store, _ = project
+    c1, c2 = [c["id"] for c in store.list_candidates()[:2]]
+    call("edit_shooters", op="create_group", name="Leo", candidate_ids=[c1, c2])
+    call("edit_shooters", op="create_group", name="Mia", candidate_ids=[])
+    clear = _seed_shot_preview(store, c1, b"\xff\xd8\xff\xe0leo-clear")
+    # A rejected shot must never be promoted to the member photo.
+    _seed_shot_preview(store, c2, b"\xff\xd8\xff\xe0leo-rejected", rejected=True)
+
+    state = call("edit_shooters", op="create_roster", name="周一球局", from_current_named=True)
+    roster = next(r for r in state["rosters"] if r["id"] == state["roster_id"])
+    members = {m["name"]: m for m in roster["members"]}
+    assert members["Leo"]["reference_count"] == 1
+    assert Path(members["Leo"]["reference_path"]).read_bytes() == clear.read_bytes()
+    # No usable shot: the name is kept and nothing fails.
+    assert members["Mia"]["reference_count"] == 0
+
+
+def test_reselecting_or_syncing_a_roster_backfills_missing_reference_photos(project):
+    call, _, store, _ = project
+    alex, ben = pick_roster(call)
+    rid = call("list_shooters")["roster_id"]
+    c1, c2 = [c["id"] for c in store.list_candidates()[:2]]
+
+    # Alex owns a clear shot but the roster was saved before it existed.
+    call("edit_shooters", op="assign", shooter_id=alex, candidate_ids=[c1])
+    shot = _seed_shot_preview(store, c1, b"\xff\xd8\xff\xe0alex-shot")
+    reselected = call("edit_shooters", op="select_roster", roster_id=rid)
+    members = {m["name"]: m for m in next(r for r in reselected["rosters"] if r["id"] == rid)["members"]}
+    assert members["Alex"]["reference_count"] == 1
+    assert Path(members["Alex"]["reference_path"]).read_bytes() == shot.read_bytes()
+    # Ben has no clips in this project: still name only.
+    assert members["Ben"]["reference_count"] == 0
+
+    # Sync backfills an existing member who got clips after the roster was saved.
+    call("edit_shooters", op="assign", shooter_id=ben, candidate_ids=[c2])
+    _seed_shot_preview(store, c2, b"\xff\xd8\xff\xe0ben-shot")
+    synced = call("edit_shooters", op="sync_roster_members")
+    roster_members = next(r for r in synced["rosters"] if r["id"] == rid)["members"]
+    assert next(m for m in roster_members if m["id"] == ben)["reference_count"] == 1
+    # A member whose photo is already saved is not overwritten.
+    again = call("edit_shooters", op="select_roster", roster_id=rid)
+    alex_refs = next(m for m in next(r for r in again["rosters"] if r["id"] == rid)["members"] if m["id"] == alex)
+    assert alex_refs["reference_count"] == 1
 
 
 def test_add_roster_member_and_select_roster_merge_same_name_local_group(project):

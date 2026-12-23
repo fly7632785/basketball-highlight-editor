@@ -15,7 +15,7 @@ from ..protocol import ProtocolError
 from .analysis import PipelineCancelled
 from .portrait import PortraitTracker, SAMPLE_FPS
 from ..diagnostics import log_diagnostic
-from .shooter_identity import describe, extract_palette, identify
+from .shooter_identity import describe, extract_palette, identify, shirt_color
 from .shooter_resources import MODELS, valid
 
 DETECTOR_MODEL = "deim_m_640.onnx"
@@ -774,6 +774,7 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
                         digest=digest,
                         feature=feature,
                         appearance=feature[0].tolist(),
+                        shirt_color=shirt_color(feature[1]),
                     )
                     if "bbox_xyxy" in evidence:
                         row["bbox_xyxy"] = evidence["bbox_xyxy"]
@@ -810,6 +811,7 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
                                        frame_time_ms=preview_ms, feature=feature)
                             if row["feature"] is not None:
                                 row["appearance"] = row["feature"][0].tolist()
+                                row["shirt_color"] = shirt_color(row["feature"][1])
                 rows.append(row)
                 processed += 1
                 if progress:
