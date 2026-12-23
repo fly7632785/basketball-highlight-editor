@@ -688,9 +688,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         case ReviewShortcutAction.loop:
           _toggleCandidateLoop();
         case ReviewShortcutAction.momentPreview:
-          _videoController.toggleMomentPreview();
+          _videoController.showMomentPreview();
         case ReviewShortcutAction.fullClip:
-          _videoController.showFullClip();
+          unawaited(_videoController.useFullClip());
         case ReviewShortcutAction.undo:
           if (!reviewLocked) unawaited(_undoReview());
         case ReviewShortcutAction.exclude:
@@ -2505,7 +2505,7 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted || _momentPreviewUserChanged) return;
-      final enabled = prefs.getBool(reviewMomentPreviewPrefsKey) ?? false;
+      final enabled = prefs.getBool(reviewMomentPreviewPrefsKey) ?? true;
       if (!enabled) return;
       setState(() => _momentPreview = true);
       await _queueCandidatePosition();
@@ -2530,17 +2530,39 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
       return;
     }
     final wasPlaying = _player?.state.playing == true;
+    final restart = _fullClipForCandidate || _momentPreview != enabled;
     _momentPreviewUserChanged = true;
     setState(() {
       _momentPreview = enabled;
       _fullClipForCandidate = false;
     });
     unawaited(_saveMomentPreview(enabled));
+    if (!restart) return;
     if (wasPlaying) {
       await _queueCandidatePlayback();
     } else {
       await _queueCandidatePosition();
     }
+  }
+
+  /// The two-state "watch the complete clip" control. It persists so every
+  /// following candidate keeps the full clip, unlike [showFullClip], which is
+  /// a one-candidate preview for range editing.
+  Future<void> useFullClip() async {
+    if (widget.isOriginalVideo ||
+        widget.candidate == null ||
+        momentPreviewWindow(widget.candidate!) == null) {
+      return;
+    }
+    final restart = _momentPreview && !_fullClipForCandidate;
+    _momentPreviewUserChanged = true;
+    setState(() {
+      _momentPreview = false;
+      _fullClipForCandidate = false;
+    });
+    unawaited(_saveMomentPreview(false));
+    if (!restart) return;
+    await _queueCandidatePlayback();
   }
 
   Future<void> showFullClip({bool play = true}) async {
@@ -3359,26 +3381,21 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
                                 icon: Icons.center_focus_strong_outlined,
                                 label: l10n.reviewMomentPreview,
                                 enabled: !widget.reviewLocked,
-                                active: _momentPreview,
-                                onTap: () => unawaited(
-                                  setMomentPreview(!_momentPreview),
-                                ),
+                                active: _momentPreviewActive,
+                                onTap: () => unawaited(setMomentPreview(true)),
                               ),
                             ),
-                            if (_momentPreviewActive)
-                              Tooltip(
-                                message: '${l10n.reviewFullClip} (Shift+F)',
-                                child: _ReviewMomentAction(
-                                  key: const Key('review-full-clip'),
-                                  icon: Icons.fullscreen_rounded,
-                                  label: l10n.reviewFullClip,
-                                  enabled: _ready &&
-                                      _error == null &&
-                                      !widget.reviewLocked,
-                                  active: false,
-                                  onTap: () => unawaited(showFullClip()),
-                                ),
+                            Tooltip(
+                              message: '${l10n.reviewFullClip} (Shift+F)',
+                              child: _ReviewMomentAction(
+                                key: const Key('review-full-clip'),
+                                icon: Icons.fullscreen_rounded,
+                                label: l10n.reviewFullClip,
+                                enabled: !widget.reviewLocked,
+                                active: !_momentPreviewActive,
+                                onTap: () => unawaited(useFullClip()),
                               ),
+                            ),
                           ],
                         ),
                       ),
@@ -3507,10 +3524,13 @@ class _VideoPaneController {
   Future<void> seekBy(Duration offset) =>
       _state?.seekBy(offset) ?? Future.value();
 
-  void toggleMomentPreview() {
+  void showMomentPreview() {
     final state = _state;
-    if (state != null) unawaited(state.setMomentPreview(!state._momentPreview));
+    if (state != null) unawaited(state.setMomentPreview(true));
   }
+
+  Future<void> useFullClip() =>
+      _state?.useFullClip() ?? Future.value();
 
   Future<void> showFullClip({bool play = true}) =>
       _state?.showFullClip(play: play) ?? Future.value();

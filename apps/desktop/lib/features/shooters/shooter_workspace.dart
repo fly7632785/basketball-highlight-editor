@@ -1725,6 +1725,13 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
                 onChanged: (value) => setState(() {
                   _rememberToRoster = value == true;
                   _referencePicks.clear();
+                  // The first two clear portraits are usually the right ones;
+                  // the user can still deselect or swap them below.
+                  if (_rememberToRoster) {
+                    _referencePicks.addAll(
+                      available.take(2).map((clip) => clip.id),
+                    );
+                  }
                 }),
               ),
             ),

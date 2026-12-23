@@ -3497,7 +3497,7 @@ void main() {
       await _tap(t, key('shooter-workspace-rename'));
       await t.enterText(key('shooter-workspace-name'), 'Jordan');
       await _tap(t, key('shooter-remember-roster'));
-      await _tap(t, key('shooter-remember-photo-c3'));
+      // The only clear portrait is preselected by checking the box.
       await t.pump(const Duration(milliseconds: 200));
       await harness.screenshot(t, 'roster-remember-zh-dark');
       expect(find.text('保存到常用名单'), findsOneWidget);

@@ -1379,6 +1379,24 @@ class _ShooterNameEditorState extends State<_ShooterNameEditor> {
       ),
     ),
   );
+  final _focus = FocusNode(debugLabel: 'shooter-name-editor');
+
+  @override
+  void initState() {
+    super.initState();
+    // autofocus only fires when the enclosing scope has no focused child; an
+    // inline rename opens next to cards and buttons that may already own it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.enabled) return;
+      _focus.requestFocus();
+      if (widget.initial.isNotEmpty) {
+        _controller.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: _controller.text.length,
+        );
+      }
+    });
+  }
 
   bool get _composing =>
       !_controller.value.composing.isCollapsed &&
@@ -1400,6 +1418,7 @@ class _ShooterNameEditorState extends State<_ShooterNameEditor> {
 
   @override
   void dispose() {
+    _focus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -1417,6 +1436,7 @@ class _ShooterNameEditorState extends State<_ShooterNameEditor> {
       child: TextField(
         key: widget.fieldKey,
         controller: _controller,
+        focusNode: _focus,
         autofocus: true,
         enabled: widget.enabled,
         textInputAction: TextInputAction.done,

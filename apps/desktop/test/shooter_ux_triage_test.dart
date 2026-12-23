@@ -3441,6 +3441,30 @@ void _sidebarAndFlowTests() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('rename focuses the name field even when a clip card had focus', (
+    t,
+  ) async {
+    final transport = await _mixedShortcutTransport(t, english: false);
+    await _openWorkspace(t, transport, false);
+    await t.tap(_row('carl'));
+    await t.pumpAndSettle();
+    // Clicking the clip's check box moves focus onto that card; on Windows the
+    // pencil used to leave the caret outside the freshly built name field.
+    await t.tap(find.byKey(const Key('shooter-pick-g1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('shooter-workspace-rename')));
+    await t.pumpAndSettle();
+    final nameField = find.byKey(const Key('shooter-workspace-name'));
+    final editor = find.descendant(
+      of: nameField,
+      matching: find.byType(EditableText),
+    );
+    expect(t.widget<EditableText>(editor).focusNode.hasFocus, isTrue);
+    t.testTextInput.enterText('Zed');
+    await t.pump();
+    expect(t.widget<TextField>(nameField).controller!.text, 'Zed');
+    expect(t.takeException(), isNull);
+  });
   testWidgets('remember_group dropdown syncs existing member name and switches selection to target', (
     t,
   ) async {
@@ -3497,16 +3521,7 @@ void _sidebarAndFlowTests() {
       t.widget<TextField>(find.byKey(const Key('shooter-workspace-name'))).controller?.text,
       'Alex',
     );
-    // Pick the reference photo inside the photo picker and save.
-    await t.tap(
-      find
-          .descendant(
-            of: find.byKey(const Key('shooter-remember-photos')),
-            matching: find.byType(InkWell),
-          )
-          .first,
-    );
-    await t.pumpAndSettle();
+    // The only clear portrait is preselected by default.
     await t.tap(find.text('保存'));
     await t.pumpAndSettle();
     final call = transport.calls.where(
@@ -3515,11 +3530,87 @@ void _sidebarAndFlowTests() {
     expect(call, hasLength(1));
     expect(call.single.$2['existing_member_id'], 'alex');
     expect(call.single.$2['name'], 'Alex');
+    expect(call.single.$2['reference_candidate_ids'], ['g1']);
     expect(find.byKey(const Key('shooter-workspace-clip-g1')), findsOneWidget);
     expect(find.byKey(const Key('shooter-workspace-group-anon_1')), findsNothing);
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('remember roster preselects the first two clear portraits', (
+    t,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('bhe-remember-default-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final crops = [
+      await _cropPng(t, dir, 'one', const Color(0xFF4F7A55)),
+      await _cropPng(t, dir, 'two', const Color(0xFF7A5C3E)),
+      await _cropPng(t, dir, 'three', const Color(0xFF3E6B8F)),
+    ];
+    final cands = _candidates(english: false).take(3).toList();
+    final ids = [for (final c in cands) c['id'] as String];
+    final proj = harness.FakeProject();
+    proj.initial = harness.fixture().copyWith(candidates: cands);
+    final transport = _TriageTransport(
+      candidates: cands,
+      jobState: 'completed',
+      scope: 'goals',
+      rosterId: 'wed',
+      rosters: const [
+        {'id': 'wed', 'name': '周三球局', 'members': <JsonMap>[]},
+      ],
+      groups: [
+        {
+          'id': 'u1',
+          'name': '球员 1',
+          'anonymous': true,
+          'candidate_ids': ids,
+        },
+      ],
+      assignments: [
+        for (final (i, id) in ids.indexed)
+          {
+            'candidate_id': id,
+            'shooter_id': 'u1',
+            'source': 'auto',
+            'eligible': true,
+            'preview_path': crops[i],
+          },
+      ],
+    );
+    await _openWorkspace(t, transport, false, project: proj);
+    final nameField = find.byKey(const Key('shooter-workspace-name'));
+    Iterable<JsonMap> remembers() => [
+      for (final c in transport.calls)
+        if (c.$1 == 'edit_shooters' && c.$2['op'] == 'remember_group') c.$2,
+    ];
+
+    Future<void> openRename() async {
+      await t.tap(_row('u1'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('shooter-workspace-rename')));
+      await t.pumpAndSettle();
+      await t.enterText(nameField, 'Jordan');
+      await t.tap(find.byKey(const Key('shooter-remember-roster')));
+      await t.pumpAndSettle();
+    }
+
+    await openRename();
+    // Checking the box preselects the first two clear portraits.
+    await t.tap(find.text('保存'));
+    await t.pumpAndSettle();
+    expect(remembers().single['reference_candidate_ids'], ['g1', 'g2']);
+
+    // The user can still swap: drop the first and take the third.
+    await openRename();
+    await t.tap(find.byKey(const Key('shooter-remember-photo-g1')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('shooter-remember-photo-s1')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('保存'));
+    await t.pumpAndSettle();
+    expect(remembers().last['reference_candidate_ids'], ['g2', 's1']);
+    expect(t.takeException(), isNull);
+  });
   testWidgets('export review selection with includeNonShot preserves non-shot clip on review screen', (
     t,
   ) async {

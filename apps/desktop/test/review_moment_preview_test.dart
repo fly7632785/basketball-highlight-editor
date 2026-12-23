@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:desktop/features/review/review_screen.dart';
 import 'package:desktop/providers/onboarding_provider.dart';
+import 'package:desktop/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,51 +101,70 @@ void main() {
   }
 
   testWidgets(
-    'toggle persists without autoplay, full clip resets on next and undo',
+    'defaults to moment preview and both states persist across candidates',
     (tester) async {
+      final prefs = await SharedPreferences.getInstance();
       final h = await launch(tester);
       final before = jsonEncode(h.project.current.candidates);
-      expect(h.player.state.position.inMilliseconds, 27000);
-      expect(find.byKey(const Key('review-full-clip')), findsNothing);
-      await tester.tap(find.byKey(const Key('review-moment-preview')));
-      await tester.pumpAndSettle();
+      // No local preference: the short window around the basket comes first.
       expect(h.player.state.position.inMilliseconds, 29200);
       expect(h.player.state.playing, isFalse);
-      expect(
-        (await SharedPreferences.getInstance()).getBool(
-          'bhe.review.moment_preview_v1',
-        ),
-        isTrue,
+      expect(find.byKey(const Key('review-moment-preview')), findsOneWidget);
+      expect(find.byKey(const Key('review-full-clip')), findsOneWidget);
+      final momentPill = find.descendant(
+        of: find.byKey(const Key('review-moment-preview')),
+        matching: find.byType(Material),
       );
-      expect(jsonEncode(h.project.current.candidates), before);
+      final fullPill = find.descendant(
+        of: find.byKey(const Key('review-full-clip')),
+        matching: find.byType(Material),
+      );
+      final active = AppColors.of(
+        tester.element(find.byKey(const Key('review-moment-preview'))),
+      ).orange.withValues(alpha: .92);
+      expect(tester.widget<Material>(momentPill.first).color, active);
+      expect(tester.widget<Material>(fullPill.first).color, isNot(active));
+
+      // Choosing the complete clip persists, so the next candidate keeps it.
       await tester.tap(find.byKey(const Key('review-full-clip')));
       await tester.pumpAndSettle();
       expect(h.player.state.position.inMilliseconds, 27000);
       expect(h.player.state.playing, isTrue);
-      expect(find.byKey(const Key('review-full-clip')), findsNothing);
+      expect(prefs.getBool('bhe.review.moment_preview_v1'), isFalse);
+      expect(jsonEncode(h.project.current.candidates), before);
+      expect(tester.widget<Material>(fullPill.first).color, active);
+      expect(tester.widget<Material>(momentPill.first).color, isNot(active));
       await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
       await tester.pumpAndSettle();
-      expect(h.player.state.position.inMilliseconds, 38200);
-      expect(find.byKey(const Key('review-full-clip')), findsOneWidget);
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
-      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
-      await tester.pumpAndSettle();
-      expect(h.player.state.position.inMilliseconds, 29200);
-      expect(h.player.state.playing, isFalse);
-      expect(jsonEncode(h.project.current.candidates), before);
-      await shift(tester, LogicalKeyboardKey.keyF);
-      expect(h.player.state.position.inMilliseconds, 27000);
+      expect(h.player.state.position.inMilliseconds, 36000);
+
+      // Shift+P switches the persistent preference back to the short window.
       await shift(tester, LogicalKeyboardKey.keyP);
-      expect(
-        (await SharedPreferences.getInstance()).getBool(
-          'bhe.review.moment_preview_v1',
-        ),
-        isFalse,
-      );
+      expect(h.player.state.position.inMilliseconds, 38200);
+      expect(prefs.getBool('bhe.review.moment_preview_v1'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      expect(h.player.state.position.inMilliseconds, 47200);
+
+      // Shift+F returns to the complete clip and stores that choice.
+      await shift(tester, LogicalKeyboardKey.keyF);
+      expect(h.player.state.position.inMilliseconds, 45000);
+      expect(prefs.getBool('bhe.review.moment_preview_v1'), isFalse);
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('saved full-clip preference starts complete', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('bhe.review.moment_preview_v1', false);
+    final h = await launch(tester);
+    expect(h.player.state.position.inMilliseconds, 27000);
+    expect(find.byKey(const Key('review-full-clip')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('review-moment-preview')));
+    await tester.pumpAndSettle();
+    expect(h.player.state.position.inMilliseconds, 29200);
+    expect(prefs.getBool('bhe.review.moment_preview_v1'), isTrue);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'saved preference loads paused, loop uses short start and original source stays full',
     (tester) async {
@@ -197,7 +217,9 @@ void main() {
         tester.widget<TextField>(fields.at(1)).controller!.text,
         startsWith('00:32'),
       );
-      expect(find.byKey(const Key('review-full-clip')), findsNothing);
+      // The dialog works on the complete adjusted range, but that view is
+      // local to this candidate only.
+      expect(find.byKey(const Key('review-full-clip')), findsOneWidget);
       await tester.enterText(fields.at(0), '00:28');
       await tester.enterText(fields.at(1), '00:31');
       await tester.pumpAndSettle();
@@ -211,6 +233,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.player.state.position.inMilliseconds, 27000);
       expect(h.project.current.candidates.first['review_start_ms'], isNull);
+      // The complete view stays a one-candidate result of the range edit; the
+      // stored preference still asks for the short window.
+      expect(
+        (await SharedPreferences.getInstance()).getBool(
+          'bhe.review.moment_preview_v1',
+        ),
+        isTrue,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      expect(h.player.state.position.inMilliseconds, 38200);
       expect(tester.takeException(), isNull);
     },
   );
@@ -275,10 +308,13 @@ void main() {
           brightness: english ? Brightness.light : Brightness.dark,
           size: const Size(1600, 1000),
         );
-        if (!english) await harness.screenshot(tester, 'moment-zh-dark-full');
-        await tester.tap(find.byKey(const Key('review-moment-preview')));
-        await tester.pumpAndSettle();
+        // The short window is the default; switch to the complete clip for the
+        // second look of the same candidate.
         expect(find.byKey(const Key('review-full-clip')), findsOneWidget);
+        if (!english) await harness.screenshot(tester, 'moment-zh-dark-preview');
+        await tester.tap(find.byKey(const Key('review-full-clip')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('review-moment-preview')), findsOneWidget);
         if (english) {
           for (final text in tester.widgetList<Text>(find.byType(Text))) {
             expect(
@@ -289,7 +325,7 @@ void main() {
         }
         await harness.screenshot(
           tester,
-          english ? 'moment-en-light-preview' : 'moment-zh-dark-preview',
+          english ? 'moment-en-light-full' : 'moment-zh-dark-full',
         );
         expect(tester.takeException(), isNull);
       },
