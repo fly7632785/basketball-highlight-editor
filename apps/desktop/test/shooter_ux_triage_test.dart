@@ -3029,4 +3029,137 @@ void _sidebarAndFlowTests() {
     expect(find.byKey(const Key('shooter-workspace-clip-s_fold_2')), findsNothing);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('workspace card grid caps at 3 columns on wide desktop and steps down on narrow windows', (
+    t,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('bhe-3col-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final colors = [
+      const Color(0xFF3E6B8F),
+      const Color(0xFF7A5C3E),
+      const Color(0xFF4F7A55),
+      const Color(0xFF6B4E71),
+      const Color(0xFF8C5A3C),
+      const Color(0xFF3C6E71),
+    ];
+    final crops = <String>[];
+    for (var i = 0; i < 6; i++) {
+      crops.add(await _cropPng(t, dir, 'p$i', colors[i]));
+    }
+    final cands = [
+      for (var i = 0; i < 6; i++)
+        {
+          'id': 'w$i',
+          'video_id': 'v1',
+          'event_time_ms': (i + 1) * 14000,
+          'default_start_ms': (i + 1) * 14000 - 2000,
+          'default_end_ms': (i + 1) * 14000 + 3000,
+          'tier': 'must',
+          'tier_source': 'algorithm',
+          'tier_reason': 'r2_net_motion',
+          'review_status': 'included',
+          'player_ids': const <String>[],
+          'player_names': const <String>[],
+        },
+    ];
+    final proj = harness.FakeProject();
+    proj.initial = harness.fixture().copyWith(
+      candidates: cands,
+      video: const {
+        'id': 'v1',
+        'source_path': '/synthetic/game.mp4',
+        'width': 1920,
+        'height': 1080,
+      },
+      videos: const [
+        {
+          'id': 'v1',
+          'source_path': '/synthetic/game.mp4',
+          'width': 1920,
+          'height': 1080,
+        },
+      ],
+    );
+    final transport = _TriageTransport(
+      candidates: cands,
+      jobState: 'completed',
+      scope: 'goals',
+      rosterId: 'wed',
+      rosters: const [
+        {
+          'id': 'wed',
+          'name': '周三球局',
+          'members': [
+            {'id': 'alex', 'name': 'Alex', 'reference_count': 1},
+            {'id': 'ben', 'name': 'Ben', 'reference_count': 1},
+            {'id': 'cat', 'name': 'Cat', 'reference_count': 0},
+          ],
+        },
+      ],
+      assignments: [
+        for (var i = 0; i < 6; i++)
+          {
+            'candidate_id': 'w$i',
+            'shooter_id': null,
+            'source': 'unknown',
+            'eligible': true,
+            'preview_path': crops[i],
+            if (i < 2)
+              'suggestions': const [
+                {'shooter_id': 'alex', 'name': 'Alex', 'score': 0.72},
+              ],
+          },
+      ],
+    );
+    int firstRowCount() {
+      final rects = [
+        for (var i = 0; i < 6; i++)
+          if (find.byKey(Key('shooter-workspace-clip-w$i')).evaluate().isNotEmpty)
+            t.getRect(find.byKey(Key('shooter-workspace-clip-w$i'))),
+      ];
+      final top = rects.map((r) => r.top).reduce((a, b) => a < b ? a : b);
+      return rects.where((r) => (r.top - top).abs() < 2).length;
+    }
+
+    await harness.pump(
+      t,
+      proj,
+      session: _session(transport),
+      size: const Size(1500, 900),
+      locale: const Locale('zh'),
+      brightness: Brightness.dark,
+      reviewScreen: ReviewScreen(
+        playbackPlayer: Player(platformPlayer: MemoryPlayback()),
+      ),
+    );
+    await t.tap(find.byKey(const Key('shooter-show-groups')));
+    await t.pumpAndSettle();
+    await _settleImages(t);
+    expect(firstRowCount(), 3);
+    expect(
+      t.getRect(find.byKey(const Key('shooter-workspace-clip-w0'))).width,
+      greaterThan(340),
+    );
+    await harness.screenshot(t, '18-workspace-3col-zh-dark');
+    expect(t.takeException(), isNull);
+
+    Future<void> resizeTo(Size size) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = size;
+      await t.pumpAndSettle();
+    }
+
+    await resizeTo(const Size(1280, 800));
+    expect(firstRowCount(), 3);
+    expect(t.takeException(), isNull);
+
+    await resizeTo(const Size(1024, 768));
+    expect(firstRowCount(), 2);
+    expect(t.takeException(), isNull);
+
+    await resizeTo(const Size(620, 720));
+    expect(firstRowCount(), 1);
+    expect(t.takeException(), isNull);
+  });
 }

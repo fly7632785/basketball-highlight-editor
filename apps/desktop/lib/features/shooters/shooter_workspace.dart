@@ -1839,7 +1839,11 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
       builder: (context, bounds) {
         final c = AppColors.of(context);
         final width = bounds.maxWidth;
-        final columns = ((width - 16) / 275).floor().clamp(1, 4);
+        final columns = width < 540
+            ? 1
+            : width < 840
+            ? 2
+            : 3;
         final inset = width < 460 ? 8.0 : 14.0;
         const gap = 12.0;
         final tileWidth = (width - 2 * inset - (columns - 1) * gap) / columns;
