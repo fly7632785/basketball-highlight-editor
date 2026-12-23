@@ -493,15 +493,17 @@ String? _translateDynamic(String source) {
     return 'All analysis runs locally. Time depends on video length and resolution.';
   }
   final exportSummary = RegExp(
-    r'^(合并导出|分别导出|按标签导出) · (\d+) 个片段$',
+    r'^(合并导出|分别导出|按标签导出|按投篮人导出) · (\d+) 个片段$',
   ).firstMatch(source);
   if (exportSummary != null) {
     final mode = switch (exportSummary.group(1)) {
       '合并导出' => 'Merged export',
+      '按投篮人导出' => 'Export by shooter',
       '按标签导出' => 'Per-tag export',
       _ => 'Separate exports',
     };
-    return '$mode · ${exportSummary.group(2)} clips';
+    final count = exportSummary.group(2)!;
+    return '$mode · $count ${count == '1' ? 'clip' : 'clips'}';
   }
   final exportProcessing = RegExp(r'^(?:(.+) · )?处理 (.+)$').firstMatch(source);
   if (exportProcessing != null) {

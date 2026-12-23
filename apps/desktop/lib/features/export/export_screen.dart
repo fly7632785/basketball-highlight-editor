@@ -2739,12 +2739,12 @@ class _ExportHistoryCard extends StatelessWidget {
     final c = AppColors.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final mode = switch (item['mode']) {
-      'merge' => context.bheText('合并导出'),
+      'merge' => '合并导出',
       'merge_by_player'
           when (item['metadata'] as Map?)?['player_scope'] == 'shooter' =>
-        shooterStrings(context).shooterExport,
-      'merge_by_player' => context.bheText('按标签导出'),
-      _ => context.bheText('分别导出'),
+        '按投篮人导出',
+      'merge_by_player' => '按标签导出',
+      _ => '分别导出',
     };
     final count = (item['candidate_count'] as num?)?.toInt() ?? 0;
     final duration = (item['duration_ms'] as num?)?.toInt() ?? 0;

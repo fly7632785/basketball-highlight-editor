@@ -1834,6 +1834,107 @@ void main() {
     expect(find.text('打开目录'), findsOneWidget);
   });
 
+  for (final isEnglish in [false, true]) {
+    testWidgets(
+      'export history renders all 4 modes cleanly (${isEnglish ? 'en' : 'zh'})',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 1400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              projectProvider.overrideWith(
+                () => _ExportNotifier(
+                  const ProjectState(
+                    exportHistory: [
+                      {
+                        'mode': 'merge',
+                        'candidate_count': 3,
+                        'duration_ms': 12000,
+                        'processing_ms': 3000,
+                        'output_path': '/synthetic/out/merged.mp4',
+                        'metadata': {
+                          'files': ['/synthetic/out/merged.mp4'],
+                        },
+                        'created_at': '2026-08-07T01:00:00.000Z',
+                      },
+                      {
+                        'mode': 'separate',
+                        'candidate_count': 1,
+                        'duration_ms': 5000,
+                        'processing_ms': 1000,
+                        'output_path': '/synthetic/out/clips',
+                        'metadata': {
+                          'files': ['/synthetic/out/clips/c1.mp4'],
+                        },
+                        'created_at': '2026-08-07T01:01:00.000Z',
+                      },
+                      {
+                        'mode': 'merge_by_player',
+                        'candidate_count': 2,
+                        'duration_ms': 8000,
+                        'processing_ms': 2000,
+                        'output_path': '/synthetic/out/tags',
+                        'metadata': {
+                          'files': ['/synthetic/out/tags/t1.mp4'],
+                        },
+                        'created_at': '2026-08-07T01:02:00.000Z',
+                      },
+                      {
+                        'mode': 'merge_by_player',
+                        'candidate_count': 4,
+                        'duration_ms': 16000,
+                        'processing_ms': 4000,
+                        'output_path': '/synthetic/out/shooters',
+                        'metadata': {
+                          'player_scope': 'shooter',
+                          'files': ['/synthetic/out/shooters/s1.mp4'],
+                        },
+                        'created_at': '2026-08-07T01:03:00.000Z',
+                      },
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: Locale(isEnglish ? 'en' : 'zh'),
+              localizationsDelegates: BheLocalizations.localizationsDelegates,
+              supportedLocales: BheLocalizations.supportedLocales,
+              theme: appTheme(Brightness.dark),
+              home: const Scaffold(body: ExportScreen()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        if (isEnglish) {
+          expect(find.text('Merged export · 3 clips'), findsOneWidget);
+          expect(find.text('Separate exports · 1 clip'), findsOneWidget);
+          expect(find.text('Per-tag export · 2 clips'), findsOneWidget);
+          expect(find.text('Export by shooter · 4 clips'), findsOneWidget);
+          final han = RegExp(r'[\u4e00-\u9fff]');
+          for (final element in find.byType(Text).evaluate()) {
+            final widget = element.widget as Text;
+            final value = widget.data ?? widget.textSpan?.toPlainText() ?? '';
+            expect(
+              han.hasMatch(value),
+              isFalse,
+              reason: 'English export history contains Chinese: $value',
+            );
+          }
+        } else {
+          expect(find.text('合并导出 · 3 个片段'), findsOneWidget);
+          expect(find.text('分别导出 · 1 个片段'), findsOneWidget);
+          expect(find.text('按标签导出 · 2 个片段'), findsOneWidget);
+          expect(find.text('按投篮人导出 · 4 个片段'), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('快速分析导出前显示漏检风险但不阻塞导出', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
