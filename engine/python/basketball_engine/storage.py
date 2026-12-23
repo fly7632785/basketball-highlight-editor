@@ -862,21 +862,42 @@ class ProjectStore:
         video["analysis_invalidated"] = analysis_invalidated
         return video
 
-    def relink_video_source(self, video_id: str, new_path: str) -> Dict[str, Any]:
+    def relink_video_source(
+        self,
+        video_id: str,
+        new_path: str,
+        *,
+        source_size_bytes: int | None = None,
+        source_mtime_ns: int | None = None,
+        source_fingerprint: str | None = None,
+    ) -> Dict[str, Any]:
         """Relink a relocated original video path without discarding analysis data."""
         if not isinstance(new_path, str) or not new_path.strip():
             raise ValueError("VIDEO_PATH_INVALID")
         resolved = Path(new_path).expanduser().resolve()
         if not os.path.isfile(resolved):
             raise FileNotFoundError("VIDEO_NOT_FOUND")
+        previous = self.video(video_id)
+        if not previous:
+            raise LookupError("VIDEO_NOT_FOUND")
+        stat = resolved.stat()
+        next_size = stat.st_size if source_size_bytes is None else int(source_size_bytes)
+        next_mtime_ns = stat.st_mtime_ns if source_mtime_ns is None else int(source_mtime_ns)
+        stored_fingerprint = previous.get("source_fingerprint")
+        if isinstance(stored_fingerprint, str) and stored_fingerprint:
+            next_fingerprint = source_fingerprint or self._source_fingerprint(resolved)
+            if not next_fingerprint or next_fingerprint != stored_fingerprint:
+                raise ValueError("VIDEO_SOURCE_CHANGED")
         timestamp = now_iso()
         with self.connect() as connection:
             cursor = connection.execute(
                 """
-                UPDATE videos SET source_path = ?, status = 'linked', updated_at = ?
+                UPDATE videos
+                SET source_path = ?, source_size_bytes = ?, source_mtime_ns = ?,
+                    status = 'linked', updated_at = ?
                 WHERE id = ?
                 """,
-                (str(resolved), timestamp, video_id),
+                (str(resolved), next_size, next_mtime_ns, timestamp, video_id),
             )
             if cursor.rowcount != 1:
                 raise LookupError("VIDEO_NOT_FOUND")

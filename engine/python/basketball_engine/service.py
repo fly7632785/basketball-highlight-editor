@@ -1233,12 +1233,14 @@ class EngineService:
         if not os.path.isfile(resolved):
             raise ProtocolError("VIDEO_NOT_FOUND", f"视频不存在: {resolved}")
         store = self._require_store(payload)
-        if not store.video(video_id):
+        previous_video = store.video(video_id)
+        if not previous_video:
             raise ProtocolError("VIDEO_NOT_FOUND", "视频不存在")
         project = store.project()
         if not project:
             raise ProtocolError("PROJECT_INVALID", "项目尚未初始化")
-        with self._job_lock:
+
+        def _guard_busy() -> None:
             if str(store.root) in self._export_projects:
                 raise ProtocolError(
                     "PROJECT_BUSY",
@@ -1256,12 +1258,46 @@ class EngineService:
                     "项目仍有任务运行，请先取消任务后再重新定位原视频",
                     {"job_ids": [job["id"] for job in active]},
                 )
+
+        with self._job_lock:
+            _guard_busy()
+
+        source_identity = self._source_identity(resolved)
+        stored_fingerprint = previous_video.get("source_fingerprint")
+        next_fingerprint: str | None = None
+        if isinstance(stored_fingerprint, str) and stored_fingerprint:
+            next_fingerprint = self._source_fingerprint(resolved)
+            self._check_source_identity(resolved, source_identity)
+            if next_fingerprint != stored_fingerprint:
+                raise ProtocolError(
+                    "VIDEO_SOURCE_CHANGED",
+                    "所选文件与原视频内容不一致，请重新选择原视频文件；如需更换为新视频，请使用重新关联功能",
+                )
+
+        with self._job_lock:
+            _guard_busy()
+            if store.video(video_id) != previous_video:
+                raise ProtocolError("PROJECT_CHANGED", "视频已被修改，请重试")
+            self._check_source_identity(resolved, source_identity)
             begin_commit()
             try:
-                video = store.relink_video_source(video_id, str(resolved))
+                video = store.relink_video_source(
+                    video_id,
+                    str(resolved),
+                    source_size_bytes=source_identity[2],
+                    source_mtime_ns=source_identity[3],
+                    source_fingerprint=next_fingerprint,
+                )
             except FileNotFoundError as exc:
                 raise ProtocolError("VIDEO_NOT_FOUND", f"视频不存在: {resolved}") from exc
-            except (LookupError, ValueError) as exc:
+            except ValueError as exc:
+                if str(exc) == "VIDEO_SOURCE_CHANGED":
+                    raise ProtocolError(
+                        "VIDEO_SOURCE_CHANGED",
+                        "所选文件与原视频内容不一致，请重新选择原视频文件；如需更换为新视频，请使用重新关联功能",
+                    ) from exc
+                raise ProtocolError("VIDEO_NOT_FOUND", str(exc)) from exc
+            except LookupError as exc:
                 raise ProtocolError("VIDEO_NOT_FOUND", str(exc)) from exc
         details = self.get_project_details({"project_root": str(store.root)})
         return {"video": video, "details": details}

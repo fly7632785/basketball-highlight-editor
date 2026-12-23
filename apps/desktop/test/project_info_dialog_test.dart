@@ -21,14 +21,14 @@ Map<String, dynamic> _normalDetails() => {
   'project': {
     'id': 'proj_1',
     'name': 'dji_mimo_20260822_092224',
-    'root_path': '/Users/mac/Movies/BasketballProjects/dji_mimo_20260822-179603',
+    'root_path': '/sample/Movies/BasketballProjects/dji_mimo_20260822-179603',
     'created_at': '2026-12-20T06:08:00.000Z',
     'updated_at': '2026-12-23T07:11:00.000Z',
   },
   'videos': [
     {
       'id': 'v1',
-      'source_path': '/Users/mac/Movies/球局原片/dji_mimo_20260822_092224.mp4',
+      'source_path': '/sample/Movies/球局原片/dji_mimo_20260822_092224.mp4',
       'exists': true,
       'source_size_bytes': 2587717795,
       'duration_ms': 1040000,
@@ -74,7 +74,7 @@ Map<String, dynamic> _normalDetails() => {
   },
   'storage': {
     'project_root':
-        '/Users/mac/Movies/BasketballProjects/dji_mimo_20260822-179603',
+        '/sample/Movies/BasketballProjects/dji_mimo_20260822-179603',
     'total_bytes': 438304768,
     'cleanable_bytes': 375390208,
     'proxies': 251658240,
@@ -94,7 +94,7 @@ Map<String, dynamic> _normalDetails() => {
       'player_scope': null,
       'candidate_count': 38,
       'output_path':
-          '/Users/mac/Movies/BasketballProjects/dji_mimo_20260822-179603/artifacts/exports/highlights.mp4',
+          '/sample/Movies/BasketballProjects/dji_mimo_20260822-179603/artifacts/exports/highlights.mp4',
       'output_exists': true,
       'file_size_bytes': 35651584,
       'duration_ms': 152000,
@@ -107,14 +107,14 @@ Map<String, dynamic> _normalDetailsEn() => {
   'project': {
     'id': 'proj_1',
     'name': 'Sunday Scrimmage',
-    'root_path': '/Users/mac/Movies/BasketballProjects/sunday-scrimmage',
+    'root_path': '/sample/Movies/BasketballProjects/sunday-scrimmage',
     'created_at': '2026-12-20T06:08:00.000Z',
     'updated_at': '2026-12-23T07:11:00.000Z',
   },
   'videos': [
     {
       ...((_normalDetails()['videos'] as List).first as Map<String, dynamic>),
-      'source_path': '/Users/mac/Movies/Games/sunday_scrimmage_full.mp4',
+      'source_path': '/sample/Movies/Games/sunday_scrimmage_full.mp4',
     },
   ],
   'shooter': {
@@ -123,7 +123,7 @@ Map<String, dynamic> _normalDetailsEn() => {
   },
   'storage': {
     ...(_normalDetails()['storage'] as Map<String, dynamic>),
-    'project_root': '/Users/mac/Movies/BasketballProjects/sunday-scrimmage',
+    'project_root': '/sample/Movies/BasketballProjects/sunday-scrimmage',
   },
 };
 
@@ -131,14 +131,14 @@ Map<String, dynamic> _missingDetails() => {
   'project': {
     'id': 'proj_2',
     'name': 'VID_20261119_142436',
-    'root_path': '/Users/mac/Movies/BasketballProjects/VID_20261119-179507',
+    'root_path': '/sample/Movies/BasketballProjects/VID_20261119-179507',
     'created_at': '2026-11-19T06:24:00.000Z',
     'updated_at': '2026-12-19T13:30:00.000Z',
   },
   'videos': [
     {
       'id': 'v2',
-      'source_path': '/Users/mac/Movies/VID_20261119_142436.mp4',
+      'source_path': '/sample/Movies/VID_20261119_142436.mp4',
       'exists': false,
       'source_size_bytes': 1245678901,
       'duration_ms': 810000,
@@ -183,7 +183,7 @@ Map<String, dynamic> _missingDetails() => {
     'has_run': false,
   },
   'storage': {
-    'project_root': '/Users/mac/Movies/BasketballProjects/VID_20261119-179507',
+    'project_root': '/sample/Movies/BasketballProjects/VID_20261119-179507',
     'total_bytes': 148897792,
     'cleanable_bytes': 144703488,
     'proxies': 123731968,
@@ -470,7 +470,7 @@ void main() {
             'freed_bytes': 144703488,
             'storage': _missingDetails()['storage'],
           },
-          onPickVideoFile: () async => '/Users/mac/Moved/VID_20261119_142436.mp4',
+          onPickVideoFile: () async => '/sample/Moved/VID_20261119_142436.mp4',
           onRelinkVideo: (_, newPath) async {
             relinkedPath = newPath;
             return _normalDetails();
@@ -496,7 +496,7 @@ void main() {
     // Relink updates dialog state
     await tester.tap(find.text('重新定位'));
     await tester.pumpAndSettle();
-    expect(relinkedPath, '/Users/mac/Moved/VID_20261119_142436.mp4');
+    expect(relinkedPath, '/sample/Moved/VID_20261119_142436.mp4');
     expect(find.text('已重新定位原视频'), findsOneWidget);
     expect(find.text('原视频已移位'), findsNothing);
   });

@@ -339,11 +339,23 @@ def test_get_project_details_legacy_and_missing_video(tmp_path: Path, monkeypatc
 
 
 def test_relink_video_source_validates_and_preserves_analysis(tmp_path: Path, monkeypatch):
+    import os
+    from basketball_engine.request_control import fingerprint
+
     monkeypatch.setattr(shooters, "library_dir", lambda: tmp_path / "empty_lib")
     service = EngineService()
-    root, store, project_id, video_id, _ = _create_seeded_project(
+    root, store, project_id, video_id, original_source = _create_seeded_project(
         tmp_path, service, "relink_proj", video_exists=False
     )
+    payload_bytes = b"real-same-video-content-0123456789"
+    seed_file = tmp_path / "seed_for_fp.mp4"
+    seed_file.write_bytes(payload_bytes)
+    original_fp = fingerprint(seed_file)
+    with store.connect() as db:
+        db.execute(
+            "UPDATE videos SET source_size_bytes=?, source_mtime_ns=?, source_fingerprint=? WHERE id=?",
+            (len(payload_bytes), 1_700_000_000_000_000_000, original_fp, video_id),
+        )
 
     # Rejects missing file
     with pytest.raises(ProtocolError) as missing_err:
@@ -357,7 +369,9 @@ def test_relink_video_source_validates_and_preserves_analysis(tmp_path: Path, mo
     # Rejects busy project
     moved = tmp_path / "moved_dir" / "relocated.mp4"
     moved.parent.mkdir()
-    moved.write_bytes(b"relocated-video")
+    moved.write_bytes(payload_bytes)
+    new_mtime_ns = 1_750_000_000_123_456_789
+    os.utime(moved, ns=(new_mtime_ns, new_mtime_ns))
     busy_job = store.create_job(project_id, None, "analysis")
     store.update_job(busy_job["id"], state="running", stage="coarse")
     with pytest.raises(ProtocolError) as busy_err:
@@ -369,7 +383,22 @@ def test_relink_video_source_validates_and_preserves_analysis(tmp_path: Path, mo
     assert busy_err.value.code == "PROJECT_BUSY"
     store.update_job(busy_job["id"], state="cancelled", stage="test")
 
-    # Relink succeeds and preserves candidates/reviews/shooters
+    # Scenario B: Wrong video content is rejected and original DB row stays untouched
+    wrong = tmp_path / "moved_dir" / "different_game.mp4"
+    wrong.write_bytes(b"completely-different-video-content!!!")
+    with pytest.raises(ProtocolError) as changed_err:
+        service.handle("relink_video_source", {
+            "project_root": str(root),
+            "video_id": video_id,
+            "new_path": str(wrong),
+        })
+    assert changed_err.value.code == "VIDEO_SOURCE_CHANGED"
+    unchanged = store.video(video_id)
+    assert unchanged is not None
+    assert unchanged["source_path"] == str(original_source)
+    assert unchanged["source_mtime_ns"] == 1_700_000_000_000_000_000
+
+    # Scenario A: Same content copied with changed mtime succeeds and unlocks validation/preview/export
     before_cands = store.list_candidates(include_non_shot=True)
     result = service.handle("relink_video_source", {
         "project_root": str(root),
@@ -377,11 +406,42 @@ def test_relink_video_source_validates_and_preserves_analysis(tmp_path: Path, mo
         "new_path": str(moved),
     })
     assert result["video"]["source_path"] == str(moved.resolve())
+    assert result["video"]["source_size_bytes"] == moved.stat().st_size
+    assert result["video"]["source_mtime_ns"] == moved.stat().st_mtime_ns
     assert result["details"]["videos"][0]["exists"] is True
     assert result["details"]["videos"][0]["source_path"] == str(moved.resolve())
     after_cands = store.list_candidates(include_non_shot=True)
     assert [c["id"] for c in after_cands] == [c["id"] for c in before_cands]
     assert store.active_roi(video_id) is not None
+
+    # Subsequent validation (used by extract_preview and export) passes without VIDEO_SOURCE_CHANGED
+    relinked_video = store.video(video_id)
+    assert relinked_video is not None
+    validated = service._validated_original_source(relinked_video, verify_content=True)
+    assert validated == moved.resolve()
+    validated_fast = service._validated_original_source(relinked_video, verify_content=False)
+    assert validated_fast == moved.resolve()
+    # _latest_proxy_video cleanly skips stale old-path proxy and falls back to relinked source
+    assert service._latest_proxy_video(store, video_id) is None
+
+    # Legacy video without source_fingerprint also updates size & mtime cleanly
+    with store.connect() as db:
+        db.execute(
+            "UPDATE videos SET source_fingerprint=NULL, source_size_bytes=1, source_mtime_ns=1 WHERE id=?",
+            (video_id,),
+        )
+    moved_legacy = tmp_path / "moved_dir" / "legacy_relocated.mp4"
+    moved_legacy.write_bytes(b"legacy-video-bytes-999")
+    os.utime(moved_legacy, ns=(1_760_000_000_000_000_000, 1_760_000_000_000_000_000))
+    legacy_res = service.handle("relink_video_source", {
+        "project_root": str(root),
+        "video_id": video_id,
+        "new_path": str(moved_legacy),
+    })
+    assert legacy_res["video"]["source_path"] == str(moved_legacy.resolve())
+    assert legacy_res["video"]["source_size_bytes"] == moved_legacy.stat().st_size
+    assert legacy_res["video"]["source_mtime_ns"] == moved_legacy.stat().st_mtime_ns
+    assert service._validated_original_source(store.video(video_id), verify_content=False) == moved_legacy.resolve()
 
 
 def test_cleanup_artifacts_safe_rebuild_and_data_integrity(tmp_path: Path, monkeypatch):
