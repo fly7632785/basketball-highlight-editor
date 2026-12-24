@@ -2535,7 +2535,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get reviewFilterGuide =>
-      '可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认导出仍只选进球和疑似。';
+      '可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认只导出进球。';
 
   @override
   String get reviewShortcutsGuide =>
@@ -3273,6 +3273,10 @@ class BheLocalizationsZh extends BheLocalizations {
   String get projectInfoRelinkSuccess => '已重新定位原视频';
 
   @override
+  String get projectInfoRelinkSourceChanged =>
+      '所选文件不是该项目原来的视频，请重新选择原视频文件；如果要换新视频，请新建项目。';
+
+  @override
   String projectInfoRelinkFailed(String error) {
     return '重新定位失败：$error';
   }
@@ -3315,7 +3319,7 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get videoRotateConfirmBody =>
-      '旋转视频方向后，当前视频已有的候选片段与篮筐位置会失效，需要重新分析。原始视频文件不会被修改。';
+      '旋转视频方向后，当前视频已有的候选片段、已审结果、篮筐位置、投篮人归属与本场保存的参考照会一并清除，需要重新分析。原始视频文件不会被修改。';
 
   @override
   String get videoRotateConfirmAction => '旋转并清空';
@@ -3340,6 +3344,37 @@ class BheLocalizationsZh extends BheLocalizations {
   String projectInfoRotated(int degrees) {
     return '旋转 $degrees°';
   }
+
+  @override
+  String get missingVideoLocateTitle => '找不到原视频文件';
+
+  @override
+  String missingVideoLocateBodyWithName(String fileName) {
+    return '找不到原视频「$fileName」（可能已被移动或重命名）。选择原来的视频文件可保留全部审核记录、篮筐位置与投篮人分组；也可以先打开项目查看已有内容。';
+  }
+
+  @override
+  String get missingVideoLocateBody =>
+      '原视频文件可能已被移动或重命名。选择原来的视频文件可保留全部审核记录、篮筐位置与投篮人分组；也可以先打开项目查看已有内容。';
+
+  @override
+  String get missingVideoOpenWithoutRelink => '先打开项目';
+
+  @override
+  String get missingVideoLocateAction => '选择原视频';
+
+  @override
+  String get relinkDifferentVideoConfirmTitle => '所选视频与原视频不一致，确认替换并清空？';
+
+  @override
+  String get relinkDifferentVideoConfirmBody =>
+      '所选文件不是该项目原来的视频。继续替换会清空当前视频的候选片段、审核结果、篮筐位置、投篮人归属与本场保存的参考照，且无法撤销。如需保留已有记录，请取消并重新选择原视频文件。';
+
+  @override
+  String get relinkDifferentVideoConfirmAction => '替换并清空';
+
+  @override
+  String get importAutoDetectRoiNotFound => '未自动识别到篮筐，请在画面上直接拖框选出篮筐区域';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -5873,7 +5908,7 @@ class BheLocalizationsZhHant extends BheLocalizationsZh {
 
   @override
   String get reviewFilterGuide =>
-      '可在進球、疑似、未進、非投籃和全部之間切換；全部含所有狀態。三種判定可直接互切，預設匯出仍只選進球和疑似。';
+      '可在進球、疑似、未進、非投籃和全部之間切換；全部含所有狀態。三種判定可直接互切，預設只匯出進球。';
 
   @override
   String get reviewShortcutsGuide =>
@@ -6611,6 +6646,10 @@ class BheLocalizationsZhHant extends BheLocalizationsZh {
   String get projectInfoRelinkSuccess => '已重新定位原影片';
 
   @override
+  String get projectInfoRelinkSourceChanged =>
+      '所選檔案不是此專案原來的影片，請重新選擇原影片檔案；如果要換新影片，請新建專案。';
+
+  @override
   String projectInfoRelinkFailed(String error) {
     return '重新定位失敗：$error';
   }
@@ -6653,7 +6692,7 @@ class BheLocalizationsZhHant extends BheLocalizationsZh {
 
   @override
   String get videoRotateConfirmBody =>
-      '旋轉影片方向後，目前影片已有的候選片段與籃框位置會失效，需要重新分析。原始影片檔案不會被修改。';
+      '旋轉影片方向後，目前影片已有的候選片段、已審結果、籃框位置、投籃人歸屬與本場儲存的參考照會一併清除，需要重新分析。原始影片檔案不會被修改。';
 
   @override
   String get videoRotateConfirmAction => '旋轉並清空';
@@ -6678,4 +6717,35 @@ class BheLocalizationsZhHant extends BheLocalizationsZh {
   String projectInfoRotated(int degrees) {
     return '旋轉 $degrees°';
   }
+
+  @override
+  String get missingVideoLocateTitle => '找不到原影片檔案';
+
+  @override
+  String missingVideoLocateBodyWithName(String fileName) {
+    return '找不到原影片「$fileName」（可能已被移動或重新命名）。選擇原來的影片檔案可保留全部審核記錄、籃框位置與投籃人分組；也可以先打開專案查看已有內容。';
+  }
+
+  @override
+  String get missingVideoLocateBody =>
+      '原影片檔案可能已被移動或重新命名。選擇原來的影片檔案可保留全部審核記錄、籃框位置與投籃人分組；也可以先打開專案查看已有內容。';
+
+  @override
+  String get missingVideoOpenWithoutRelink => '先打開專案';
+
+  @override
+  String get missingVideoLocateAction => '選擇原影片';
+
+  @override
+  String get relinkDifferentVideoConfirmTitle => '所選影片與原影片不一致，確認替換並清空？';
+
+  @override
+  String get relinkDifferentVideoConfirmBody =>
+      '所選檔案不是此專案原來的影片。繼續替換會清空目前影片的候選片段、審核結果、籃框位置、投籃人歸屬與本場儲存的參考照，且無法復原。如需保留已有記錄，請取消並重新選擇原影片檔案。';
+
+  @override
+  String get relinkDifferentVideoConfirmAction => '替換並清空';
+
+  @override
+  String get importAutoDetectRoiNotFound => '未自動識別到籃框，請在畫面上直接拖框選出籃框區域';
 }

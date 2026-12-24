@@ -92,7 +92,10 @@ class _PartsNotifier extends ProjectNotifier {
 
   /// 模拟重新定位成功：原视频找回来了，篮筐仍待确认。
   @override
-  Future<bool> relinkCurrentVideo(String path) async {
+  Future<bool> relinkCurrentVideo(
+    String path, {
+    Future<bool> Function()? confirmReplaceDifferentVideo,
+  }) async {
     relinked.add(path);
     state = state.copyWith(
       // 空路径：测试里不打开真实播放器。

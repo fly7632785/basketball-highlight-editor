@@ -283,6 +283,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(notifier.current.candidates.first['tier'], 'must');
       expect(candidateLikelyMiss(notifier.current.candidates.first), isFalse);
+      // With wrap-around review, marking the tail item advances back to the
+      // first unreviewed clip (c4 @ 00:45); re-select c3 to flip its verdict.
+      expect(find.text('片段 00:45'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('candidate-row-c3')));
+      await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.backquote);
       await tester.pumpAndSettle();
       expect(notifier.current.candidates.first['tier'], 'excluded');

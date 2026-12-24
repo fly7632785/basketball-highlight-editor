@@ -575,8 +575,8 @@ class ProjectStore:
                     "database_path": str(self.db_path), "project_root": str(self.root),
                     "project": {"name": self.root.name}, "videos": [], "video": None,
                     "statistics": {key: None for key in (
-                        "candidate_count", "included_count", "goal_count", "excluded_count",
-                        "pending_count", "reviewed_count", "export_count")},
+                        "candidate_count", "included_count", "goal_count", "must_count",
+                        "excluded_count", "pending_count", "reviewed_count", "export_count")},
                 }
             context["statistics"] = {key: None for key in context["statistics"]}
             return context, []
@@ -599,26 +599,86 @@ class ProjectStore:
                 video.setdefault("sort_index", 0)
                 exists = Path(video["source_path"]).is_file()
                 video.update(source_exists=exists, source_status="linked" if exists else "missing")
-            # Only the stable fields needed for counts and existing-frame lookup.
-            candidates = [dict(row) for row in connection.execute(
-                "SELECT id, video_id, event_time_ms FROM candidates")
+            project_columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(projects)")
+            }
+            rule_version = (
+                project.get("tier_rule_version")
+                if "tier_rule_version" in project_columns and project.get("tier_rule_version")
+                else RULE_VERSION
+            )
+            # Only the stable fields needed for counts, tier classification, and frame lookup.
+            candidate_columns = (
+                {row[1] for row in connection.execute("PRAGMA table_info(candidates)")}
+                if "candidates" in tables
+                else set()
+            )
+            has_evidence = "evidence_json" in candidate_columns
+            candidate_query = (
+                "SELECT id, video_id, event_time_ms"
+                + (", evidence_json" if has_evidence else ", NULL AS evidence_json")
+                + " FROM candidates"
+            )
+            raw_candidates = [
+                dict(row) for row in connection.execute(candidate_query)
             ] if "candidates" in tables else []
-            # 旧库可能还没迁移 non_shot_at 列；只读启动不能写库，所以先确认列存在再过滤。
-            has_non_shot = "candidate_reviews" in tables and any(
-                row[1] == "non_shot_at"
-                for row in connection.execute("PRAGMA table_info(candidate_reviews)"))
+            baseline = calibration_from_rows(raw_candidates) if raw_candidates else None
+            # 旧库可能还没迁移 non_shot_at/reason 列；只读启动不能写库，所以先确认列存在再过滤。
+            review_columns = (
+                {row[1] for row in connection.execute("PRAGMA table_info(candidate_reviews)")}
+                if "candidate_reviews" in tables
+                else set()
+            )
+            has_non_shot = "non_shot_at" in review_columns
+            has_reason = "reason" in review_columns
             statuses: Dict[str, str] = {}
+            reasons: Dict[str, Any] = {}
+            hidden = set()
             if "candidate_reviews" in tables:
-                hidden = set()
-                review_query = "SELECT candidate_id, status" + (
-                    ", non_shot_at IS NOT NULL AS non_shot" if has_non_shot else ", 0 AS non_shot")
+                review_query = (
+                    "SELECT candidate_id, status"
+                    + (", reason" if has_reason else ", NULL AS reason")
+                    + (", non_shot_at IS NOT NULL AS non_shot" if has_non_shot else ", 0 AS non_shot")
+                )
                 for row in connection.execute(review_query + " FROM candidate_reviews"):
                     statuses[row["candidate_id"]] = row["status"]
+                    reasons[row["candidate_id"]] = row["reason"]
                     if row["non_shot"]:
                         hidden.add(row["candidate_id"])
-                candidates = [row for row in candidates if row["id"] not in hidden]
-            for row in candidates:
-                row["selection_status"] = statuses.get(row["id"], "pending")
+            filtered_candidates = [row for row in raw_candidates if row["id"] not in hidden]
+            must = 0
+            candidates: list[Dict[str, Any]] = []
+            for row in filtered_candidates:
+                status = statuses.get(row["id"], "pending")
+                evidence = evidence_dict(row.get("evidence_json"))
+                evidence.update(
+                    review_status=status,
+                    review_reason=reasons.get(row["id"]),
+                )
+                saved = evidence_dict(
+                    evidence_dict(evidence_dict(evidence.get("rim_check")).get("experiment")).get(
+                        "net_calibration"
+                    )
+                )
+                if (
+                    baseline is not None
+                    and not evidence_dict(evidence.get("tier_calibration"))
+                    and saved.get("scope") != "analysis_run_baseline_made"
+                ):
+                    evidence["tier_calibration"] = baseline
+                tier_info = classify(
+                    evidence,
+                    evidence.get("analysis_mode", "standard"),
+                    rule_version,
+                )
+                if tier_info["tier"] == "must":
+                    must += 1
+                candidates.append({
+                    "id": row["id"],
+                    "video_id": row["video_id"],
+                    "event_time_ms": row["event_time_ms"],
+                    "selection_status": status,
+                })
             count = len(candidates)
             excluded = sum(row["selection_status"] == "excluded" for row in candidates)
             goals = sum(row["selection_status"] == "goal" for row in candidates)
@@ -631,7 +691,8 @@ class ProjectStore:
             "project": project, "analysis_mode": "standard", "workflow_draft": None,
             "video": video, "videos": videos, "roi": None,
             "statistics": {"candidate_count": count, "included_count": count - excluded,
-                           "goal_count": goals, "excluded_count": excluded,
+                           "goal_count": goals, "must_count": must,
+                           "excluded_count": excluded,
                            "pending_count": pending, "reviewed_count": count - pending,
                            "export_count": exports},
         }, candidates

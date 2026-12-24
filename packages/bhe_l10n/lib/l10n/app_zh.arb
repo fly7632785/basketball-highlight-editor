@@ -1729,7 +1729,7 @@
   "shooterRosterHasReferences": "已有参考照",
   "shooterRosterNoReferences": "暂无参考照",
   "reviewShooterGuide": "点「换人」，或直接按键盘字母键（键位见「换人」列表），就能给片段标投篮人，不必先识别，也不必先选名单。跑过自动识别后，系统会按这场的衣着提示还有哪些片段很像，可勾选核对后一键归入；想把球友存进常用名单并保存参考照，请到「查看分组」里改名并勾选「保存到常用名单」。",
-  "reviewFilterGuide": "可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认导出仍只选进球和疑似。",
+  "reviewFilterGuide": "可在进球、疑似、未进、非投篮和全部之间切换；全部含所有状态。三种判定可直接互切，默认只导出进球。",
   "reviewShortcutsGuide": "C 判进球，X 判未进，V 判非投篮；Shift+P 看进筐前后，Shift+F 看完整出手。标签用 1–9，投篮人用左手单键 A–G / Q–T / H–L / Y–O，B 清除当前投篮人归属。",
   "exportModeGuide": "可合并成一个视频，或每个片段单独导出；打过标签时也可按标签各出一个。分好投篮人后，还能选择每人各出一个视频。",
   "exportPortraitGuide": "默认横屏保留完整视野；切换到「竖屏 9:16」会自动跟球居中，适合手机短视频，也可先预览再微调画面。",
@@ -2380,6 +2380,7 @@
     }
   },
   "projectInfoRelinkSuccess": "已重新定位原视频",
+  "projectInfoRelinkSourceChanged": "所选文件不是该项目原来的视频，请重新选择原视频文件；如果要换新视频，请新建项目。",
   "projectInfoRelinkFailed": "重新定位失败：{error}",
   "@projectInfoRelinkFailed": {
     "placeholders": {
@@ -2398,7 +2399,7 @@
   "videoRotateDisabledBusy": "当前有任务进行中，完成后可旋转",
   "videoRotateRedetectRoi": "自动识别篮筐",
   "videoRotateConfirmTitle": "旋转画面并清空当前分析结果？",
-  "videoRotateConfirmBody": "旋转视频方向后，当前视频已有的候选片段与篮筐位置会失效，需要重新分析。原始视频文件不会被修改。",
+  "videoRotateConfirmBody": "旋转视频方向后，当前视频已有的候选片段、已审结果、篮筐位置、投篮人归属与本场保存的参考照会一并清除，需要重新分析。原始视频文件不会被修改。",
   "videoRotateConfirmAction": "旋转并清空",
   "videoRotateNoticeWithRoi": "画面已旋转至 {degrees}°，请重新确认篮筐位置",
   "@videoRotateNoticeWithRoi": {
@@ -2419,5 +2420,19 @@
     "placeholders": {
       "degrees": { "type": "int" }
     }
-  }
+  },
+  "missingVideoLocateTitle": "找不到原视频文件",
+  "missingVideoLocateBodyWithName": "找不到原视频「{fileName}」（可能已被移动或重命名）。选择原来的视频文件可保留全部审核记录、篮筐位置与投篮人分组；也可以先打开项目查看已有内容。",
+  "@missingVideoLocateBodyWithName": {
+    "placeholders": {
+      "fileName": { "type": "String" }
+    }
+  },
+  "missingVideoLocateBody": "原视频文件可能已被移动或重命名。选择原来的视频文件可保留全部审核记录、篮筐位置与投篮人分组；也可以先打开项目查看已有内容。",
+  "missingVideoOpenWithoutRelink": "先打开项目",
+  "missingVideoLocateAction": "选择原视频",
+  "relinkDifferentVideoConfirmTitle": "所选视频与原视频不一致，确认替换并清空？",
+  "relinkDifferentVideoConfirmBody": "所选文件不是该项目原来的视频。继续替换会清空当前视频的候选片段、审核结果、篮筐位置、投篮人归属与本场保存的参考照，且无法撤销。如需保留已有记录，请取消并重新选择原视频文件。",
+  "relinkDifferentVideoConfirmAction": "替换并清空",
+  "importAutoDetectRoiNotFound": "未自动识别到篮筐，请在画面上直接拖框选出篮筐区域"
 }

@@ -1048,11 +1048,16 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         for (final c in ref.read(projectProvider).candidates) c['id']: c,
       };
       final index = before.indexWhere((c) => c['id'] == id);
-      final nextUnreviewed = before.skip(index + 1).where((c) {
+      bool isUnreviewed(Map<String, dynamic> c) {
+        if (c['id'] == id) return false;
         final latest = current[c['id']];
         return latest != null &&
+            (_candidateFilter == 'non_shot' || !isCandidateNonShot(latest)) &&
             (!_isReviewed(latest) || _isAutoExcluded(latest));
-      }).firstOrNull;
+      }
+      final nextUnreviewed =
+          before.skip(index + 1).where(isUnreviewed).firstOrNull ??
+          (index > 0 ? before.take(index).where(isUnreviewed).firstOrNull : null);
       final next = _candidateFilter == 'suspect'
           ? nextUnreviewed
           : nextUnreviewed ??

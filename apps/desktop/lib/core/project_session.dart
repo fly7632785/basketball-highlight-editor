@@ -448,6 +448,16 @@ class ProjectSession {
     );
   }
 
+  Future<JsonMap> relinkVideoSource(String newPath, {String? videoId}) async {
+    final root = _requireProjectRoot();
+    final targetVideoId = videoId ?? _requireVideoId();
+    return engine.relinkVideoSource(
+      projectRoot: root,
+      videoId: targetVideoId,
+      newPath: newPath,
+    );
+  }
+
   Future<JsonMap> setVideoUserRotation({
     String? videoId,
     required int userRotation,

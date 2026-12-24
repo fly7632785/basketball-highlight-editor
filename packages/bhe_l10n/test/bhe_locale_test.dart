@@ -857,4 +857,98 @@ void main() {
       expect(jaList[i], isNot(matches(simplifiedOnlyJa)));
     }
   });
+
+  testWidgets('UX audit A1-A7 strings are localized across all 4 locales', (
+    tester,
+  ) async {
+    Future<BheLocalizations> loadLocale(Locale locale) async {
+      late BheLocalizations loc;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: BheLocalizations.localizationsDelegates,
+          supportedLocales: BheLocalizations.supportedLocales,
+          locale: locale,
+          home: Builder(
+            builder: (context) {
+              loc = BheLocalizations.of(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return loc;
+    }
+
+    final zh = await loadLocale(BheLocale.zh);
+    final zhHant = await loadLocale(BheLocale.zhHant);
+    final en = await loadLocale(BheLocale.en);
+    final ja = await loadLocale(BheLocale.ja);
+
+    List<String> collect(BheLocalizations l) => [
+      l.missingVideoLocateTitle,
+      l.missingVideoLocateBodyWithName('game.mp4'),
+      l.missingVideoLocateBody,
+      l.missingVideoOpenWithoutRelink,
+      l.missingVideoLocateAction,
+      l.relinkDifferentVideoConfirmTitle,
+      l.relinkDifferentVideoConfirmBody,
+      l.relinkDifferentVideoConfirmAction,
+      l.videoRotateConfirmBody,
+      l.importAutoDetectRoiNotFound,
+      l.projectInfoRelinkSourceChanged,
+      l.reviewFilterGuide,
+    ];
+
+    final zhList = collect(zh);
+    final hantList = collect(zhHant);
+    final enList = collect(en);
+    final jaList = collect(ja);
+
+    final cjk = RegExp(r'[\u4e00-\u9fff]');
+    final simplifiedOnlyJa = RegExp(
+      r'[这们个为会发经进还说没时现关开长门问间动车见贝鸟飞马鱼风饭饮选请设认该调导录删载输显确误败击换获启览检错链评赞赏简竖篮筐默]|视频|旋转|顺时针',
+    );
+    final simplifiedOnlyZhHant = RegExp(
+      r'[这们个为会发经进还说没时现关开长门问间动车见贝鸟飞马鱼风饭饮选请设认该调导录删载输显确误败击换获启览检错链评赞赏简竖篮默视项处户组计仅产创备划务单双参变号图场执扩择据损拟断权条构标样毕气汤沟洁济测浅渐滤灵热焦环电画盘矿码离积签紧线终结绕绘统续综维缓编缘缩网联营虽补装视规记论访证识诉试话详语课谁谓谢负质费资赢赶轻较辑边达过运连迟遗邮邻键镜闭闪闲闹闻际随隐难领预频题馆验骑]|视频|旋转|顺时针|确认|恢复',
+    );
+
+    for (var i = 0; i < zhList.length; i++) {
+      expect(zhList[i], isNotEmpty);
+      expect(enList[i], isNotEmpty);
+      expect(enList[i], isNot(matches(cjk)));
+      expect(hantList[i], isNotEmpty);
+      expect(hantList[i], isNot(matches(simplifiedOnlyZhHant)));
+      expect(jaList[i], isNotEmpty);
+      expect(jaList[i], isNot(equals(enList[i])));
+      expect(jaList[i], isNot(equals(zhList[i])));
+      expect(jaList[i], isNot(matches(simplifiedOnlyJa)));
+    }
+
+    // A2: rotation confirm body mentions review results, shooters, and reference photos
+    expect(zh.videoRotateConfirmBody, allOf(contains('已审结果'), contains('投篮人归属'), contains('参考照')));
+    expect(en.videoRotateConfirmBody, allOf(contains('review results'), contains('shooter assignments'), contains('reference photos')));
+    expect(ja.videoRotateConfirmBody, allOf(contains('審査結果'), contains('シューター'), contains('参照写真')));
+    expect(zhHant.videoRotateConfirmBody, allOf(contains('已審結果'), contains('投籃人歸屬'), contains('參考照')));
+
+    // A5: no internal error code or nonexistent relink feature
+    for (final text in [
+      zh.projectInfoRelinkSourceChanged,
+      en.projectInfoRelinkSourceChanged,
+      ja.projectInfoRelinkSourceChanged,
+      zhHant.projectInfoRelinkSourceChanged,
+    ]) {
+      expect(text, isNot(contains('VIDEO_SOURCE_CHANGED')));
+      expect(text, isNot(contains('重新关联')));
+    }
+
+    // A7: review filter guide states exports default to Goals only (not Suspect)
+    expect(zh.reviewFilterGuide, contains('默认只导出进球'));
+    expect(zh.reviewFilterGuide, isNot(contains('进球和疑似')));
+    expect(en.reviewFilterGuide, contains('Goals only'));
+    expect(en.reviewFilterGuide, isNot(contains('Goals and Suspect')));
+    expect(ja.reviewFilterGuide, contains('ゴールのみ'));
+    expect(ja.reviewFilterGuide, isNot(contains('ゴールと要確認')));
+    expect(zhHant.reviewFilterGuide, contains('預設只匯出進球'));
+    expect(zhHant.reviewFilterGuide, isNot(contains('進球和疑似')));
+  });
 }

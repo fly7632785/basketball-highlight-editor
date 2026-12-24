@@ -16,6 +16,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../components/cs_button.dart';
 import '../../components/onboarding_guide.dart';
+import '../home/relink_video_dialogs.dart';
 import 'hoop_example.dart';
 import '../../providers/onboarding_provider.dart';
 import '../../components/cs_empty_state.dart';
@@ -713,7 +714,13 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
     if (file == null || !mounted) return;
     final relinked = await ref
         .read(projectProvider.notifier)
-        .relinkCurrentVideo(file.path);
+        .relinkCurrentVideo(
+          file.path,
+          confirmReplaceDifferentVideo: () async {
+            if (!mounted) return false;
+            return showRelinkDifferentVideoConfirmDialog(context);
+          },
+        );
     if (!mounted || !relinked) return;
     _draftLoaded = true;
     _syncFromState(ref.read(projectProvider));
@@ -1554,6 +1561,23 @@ KeyedSubtree(
         _netUserEdited = false;
       });
       await _saveDraftNow();
+    } else if (!found) {
+      final l10n = Localizations.of<BheLocalizations>(
+        context,
+        BheLocalizations,
+      );
+      ref
+          .read(noticeProvider.notifier)
+          .push(
+            NoticeMessage(
+              id:
+                  'auto-detect-roi-not-found-${DateTime.now().microsecondsSinceEpoch}',
+              severity: NoticeSeverity.info,
+              title:
+                  l10n?.importAutoDetectRoiNotFound ??
+                  '未自动识别到篮筐，请在画面上直接拖框选出篮筐区域',
+            ),
+          );
     }
   }
 
@@ -1596,7 +1620,7 @@ KeyedSubtree(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Text(
             l10n?.videoRotateConfirmBody ??
-                '旋转视频方向后，当前视频已有的候选片段与篮筐位置会失效，需要重新分析。原始视频文件不会被修改。',
+                '旋转视频方向后，当前视频已有的候选片段、已审结果、篮筐位置、投篮人归属与本场保存的参考照会一并清除，需要重新分析。原始视频文件不会被修改。',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: c.textSecondary,
               height: 1.5,

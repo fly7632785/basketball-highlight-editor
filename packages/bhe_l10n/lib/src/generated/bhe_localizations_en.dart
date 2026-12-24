@@ -2779,7 +2779,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get reviewFilterGuide =>
-      'Switch between Goals, Suspect, Missed, Non-Shot, and All. All includes every status. The three decisions can be switched directly; exports still default to Goals and Suspect.';
+      'Switch between Goals, Suspect, Missed, Non-Shot, and All. All includes every status. The three decisions can be switched directly; exports default to Goals only.';
 
   @override
   String get reviewShortcutsGuide =>
@@ -3627,6 +3627,10 @@ class BheLocalizationsEn extends BheLocalizations {
   String get projectInfoRelinkSuccess => 'Original video relinked';
 
   @override
+  String get projectInfoRelinkSourceChanged =>
+      'The selected file does not match the original video for this project. Please select the original file, or create a new project to use a different video.';
+
+  @override
   String projectInfoRelinkFailed(String error) {
     return 'Failed to relink: $error';
   }
@@ -3673,7 +3677,7 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get videoRotateConfirmBody =>
-      'Rotating the video clears existing clips and hoop regions for this video so you can re-analyze with the new orientation. Your original video file will not be modified.';
+      'Rotating the video clears existing clips, review results, hoop regions, shooter assignments, and reference photos saved from this game for this video so you can re-analyze with the new orientation. Your original video file will not be modified.';
 
   @override
   String get videoRotateConfirmAction => 'Rotate & Clear';
@@ -3699,4 +3703,37 @@ class BheLocalizationsEn extends BheLocalizations {
   String projectInfoRotated(int degrees) {
     return 'Rotated $degrees°';
   }
+
+  @override
+  String get missingVideoLocateTitle => 'Original video not found';
+
+  @override
+  String missingVideoLocateBodyWithName(String fileName) {
+    return 'Could not find \"$fileName\" (it may have been moved or renamed). Select the original video file to keep all review decisions, hoop region, and shooter assignments, or open the project first to view existing records.';
+  }
+
+  @override
+  String get missingVideoLocateBody =>
+      'The original video file may have been moved or renamed. Select the original video file to keep all review decisions, hoop region, and shooter assignments, or open the project first to view existing records.';
+
+  @override
+  String get missingVideoOpenWithoutRelink => 'Open project anyway';
+
+  @override
+  String get missingVideoLocateAction => 'Locate original video';
+
+  @override
+  String get relinkDifferentVideoConfirmTitle =>
+      'Selected video differs from original — replace and clear?';
+
+  @override
+  String get relinkDifferentVideoConfirmBody =>
+      'The selected file is not the original video for this project. Replacing it will permanently clear existing clips, review results, hoop region, shooter assignments, and reference photos saved from this game. Cancel and select the original video file if you want to keep your work.';
+
+  @override
+  String get relinkDifferentVideoConfirmAction => 'Replace and clear';
+
+  @override
+  String get importAutoDetectRoiNotFound =>
+      'No hoop detected automatically. Drag directly on the frame to select the hoop area.';
 }

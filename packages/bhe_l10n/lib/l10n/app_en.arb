@@ -1094,7 +1094,7 @@
   "shooterRosterHasReferences": "Reference photos available",
   "shooterRosterNoReferences": "No reference photos yet",
   "reviewShooterGuide": "Tap “Change shooter”, or just press a letter key (the keys are listed in the Change shooter menu), to label a clip, with no recognition or roster needed first. After automatic recognition, similar clips from this game are suggested so you can check and assign them in one step. To save a player to your regular roster with reference photos, open “View groups”, rename the group and select “Save to regular roster”.",
-  "reviewFilterGuide": "Switch between Goals, Suspect, Missed, Non-Shot, and All. All includes every status. The three decisions can be switched directly; exports still default to Goals and Suspect.",
+  "reviewFilterGuide": "Switch between Goals, Suspect, Missed, Non-Shot, and All. All includes every status. The three decisions can be switched directly; exports default to Goals only.",
   "reviewShortcutsGuide": "C marks Goal, X marks Missed, and V marks Non-Shot. Shift+P previews around the rim; Shift+F shows the full attempt. Tags use 1–9; shooter keys are A–G / Q–T / H–L / Y–O; B clears the shooter assignment.",
   "exportModeGuide": "Merge clips into one video or export each clip separately. Tagged clips can also be exported by tag. After grouping by shooter, you can export one video per shooter.",
   "exportPortraitGuide": "Landscape keeps the full view by default. Choose “9:16 Portrait” to keep the ball centered for phone videos; preview first to fine-tune the framing.",
@@ -1675,6 +1675,7 @@
     }
   },
   "projectInfoRelinkSuccess": "Original video relinked",
+  "projectInfoRelinkSourceChanged": "The selected file does not match the original video for this project. Please select the original file, or create a new project to use a different video.",
   "projectInfoRelinkFailed": "Failed to relink: {error}",
   "@projectInfoRelinkFailed": {
     "placeholders": {
@@ -1693,7 +1694,7 @@
   "videoRotateDisabledBusy": "Another task is running; rotation will be available once finished",
   "videoRotateRedetectRoi": "Auto-detect hoop",
   "videoRotateConfirmTitle": "Rotate video and clear analysis results?",
-  "videoRotateConfirmBody": "Rotating the video clears existing clips and hoop regions for this video so you can re-analyze with the new orientation. Your original video file will not be modified.",
+  "videoRotateConfirmBody": "Rotating the video clears existing clips, review results, hoop regions, shooter assignments, and reference photos saved from this game for this video so you can re-analyze with the new orientation. Your original video file will not be modified.",
   "videoRotateConfirmAction": "Rotate & Clear",
   "videoRotateNoticeWithRoi": "Rotated to {degrees}°. Please confirm the hoop area again.",
   "@videoRotateNoticeWithRoi": {
@@ -1714,5 +1715,19 @@
     "placeholders": {
       "degrees": { "type": "int" }
     }
-  }
+  },
+  "missingVideoLocateTitle": "Original video not found",
+  "missingVideoLocateBodyWithName": "Could not find \"{fileName}\" (it may have been moved or renamed). Select the original video file to keep all review decisions, hoop region, and shooter assignments, or open the project first to view existing records.",
+  "@missingVideoLocateBodyWithName": {
+    "placeholders": {
+      "fileName": { "type": "String" }
+    }
+  },
+  "missingVideoLocateBody": "The original video file may have been moved or renamed. Select the original video file to keep all review decisions, hoop region, and shooter assignments, or open the project first to view existing records.",
+  "missingVideoOpenWithoutRelink": "Open project anyway",
+  "missingVideoLocateAction": "Locate original video",
+  "relinkDifferentVideoConfirmTitle": "Selected video differs from original — replace and clear?",
+  "relinkDifferentVideoConfirmBody": "The selected file is not the original video for this project. Replacing it will permanently clear existing clips, review results, hoop region, shooter assignments, and reference photos saved from this game. Cancel and select the original video file if you want to keep your work.",
+  "relinkDifferentVideoConfirmAction": "Replace and clear",
+  "importAutoDetectRoiNotFound": "No hoop detected automatically. Drag directly on the frame to select the hoop area."
 }

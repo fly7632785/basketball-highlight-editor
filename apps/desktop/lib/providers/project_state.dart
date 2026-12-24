@@ -896,6 +896,8 @@ class ProjectNotifier extends Notifier<ProjectState> {
     String? openProjectButtonLabel,
     String? relinkVideoButtonLabel,
     String? videoTypeLabel,
+    Future<bool> Function(String missingSourcePath)? confirmLocateMissingVideo,
+    Future<bool> Function(String selectedPath)? confirmReplaceDifferentVideo,
   }) async {
     final root = await getDirectoryPath(
       confirmButtonText: openProjectButtonLabel ?? '打开项目',
@@ -905,10 +907,15 @@ class ProjectNotifier extends Notifier<ProjectState> {
       root,
       relinkVideoButtonLabel: relinkVideoButtonLabel,
       videoTypeLabel: videoTypeLabel,
+      confirmLocateMissingVideo: confirmLocateMissingVideo,
+      confirmReplaceDifferentVideo: confirmReplaceDifferentVideo,
     );
   }
 
-  Future<bool> relinkCurrentVideo(String path) async {
+  Future<bool> relinkCurrentVideo(
+    String path, {
+    Future<bool> Function()? confirmReplaceDifferentVideo,
+  }) async {
     final video = state.video;
     if (video == null) return false;
     var relinked = false;
@@ -916,28 +923,47 @@ class ProjectNotifier extends Notifier<ProjectState> {
       final generation = ++_projectLoadGeneration;
       await ref.read(engineBootstrapProvider.notifier).ensure();
       final session = ref.read(projectSessionProvider);
-      final result = await session.relinkVideo(path);
+      JsonMap result;
+      var invalidated = false;
+      try {
+        result = await session.relinkVideoSource(path);
+      } on EngineException catch (error) {
+        if (error.code != 'VIDEO_SOURCE_CHANGED') rethrow;
+        final confirmed = confirmReplaceDifferentVideo == null
+            ? false
+            : await confirmReplaceDifferentVideo();
+        if (!confirmed || _disposed || generation != _projectLoadGeneration) {
+          return;
+        }
+        result = await session.relinkVideo(path);
+        invalidated =
+            (result['video'] as Map?)?['analysis_invalidated'] == true;
+      }
       final nextVideo = (result['video'] as Map?)?.cast<String, dynamic>();
       if (nextVideo == null) {
         throw const SessionStateException('重新定位视频未返回视频信息');
       }
       if (_disposed || generation != _projectLoadGeneration) return;
-      final invalidated = nextVideo['analysis_invalidated'] == true;
+      final normalizedNextVideo = <String, dynamic>{
+        ...nextVideo,
+        'source_exists': true,
+        'source_status': 'linked',
+      };
       state = state.copyWith(
         // 段列表里这一行同步引擎返回的原视频信息；篮筐和候选被清掉时也一起清。
         videos: [
           for (final row in state.videos)
-            row['id'] == nextVideo['id']
+            row['id'] == normalizedNextVideo['id']
                 ? {
                     ...row,
-                    ...nextVideo,
+                    ...normalizedNextVideo,
                     if (invalidated) 'roi': null,
                     if (invalidated) 'candidate_count': 0,
                   }
                 : row,
         ],
-        video: nextVideo,
-        videoPath: _playbackVideoPath(nextVideo) ?? path,
+        video: normalizedNextVideo,
+        videoPath: _playbackVideoPath(normalizedNextVideo) ?? path,
         reviewVideoPath: null,
         previewPath: null,
         previewTimeMs: invalidated ? 1000 : state.previewTimeMs,
@@ -972,7 +998,15 @@ class ProjectNotifier extends Notifier<ProjectState> {
       relinked = true;
       // 再从引擎刷新整个段列表，同步其它元数据。
       await refreshVideos();
-    }, successMessage: '视频已重新定位');
+      if (!_disposed && generation == _projectLoadGeneration) {
+        _pushNotice(
+          invalidated
+              ? '选中的视频和之前不是同一段，已清空旧片段和篮筐框选，请重新设置后再分析。'
+              : '视频已重新定位',
+          invalidated ? NoticeSeverity.info : NoticeSeverity.success,
+        );
+      }
+    });
     return relinked;
   }
 
@@ -1235,6 +1269,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
     String? relinkVideoButtonLabel,
     String? videoTypeLabel,
     bool rememberLibrary = true,
+    Future<bool> Function(String missingSourcePath)? confirmLocateMissingVideo,
+    Future<bool> Function(String selectedPath)? confirmReplaceDifferentVideo,
+    Future<String?> Function()? pickReplacementVideo,
   }) async {
     var opened = false;
     final originLibrary = Directory(root).absolute.parent.path;
@@ -1261,21 +1298,43 @@ class ProjectNotifier extends Notifier<ProjectState> {
             video['source_exists'] == false ||
             !File(sourcePath).existsSync();
         if (sourceMissing) {
-          final replacementFile = await openFile(
-            confirmButtonText: relinkVideoButtonLabel ?? '重新定位视频',
-            acceptedTypeGroups: [
-              XTypeGroup(
-                label: videoTypeLabel ?? '视频',
-                extensions: ['mp4', 'mov', 'm4v', 'avi', 'mkv'],
-              ),
-            ],
-          );
-          final replacement = replacementFile?.path;
-          if (replacement != null && replacement.isNotEmpty) {
-            final relinked = await session.relinkVideo(replacement);
-            video = (relinked['video'] as Map?)?.cast<String, dynamic>();
-            analysisInvalidated = video?['analysis_invalidated'] == true;
-            sourceMissing = false;
+          final shouldLocate = confirmLocateMissingVideo == null
+              ? true
+              : await confirmLocateMissingVideo(sourcePath ?? '');
+          if (_disposed || generation != _projectLoadGeneration) return;
+          if (shouldLocate) {
+            final replacement = pickReplacementVideo != null
+                ? await pickReplacementVideo()
+                : (await openFile(
+                    confirmButtonText: relinkVideoButtonLabel ?? '重新定位视频',
+                    acceptedTypeGroups: [
+                      XTypeGroup(
+                        label: videoTypeLabel ?? '视频',
+                        extensions: ['mp4', 'mov', 'm4v', 'avi', 'mkv'],
+                      ),
+                    ],
+                  ))?.path;
+            if (_disposed || generation != _projectLoadGeneration) return;
+            if (replacement != null && replacement.isNotEmpty) {
+              try {
+                final relinked = await session.relinkVideoSource(replacement);
+                video = (relinked['video'] as Map?)?.cast<String, dynamic>();
+                analysisInvalidated = false;
+                sourceMissing = false;
+              } on EngineException catch (error) {
+                if (error.code != 'VIDEO_SOURCE_CHANGED') rethrow;
+                final confirmed = confirmReplaceDifferentVideo == null
+                    ? false
+                    : await confirmReplaceDifferentVideo(replacement);
+                if (_disposed || generation != _projectLoadGeneration) return;
+                if (confirmed) {
+                  final relinked = await session.relinkVideo(replacement);
+                  video = (relinked['video'] as Map?)?.cast<String, dynamic>();
+                  analysisInvalidated = video?['analysis_invalidated'] == true;
+                  sourceMissing = false;
+                }
+              }
+            }
           }
         }
       }
@@ -1298,10 +1357,26 @@ class ProjectNotifier extends Notifier<ProjectState> {
           : _normalizeRoi(storedNetRoi.cast<String, dynamic>(), video);
       final restoredRoiSource = calibration?['source']?.toString() ?? 'manual';
       _applyVideoContext(payload);
+      if (video != null && !sourceMissing) {
+        final relinkedVideo = video;
+        state = state.copyWith(
+          videos: [
+            for (final row in state.videos)
+              row['id'] == relinkedVideo['id']
+                  ? {
+                      ...row,
+                      ...relinkedVideo,
+                      'source_exists': true,
+                      'source_status': 'linked',
+                      if (analysisInvalidated) 'roi': null,
+                      if (analysisInvalidated) 'candidate_count': 0,
+                    }
+                  : row,
+          ],
+        );
+      }
       _queueOutcomes.clear();
-      final openedVideos = ((payload['videos'] as List?) ?? const <dynamic>[])
-          .whereType<Map>()
-          .toList();
+      final openedVideos = state.videos;
       final missingSegments = <int>[
         for (final (index, item) in openedVideos.indexed)
           if (_segmentSourceMissing(item)) index + 1,

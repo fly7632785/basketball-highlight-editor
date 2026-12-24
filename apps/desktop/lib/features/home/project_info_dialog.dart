@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/app_log.dart';
+import '../../core/engine_client.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import '../export/open_export_directory.dart';
@@ -208,10 +209,15 @@ class _ProjectInfoDialogState extends State<ProjectInfoDialog> {
     } catch (error) {
       appLog('warn', 'project_info_dialog', '重新定位失败: $error');
       if (!mounted) return;
+      final isSourceChanged =
+          (error is EngineException && error.code == 'VIDEO_SOURCE_CHANGED') ||
+          error.toString().contains('VIDEO_SOURCE_CHANGED');
       setState(() {
         _relinkingVideoId = null;
-        _feedback =
-            l10n?.projectInfoRelinkFailed('$error') ?? '重新定位失败：$error';
+        _feedback = isSourceChanged
+            ? (l10n?.projectInfoRelinkSourceChanged ??
+                  '所选文件不是该项目原来的视频，请重新选择原视频文件；如果要换新视频，请新建项目。')
+            : (l10n?.projectInfoRelinkFailed('$error') ?? '重新定位失败：$error');
         _feedbackIsError = true;
       });
     }

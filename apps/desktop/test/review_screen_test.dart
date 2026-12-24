@@ -2301,7 +2301,7 @@ void main() {
     );
 
     expect(find.text('片段 00:03'), findsOneWidget);
-    await tester.tap(find.byTooltip('判为进球 (C / Enter)').at(1));
+    await tester.tap(find.byTooltip('判为进球 (C / Enter)').first);
     await tester.pump();
 
     expect(find.text('片段 00:12'), findsOneWidget);

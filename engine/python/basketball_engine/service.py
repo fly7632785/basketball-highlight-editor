@@ -1290,7 +1290,7 @@ class EngineService:
             if next_fingerprint != stored_fingerprint:
                 raise ProtocolError(
                     "VIDEO_SOURCE_CHANGED",
-                    "所选文件与原视频内容不一致，请重新选择原视频文件；如需更换为新视频，请使用重新关联功能",
+                    "所选文件与原视频内容不一致，请重新选择原视频文件；如需更换为新视频，请新建项目",
                 )
 
         with self._job_lock:
@@ -1313,7 +1313,7 @@ class EngineService:
                 if str(exc) == "VIDEO_SOURCE_CHANGED":
                     raise ProtocolError(
                         "VIDEO_SOURCE_CHANGED",
-                        "所选文件与原视频内容不一致，请重新选择原视频文件；如需更换为新视频，请使用重新关联功能",
+                        "所选文件与原视频内容不一致，请重新选择原视频文件；如需更换为新视频，请新建项目",
                     ) from exc
                 raise ProtocolError("VIDEO_NOT_FOUND", str(exc)) from exc
             except LookupError as exc:

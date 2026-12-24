@@ -707,6 +707,15 @@ class _GameEngine implements EngineTransport {
         if (openGate != null) await openGate!.future;
         if (openFails) throw StateError('ENGINE_TIMEOUT');
         return _context();
+      case 'relink_video_source':
+        final index = videos.indexWhere((item) => item['id'] == payload['video_id']);
+        videos[index] = {
+          ...videos[index],
+          'source_path': payload['new_path'],
+          'source_exists': true,
+          'source_status': 'linked',
+        };
+        return {'video': {...videos[index]}..remove('roi')};
       case 'relink_video':
         final index = videos.indexWhere((item) => item['id'] == payload['video_id']);
         videos[index] = {...videos[index], 'source_exists': true};

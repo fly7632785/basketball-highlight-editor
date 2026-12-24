@@ -39,6 +39,9 @@ class OpeningProject extends harness.FakeProject {
     String? relinkVideoButtonLabel,
     String? videoTypeLabel,
     bool rememberLibrary = true,
+    Future<bool> Function(String missingSourcePath)? confirmLocateMissingVideo,
+    Future<bool> Function(String selectedPath)? confirmReplaceDifferentVideo,
+    Future<String?> Function()? pickReplacementVideo,
   }) async {
     await stageOpen();
     return true;
@@ -49,6 +52,8 @@ class OpeningProject extends harness.FakeProject {
     String? openProjectButtonLabel,
     String? relinkVideoButtonLabel,
     String? videoTypeLabel,
+    Future<bool> Function(String missingSourcePath)? confirmLocateMissingVideo,
+    Future<bool> Function(String selectedPath)? confirmReplaceDifferentVideo,
   }) => openProject('/synthetic');
   @override
   Future<bool> startNewProject() async {

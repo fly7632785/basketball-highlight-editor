@@ -22,6 +22,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/tokens.dart';
 import 'project_name_dialog.dart';
 import 'project_info_dialog.dart';
+import 'relink_video_dialogs.dart';
 
 /// Home 屏:Hero slogan + 主 CTA / 当前项目 metrics / 最近项目网格 / 工作流指示。
 ///
@@ -41,28 +42,33 @@ class HomeScreen extends ConsumerWidget {
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
 
     final shots = state.candidates.where((it) => !isCandidateNonShot(it));
-    final included = shots
-        .where(
-          (it) =>
-              it['selection_status']?.toString() != 'excluded' &&
-              it['review_status']?.toString() != 'excluded',
-        )
-        .length;
+    final goals = shots.where((it) => candidateTier(it) == 'must').length;
     final excluded = shots
-        .where(
-          (it) =>
-              it['selection_status']?.toString() == 'excluded' ||
-              it['review_status']?.toString() == 'excluded',
-        )
+        .where((it) => candidateTier(it) == 'excluded')
         .length;
     final durationMs = (state.video?['duration_ms'] as num?)?.toInt() ?? 0;
     final busy = state.busy || state.exportRunning || state.analysisRunning;
+
+    Future<bool> confirmLocateMissing(String missingSourcePath) async {
+      if (!context.mounted) return false;
+      return showMissingVideoLocateDialog(
+        context,
+        fileName: missingVideoBaseName(missingSourcePath),
+      );
+    }
+
+    Future<bool> confirmReplaceDifferent(String _) async {
+      if (!context.mounted) return false;
+      return showRelinkDifferentVideoConfirmDialog(context);
+    }
 
     Future<void> openProject() async {
       if (await notifier.chooseOpenProject(
         openProjectButtonLabel: l10n?.openProject,
         relinkVideoButtonLabel: l10n?.relinkVideo,
         videoTypeLabel: context.bheText('视频'),
+        confirmLocateMissingVideo: confirmLocateMissing,
+        confirmReplaceDifferentVideo: confirmReplaceDifferent,
       )) {
         onProjectOpened?.call();
       }
@@ -102,6 +108,8 @@ class HomeScreen extends ConsumerWidget {
         relinkVideoButtonLabel: l10n?.relinkVideo,
         videoTypeLabel: context.bheText('视频'),
         rememberLibrary: item['project_origin_unverified'] != true,
+        confirmLocateMissingVideo: confirmLocateMissing,
+        confirmReplaceDifferentVideo: confirmReplaceDifferent,
       );
       appLog(opened ? 'info' : 'warn', 'home', '打开最近项目结束 ok=$opened');
       if (opened) {
@@ -278,8 +286,8 @@ class HomeScreen extends ConsumerWidget {
                       ),
                       _HomeStat(
                         label: l10n?.homeKept ?? '进球',
-                        value: '$included',
-                        color: included > 0 ? c.goal : null,
+                        value: '$goals',
+                        color: goals > 0 ? c.goal : null,
                       ),
                       _HomeStat(
                         label: l10n?.homeExcluded ?? '未进',
@@ -312,7 +320,7 @@ class HomeScreen extends ConsumerWidget {
                         label: Text(l10n?.exportHighlights ?? '导出集锦'),
                         icon: LucideIcons.download,
                         variant: CsButtonVariant.secondary,
-                        onPressed: included > 0
+                        onPressed: goals > 0
                             ? () => context.go('/export')
                             : null,
                       ),
@@ -939,7 +947,9 @@ class _ProjectCard extends StatelessWidget {
     final root = item['project_root']?.toString() ?? '';
     final deleteBlocked = _projectDeletionBlocked(item);
     final name = project['name']?.toString() ?? context.bheText('未命名项目');
-    final goals = statistics['included_count'] == null
+    final goals = statistics['must_count'] != null
+        ? _int(statistics['must_count'])
+        : statistics['goal_count'] != null
         ? _int(statistics['goal_count'])
         : _int(statistics['included_count']);
     final countsUnknown = statistics['candidate_count'] == null;
@@ -1228,9 +1238,9 @@ class _ProjectCard extends StatelessWidget {
                     countsUnknown
                         ? '— · ${_formatDuration(duration)}'
                         : l10n?.projectStats(
-                                goals,
                                 candidates,
                                 _formatDuration(duration),
+                                goals,
                               ) ??
                               '$goals 进球 · 共 $candidates 段 · ${_formatDuration(duration)}',
                     style: theme.textTheme.labelSmall?.copyWith(

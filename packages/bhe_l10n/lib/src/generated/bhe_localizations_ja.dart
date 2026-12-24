@@ -2562,7 +2562,7 @@ class BheLocalizationsJa extends BheLocalizations {
 
   @override
   String get reviewFilterGuide =>
-      'ゴール・要確認・ミス・非シュート・すべてを切り替えられます。判定同士はいつでも変更でき、書き出しの初期設定はゴールと要確認のみです。';
+      'ゴール・要確認・ミス・非シュート・すべてを切り替えられます。判定同士はいつでも変更でき、書き出しの初期設定はゴールのみです。';
 
   @override
   String get reviewShortcutsGuide =>
@@ -3304,6 +3304,10 @@ class BheLocalizationsJa extends BheLocalizations {
   String get projectInfoRelinkSuccess => '元動画を再リンクしました';
 
   @override
+  String get projectInfoRelinkSourceChanged =>
+      '選択したファイルはこのプロジェクトの元動画と一致しません。元の動画ファイルを選び直すか、別の動画を使う場合は新規プロジェクトを作成してください。';
+
+  @override
   String projectInfoRelinkFailed(String error) {
     return '再リンクに失敗しました：$error';
   }
@@ -3346,7 +3350,7 @@ class BheLocalizationsJa extends BheLocalizations {
 
   @override
   String get videoRotateConfirmBody =>
-      '動画の向きを回転すると、この動画の既存クリップとリング領域はクリアされ、再解析が必要になります。元動画ファイルは変更されません。';
+      '動画の向きを回転すると、この動画の既存クリップ、審査結果、リング領域、シューター割り当て、およびこの試合から保存した参照写真はすべて消去され、再解析が必要になります。元動画ファイルは変更されません。';
 
   @override
   String get videoRotateConfirmAction => '回転してクリア';
@@ -3371,4 +3375,37 @@ class BheLocalizationsJa extends BheLocalizations {
   String projectInfoRotated(int degrees) {
     return '回転 $degrees°';
   }
+
+  @override
+  String get missingVideoLocateTitle => '元動画ファイルが見つかりません';
+
+  @override
+  String missingVideoLocateBodyWithName(String fileName) {
+    return '元動画「$fileName」が見つかりません（移動または名前が変更された可能性があります）。元の動画ファイルを選び直すと、審査結果・リング領域・シューター割り当てをすべて保持できます。先にプロジェクトを開いて既存の記録を確認することもできます。';
+  }
+
+  @override
+  String get missingVideoLocateBody =>
+      '元動画ファイルが移動または名前変更された可能性があります。元の動画ファイルを選び直すと、審査結果・リング領域・シューター割り当てをすべて保持できます。先にプロジェクトを開いて既存の記録を確認することもできます。';
+
+  @override
+  String get missingVideoOpenWithoutRelink => 'このまま開く';
+
+  @override
+  String get missingVideoLocateAction => '元動画を選択';
+
+  @override
+  String get relinkDifferentVideoConfirmTitle =>
+      '選択した動画が元動画と異なります。置き換えてクリアしますか？';
+
+  @override
+  String get relinkDifferentVideoConfirmBody =>
+      '選択したファイルはこのプロジェクトの元動画ではありません。置き換えると、この動画の候補クリップ、審査結果、リング領域、シューター割り当て、この試合から保存した参照写真がすべて消去され、元に戻せません。記録を残す場合はキャンセルして元動画を選び直してください。';
+
+  @override
+  String get relinkDifferentVideoConfirmAction => '置き換えてクリア';
+
+  @override
+  String get importAutoDetectRoiNotFound =>
+      'リングを自動検出できませんでした。画面上で直接ドラッグしてリング領域を囲んでください。';
 }

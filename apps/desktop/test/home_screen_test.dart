@@ -34,6 +34,9 @@ class _FakeProjectNotifier extends ProjectNotifier {
     String? relinkVideoButtonLabel,
     String? videoTypeLabel,
     bool rememberLibrary = true,
+    Future<bool> Function(String missingSourcePath)? confirmLocateMissingVideo,
+    Future<bool> Function(String selectedPath)? confirmReplaceDifferentVideo,
+    Future<String?> Function()? pickReplacementVideo,
   }) async {
     openedRoot = root;
     return true;
