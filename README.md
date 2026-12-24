@@ -37,13 +37,13 @@ BHE 在自己的电脑或安卓手机上分析，先把疑似进球排好队，�
 
 ## 下载
 
-当前桌面版本：[v0.1.18](https://github.com/fly7632785/basketball-highlight-editor/releases/tag/v0.1.18)。也可从[官网](https://bhe.jafir.top/#download)或 [GitHub Releases](https://github.com/fly7632785/basketball-highlight-editor/releases)下载。
+当前桌面版本：[v0.1.19](https://github.com/fly7632785/basketball-highlight-editor/releases/tag/v0.1.19)。也可从[官网](https://bhe.jafir.top/#download)或 [GitHub Releases](https://github.com/fly7632785/basketball-highlight-editor/releases)下载。
 
 | 系统 | 安装包 | 说明 |
 |---|---|---|
-| macOS | [Apple 芯片](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-macos-arm64-v0.1.18-adhoc.dmg) · [Intel](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-macos-x86_64-v0.1.18-adhoc.dmg) | Intel Mac 需 macOS 13 及以上；Apple 芯片见现有说明。首次打开时右键选择「打开」。 |
-| Windows 10 / 11 | [x64 .zip](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18/BHE-windows-x64-v0.1.18.zip) | 下载后解压；安装与兼容性见[说明](docs/GETTING_STARTED.md)。 |
-| Android | [arm64-v8a .apk](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.18-android.1/BHE-android-arm64-v8a-v0.1.18-android.1-debug-signed.apk) | v0.1.18-android.1 侧载测试包，需允许安装未知来源应用。 |
+| macOS | [Apple 芯片](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.19/BHE-macos-arm64-v0.1.19-adhoc.dmg) · [Intel](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.19/BHE-macos-x86_64-v0.1.19-adhoc.dmg) | Intel Mac 需 macOS 13 及以上；Apple 芯片见现有说明。首次打开时右键选择「打开」。 |
+| Windows 10 / 11 | [x64 .zip](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.19/BHE-windows-x64-v0.1.19.zip) | 下载后解压；安装与兼容性见[说明](docs/GETTING_STARTED.md)。 |
+| Android | [arm64-v8a .apk](https://github.com/fly7632785/basketball-highlight-editor/releases/download/v0.1.19/BHE-android-arm64-v8a-v0.1.19-debug-signed.apk) | v0.1.19 侧载测试包，需允许安装未知来源应用。 |
 
 使用新版打包脚本构建的 Windows ZIP 原样随附微软 Visual C++ 运行库，来源及适用条款见解压后的 `THIRD_PARTY_NOTICES_VC_RUNTIME.txt`。
 
@@ -86,6 +86,7 @@ BHE 在自己的电脑或安卓手机上分析，先把疑似进球排好队，�
 
 | 版本 | 日期 | 主要更新 |
 |---|---|---|
+| v0.1.19 | 2026-12-24 | 投篮人分组支持跨场常用名单与自动补参考照，未命名分组按上衣颜色自动命名；整理页升级为三列大卡片并可一键存入常用名单，改名支持直接输入并默认勾选 2 张参考照。审核页默认先看进筐前后并支持持久切换看完整片段，「可能没进」片段不再跳位，放开按人导出；首页新增最近项目菜单与项目详情、原视频重定位和安全清缓存；新增日语与繁体中文界面，支持四语跟随系统与手动切换；修复手机杜比视界/HDR 预览与导出过曝，补充半场 45° 拍摄指南等。 |
 | v0.1.18-android.1 | 2026-12-16 | 手机端界面更新：重构审核页结构并采用三层语义色，5 个状态页签（全部、进球、待确认、未进、非投篮）与电脑端对齐，支持非投篮快捷切换与恢复、新建标签一步应用、移除标签切换闪烁并精简更多弹层；优化导出页画面卡布局与比赛数据本场亮点卡，并新增电脑版功能轻引导。 |
 | v0.1.18 | 2026-12-15 | 桌面端新增投篮人自动分组与整理工作台，支持整页预览、拖拽及快捷键批量归属球员；桌面端竖屏 9:16 导出支持全程自动跟球、导出前预览挑选并保存已准备好的预览。桌面与手机端新增「非投篮」状态（与进球、疑似、未进四态区分）及 1/2/3 分标记，升级比赛数据统计并支持导出 CSV，桌面端新增本场亮点卡片。修复 iPhone HDR 预览画面偏色发灰及无篮筐片段未自动跳过的问题，并优化全应用中英文文案。 |
 | v0.1.17 | 2026-11-28 | 修复 Windows 选文件闪退、桌面合并导出衔接停顿、Android 合并剪点丢帧和竖屏多球误跟。桌面混合帧率合并采用最高档，iPhone 竖屏导出跟随源帧率（最高 60 帧/秒） |
