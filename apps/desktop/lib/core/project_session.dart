@@ -436,6 +436,19 @@ class ProjectSession {
     );
   }
 
+  Future<JsonMap> setVideoUserRotation({
+    String? videoId,
+    required int userRotation,
+    bool clearAnalysis = false,
+  }) {
+    return engine.setVideoUserRotation(
+      projectRoot: _requireProjectRoot(),
+      videoId: videoId ?? _requireVideoId(),
+      userRotation: userRotation,
+      clearAnalysis: clearAnalysis,
+    );
+  }
+
   Future<JsonMap> extractPreview({
     int timeMs = 1000,
     String? videoId,

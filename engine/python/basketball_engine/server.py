@@ -86,7 +86,7 @@ def main() -> int:
     protected_commands = slow_commands | {
         "create_project", "delete_project", "start_analysis", "start_export", "start_shooter_grouping",
         "reorder_videos", "set_analysis_queue", "set_analysis_range",
-        "relink_video_source",
+        "relink_video_source", "set_video_user_rotation",
         "save_roi", "delete_player",
         "update_clip_range", "update_clip_ranges", "create_manual_candidate",
         "retry_analysis", "retry_export", "resume_export", "update_project_settings",
@@ -109,7 +109,7 @@ def main() -> int:
         command = request["command"]
         key = project_key(payload)
         request_id = request.get("request_id")
-        if key is not None and command in {"open_project", "link_video", "relink_video", "relink_video_source", "extract_preview", "suggest_roi", "delete_project", "create_project", "start_analysis"}:
+        if key is not None and command in {"open_project", "link_video", "relink_video", "relink_video_source", "set_video_user_rotation", "extract_preview", "suggest_roi", "delete_project", "create_project", "start_analysis"}:
             with service._job_lock:
                 if key in service._export_projects:
                     raise ProtocolError("PROJECT_BUSY", "项目正在导出，请等待完成或取消")

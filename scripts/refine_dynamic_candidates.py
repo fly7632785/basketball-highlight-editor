@@ -53,6 +53,7 @@ def parse_args():
     parser.add_argument("--min-score", type=float, default=0.0,
                         help="Keep only crossings at or above this multi-signal score.")
     parser.add_argument("--device", default="auto", choices=("auto", "cpu", "mps", "cuda", "dml", "coreml"))
+    parser.add_argument("--user-rotation", type=int, default=0, choices=(0, 90, 180, 270))
     parser.add_argument("--output", required=True)
     return parser.parse_args()
 
@@ -252,6 +253,8 @@ def main(args):
                 "batch": args.batch,
                 "rim": rim,
                 "net_roi": args.net_roi,
+                **({"user_rotation": int(getattr(args, "user_rotation", 0) or 0)}
+                   if int(getattr(args, "user_rotation", 0) or 0) else {}),
                 "signal_version": 4,
             }, sort_keys=True).encode()
             # 文件名截断到 24 位避免 Windows MAX_PATH 超限(见 scan_video)。
@@ -306,6 +309,7 @@ def main(args):
             start_time_override=group["start"],
             end_time_override=group["end"],
             net_roi=args.net_roi,
+            user_rotation=int(getattr(args, "user_rotation", 0) or 0),
         )
         for index in group_indices:
             center = float(candidates[index]["time"])

@@ -1686,5 +1686,30 @@
   "projectInfoStatusPending": "Pending review",
   "projectInfoStatusEmpty": "No clips",
   "projectInfoStatusAnalyzing": "Analyzing",
-  "projectInfoLoading": "Loading project details…"
+  "projectInfoLoading": "Loading project details…",
+  "videoRotate90": "Rotate 90°",
+  "videoRotateTooltip": "Rotate 90° clockwise (original video is not modified)",
+  "videoRotateConfirmTitle": "Rotate video and clear analysis results?",
+  "videoRotateConfirmBody": "Rotating the video clears existing clips and hoop regions for this video so you can re-analyze with the new orientation. Your original video file will not be modified.",
+  "videoRotateConfirmAction": "Rotate & Clear",
+  "videoRotateNoticeWithRoi": "Rotated to {degrees}°. Please confirm the hoop area again.",
+  "@videoRotateNoticeWithRoi": {
+    "placeholders": {
+      "degrees": { "type": "int" }
+    }
+  },
+  "videoRotateNoticeResetWithRoi": "Restored original orientation. Please confirm the hoop area again.",
+  "videoRotateNoticeAngle": "Rotated to {degrees}°",
+  "@videoRotateNoticeAngle": {
+    "placeholders": {
+      "degrees": { "type": "int" }
+    }
+  },
+  "videoRotateNoticeReset": "Restored original orientation",
+  "projectInfoRotated": "Rotated {degrees}°",
+  "@projectInfoRotated": {
+    "placeholders": {
+      "degrees": { "type": "int" }
+    }
+  }
 }

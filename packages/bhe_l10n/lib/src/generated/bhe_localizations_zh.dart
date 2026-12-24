@@ -3294,6 +3294,43 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get projectInfoLoading => '正在读取项目详情…';
+
+  @override
+  String get videoRotate90 => '旋转 90°';
+
+  @override
+  String get videoRotateTooltip => '顺时针旋转 90°（不修改原视频文件）';
+
+  @override
+  String get videoRotateConfirmTitle => '旋转画面并清空当前分析结果？';
+
+  @override
+  String get videoRotateConfirmBody =>
+      '旋转视频方向后，当前视频已有的候选片段与篮筐位置会失效，需要重新分析。原始视频文件不会被修改。';
+
+  @override
+  String get videoRotateConfirmAction => '旋转并清空';
+
+  @override
+  String videoRotateNoticeWithRoi(int degrees) {
+    return '画面已旋转至 $degrees°，请重新确认篮筐位置';
+  }
+
+  @override
+  String get videoRotateNoticeResetWithRoi => '已恢复原方向，请重新确认篮筐位置';
+
+  @override
+  String videoRotateNoticeAngle(int degrees) {
+    return '画面已旋转至 $degrees°';
+  }
+
+  @override
+  String get videoRotateNoticeReset => '已恢复原方向';
+
+  @override
+  String projectInfoRotated(int degrees) {
+    return '旋转 $degrees°';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6586,4 +6623,41 @@ class BheLocalizationsZhHant extends BheLocalizationsZh {
 
   @override
   String get projectInfoLoading => '正在讀取專案詳情…';
+
+  @override
+  String get videoRotate90 => '旋轉 90°';
+
+  @override
+  String get videoRotateTooltip => '順時針旋轉 90°（不修改原影片檔案）';
+
+  @override
+  String get videoRotateConfirmTitle => '旋轉畫面並清空目前分析結果？';
+
+  @override
+  String get videoRotateConfirmBody =>
+      '旋轉影片方向後，目前影片已有的候選片段與籃框位置會失效，需要重新分析。原始影片檔案不會被修改。';
+
+  @override
+  String get videoRotateConfirmAction => '旋轉並清空';
+
+  @override
+  String videoRotateNoticeWithRoi(int degrees) {
+    return '畫面已旋轉至 $degrees°，請重新確認籃框位置';
+  }
+
+  @override
+  String get videoRotateNoticeResetWithRoi => '已恢復原方向，請重新確認籃框位置';
+
+  @override
+  String videoRotateNoticeAngle(int degrees) {
+    return '畫面已旋轉至 $degrees°';
+  }
+
+  @override
+  String get videoRotateNoticeReset => '已恢復原方向';
+
+  @override
+  String projectInfoRotated(int degrees) {
+    return '旋轉 $degrees°';
+  }
 }

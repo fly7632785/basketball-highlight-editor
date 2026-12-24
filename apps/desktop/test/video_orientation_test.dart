@@ -341,4 +341,112 @@ void main() {
       );
     });
   });
+
+  group('手动旋转 user_rotation 与容器旋转合成口径', () {
+    test('normalizeUserRotation 和 nextUserRotation 按 0→90→180→270→0 循环', () {
+      expect(normalizeUserRotation(null), 0);
+      expect(normalizeUserRotation(0), 0);
+      expect(normalizeUserRotation(90), 90);
+      expect(normalizeUserRotation(180), 180);
+      expect(normalizeUserRotation(270), 270);
+      expect(normalizeUserRotation(45), 0);
+      expect(normalizeUserRotation(-90), 0);
+
+      expect(nextUserRotation(0), 90);
+      expect(nextUserRotation(90), 180);
+      expect(nextUserRotation(180), 270);
+      expect(nextUserRotation(270), 0);
+    });
+
+    test('effectiveVideoRotation 正确合成逆时针容器旋转与顺时针手动旋转', () {
+      // 无容器旋转 + 顺时针 90° => 等价逆时针 270°（RotatedBox 1 圈）
+      expect(effectiveVideoRotation(sourceRotation: 0, userRotation: 90), 270);
+      expect(
+        rotationQuarterTurns(
+          effectiveVideoRotation(sourceRotation: 0, userRotation: 90),
+        ),
+        1,
+      );
+      // 容器顺时针 90° (-90 CCW) + 用户顺时针 90° => 180°
+      expect(
+        effectiveVideoRotation(sourceRotation: -90, userRotation: 90),
+        180,
+      );
+      expect(
+        rotationQuarterTurns(
+          effectiveVideoRotation(sourceRotation: -90, userRotation: 90),
+        ),
+        2,
+      );
+      // 容器逆时针 90° (+90 CCW) + 用户顺时针 90° => 0°（回到编码方向）
+      expect(effectiveVideoRotation(sourceRotation: 90, userRotation: 90), 0);
+      expect(
+        rotationQuarterTurns(
+          effectiveVideoRotation(sourceRotation: 90, userRotation: 90),
+        ),
+        0,
+      );
+      // 容器 180° + 用户顺时针 270° => 逆时针 270°（顺时针 90°）
+      expect(
+        effectiveVideoRotation(sourceRotation: 180, userRotation: 270),
+        270,
+      );
+      expect(
+        rotationQuarterTurns(
+          effectiveVideoRotation(sourceRotation: 180, userRotation: 270),
+        ),
+        1,
+      );
+    });
+
+    test('硬件渲染只叠加 userRotation（不双重旋转容器角度）；软件渲染一次性应用合成角', () {
+      // 容器 -90 (90° CW) + 用户 90° CW
+      expect(
+        videoRotatePropertyFor(rotation: -90, useSoftware: false),
+        '0',
+      );
+      expect(
+        rotationQuarterTurns(
+          orientedVideoRotationFor(
+            rotation: -90,
+            userRotation: 90,
+            useSoftware: false,
+          ),
+        ),
+        1, // 硬件 mpv 已应用容器 90° CW，OrientedVideo 只加用户 90° CW
+      );
+
+      expect(
+        videoRotatePropertyFor(rotation: -90, useSoftware: true),
+        'no',
+      );
+      expect(
+        rotationQuarterTurns(
+          orientedVideoRotationFor(
+            rotation: -90,
+            userRotation: 90,
+            useSoftware: true,
+          ),
+        ),
+        2, // 软件 mpv 输出编码帧，OrientedVideo 一次性转 180°
+      );
+
+      // 容器 +90 (90° CCW) + 用户 90° CW => 合成 0°
+      // 软件渲染下 mpv 仍必须设 'no'（避开容器旋转缓冲区 bug），OrientedVideo 转 0 圈
+      expect(
+        videoRotatePropertyFor(rotation: 90, useSoftware: true),
+        'no',
+      );
+      expect(
+        rotationQuarterTurns(
+          orientedVideoRotationFor(
+            rotation: 90,
+            userRotation: 90,
+            useSoftware: true,
+          ),
+        ),
+        0,
+      );
+    });
+  });
 }

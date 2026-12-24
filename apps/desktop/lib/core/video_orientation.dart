@@ -102,6 +102,44 @@ class OrientedVideo extends StatelessWidget {
   }
 }
 
+/// 规范化用户手动旋转角度（顺时针 0/90/180/270），非法值当 0。
+int normalizeUserRotation(int? rotation) {
+  switch (rotation) {
+    case 90:
+    case 180:
+    case 270:
+      return rotation!;
+    default:
+      return 0;
+  }
+}
+
+/// 顺时针旋转一次（0 → 90 → 180 → 270 → 0）。
+int nextUserRotation(int? current) => (normalizeUserRotation(current) + 90) % 360;
+
+/// 读取视频容器声明的旋转角（逆时针角度）。
+int videoSourceRotation(JsonMap? video) =>
+    (video?['rotation'] as num?)?.toInt() ?? 0;
+
+/// 读取用户手动旋转角（顺时针 0/90/180/270）。
+int videoUserRotation(JsonMap? video) =>
+    normalizeUserRotation((video?['user_rotation'] as num?)?.toInt());
+
+/// 合成容器旋转（逆时针）与用户手动旋转（顺时针），返回等价逆时针角度（0/90/180/270）。
+int effectiveVideoRotation({
+  required int sourceRotation,
+  int userRotation = 0,
+}) {
+  final user = normalizeUserRotation(userRotation);
+  return ((sourceRotation - user) % 360 + 360) % 360;
+}
+
+/// 读取视频合成旋转角（逆时针角度）。
+int videoEffectiveRotation(JsonMap? video) => effectiveVideoRotation(
+  sourceRotation: videoSourceRotation(video),
+  userRotation: videoUserRotation(video),
+);
+
 /// 把逆时针的 [rotation] 换成 [RotatedBox] 用的顺时针四分之一圈数（0/1/2/3），非法值当 0。
 int rotationQuarterTurns(int rotation) {
   final normalized = ((-rotation % 360) + 360) % 360;
@@ -159,11 +197,25 @@ bool useSoftwareVideoFor(
 bool playerAppliesRotation({bool? useSoftware}) =>
     !(useSoftware ?? useSoftwareVideo());
 
-/// 传给 [OrientedVideo] 的旋转角：硬件渲染由播放器自行旋转，传 0 避免二次旋转。
+/// 传给 [OrientedVideo] 的旋转角（逆时针角度）：
+/// - 软件渲染：mpv 按编码方向输出（`video-rotate=no`），由 [OrientedVideo] 一次性应用
+///   容器旋转与用户手动旋转的合成角度；
+/// - 硬件渲染：mpv GPU 已按容器旋转元数据转正，[OrientedVideo] 只需再叠加用户手动旋转，
+///   避免二次旋转容器角度，且点击旋转可即时生效。
 int orientedVideoRotationFor({
   required int rotation,
+  int userRotation = 0,
   required bool useSoftware,
-}) => useSoftware ? rotation : 0;
+}) {
+  final user = normalizeUserRotation(userRotation);
+  if (useSoftware) {
+    return effectiveVideoRotation(
+      sourceRotation: rotation,
+      userRotation: user,
+    );
+  }
+  return ((-user) % 360 + 360) % 360;
+}
 
 /// 传给 mpv `video-rotate` 的属性值：
 /// - 硬件渲染：`'0'`（mpv 按容器旋转元数据自动转正）；

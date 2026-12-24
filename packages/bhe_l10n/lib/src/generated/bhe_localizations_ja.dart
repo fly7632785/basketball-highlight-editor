@@ -3325,4 +3325,41 @@ class BheLocalizationsJa extends BheLocalizations {
 
   @override
   String get projectInfoLoading => 'プロジェクト詳細を読み込み中…';
+
+  @override
+  String get videoRotate90 => '90° 回転';
+
+  @override
+  String get videoRotateTooltip => '時計回りに 90° 回転（元動画ファイルは変更されません）';
+
+  @override
+  String get videoRotateConfirmTitle => '動画を回転して解析結果をクリアしますか？';
+
+  @override
+  String get videoRotateConfirmBody =>
+      '動画の向きを回転すると、この動画の既存クリップとリング領域はクリアされ、再解析が必要になります。元動画ファイルは変更されません。';
+
+  @override
+  String get videoRotateConfirmAction => '回転してクリア';
+
+  @override
+  String videoRotateNoticeWithRoi(int degrees) {
+    return '$degrees° に回転しました。リング領域を再確認してください。';
+  }
+
+  @override
+  String get videoRotateNoticeResetWithRoi => '元の向きに戻しました。リング領域を再確認してください。';
+
+  @override
+  String videoRotateNoticeAngle(int degrees) {
+    return '$degrees° に回転しました';
+  }
+
+  @override
+  String get videoRotateNoticeReset => '元の向きに戻しました';
+
+  @override
+  String projectInfoRotated(int degrees) {
+    return '回転 $degrees°';
+  }
 }

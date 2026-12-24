@@ -135,7 +135,8 @@ String describeVideoForLog(Map<String, dynamic>? video) {
   final ext = dot < 0 || dot < path.length - 6 ? '?' : path.substring(dot + 1).toLowerCase();
   return 'id=${video['id']} ${video['width']}x${video['height']} '
       'fps=${video['fps']} video=${video['video_codec']} audio=${video['audio_codec']} '
-      'rotation=${video['rotation']} duration_ms=${video['duration_ms']} '
+      'rotation=${video['rotation']} user_rotation=${video['user_rotation'] ?? 0} '
+      'duration_ms=${video['duration_ms']} '
       'size=${video['source_size_bytes']} ext=$ext';
 }
 

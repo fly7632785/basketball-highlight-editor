@@ -161,6 +161,20 @@ class EngineSession {
     });
   }
 
+  Future<JsonMap> setVideoUserRotation({
+    required String projectRoot,
+    required String videoId,
+    required int userRotation,
+    bool clearAnalysis = false,
+  }) {
+    return client.request('set_video_user_rotation', <String, dynamic>{
+      'project_root': projectRoot,
+      'video_id': videoId,
+      'user_rotation': userRotation,
+      if (clearAnalysis) 'clear_analysis': true,
+    });
+  }
+
   Future<JsonMap> reorderVideos({
     required String projectRoot,
     required List<String> videoIds,

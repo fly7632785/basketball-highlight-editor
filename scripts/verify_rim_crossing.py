@@ -16,6 +16,11 @@ import cv2
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from basketball_highlight.net_motion import motion_box, net_motion_series, prepare  # noqa: E402
+from basketball_highlight.orientation import (  # noqa: E402
+    apply_user_rotation_to_size,
+    rotate_cv2_frame,
+    safe_user_rotation,
+)
 from basketball_highlight.inference import (  # noqa: E402
     current_device,
     load_detector,
@@ -44,6 +49,7 @@ def parse_args():
     parser.add_argument("--conf", type=float, default=0.05)
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--device", default="auto", choices=("auto", "cpu", "mps", "cuda", "dml", "coreml"))
+    parser.add_argument("--user-rotation", type=int, default=0, choices=(0, 90, 180, 270))
     parser.add_argument("--experiment-config", help="JSON object; defaults to BHE_RIM_EXPERIMENTS or {}")
     return parser.parse_args()
 
@@ -150,10 +156,12 @@ def main(args):
     cap = cv2.VideoCapture(str(args.video))
     if not cap.isOpened():
         raise RuntimeError(f"Unable to open video: {args.video}")
+    user_rotation = safe_user_rotation(getattr(args, "user_rotation", 0))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     frame_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     frame_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    frame_width, frame_height = apply_user_rotation_to_size(frame_width, frame_height, user_rotation)
     jobs, results = build_jobs(candidates, fps, total_frames, frame_width, frame_height)
     groups = group_jobs(jobs)
     print("progress=0.0", flush=True)
@@ -178,6 +186,7 @@ def main(args):
             ok, frame = cap.read()
             if not ok:
                 break
+            frame = rotate_cv2_frame(frame, user_rotation)
             for job in group["jobs"]:
                 if job["first"] <= frame_index <= job["last"]:
                     x1, y1, x2, y2 = job["box"]

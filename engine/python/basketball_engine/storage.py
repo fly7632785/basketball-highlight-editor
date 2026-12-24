@@ -13,6 +13,13 @@ from pathlib import Path
 from typing import Any, Dict, Iterable
 from uuid import uuid4
 
+from .orientation import (
+    apply_user_rotation_to_size,
+    effective_rotation_ccw,
+    normalize_user_rotation,
+    safe_user_rotation,
+    transition_size,
+)
 from .protocol import ProtocolError
 from .request_control import fingerprint
 from .tiers import RULE_VERSION, calibrate, calibration_from_rows, classify, evidence_dict, likely_miss
@@ -203,6 +210,7 @@ class ProjectStore:
             ("sort_index", "INTEGER NOT NULL DEFAULT 0"),
             ("recorded_at", "TEXT"),
             ("rotation", "INTEGER NOT NULL DEFAULT 0"),
+            ("user_rotation", "INTEGER NOT NULL DEFAULT 0 CHECK (user_rotation IN (0, 90, 180, 270))"),
             ("pix_fmt", "TEXT"),
             ("color_transfer", "TEXT"),
             ("color_primaries", "TEXT"),
@@ -587,6 +595,7 @@ class ProjectStore:
             videos.sort(key=lambda row: (row.get("sort_index", 0), row.get("created_at", ""), row["id"]))
             for video in videos:
                 video.setdefault("rotation", 0)
+                video["user_rotation"] = safe_user_rotation(video.get("user_rotation"))
                 video.setdefault("sort_index", 0)
                 exists = Path(video["source_path"]).is_file()
                 video.update(source_exists=exists, source_status="linked" if exists else "missing")
@@ -697,6 +706,7 @@ class ProjectStore:
             metadata.get("width"),
             metadata.get("height"),
             int(metadata.get("rotation") or 0),
+            safe_user_rotation(metadata.get("user_rotation")),
             metadata.get("fps"),
             metadata.get("video_codec"),
             metadata.get("audio_codec"),
@@ -715,12 +725,12 @@ class ProjectStore:
                 """
                 INSERT INTO videos (
                     id, project_id, source_path, source_size_bytes, source_mtime_ns,
-                    source_fingerprint, duration_ms, width, height, rotation, fps,
+                    source_fingerprint, duration_ms, width, height, rotation, user_rotation, fps,
                     video_codec, audio_codec,
                     analysis_start_ms, analysis_end_ms, recorded_at, sort_index,
                     pix_fmt, color_transfer, color_primaries, color_space,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                           (SELECT COALESCE(MAX(sort_index), -1) + 1 FROM videos), ?, ?, ?, ?, ?, ?)
                 """,
                 values,
@@ -762,6 +772,107 @@ class ProjectStore:
                 raise LookupError("VIDEO_NOT_FOUND")
         return self.video(video_id)
 
+    def _clear_video_cached_artifacts(self, video_id: str) -> None:
+        artifacts = self.root / "artifacts"
+        for pattern in (
+            artifacts / "previews" / f"{video_id}_*.jpg",
+            artifacts / "previews" / "shooters" / f"{video_id}_*.jpg",
+            artifacts / "proxies" / f"{video_id}_*",
+            artifacts / "detections" / f"{video_id}_*",
+            artifacts / "detections" / f"roi_suggestion_{video_id}.json",
+            artifacts / "review_clips" / f"{video_id}_*",
+        ):
+            parent = pattern.parent
+            if not parent.is_dir():
+                continue
+            for item in parent.glob(pattern.name):
+                try:
+                    if item.is_symlink() or not item.is_dir():
+                        item.unlink(missing_ok=True)
+                    else:
+                        shutil.rmtree(item, ignore_errors=True)
+                except OSError:
+                    continue
+        portrait_dir = artifacts / "portrait_previews"
+        if portrait_dir.is_dir():
+            for child in portrait_dir.iterdir():
+                try:
+                    if child.is_symlink() or not child.is_dir():
+                        child.unlink(missing_ok=True)
+                    else:
+                        shutil.rmtree(child, ignore_errors=True)
+                except OSError:
+                    continue
+
+    def set_video_user_rotation(
+        self,
+        video_id: str,
+        user_rotation: int,
+        *,
+        clear_analysis: bool = False,
+    ) -> Dict[str, Any]:
+        """Set manual clockwise rotation (0/90/180/270) and clear stale coordinates/caches."""
+        target_rotation = normalize_user_rotation(user_rotation)
+        previous = self.video(video_id)
+        if not previous:
+            raise LookupError("VIDEO_NOT_FOUND")
+        previous_rotation = safe_user_rotation(previous.get("user_rotation"))
+        if previous_rotation == target_rotation:
+            return {
+                "video": previous,
+                "changed": False,
+                "roi_cleared": False,
+                "candidates_cleared": 0,
+            }
+        next_width, next_height = transition_size(
+            previous.get("width"),
+            previous.get("height"),
+            previous_rotation,
+            target_rotation,
+        )
+        timestamp = now_iso()
+        with self.connect() as connection:
+            self._guard_shooter_conflict(connection, "relink")
+            self.guard_preparation(connection)
+            candidate_count = int(
+                connection.execute(
+                    "SELECT COUNT(*) FROM candidates WHERE video_id = ?",
+                    (video_id,),
+                ).fetchone()[0]
+            )
+            if candidate_count > 0 and not clear_analysis:
+                raise ValueError("ANALYSIS_CLEAR_CONFIRMATION_REQUIRED")
+            cursor = connection.execute(
+                """
+                UPDATE videos
+                SET user_rotation = ?, width = ?, height = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (target_rotation, next_width, next_height, timestamp, video_id),
+            )
+            if cursor.rowcount != 1:
+                raise LookupError("VIDEO_NOT_FOUND")
+            roi_cursor = connection.execute("DELETE FROM rois WHERE video_id = ?", (video_id,))
+            roi_cleared = roi_cursor.rowcount > 0
+            from .shooters import invalidate_video, retire_decisions
+            if candidate_count > 0:
+                retire_decisions(connection, video_id, {}, "video_rotated")
+                invalidate_video(connection, video_id)
+                connection.execute("DELETE FROM candidates WHERE video_id = ?", (video_id,))
+            else:
+                invalidate_video(connection, video_id)
+            connection.execute("DELETE FROM portrait_previews")
+        self._clear_video_cached_artifacts(video_id)
+        updated = self.video(video_id)
+        if not updated:
+            raise LookupError("VIDEO_NOT_FOUND")
+        return {
+            "video": updated,
+            "changed": True,
+            "roi_cleared": roi_cleared,
+            "candidates_cleared": candidate_count,
+        }
+
     def set_analysis_range(
         self,
         video_id: str,
@@ -793,16 +904,25 @@ class ProjectStore:
         if not previous:
             raise LookupError("VIDEO_NOT_FOUND")
         previous_fingerprint = previous.get("source_fingerprint")
+        previous_user_rotation = safe_user_rotation(previous.get("user_rotation"))
+        prev_source_width, prev_source_height = apply_user_rotation_to_size(
+            previous.get("width"), previous.get("height"), previous_user_rotation,
+        )
         next_fingerprint = metadata.get("source_fingerprint") or self._source_fingerprint(source_path)
         fingerprint_fields = (
-            "source_size_bytes", "duration_ms", "width",
-            "height", "fps", "video_codec", "audio_codec",
+            "source_size_bytes", "duration_ms",
+            "fps", "video_codec", "audio_codec",
         )
         analysis_invalidated = (
             previous_fingerprint is None
             or next_fingerprint is None
             or previous_fingerprint != next_fingerprint
+            or (prev_source_width, prev_source_height) != (metadata.get("width"), metadata.get("height"))
             or any(previous.get(field) != metadata.get(field) for field in fingerprint_fields)
+        )
+        next_user_rotation = 0 if analysis_invalidated else previous_user_rotation
+        next_width, next_height = apply_user_rotation_to_size(
+            metadata.get("width"), metadata.get("height"), next_user_rotation,
         )
         timestamp = now_iso()
         with self.connect() as connection:
@@ -812,7 +932,7 @@ class ProjectStore:
                 UPDATE videos SET
                     source_path = ?, source_size_bytes = ?, source_mtime_ns = ?,
                     source_fingerprint = ?, duration_ms = ?, width = ?, height = ?,
-                    rotation = ?, fps = ?,
+                    rotation = ?, user_rotation = ?, fps = ?,
                     video_codec = ?, audio_codec = ?,
                     pix_fmt = ?, color_transfer = ?, color_primaries = ?, color_space = ?,
                     status = 'linked', updated_at = ?
@@ -824,9 +944,10 @@ class ProjectStore:
                     metadata["source_mtime_ns"],
                     next_fingerprint,
                     metadata.get("duration_ms"),
-                    metadata.get("width"),
-                    metadata.get("height"),
+                    next_width,
+                    next_height,
                     int(metadata.get("rotation") or 0),
+                    next_user_rotation,
                     metadata.get("fps"),
                     metadata.get("video_codec"),
                     metadata.get("audio_codec"),
@@ -2162,6 +2283,8 @@ class ProjectStore:
             for row in raw_videos:
                 source_path = str(row.get("source_path") or "")
                 exists = bool(source_path) and Path(source_path).is_file()
+                source_rotation = int(row.get("rotation") or 0)
+                user_rotation = safe_user_rotation(row.get("user_rotation"))
                 videos.append({
                     "id": row["id"],
                     "source_path": source_path,
@@ -2170,7 +2293,9 @@ class ProjectStore:
                     "duration_ms": row.get("duration_ms"),
                     "width": row.get("width"),
                     "height": row.get("height"),
-                    "rotation": int(row.get("rotation") or 0),
+                    "rotation": source_rotation,
+                    "user_rotation": user_rotation,
+                    "effective_rotation": effective_rotation_ccw(source_rotation, user_rotation),
                     "fps": row.get("fps"),
                     "video_codec": row.get("video_codec"),
                     "audio_codec": row.get("audio_codec"),

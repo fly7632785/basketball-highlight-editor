@@ -16,6 +16,7 @@ import '../core/engine_session.dart';
 import '../core/engine_client.dart';
 import '../core/project_session.dart';
 import '../core/roi_geometry.dart';
+import '../core/video_orientation.dart';
 import '../core/video_segments.dart';
 import '../core/work_directory.dart';
 import 'notice_provider.dart';
@@ -200,6 +201,21 @@ class ProjectState {
     if (!multiVideo) return null;
     final index = videos.indexWhere((video) => video['id'] == videoId);
     return index < 0 ? null : index + 1;
+  }
+
+  /// 指定视频是否已有分析候选（无论当前列表是否加载完该视频候选）。
+  bool hasCandidatesForVideo(String? videoId) {
+    if (videoId == null || videoId.isEmpty) return false;
+    if (candidates.any((item) => item['video_id']?.toString() == videoId)) {
+      return true;
+    }
+    for (final item in videos) {
+      if (item['id']?.toString() == videoId &&
+          ((item['candidate_count'] as num?)?.toInt() ?? 0) > 0) {
+        return true;
+      }
+    }
+    return false;
   }
 
   bool get exportRunning {
@@ -2188,6 +2204,110 @@ class ProjectNotifier extends Notifier<ProjectState> {
       saved = true;
     }, successMessage: showNotice ? '分析范围已保存' : null);
     return saved;
+  }
+
+  /// 顺时针旋转当前选中视频 90°（0°/90°/180°/270° 循环，不修改原视频文件）。
+  Future<
+    ({
+      JsonMap video,
+      int userRotation,
+      bool roiCleared,
+      int candidatesCleared,
+    })?
+  >
+  rotateCurrentVideo({bool clearAnalysis = false}) async {
+    final current = state.video;
+    final videoId = current?['id']?.toString();
+    if (current == null || videoId == null || videoId.isEmpty) return null;
+    final nextRotation = nextUserRotation(videoUserRotation(current));
+    final generation = _projectLoadGeneration;
+    ({
+      JsonMap video,
+      int userRotation,
+      bool roiCleared,
+      int candidatesCleared,
+    })?
+    outcome;
+    await _runBusy(() async {
+      await flushReviewQueue();
+      if (_disposed || generation != _projectLoadGeneration) return;
+      final session = ref.read(projectSessionProvider);
+      final result = await session.setVideoUserRotation(
+        videoId: videoId,
+        userRotation: nextRotation,
+        clearAnalysis: clearAnalysis,
+      );
+      if (_disposed || generation != _projectLoadGeneration) return;
+      final updated = (result['video'] as Map?)?.cast<String, dynamic>();
+      if (updated == null) return;
+      final roiCleared = result['roi_cleared'] == true;
+      final candidatesCleared =
+          (result['candidates_cleared'] as num?)?.toInt() ?? 0;
+      final nextStats = (result['statistics'] as Map?)?.cast<String, dynamic>();
+      final nextVideos = [
+        for (final item in state.videos)
+          if (item['id']?.toString() == videoId)
+            <String, dynamic>{
+              ...item,
+              ...updated,
+              'roi': null,
+              if (candidatesCleared > 0) 'candidate_count': 0,
+            }
+          else
+            item,
+      ];
+      final nextCandidates = candidatesCleared > 0
+          ? state.candidates
+                .where((item) => item['video_id']?.toString() != videoId)
+                .toList()
+          : state.candidates;
+      final clearCurrentJob =
+          candidatesCleared > 0 && state.job?['video_id']?.toString() == videoId;
+      state = state.copyWith(
+        video: updated,
+        videos: nextVideos,
+        suggestedRoi: null,
+        netRoi: null,
+        hoopBbox: null,
+        roiSource: null,
+        roiConfidence: null,
+        roiSuggestionError: null,
+        previewPath: null,
+        candidates: nextCandidates,
+        statistics: nextStats ?? state.statistics,
+        job: clearCurrentJob ? null : state.job,
+        analysisResultRevision: candidatesCleared > 0
+            ? state.analysisResultRevision + 1
+            : state.analysisResultRevision,
+      );
+      outcome = (
+        video: updated,
+        userRotation: videoUserRotation(updated),
+        roiCleared: roiCleared,
+        candidatesCleared: candidatesCleared,
+      );
+      // 后台刷新新方向静帧预览（不影响实时播放器即刻转正）。
+      final timeMs = state.previewTimeMs;
+      unawaited(
+        session
+            .extractPreview(videoId: videoId, timeMs: timeMs)
+            .then((preview) {
+              if (_disposed ||
+                  generation != _projectLoadGeneration ||
+                  state.video?['id']?.toString() != videoId) {
+                return;
+              }
+              final path = preview['path']?.toString();
+              if (path != null && path.isNotEmpty) {
+                state = state.copyWith(previewPath: path);
+              }
+            })
+            .catchError((Object error) {
+              appLog('warn', 'import', '旋转后刷新静帧预览失败: $error');
+            }),
+      );
+    });
+    return outcome;
   }
 
   /// 等价 app.dart:_startAnalysis(445)。

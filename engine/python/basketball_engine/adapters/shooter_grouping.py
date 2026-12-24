@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from ..orientation import rotate_cv2_frame, safe_user_rotation
 from ..protocol import ProtocolError
 from .analysis import PipelineCancelled
 from .portrait import PortraitTracker, SAMPLE_FPS
@@ -447,7 +448,7 @@ def _select_shooter(seen):
     return best
 
 
-def _locate(capture, fps, candidate, model, cancel):
+def _locate(capture, fps, candidate, model, cancel, *, user_rotation: int = 0):
     event = candidate["event_time_ms"]
     evidence = candidate.get("evidence") or candidate.get("evidence_json") or {}
     if isinstance(evidence, str):
@@ -469,6 +470,7 @@ def _locate(capture, fps, candidate, model, cancel):
     primary_crop = None
     keep_in_mem = None
     for index, frame in PortraitTracker._sample_frames(capture, start, count, fps, cancel):
+        frame = rotate_cv2_frame(frame, user_rotation)
         if frame_w == 0:
             frame_h, frame_w = frame.shape[:2]
             primary_crop = _vertical_court_band_crop(frame_w, frame_h, hoop_bbox)
@@ -503,6 +505,7 @@ def _locate(capture, fps, candidate, model, cancel):
             ))
     else:
         for index, frame in PortraitTracker._sample_frames(capture, start, count, fps, cancel):
+            frame = rotate_cv2_frame(frame, user_rotation)
             clock = capture.get(cv2.CAP_PROP_POS_MSEC)
             target = (start + index / SAMPLE_FPS) * 1000
             ms = round(clock if math.isfinite(clock) and abs(clock - target) < 150 else target)
@@ -757,6 +760,7 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
         need_video = any(c["id"] not in reusable and c["id"] not in known_empty for c in vid_candidates)
         video_info = by_video.get(vid, {})
         source = video_info.get("source_path")
+        user_rotation = safe_user_rotation(video_info.get("user_rotation"))
         hoop_bbox = _extract_hoop_bbox(video=video_info)
         cap = cv2.VideoCapture(str(source)) if (need_video and source) else None
         try:
@@ -790,7 +794,14 @@ def group_shooters(*, videos, candidates, references, output_dir, progress, canc
                 else:
                     try:
                         c_ctx = c if (hoop_bbox is None or "hoop_bbox" in c) else {**c, "hoop_bbox": hoop_bbox}
-                        best = _locate(cap, cap.get(cv2.CAP_PROP_FPS) or 30., c_ctx, detector, cancel_check)
+                        best = (
+                            _locate(
+                                cap, cap.get(cv2.CAP_PROP_FPS) or 30., c_ctx, detector, cancel_check,
+                                user_rotation=user_rotation,
+                            )
+                            if user_rotation
+                            else _locate(cap, cap.get(cv2.CAP_PROP_FPS) or 30., c_ctx, detector, cancel_check)
+                        )
                     except (OSError, cv2.error):
                         failed.add(vid)
                     else:

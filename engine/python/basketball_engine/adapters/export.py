@@ -20,6 +20,7 @@ from uuid import uuid4
 from .analysis import PipelineCancelled, terminate_process
 from ..diagnostics import log_diagnostic, log_failed_command
 from ..media_tools import resolve_media_tool
+from ..orientation import ffmpeg_user_rotation_filter, safe_user_rotation
 from ..protocol import ProtocolError
 from .hdr import TONEMAP_FILTER, SDR_TAGS
 
@@ -393,6 +394,7 @@ def _effect_command(
     tonemap: bool = False,
     portrait: str | None = None,
     frame_rate: str | None = None,
+    user_rotation: int = 0,
 ) -> list[str]:
     """一条 ffmpeg 命令完成：切段、慢放、拼接、回放。所有段统一到同一个尺寸和音频格式再拼。"""
     width, height = (1080, 1920) if portrait else (frame_size or spec["size"])
@@ -401,6 +403,8 @@ def _effect_command(
         f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1"
     )
     color_filter = f"{TONEMAP_FILTER}," if tonemap else ""
+    rotate = ffmpeg_user_rotation_filter(user_rotation)
+    rotate_prefix = f"{rotate}," if rotate else ""
     portrait_prefix = f"{portrait}," if portrait else ""
     audio = spec["has_audio"]
     duration_ms = end_ms - start_ms
@@ -421,7 +425,8 @@ def _effect_command(
             continue
         pace = "setpts=PTS-STARTPTS" if speed == 1.0 else f"setpts=(PTS-STARTPTS)/{speed}"
         graph.append(
-            f"[0:v:0]setpts=PTS-STARTPTS,{portrait_prefix}trim=start={t0 / 1000:.3f}:end={t1 / 1000:.3f},{pace},{color_filter}{fit}[v{index}]"
+            f"[0:v:0]setpts=PTS-STARTPTS,trim=start={t0 / 1000:.3f}:end={t1 / 1000:.3f},"
+            f"{color_filter}{rotate_prefix}{portrait_prefix}{pace},{fit}[v{index}]"
         )
         if audio:
             tempo = "" if speed == 1.0 else f",atempo={speed}"
@@ -443,11 +448,15 @@ def _effect_command(
         ]
         if portrait:
             offset = (replay["start_ms"] - start_ms) / 1000
-            replay_filter = (f"setpts=PTS-STARTPTS+{offset:.3f}/TB,{portrait},"
-                             f"setpts=(PTS-STARTPTS)/{REPLAY_SPEED},{color_filter}")
+            replay_filter = (
+                f"setpts=PTS-STARTPTS+{offset:.3f}/TB,{color_filter}{rotate_prefix}{portrait},"
+                f"setpts=(PTS-STARTPTS)/{REPLAY_SPEED},"
+            )
         else:
-            replay_filter = (f"setpts=(PTS-STARTPTS)/{REPLAY_SPEED},{color_filter}"
-                             f"crop={crop_width}:{crop_height}:{crop_x}:{crop_y},")
+            replay_filter = (
+                f"setpts=(PTS-STARTPTS)/{REPLAY_SPEED},{color_filter}{rotate_prefix}"
+                f"crop={crop_width}:{crop_height}:{crop_x}:{crop_y},"
+            )
         graph.append(
             f"[1:v:0]{replay_filter}"
             f"fps={spec['fps']:.6f},{fit}[v{index}]"
@@ -497,6 +506,7 @@ def build_clip_command(
     merge: bool = False,
     whole_source: bool = False,
     seek_after_input: bool = False,
+    user_rotation: int = 0,
 ) -> list[str]:
     if start_ms < 0 or end_ms <= start_ms:
         raise ValueError("INVALID_CLIP_RANGE")
@@ -504,8 +514,13 @@ def build_clip_command(
     codec = video_codec or video_codecs()[0]
     codec_options = video_codec_options(codec)
     if effect:
-        command = _effect_command(source_video, start_ms, end_ms, output_path, codec_options, frame_size, effect, tonemap, portrait, frame_rate)
+        command = _effect_command(
+            source_video, start_ms, end_ms, output_path, codec_options,
+            frame_size, effect, tonemap, portrait, frame_rate,
+            user_rotation=user_rotation,
+        )
         return _with_frame_rate(command, frame_rate, merge)
+    rotate = ffmpeg_user_rotation_filter(user_rotation)
     # Before the first video frame, input seeking can discard audio while
     # locating the first keyframe. Trim on output for that short interval.
     seek = ["-ss", f"{start_ms / 1000:.3f}"]
@@ -524,10 +539,11 @@ def build_clip_command(
         *(
             ["-vf", ",".join(filter(None, [
                 TONEMAP_FILTER if tonemap else None,
+                rotate,
                 portrait,
                 (f"scale={frame_size[0]}:{frame_size[1]}:force_original_aspect_ratio=decrease,"
                  f"pad={frame_size[0]}:{frame_size[1]}:(ow-iw)/2:(oh-ih)/2,setsar=1") if frame_size else None,
-            ]))] if tonemap or frame_size or portrait else []
+            ]))] if tonemap or rotate or frame_size or portrait else []
         ),
         *codec_options,
         *(SDR_TAGS if tonemap else []),
@@ -1466,6 +1482,7 @@ def export_goal_clips(
                 published = publish_unique_output(temporary, preferred, before_publish=check_output_path)
 
             def clip_command(codec):
+                user_rotation = safe_user_rotation(candidate.get("user_rotation"))
                 command = build_clip_command(
                     Path(candidate["source_path"]),
                     start_ms,
@@ -1481,6 +1498,7 @@ def export_goal_clips(
                     merge=mode == "merge",
                     seek_after_input=not spec and start_ms < video_start_ms,
                     **({"portrait": portrait} if portrait else {}),
+                    **({"user_rotation": user_rotation} if user_rotation else {}),
                 )
                 return _with_video_tail(command, *video_tail) if video_tail and not spec else command
 

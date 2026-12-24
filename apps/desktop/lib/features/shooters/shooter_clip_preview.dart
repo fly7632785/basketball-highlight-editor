@@ -32,7 +32,8 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
   bool _useSoftware = useSoftwareVideo();
 
   _WorkspaceClip get _clip => widget.clip;
-  int get _rotation => (_clip.video?['rotation'] as num?)?.toInt() ?? 0;
+  int get _rotation => videoSourceRotation(_clip.video);
+  int get _userRotation => videoUserRotation(_clip.video);
 
   @override
   void initState() {
@@ -190,6 +191,7 @@ class _ShooterClipPreviewState extends State<_ShooterClipPreview> {
                             controller: _controller,
                             rotation: orientedVideoRotationFor(
                               rotation: _rotation,
+                              userRotation: _userRotation,
                               useSoftware: _useSoftware,
                             ),
                           ),

@@ -135,9 +135,16 @@ def _zone_signal(gray, hsv, background_gray):
 def scan_window(
     model, video, roi, center_time, window, sample_fps, scale, conf, device,
     rim=None, batch=8, start_time_override=None, end_time_override=None,
-    net_roi=None,
+    net_roi=None, user_rotation=0,
 ):
+    from basketball_highlight.orientation import (
+        apply_user_rotation_to_size,
+        rotate_cv2_frame,
+        safe_user_rotation,
+    )
+
     x1, y1, x2, y2 = roi
+    user_rotation = safe_user_rotation(user_rotation)
     crop_scale = effective_crop_scale(roi, scale)
     # Troubleshooting-only escape hatch back to the pre-clamp behaviour.  Not
     # exposed in the settings UI and not a supported user option.
@@ -158,10 +165,15 @@ def scan_window(
     frame_index = start_frame
     sample_index = 0
     previous_net = None
-    zones = _net_zones(
-        rim,
+    frame_w, frame_h = apply_user_rotation_to_size(
         int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or x2),
         int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or y2),
+        user_rotation,
+    )
+    zones = _net_zones(
+        rim,
+        frame_w,
+        frame_h,
         net_roi=net_roi,
     ) if rim else {}
     zone_history = {name: deque(maxlen=15) for name in zones}
@@ -253,6 +265,7 @@ def scan_window(
         ok, frame = cap.retrieve()
         if not ok:
             break
+        frame = rotate_cv2_frame(frame, user_rotation)
         crop = frame[y1:y2, x1:x2]
         if crop.size == 0:
             raise ValueError(f"ROI is outside the video frame: {roi}")

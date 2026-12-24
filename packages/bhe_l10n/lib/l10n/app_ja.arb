@@ -935,5 +935,15 @@
   "projectInfoStatusPending": "未確認",
   "projectInfoStatusEmpty": "クリップなし",
   "projectInfoStatusAnalyzing": "解析中",
-  "projectInfoLoading": "プロジェクト詳細を読み込み中…"
+  "projectInfoLoading": "プロジェクト詳細を読み込み中…",
+  "videoRotate90": "90° 回転",
+  "videoRotateTooltip": "時計回りに 90° 回転（元動画ファイルは変更されません）",
+  "videoRotateConfirmTitle": "動画を回転して解析結果をクリアしますか？",
+  "videoRotateConfirmBody": "動画の向きを回転すると、この動画の既存クリップとリング領域はクリアされ、再解析が必要になります。元動画ファイルは変更されません。",
+  "videoRotateConfirmAction": "回転してクリア",
+  "videoRotateNoticeWithRoi": "{degrees}° に回転しました。リング領域を再確認してください。",
+  "videoRotateNoticeResetWithRoi": "元の向きに戻しました。リング領域を再確認してください。",
+  "videoRotateNoticeAngle": "{degrees}° に回転しました",
+  "videoRotateNoticeReset": "元の向きに戻しました",
+  "projectInfoRotated": "回転 {degrees}°"
 }

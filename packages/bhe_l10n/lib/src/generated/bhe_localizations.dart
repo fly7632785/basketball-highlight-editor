@@ -5747,6 +5747,66 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'正在读取项目详情…'**
   String get projectInfoLoading;
+
+  /// No description provided for @videoRotate90.
+  ///
+  /// In zh, this message translates to:
+  /// **'旋转 90°'**
+  String get videoRotate90;
+
+  /// No description provided for @videoRotateTooltip.
+  ///
+  /// In zh, this message translates to:
+  /// **'顺时针旋转 90°（不修改原视频文件）'**
+  String get videoRotateTooltip;
+
+  /// No description provided for @videoRotateConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'旋转画面并清空当前分析结果？'**
+  String get videoRotateConfirmTitle;
+
+  /// No description provided for @videoRotateConfirmBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'旋转视频方向后，当前视频已有的候选片段与篮筐位置会失效，需要重新分析。原始视频文件不会被修改。'**
+  String get videoRotateConfirmBody;
+
+  /// No description provided for @videoRotateConfirmAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'旋转并清空'**
+  String get videoRotateConfirmAction;
+
+  /// No description provided for @videoRotateNoticeWithRoi.
+  ///
+  /// In zh, this message translates to:
+  /// **'画面已旋转至 {degrees}°，请重新确认篮筐位置'**
+  String videoRotateNoticeWithRoi(int degrees);
+
+  /// No description provided for @videoRotateNoticeResetWithRoi.
+  ///
+  /// In zh, this message translates to:
+  /// **'已恢复原方向，请重新确认篮筐位置'**
+  String get videoRotateNoticeResetWithRoi;
+
+  /// No description provided for @videoRotateNoticeAngle.
+  ///
+  /// In zh, this message translates to:
+  /// **'画面已旋转至 {degrees}°'**
+  String videoRotateNoticeAngle(int degrees);
+
+  /// No description provided for @videoRotateNoticeReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'已恢复原方向'**
+  String get videoRotateNoticeReset;
+
+  /// No description provided for @projectInfoRotated.
+  ///
+  /// In zh, this message translates to:
+  /// **'旋转 {degrees}°'**
+  String projectInfoRotated(int degrees);
 }
 
 class _BheLocalizationsDelegate

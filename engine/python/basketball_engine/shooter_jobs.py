@@ -367,6 +367,7 @@ def publish(store, db, jid, videos, items, rid, refs, results, checkpoint, direc
         "width",
         "height",
         "rotation",
+        "user_rotation",
     )
     usable = {
         v["id"]

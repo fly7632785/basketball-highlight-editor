@@ -3648,4 +3648,44 @@ class BheLocalizationsEn extends BheLocalizations {
 
   @override
   String get projectInfoLoading => 'Loading project details…';
+
+  @override
+  String get videoRotate90 => 'Rotate 90°';
+
+  @override
+  String get videoRotateTooltip =>
+      'Rotate 90° clockwise (original video is not modified)';
+
+  @override
+  String get videoRotateConfirmTitle =>
+      'Rotate video and clear analysis results?';
+
+  @override
+  String get videoRotateConfirmBody =>
+      'Rotating the video clears existing clips and hoop regions for this video so you can re-analyze with the new orientation. Your original video file will not be modified.';
+
+  @override
+  String get videoRotateConfirmAction => 'Rotate & Clear';
+
+  @override
+  String videoRotateNoticeWithRoi(int degrees) {
+    return 'Rotated to $degrees°. Please confirm the hoop area again.';
+  }
+
+  @override
+  String get videoRotateNoticeResetWithRoi =>
+      'Restored original orientation. Please confirm the hoop area again.';
+
+  @override
+  String videoRotateNoticeAngle(int degrees) {
+    return 'Rotated to $degrees°';
+  }
+
+  @override
+  String get videoRotateNoticeReset => 'Restored original orientation';
+
+  @override
+  String projectInfoRotated(int degrees) {
+    return 'Rotated $degrees°';
+  }
 }

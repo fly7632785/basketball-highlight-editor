@@ -73,6 +73,7 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
   bool _jumpToReviewWhenQueueDone = false;
   bool _draftLoaded = false;
   bool _applying = false;
+  bool _rotating = false;
   bool _showExistingDraft = false;
   Rect? _roi;
   Rect? _netRoi;
@@ -1502,6 +1503,120 @@ KeyedSubtree(
     }
   }
 
+  Future<bool> _confirmRotateClearAnalysis() async {
+    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final c = AppColors.of(context);
+    final theme = Theme.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const Key('rotate-clear-analysis-dialog'),
+        backgroundColor: c.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(CsRadius.md),
+          side: BorderSide(color: c.borderStrong),
+        ),
+        title: Text(
+          l10n?.videoRotateConfirmTitle ?? '旋转画面并清空当前分析结果？',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            color: c.textPrimary,
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Text(
+            l10n?.videoRotateConfirmBody ??
+                '旋转视频方向后，当前视频已有的候选片段与篮筐位置会失效，需要重新分析。原始视频文件不会被修改。',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: c.textSecondary,
+              height: 1.5,
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n?.cancel ?? '取消'),
+          ),
+          FilledButton(
+            key: const Key('confirm-rotate-clear-btn'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n?.videoRotateConfirmAction ?? '旋转并清空'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _rotateCurrentVideo() async {
+    final state = ref.read(projectProvider);
+    final video = state.video;
+    final videoId = video?['id']?.toString();
+    if (video == null ||
+        videoId == null ||
+        videoId.isEmpty ||
+        _rotating ||
+        _applying ||
+        state.busy ||
+        state.analysisRunning ||
+        state.exportRunning) {
+      return;
+    }
+    final hasAnalysis = state.hasCandidatesForVideo(videoId);
+    if (hasAnalysis) {
+      final confirmed = await _confirmRotateClearAnalysis();
+      if (!confirmed || !mounted) return;
+    }
+    final hadRoi =
+        _roi != null || _netRoi != null || state.suggestedRoi != null;
+    setState(() => _rotating = true);
+    try {
+      final result = await ref
+          .read(projectProvider.notifier)
+          .rotateCurrentVideo(clearAnalysis: hasAnalysis);
+      if (!mounted || result == null) return;
+      setState(() {
+        _roi = null;
+        _netRoi = null;
+        _hoopBbox = null;
+        _autoRoi = null;
+        _autoNetRoi = null;
+        _autoHoopBbox = null;
+        _netUserEdited = false;
+        _editingNet = false;
+      });
+      _scheduleDraftSave();
+      final l10n = Localizations.of<BheLocalizations>(
+        context,
+        BheLocalizations,
+      );
+      final angle = result.userRotation;
+      final needConfirmRoi = hadRoi || result.roiCleared;
+      final message = needConfirmRoi
+          ? (angle == 0
+                ? (l10n?.videoRotateNoticeResetWithRoi ?? '已恢复原方向，请重新确认篮筐位置')
+                : (l10n?.videoRotateNoticeWithRoi(angle) ??
+                      '画面已旋转至 $angle°，请重新确认篮筐位置'))
+          : (angle == 0
+                ? (l10n?.videoRotateNoticeReset ?? '已恢复原方向')
+                : (l10n?.videoRotateNoticeAngle(angle) ?? '画面已旋转至 $angle°'));
+      ref
+          .read(noticeProvider.notifier)
+          .push(
+            NoticeMessage(
+              id: 'video-rotate-${DateTime.now().microsecondsSinceEpoch}',
+              severity: NoticeSeverity.info,
+              title: message,
+            ),
+          );
+    } finally {
+      if (mounted) setState(() => _rotating = false);
+    }
+  }
+
   Widget _buildStep(BuildContext context, ProjectState state, bool busy) {
     switch (_step) {
       case 0:
@@ -1541,13 +1656,22 @@ KeyedSubtree(
           aspectRatio: videoWidth > 0 && videoHeight > 0
               ? videoWidth / videoHeight
               : 16 / 9,
-          rotation: (state.video?['rotation'] as num?)?.toInt() ?? 0,
+          rotation: videoSourceRotation(state.video),
+          userRotation: videoUserRotation(state.video),
           startMs: _analysisStartMs,
           endMs: _analysisEndMs,
           enabled:
               (!busy || state.roiDetecting) &&
               !state.analysisRunning &&
               !state.exportRunning,
+          onRotate:
+              !busy &&
+                  !_rotating &&
+                  !state.analysisRunning &&
+                  !state.exportRunning &&
+                  state.video != null
+              ? () => unawaited(_rotateCurrentVideo())
+              : null,
           onChanged: (start, end) {
             setState(() {
               _analysisStartMs = start;
@@ -1575,7 +1699,16 @@ KeyedSubtree(
           editingNet: _editingNet,
           enabled: state.video != null && !busy,
           aspectRatio: sourceWidth / sourceHeight,
-          rotation: (state.video?['rotation'] as num?)?.toInt() ?? 0,
+          rotation: videoSourceRotation(state.video),
+          userRotation: videoUserRotation(state.video),
+          onRotate:
+              state.video != null &&
+                  !busy &&
+                  !_rotating &&
+                  !state.analysisRunning &&
+                  !state.exportRunning
+              ? () => unawaited(_rotateCurrentVideo())
+              : null,
           onEditNetChanged: (value) => setState(() => _editingNet = value),
           onPreviewTimeChanged: (timeMs) {
             // 检测区域步骤由播放器即时 seek 呈现,这里只同步时间到
@@ -2141,6 +2274,64 @@ class _VideoProbe extends StatelessWidget {
   }
 }
 
+class _RotateVideoButton extends StatelessWidget {
+  const _RotateVideoButton({
+    required this.userRotation,
+    required this.onPressed,
+  });
+
+  final int userRotation;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
+    final label = l10n?.videoRotate90 ?? '旋转 90°';
+    final tooltip = l10n?.videoRotateTooltip ?? '顺时针旋转 90°（不修改原视频文件）';
+    return Tooltip(
+      message: tooltip,
+      child: TextButton.icon(
+        key: const Key('import-rotate-video-button'),
+        onPressed: onPressed,
+        style: _compactTextButtonStyle(context),
+        icon: const Icon(LucideIcons.rotateCw, size: 15),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label),
+            if (userRotation != 0) ...[
+              const SizedBox(width: 5),
+              Container(
+                key: const Key('import-rotate-angle-badge'),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: c.orange.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(CsRadius.sm),
+                  border: Border.all(
+                    color: c.orange.withValues(alpha: 0.35),
+                    width: 0.5,
+                  ),
+                ),
+                child: Text(
+                  '$userRotation°',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: c.orange,
+                    height: 1.2,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _AnalysisStep extends StatelessWidget {
   const _AnalysisStep({
     required this.videoPath,
@@ -2151,6 +2342,8 @@ class _AnalysisStep extends StatelessWidget {
     required this.enabled,
     required this.onChanged,
     this.rotation = 0,
+    this.userRotation = 0,
+    this.onRotate,
   });
   final String? videoPath;
   final int durationMs;
@@ -2160,6 +2353,8 @@ class _AnalysisStep extends StatelessWidget {
   final bool enabled;
   final void Function(int startMs, int endMs) onChanged;
   final int rotation;
+  final int userRotation;
+  final VoidCallback? onRotate;
 
   @override
   Widget build(BuildContext context) {
@@ -2174,6 +2369,8 @@ class _AnalysisStep extends StatelessWidget {
         durationMs: durationMs,
         aspectRatio: aspectRatio,
         rotation: rotation,
+        userRotation: userRotation,
+        onRotate: onRotate,
         startMs: startMs,
         endMs: endMs,
         enabled: enabled,
@@ -2329,6 +2526,8 @@ class _DetectionStep extends ConsumerStatefulWidget {
     required this.onChanged,
     required this.onResetCurrent,
     this.rotation = 0,
+    this.userRotation = 0,
+    this.onRotate,
   });
   final ProjectState state;
   final Rect? hoopBbox;
@@ -2338,6 +2537,8 @@ class _DetectionStep extends ConsumerStatefulWidget {
   final bool enabled;
   final double aspectRatio;
   final int rotation;
+  final int userRotation;
+  final VoidCallback? onRotate;
   final ValueChanged<bool> onEditNetChanged;
   final ValueChanged<int> onPreviewTimeChanged;
   final VoidCallback onPreviewPlaybackToggled;
@@ -2622,7 +2823,12 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
               Expanded(
                 child: Wrap(
                   alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    _RotateVideoButton(
+                      userRotation: widget.userRotation,
+                      onPressed: widget.onRotate,
+                    ),
                     TextButton.icon(
                       key: const Key('hoop-example-open'),
                       onPressed: () => showHoopExampleDialog(context),
@@ -2694,6 +2900,7 @@ KeyedSubtree(
             previewPath: state.previewPath,
             aspectRatio: widget.aspectRatio,
             rotation: widget.rotation,
+            userRotation: widget.userRotation,
             roi: widget.editingNet ? widget.netRoi : widget.roi,
             secondaryRoi: widget.editingNet ? widget.roi : widget.netRoi,
             activeColor: widget.editingNet ? Colors.white : c.orange,
@@ -3633,12 +3840,16 @@ class _AnalysisRangeEditor extends ConsumerStatefulWidget {
     required this.onChanged,
     required this.onCommit,
     this.rotation = 0,
+    this.userRotation = 0,
+    this.onRotate,
   });
 
   final String? videoPath;
   final int durationMs;
   final double aspectRatio;
   final int rotation;
+  final int userRotation;
+  final VoidCallback? onRotate;
   final int startMs;
   final int endMs;
   final bool enabled;
@@ -3924,6 +4135,7 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                               controller: controller,
                               rotation: orientedVideoRotationFor(
                                 rotation: widget.rotation,
+                                userRotation: widget.userRotation,
                                 useSoftware: _useSoftware,
                               ),
                               fit: BoxFit.cover,
@@ -4023,6 +4235,11 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                   ),
                 ),
               ),
+              if (widget.onRotate != null || widget.userRotation != 0)
+                _RotateVideoButton(
+                  userRotation: widget.userRotation,
+                  onPressed: widget.onRotate,
+                ),
             ],
           ),
           _AnalysisTimeline(
@@ -4649,6 +4866,7 @@ class _RoiCanvas extends StatefulWidget {
     this.videoController,
     this.useSoftwareVideo = false,
     this.rotation = 0,
+    this.userRotation = 0,
   });
 
   final bool enabled;
@@ -4657,6 +4875,7 @@ class _RoiCanvas extends StatefulWidget {
   final bool useSoftwareVideo;
   final double aspectRatio;
   final int rotation;
+  final int userRotation;
   final Rect? roi;
   final Rect? secondaryRoi;
   final Color activeColor;
@@ -4836,6 +5055,7 @@ class _RoiCanvasState extends State<_RoiCanvas> {
                                     controller: widget.videoController,
                                     rotation: orientedVideoRotationFor(
                                       rotation: widget.rotation,
+                                      userRotation: widget.userRotation,
                                       useSoftware: widget.useSoftwareVideo,
                                     ),
                                     fit: BoxFit.cover,
@@ -5868,7 +6088,12 @@ ButtonStyle _compactTextButtonStyle(BuildContext context) {
     minimumSize: const Size(0, 28),
     padding: const EdgeInsets.symmetric(horizontal: 10),
     visualDensity: VisualDensity.compact,
-    textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
+    textStyle:
+        Theme.of(context).textTheme.labelMedium?.copyWith(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w500,
+        ) ??
+        const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(CsRadius.md),
     ),

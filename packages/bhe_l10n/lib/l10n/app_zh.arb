@@ -2391,5 +2391,30 @@
   "projectInfoStatusPending": "待审核",
   "projectInfoStatusEmpty": "暂无片段",
   "projectInfoStatusAnalyzing": "分析中",
-  "projectInfoLoading": "正在读取项目详情…"
+  "projectInfoLoading": "正在读取项目详情…",
+  "videoRotate90": "旋转 90°",
+  "videoRotateTooltip": "顺时针旋转 90°（不修改原视频文件）",
+  "videoRotateConfirmTitle": "旋转画面并清空当前分析结果？",
+  "videoRotateConfirmBody": "旋转视频方向后，当前视频已有的候选片段与篮筐位置会失效，需要重新分析。原始视频文件不会被修改。",
+  "videoRotateConfirmAction": "旋转并清空",
+  "videoRotateNoticeWithRoi": "画面已旋转至 {degrees}°，请重新确认篮筐位置",
+  "@videoRotateNoticeWithRoi": {
+    "placeholders": {
+      "degrees": { "type": "int" }
+    }
+  },
+  "videoRotateNoticeResetWithRoi": "已恢复原方向，请重新确认篮筐位置",
+  "videoRotateNoticeAngle": "画面已旋转至 {degrees}°",
+  "@videoRotateNoticeAngle": {
+    "placeholders": {
+      "degrees": { "type": "int" }
+    }
+  },
+  "videoRotateNoticeReset": "已恢复原方向",
+  "projectInfoRotated": "旋转 {degrees}°",
+  "@projectInfoRotated": {
+    "placeholders": {
+      "degrees": { "type": "int" }
+    }
+  }
 }

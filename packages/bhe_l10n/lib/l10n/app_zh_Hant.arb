@@ -935,5 +935,15 @@
   "projectInfoStatusPending": "待審核",
   "projectInfoStatusEmpty": "暫無片段",
   "projectInfoStatusAnalyzing": "分析中",
-  "projectInfoLoading": "正在讀取專案詳情…"
+  "projectInfoLoading": "正在讀取專案詳情…",
+  "videoRotate90": "旋轉 90°",
+  "videoRotateTooltip": "順時針旋轉 90°（不修改原影片檔案）",
+  "videoRotateConfirmTitle": "旋轉畫面並清空目前分析結果？",
+  "videoRotateConfirmBody": "旋轉影片方向後，目前影片已有的候選片段與籃框位置會失效，需要重新分析。原始影片檔案不會被修改。",
+  "videoRotateConfirmAction": "旋轉並清空",
+  "videoRotateNoticeWithRoi": "畫面已旋轉至 {degrees}°，請重新確認籃框位置",
+  "videoRotateNoticeResetWithRoi": "已恢復原方向，請重新確認籃框位置",
+  "videoRotateNoticeAngle": "畫面已旋轉至 {degrees}°",
+  "videoRotateNoticeReset": "已恢復原方向",
+  "projectInfoRotated": "旋轉 {degrees}°"
 }

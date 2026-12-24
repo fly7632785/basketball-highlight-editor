@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .analysis import PipelineCancelled
 from .portrait_tracks import Ball, game_ball_path, select_shots
+from ..orientation import apply_user_rotation_to_size, rotate_cv2_frame, safe_user_rotation
 
 SAMPLE_FPS = 10
 MAX_SPEED = 1.2  # crop widths / second
@@ -495,8 +496,10 @@ class PortraitTracker:
         try:
             if not capture.isOpened():
                 raise OSError("竖屏跟球无法读取源视频")
+            user_rotation = safe_user_rotation(candidate.get("user_rotation"))
             width = int(capture.get(cv2.CAP_PROP_FRAME_WIDTH))
             height = int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT))
+            width, height = apply_user_rotation_to_size(width, height, user_rotation)
             fps = capture.get(cv2.CAP_PROP_FPS)
             if width <= 0 or height <= 0 or fps <= 0:
                 raise ValueError("INVALID_PORTRAIT_DIMENSIONS")
@@ -517,7 +520,8 @@ class PortraitTracker:
 
             def samples():
                 for index, frame in self._sample_frames(capture, start, sample_count, fps, cancel_check):
-                    yield index, cv2.resize(frame, square_size) if square_size else frame
+                    rotated = rotate_cv2_frame(frame, user_rotation)
+                    yield index, cv2.resize(rotated, square_size) if square_size else rotated
 
             ball_frames, hoop_frames, people = [], [], []
             full_frame_model, full_frame_device = (

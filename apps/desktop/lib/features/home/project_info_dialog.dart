@@ -1558,6 +1558,10 @@ String _videoSpecLine(Map<String, dynamic> video, BheLocalizations? l10n) {
         : (l10n?.projectInfoLandscape ?? '横屏');
     parts.add('$w×$h $orient');
   }
+  final userRotation = _int(video['user_rotation']);
+  if (userRotation == 90 || userRotation == 180 || userRotation == 270) {
+    parts.add(l10n?.projectInfoRotated(userRotation) ?? '旋转 $userRotation°');
+  }
   final fps = video['fps'];
   if (fps is num && fps > 0) {
     final fpsText = (fps - fps.roundToDouble()).abs() < 0.05

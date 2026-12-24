@@ -55,6 +55,13 @@ from .adapters.hdr import color_plan, hdr_filter_available, HDR_UNKNOWN, TONEMAP
 from .adapters.runtime_preflight import DetectorPreflight, runtime_error
 from .adapters.standalone_portrait import StandalonePortrait
 from basketball_highlight.runtime_errors import is_runtime_failure
+from .orientation import (
+    apply_user_rotation_to_size,
+    ffmpeg_user_rotation_filter,
+    normalize_user_rotation,
+    safe_user_rotation,
+    swaps_dimensions,
+)
 from .protocol import ProtocolError
 from .request_control import fingerprint, check_cancelled, request_cancelled, begin_commit, set_cancel_event, heavy_worker_lease
 from .tiers import filter_candidates
@@ -208,6 +215,7 @@ class EngineService:
             "link_video": self.link_video,
             "relink_video": self.relink_video,
             "relink_video_source": self.relink_video_source,
+            "set_video_user_rotation": self.set_video_user_rotation,
             "reorder_videos": self.reorder_videos,
             "set_analysis_queue": self.set_analysis_queue,
             "extract_preview": self.extract_preview,
@@ -378,22 +386,28 @@ class EngineService:
                     probed.get("color_space"),
                 )
                 store._color_backfilled = True
+            user_rotation = safe_user_rotation(video.get("user_rotation"))
+            expected_width, expected_height = apply_user_rotation_to_size(
+                probed["width"],
+                probed["height"],
+                user_rotation,
+            )
             # 只修正横竖互换的记录（旧版本存的是编码尺寸），其它差异不动。
             # 宽高相等的视频（1:1）互换后还是一样，不能算方向错，否则每次打开项目
             # 都会重跑 relink，指纹为空的老库还会被清掉篮筐和候选。
             orientation_wrong = (
                 video.get("width") != video.get("height")
                 and (video.get("width"), video.get("height")) == (
-                    probed["height"],
-                    probed["width"],
+                    expected_height,
+                    expected_width,
                 )
             )
             # 尺寸已经对、只是没存过旋转角（加 rotation 列之前写入的项目）：
             # 只补字段，不动 ROI 和候选，否则用户已有的标注会被清掉。
             # 尺寸既不是互换也存错的记录不去碰，那种情况补个角度只会误导。
             size_matches = (video.get("width"), video.get("height")) == (
-                probed["width"],
-                probed["height"],
+                expected_width,
+                expected_height,
             )
             missing_rotation = (
                 size_matches
@@ -861,19 +875,22 @@ class EngineService:
             if not isinstance(parameters, dict):
                 parameters = {}
             recorded_fingerprint = parameters.get("source_fingerprint")
+            video_user_rotation = safe_user_rotation(video.get("user_rotation"))
             if recorded_fingerprint:
                 # 新任务按指纹和方向核对；视频记录没有指纹时不能证明来源一致。
                 trusted = (
                     bool(video.get("source_fingerprint"))
                     and recorded_fingerprint == video.get("source_fingerprint")
                     and parameters.get("source_rotation") == int(video.get("rotation") or 0)
+                    and safe_user_rotation(parameters.get("user_rotation")) == video_user_rotation
                 )
             else:
                 # 0.1.13 及更早的任务没存指纹：用路径 + 尺寸 + mtime 证明源没被换过
                 # （口径同 _validated_original_source 判「源未变」，当前文件与视频记录
                 # 已由 _validated_source 核对）。少了任何一项就不复用。
                 trusted = (
-                    parameters.get("source_size_bytes") is not None
+                    video_user_rotation == 0
+                    and parameters.get("source_size_bytes") is not None
                     and parameters.get("source_mtime_ns") is not None
                     and video_size is not None
                     and video_mtime is not None
@@ -985,6 +1002,7 @@ class EngineService:
         self._ensure_detector_ready(model_path, device)
         output = store.root / "artifacts" / "detections" / f"roi_suggestion_{video_id}.json"
         script = repo_root / "scripts" / "detect_auto_roi.py"
+        user_rotation = safe_user_rotation(video.get("user_rotation"))
         command = [
             sys.executable,
             str(script),
@@ -1006,6 +1024,7 @@ class EngineService:
             str(confidence),
             "--device",
             str(payload.get("device") or "auto").strip().lower(),
+            *(["--user-rotation", str(user_rotation)] if user_rotation else []),
         ]
         check_cancelled()
         try:
@@ -1302,12 +1321,74 @@ class EngineService:
         details = self.get_project_details({"project_root": str(store.root)})
         return {"video": video, "details": details}
 
-    def _preview_frame_vf(self, source: Path, scale: str = "scale=640:-2") -> str:
-        """抽帧用的 -vf：HDR 源片先做与导出一致的 SDR 色调映射，再缩放。
+    def set_video_user_rotation(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        video_id = payload.get("video_id")
+        if not isinstance(video_id, str) or not video_id:
+            raise ProtocolError("INVALID_REQUEST", "缺少 video_id")
+        if "user_rotation" not in payload:
+            raise ProtocolError("INVALID_REQUEST", "缺少 user_rotation")
+        try:
+            user_rotation = normalize_user_rotation(payload.get("user_rotation"))
+        except ValueError as exc:
+            raise ProtocolError("INVALID_REQUEST", "旋转角度仅支持 0、90、180、270") from exc
+        clear_analysis = payload.get("clear_analysis", False)
+        if not isinstance(clear_analysis, bool):
+            raise ProtocolError("INVALID_REQUEST", "clear_analysis 必须是布尔值")
+        store = self._require_store(payload)
+        project = store.project()
+        if not project:
+            raise ProtocolError("PROJECT_INVALID", "项目尚未初始化")
+        with self._job_lock:
+            if str(store.root) in self._export_projects:
+                raise ProtocolError(
+                    "PROJECT_BUSY",
+                    "项目仍有任务运行，请先取消任务后再旋转视频",
+                )
+            shooter_jobs.reconcile(self, store, project["id"])
+            active = store.list_jobs(
+                project_id=project["id"],
+                states=("queued", "running"),
+            )
+            if active:
+                raise ProtocolError(
+                    "PROJECT_BUSY",
+                    "项目仍有任务运行，请先取消任务后再旋转视频",
+                    {"job_ids": [job["id"] for job in active]},
+                )
+            try:
+                result = store.set_video_user_rotation(
+                    video_id,
+                    user_rotation,
+                    clear_analysis=clear_analysis,
+                )
+            except LookupError as exc:
+                raise ProtocolError("VIDEO_NOT_FOUND", "视频不存在") from exc
+            except ValueError as exc:
+                if str(exc) == "ANALYSIS_CLEAR_CONFIRMATION_REQUIRED":
+                    raise ProtocolError(
+                        "ANALYSIS_CLEAR_CONFIRMATION_REQUIRED",
+                        "旋转视频将清空当前视频的分析结果，请确认后继续",
+                    ) from exc
+                raise ProtocolError("INVALID_REQUEST", str(exc)) from exc
+            cache = getattr(self, "_proxy_probe_cache", None)
+            if isinstance(cache, dict):
+                cache.clear()
+        return {**result, "statistics": store.statistics()}
+
+    def _preview_frame_vf(
+        self,
+        source: Path,
+        scale: str = "scale=640:-2",
+        *,
+        user_rotation: int = 0,
+    ) -> str:
+        """抽帧用的 -vf：HDR 源片先做与导出一致的 SDR 色调映射，再应用手动旋转，最后缩放。
 
         判定复用 color_plan（PQ/HLG+10bit+BT.2020 且 ffmpeg 有 zscale/tonemap）；
-        不满足条件时不映射，保持原行为。代理视频是 SDR，不走这里。
+        不满足条件时不映射，保持原行为。代理视频是 SDR 且已带手动旋转，不走这里。
         """
+        rotate = ffmpeg_user_rotation_filter(user_rotation)
+        tonemap = False
         try:
             info = self.inspect_video({"video_path": str(source)})
             tonemap, warning = color_plan(info)
@@ -1315,11 +1396,11 @@ class EngineService:
                 log_diagnostic(f"preview color warning: {warning}")
         except (ProtocolError, OSError) as exc:
             log_diagnostic(f"preview HDR probe failed: {exc}")
-            return scale
-        if not tonemap:
-            return scale
-        log_diagnostic(f"preview tonemap enabled: {source.name}")
-        return f"{TONEMAP_FILTER},{scale}"
+        if tonemap:
+            log_diagnostic(f"preview tonemap enabled: {source.name}")
+        return ",".join(
+            part for part in (TONEMAP_FILTER if tonemap else None, rotate, scale) if part
+        )
 
     def _cached_proxy_probe(self, proxy_path) -> Dict[str, Any]:
         """审核页批量取预览时，每个时间点都会为校验几何而 ffprobe 同一个代理
@@ -1398,12 +1479,16 @@ class EngineService:
                 proxy_tonemap, _ = color_plan(info)
             except (ProtocolError, OSError, ValueError, TypeError):
                 check_cancelled()
+        user_rotation = safe_user_rotation(video.get("user_rotation"))
         def extract(frame: Path, offset: int) -> None:
             # 源片可能显 HDR（PQ/HLG），抽帧时与导出同条件映射到 SDR。
+            rot_kwargs = {"user_rotation": user_rotation} if user_rotation else {}
             if shooter_cover:
-                vf = self._preview_frame_vf(frame, "scale='min(iw,1920)':-2")
+                vf = self._preview_frame_vf(
+                    frame, "scale='min(iw,1920)':-2", **rot_kwargs
+                )
             elif frame == source:
-                vf = self._preview_frame_vf(frame)
+                vf = self._preview_frame_vf(frame, **rot_kwargs)
             elif proxy_tonemap:
                 vf = f"{TONEMAP_FILTER},scale=640:-2"
             else:
@@ -1477,7 +1562,8 @@ class EngineService:
             (
                 f"{video.get('source_size_bytes')}:{video.get('source_mtime_ns')}:"
                 f"{video.get('source_path')}:{video.get('source_fingerprint')}:"
-                f"{video.get('rotation')}:{video.get('analysis_start_ms')}:{video.get('analysis_end_ms')}"
+                f"{video.get('rotation')}:{safe_user_rotation(video.get('user_rotation'))}:"
+                f"{video.get('analysis_start_ms')}:{video.get('analysis_end_ms')}"
             ).encode("utf-8")
         ).hexdigest()[:12]
         return (
@@ -1516,7 +1602,12 @@ class EngineService:
                 f".{output_path.stem}.{job_id}.{index}.tmp{output_path.suffix}"
             )
             # 分析结束后对原片抽候选封面：HDR 源与导出同条件映射到 SDR，避免过曝。
-            vf = self._preview_frame_vf(source)
+            cand_rot = safe_user_rotation(video.get("user_rotation"))
+            vf = (
+                self._preview_frame_vf(source, user_rotation=cand_rot)
+                if cand_rot
+                else self._preview_frame_vf(source)
+            )
             command = [
                 resolve_media_tool("ffmpeg"), "-y", "-hide_banner", "-loglevel", "error",
                 "-ss", f"{time_ms / 1000:.3f}", "-i", str(source),
@@ -2113,6 +2204,7 @@ class EngineService:
                 source_height=source_height,
                 proxy_height=proxy_height,
             )
+            user_rotation = safe_user_rotation(video.get("user_rotation"))
             analysis_parameters = {
                 "algorithm_version": ANALYSIS_ALGORITHM_VERSION,
                 "mode": mode,
@@ -2121,6 +2213,7 @@ class EngineService:
                 "source_mtime_ns": video.get("source_mtime_ns"),
                 "source_fingerprint": video.get("source_fingerprint"),
                 "source_rotation": int(video.get("rotation") or 0),
+                "user_rotation": user_rotation,
                 "model_path": str(model_path),
                 "model_mtime_ns": model_path.stat().st_mtime_ns,
                 "roi": source_roi,
@@ -2194,6 +2287,7 @@ class EngineService:
                 net_roi=net_roi,
                 include_refinement=mode == "standard",
                 device=device,
+                user_rotation=user_rotation,
             )
 
             checkpoint = {
@@ -2350,6 +2444,7 @@ class EngineService:
                     job_id=job_id,
                     pipeline=pipeline,
                     device=device,
+                    user_rotation=user_rotation,
                 )
             detection_counts = self._detection_counts(coarse_detections)
             inference_device = self._inference_device(
@@ -2500,6 +2595,7 @@ class EngineService:
         job_id: str,
         pipeline: Dict[str, Any],
         device: str = "auto",
+        user_rotation: int = 0,
     ) -> None:
         """Re-check every final candidate frame by frame around the rim.
 
@@ -2512,9 +2608,11 @@ class EngineService:
         pipeline["rim_experiments"] = {"config": config.to_dict(), "config_hash": config.config_hash}
         started = time.perf_counter()
         inputs = rim_check_inputs(matches)
+        user_rotation = safe_user_rotation(user_rotation)
         key = hashlib.sha256(
             json.dumps(
                 {"version": RIM_CHECK_VERSION, "candidates": inputs,
+                 **({"user_rotation": user_rotation} if user_rotation else {}),
                  # Historical caches did not record source fps. Acquire it
                  # once before enabling time-based fragment stitching.
                  **({"source_fps_required": True}
@@ -2551,7 +2649,7 @@ class EngineService:
                 checked = run_pipeline(
                     [build_rim_check_command(
                         repo_root, source_video, model_path, input_path, output_path,
-                        device=device, experiment_config=config,
+                        device=device, experiment_config=config, user_rotation=user_rotation,
                     )],
                     output_path,
                     on_stage,
@@ -3458,6 +3556,10 @@ class EngineService:
                 color_warnings.add(warning)
         for candidate in candidates:
             video = videos[candidate["video_id"]]
+            user_rotation = safe_user_rotation(video.get("user_rotation"))
+            pixel_aspect = video.get("pixel_aspect_ratio", 1.)
+            if swaps_dimensions(user_rotation) and pixel_aspect:
+                pixel_aspect = 1. / pixel_aspect
             candidate["source_path"] = str(video["source"])
             candidate["width"] = video.get("width")
             candidate["height"] = video.get("height")
@@ -3465,7 +3567,8 @@ class EngineService:
             candidate["has_audio"] = bool(video.get("audio_codec"))
             candidate["tonemap"] = video.get("tonemap", False)
             candidate["video_start_ms"] = video.get("video_start_ms", 0)
-            candidate["pixel_aspect_ratio"] = video.get("pixel_aspect_ratio", 1.)
+            candidate["pixel_aspect_ratio"] = pixel_aspect
+            candidate["user_rotation"] = user_rotation
         return color_warnings
 
     def _export_videos(
@@ -3493,7 +3596,10 @@ class EngineService:
                 fields = ("source_path", "source_size_bytes", "source_mtime_ns")
                 if frozen["source_fingerprint"]:
                     fields = ("source_fingerprint",)
-                if any(video[key] != frozen[key] for key in fields):
+                if any(video[key] != frozen[key] for key in fields) or (
+                    "user_rotation" in frozen
+                    and safe_user_rotation(video.get("user_rotation")) != safe_user_rotation(frozen.get("user_rotation"))
+                ):
                     raise ProtocolError("VIDEO_SOURCE_CHANGED", "原导出任务的视频已变化")
             source = Path(video["source_path"])
             identity = self._source_identity(source) if source.is_file() else None
@@ -3769,7 +3875,7 @@ class EngineService:
             resumable = payload.get("resumable") is True and checkpoint["mode"] != "merge"
             if resumable or "exclude_candidate_ids" in checkpoint:
                 source_ids = dict.fromkeys(candidate["video_id"] for candidate in candidate_snapshot)
-                fields = ("source_fingerprint", "source_path", "source_size_bytes", "source_mtime_ns", "width", "height")
+                fields = ("source_fingerprint", "source_path", "source_size_bytes", "source_mtime_ns", "width", "height", "user_rotation")
                 checkpoint["source_snapshot"] = {
                     key: {field: video[field] for field in fields}
                     for key in source_ids if (video := store.video(key)) is not None

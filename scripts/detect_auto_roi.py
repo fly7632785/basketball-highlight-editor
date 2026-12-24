@@ -18,6 +18,11 @@ from basketball_highlight.inference import (
     load_detector,
     select_device as resolve_device,
 )
+from basketball_highlight.orientation import (
+    apply_user_rotation_to_size,
+    rotate_cv2_frame,
+    safe_user_rotation,
+)
 from basketball_highlight.roi import hoop_bbox_to_rim_roi, select_stable_hoop
 from basketball_highlight.sampling import canonical_sample_times, first_frame_index
 
@@ -53,6 +58,7 @@ def parse_args() -> argparse.Namespace:
     # unrecorded 1280-vs-640 preprocessing change.
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--device", default="auto", choices=("auto", "cpu", "mps", "cuda", "dml", "coreml"))
+    parser.add_argument("--user-rotation", type=int, default=0, choices=(0, 90, 180, 270))
     return parser.parse_args()
 
 
@@ -132,9 +138,11 @@ def detect(args: argparse.Namespace) -> dict:
     if not cap.isOpened():
         raise ValueError(f"VIDEO_OPEN_FAILED: {video}")
     start_seconds = args.start
+    user_rotation = safe_user_rotation(getattr(args, "user_rotation", 0))
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    width, height = apply_user_rotation_to_size(width, height, user_rotation)
     if width <= 0 or height <= 0:
         cap.release()
         raise ValueError("VIDEO_DIMENSION_INVALID")
@@ -167,6 +175,7 @@ def detect(args: argparse.Namespace) -> dict:
         ok, frame = cap.retrieve()
         if not ok:
             break
+        frame = rotate_cv2_frame(frame, user_rotation)
         if len(frames) < VERIFY_FRAMES:
             frames.append(frame)
         results = model.predict(

@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS videos (
     width INTEGER,
     height INTEGER,
     rotation INTEGER NOT NULL DEFAULT 0,
+    user_rotation INTEGER NOT NULL DEFAULT 0 CHECK (user_rotation IN (0, 90, 180, 270)),
     fps REAL,
     video_codec TEXT,
     audio_codec TEXT,

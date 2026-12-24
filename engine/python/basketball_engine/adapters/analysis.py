@@ -294,6 +294,7 @@ def build_rim_check_command(
     batch: int = 16,
     device: str = "auto",
     experiment_config=None,
+    user_rotation: int = 0,
 ) -> list[str]:
     command = [
         sys.executable, _script(repo_root, "verify_rim_crossing.py"),
@@ -301,6 +302,8 @@ def build_rim_check_command(
         "--candidates", str(candidates_path), "--output", str(output_path),
         "--batch", str(batch), "--device", device,
     ]
+    if user_rotation:
+        command.extend(["--user-rotation", str(int(user_rotation))])
     if experiment_config is not None:
         command.extend(["--experiment-config", json.dumps(experiment_config.to_dict(), sort_keys=True)])
     return command
@@ -336,10 +339,12 @@ def build_pipeline_commands(
     net_roi: Iterable[float] | None = None,
     include_refinement: bool = True,
     device: str = "auto",
+    user_rotation: int = 0,
 ) -> list[list[str]]:
     proxy_roi_args = [str(round(float(value))) for value in proxy_roi]
     source_roi_args = [str(round(float(value))) for value in source_roi]
     net_roi_args = [str(round(float(value))) for value in net_roi] if net_roi else []
+    user_rotation_args = ["--user-rotation", str(int(user_rotation))] if user_rotation else []
     analysis_start_seconds = max(0.0, analysis_start_ms / 1000.0)
     analysis_duration_seconds = (
         None if analysis_end_ms is None else max(0.0, (analysis_end_ms - analysis_start_ms) / 1000.0)
@@ -354,6 +359,7 @@ def build_pipeline_commands(
             "--width", str(proxy_width), "--height", str(proxy_height),
             "--fps", str(proxy_fps),
             *proxy_range_args,
+            *user_rotation_args,
         ],
         [
             sys.executable, _script(repo_root, "scan_video.py"),
@@ -383,6 +389,7 @@ def build_pipeline_commands(
             "--scale", str(refine_scale), "--conf", str(conf),
             "--batch", str(batch), "--cache-dir", str(cache_dir / "refine"),
             "--device", device,
+            *user_rotation_args,
             *( ["--net-roi", *net_roi_args] if net_roi_args else [] ),
             "--output", str(refined_output),
         ])

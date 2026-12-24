@@ -806,6 +806,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         video: ref.read(projectProvider).video,
         frameSize: _videoFrameSize(ref.read(projectProvider).video),
         rotation: _videoRotation(ref.read(projectProvider).video),
+        userRotation: videoUserRotation(ref.read(projectProvider).video),
         startMs: _clipStart(candidate),
         endMs: clipEnd,
         defaultStartMs: candidate['default_start_ms'] == null
@@ -846,6 +847,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         video: state.video,
         frameSize: _videoFrameSize(state.video),
         rotation: _videoRotation(state.video),
+        userRotation: videoUserRotation(state.video),
         startMs: startMs,
         endMs: endMs,
         durationMs: durationMs,
@@ -1501,6 +1503,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     analysisResultRevision: state.analysisResultRevision,
                     frameSize: _videoFrameSize(state.video),
                     rotation: _videoRotation(state.video),
+                    userRotation: videoUserRotation(state.video),
                     hasPrevious: _candidateIndex(candidates, selected) > 0,
                     hasNext:
                         _candidateIndex(candidates, selected) <
@@ -2377,6 +2380,7 @@ class _VideoPane extends ConsumerStatefulWidget {
     required this.analysisResultRevision,
     required this.frameSize,
     this.rotation = 0,
+    this.userRotation = 0,
     required this.hasPrevious,
     required this.hasNext,
     required this.onPrevious,
@@ -2414,6 +2418,7 @@ class _VideoPane extends ConsumerStatefulWidget {
   final int analysisResultRevision;
   final Size frameSize;
   final int rotation;
+  final int userRotation;
   final bool hasPrevious;
   final bool hasNext;
   final VoidCallback onPrevious;
@@ -3314,6 +3319,7 @@ class _VideoPaneState extends ConsumerState<_VideoPane> {
                                 controller: controller,
                                 rotation: orientedVideoRotationFor(
                                   rotation: widget.rotation,
+                                  userRotation: widget.userRotation,
                                   useSoftware: _useSoftware,
                                 ),
                                 fit: BoxFit.cover,
@@ -5719,6 +5725,7 @@ class _ClipRangeDialog extends StatefulWidget {
     this.video,
     required this.frameSize,
     this.rotation = 0,
+    this.userRotation = 0,
     required this.startMs,
     required this.endMs,
     required this.durationMs,
@@ -5734,6 +5741,7 @@ class _ClipRangeDialog extends StatefulWidget {
   final JsonMap? video;
   final Size frameSize;
   final int rotation;
+  final int userRotation;
   final int startMs;
   final int endMs;
   final int durationMs;
@@ -6277,6 +6285,7 @@ class _ClipRangeDialogState extends State<_ClipRangeDialog> {
                                   // 硬件渲染由 mpv GPU 自行旋转。
                                   rotation: orientedVideoRotationFor(
                                     rotation: widget.rotation,
+                                    userRotation: widget.userRotation,
                                     useSoftware: _useSoftware,
                                   ),
                                   fit: BoxFit.cover,

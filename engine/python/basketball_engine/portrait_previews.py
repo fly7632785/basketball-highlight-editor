@@ -52,7 +52,7 @@ def content_key(members, videos, mode, effect, model_version):
     # shooter_id is a selection attribute as well (it picks the group, not the
     # pixels), so it stays out too; the clips' own fields are in the key.
     fields = ("id", "event_time_ms", "review_start_ms", "review_end_ms", "rim", "manual", "trail", "tags")
-    sources = ("source_fingerprint", "source_size_bytes", "source_mtime_ns", "width", "height", "rotation")
+    sources = ("source_fingerprint", "source_size_bytes", "source_mtime_ns", "width", "height", "rotation", "user_rotation")
     content = [VERSION, ANALYSIS_ALGORITHM_VERSION, model_version, "portrait_916", mode, effect, [
         [{key: candidate.get(key) for key in fields},
          {key: videos[candidate["video_id"]].get(key) for key in sources}]

@@ -132,6 +132,8 @@ def parse_args():
                         help="Optional duration limit, useful for short benchmarks.")
     parser.add_argument("--start-time", type=float, default=0.0,
                         help="Source timestamp where the proxy range begins.")
+    parser.add_argument("--user-rotation", type=int, choices=(0, 90, 180, 270), default=0,
+                        help="Manual clockwise rotation in degrees applied after container autorotate.")
     parser.add_argument("--codec", choices=("auto", "libx264", "h264_videotoolbox"), default="auto")
     parser.add_argument("--hwaccel", choices=("auto", "none", "videotoolbox", "d3d11va"), default="auto")
     return parser.parse_args()
@@ -160,6 +162,13 @@ def proxy_attempts(codec, hwaccel, system):
     return attempts
 
 
+_ROTATION_FILTERS = {
+    90: "transpose=1",
+    180: "hflip,vflip",
+    270: "transpose=2",
+}
+
+
 def build_proxy_command(
     ffmpeg, video, output, args, codec, hwaccel, tonemap=None,
 ):
@@ -171,11 +180,12 @@ def build_proxy_command(
     command += ["-i", str(video)]
     if args.duration is not None:
         command += ["-t", str(args.duration)]
+    rotate = _ROTATION_FILTERS.get(int(getattr(args, "user_rotation", 0) or 0))
     scale = (
         f"scale={args.width}:{args.height}:"
         f"force_original_aspect_ratio=decrease:flags=lanczos,fps={args.fps}"
     )
-    video_filter = f"{tonemap},{scale}" if tonemap else scale
+    video_filter = ",".join(part for part in (tonemap, rotate, scale) if part)
     command += [
         "-vf", video_filter,
         "-an", "-map_metadata", "-1", "-fps_mode", "cfr",
@@ -265,6 +275,7 @@ def main(args):
             "fps": args.fps,
             "duration": args.duration,
             "start_time": args.start_time,
+            "user_rotation": int(getattr(args, "user_rotation", 0) or 0),
             "codec": codec,
             "hwaccel": hwaccel,
             "tonemap": "hable" if tonemap else None,
