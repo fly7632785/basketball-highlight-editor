@@ -3,7 +3,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bhe_l10n/bhe_l10n.dart';
+import 'package:desktop/core/engine_client.dart';
 import 'package:desktop/core/engine_session.dart';
+import 'package:desktop/core/project_session.dart';
 import 'package:desktop/core/video_orientation.dart';
 import 'package:desktop/features/home/project_info_dialog.dart';
 import 'package:desktop/features/import_video/import_video_screen.dart';
@@ -86,19 +88,29 @@ Future<void> _saveScreenshot(WidgetTester tester, String name) async {
 
 class _RotationImportNotifier extends ProjectNotifier {
   _RotationImportNotifier({
+    this.initialStep = 2,
     this.initialUserRotation = 0,
     this.withRoi = true,
     this.withCandidates = false,
     this.multiVideo = false,
+    this.initialBusy = false,
+    this.initialRoiDetecting = false,
   });
 
+  final int initialStep;
   final int initialUserRotation;
   final bool withRoi;
   final bool withCandidates;
   final bool multiVideo;
+  final bool initialBusy;
+  final bool initialRoiDetecting;
 
   final List<({String videoId, int userRotation, bool clearAnalysis})>
   rotateCalls = [];
+  final List<({String videoId, int userRotation, int? startMs})>
+  suggestRoiCalls = [];
+  int saveDraftCalls = 0;
+  int backgroundPreviewCalls = 0;
 
   @override
   ProjectState build() {
@@ -135,6 +147,9 @@ class _RotationImportNotifier extends ProjectNotifier {
       video: primary,
       videoPath: primary['source_path'] as String,
       videos: multiVideo ? [primary, secondary] : [primary],
+      busy: initialBusy,
+      busyMessage: initialRoiDetecting ? '正在识别篮筐区域…' : null,
+      roiDetecting: initialRoiDetecting,
       suggestedRoi: withRoi ? const Rect.fromLTRB(0.30, 0.15, 0.70, 0.55) : null,
       roiSource: withRoi ? 'manual' : null,
       candidates: withCandidates
@@ -158,7 +173,7 @@ class _RotationImportNotifier extends ProjectNotifier {
   Future<JsonMap?> loadWorkflowDraft() async => {
     'version': 4,
     'video_id': 'v1',
-    'step': 2,
+    'step': initialStep,
     'analysis_range': {'start_ms': 0, 'end_ms': 120000},
     'analysis_mode': 'standard',
     'before_seconds': 3,
@@ -168,7 +183,32 @@ class _RotationImportNotifier extends ProjectNotifier {
   };
 
   @override
-  Future<void> saveWorkflowDraft(JsonMap draft) async {}
+  Future<void> saveWorkflowDraft(JsonMap draft) async {
+    saveDraftCalls++;
+    state = state.copyWith(workflowDraft: draft);
+  }
+
+  @override
+  void refreshPreviewInBackground({String? videoId, int? timeMs}) {
+    backgroundPreviewCalls++;
+  }
+
+  @override
+  Future<bool> suggestRoiForCurrentVideo({int? startMs}) async {
+    final current = state.video;
+    if (current == null) return false;
+    suggestRoiCalls.add((
+      videoId: current['id'].toString(),
+      userRotation: videoUserRotation(current),
+      startMs: startMs,
+    ));
+    state = state.copyWith(
+      suggestedRoi: const Rect.fromLTRB(0.35, 0.18, 0.65, 0.52),
+      roiSource: 'auto',
+      roiDetecting: false,
+    );
+    return true;
+  }
 
   @override
   Future<
@@ -179,7 +219,10 @@ class _RotationImportNotifier extends ProjectNotifier {
       int candidatesCleared,
     })?
   >
-  rotateCurrentVideo({bool clearAnalysis = false}) async {
+  rotateCurrentVideo({
+    bool clearAnalysis = false,
+    bool refreshPreview = true,
+  }) async {
     final current = state.video;
     if (current == null) return null;
     final videoId = current['id'].toString();
@@ -224,6 +267,73 @@ class _RotationImportNotifier extends ProjectNotifier {
       userRotation: nextRot,
       roiCleared: withRoi,
       candidatesCleared: clearedCount,
+    );
+  }
+}
+
+class _BusyDraftTransport implements EngineTransport {
+  _BusyDraftTransport({required this.onRequest});
+
+  final Future<JsonMap> Function(String command, JsonMap payload) onRequest;
+
+  @override
+  Future<JsonMap> request(String command, JsonMap payload) =>
+      onRequest(command, payload);
+}
+
+class _FastRetryProjectSession extends ProjectSession {
+  _FastRetryProjectSession(super.engine);
+
+  static const _zeroDelays = <Duration>[
+    Duration.zero,
+    Duration.zero,
+    Duration.zero,
+    Duration.zero,
+  ];
+
+  @override
+  Future<JsonMap> saveWorkflowDraft(
+    JsonMap draft, {
+    List<Duration> retryDelays = _zeroDelays,
+  }) => super.saveWorkflowDraft(draft, retryDelays: _zeroDelays);
+
+  @override
+  Future<JsonMap> setVideoUserRotation({
+    String? videoId,
+    required int userRotation,
+    bool clearAnalysis = false,
+    List<Duration> retryDelays = _zeroDelays,
+  }) => super.setVideoUserRotation(
+    videoId: videoId,
+    userRotation: userRotation,
+    clearAnalysis: clearAnalysis,
+    retryDelays: _zeroDelays,
+  );
+}
+
+class _RealSessionRotationNotifier extends ProjectNotifier {
+  @override
+  ProjectState build() {
+    final primary = <String, dynamic>{
+      'id': 'v1',
+      'source_path': '/nonexistent/live_game.mp4',
+      'source_exists': true,
+      'duration_ms': 120000,
+      'width': 1080,
+      'height': 1920,
+      'rotation': 0,
+      'user_rotation': 0,
+      'fps': 30.0,
+      'video_codec': 'h264',
+      'audio_codec': 'aac',
+      'candidate_count': 0,
+    };
+    return ProjectState(
+      video: primary,
+      videoPath: primary['source_path'] as String,
+      videos: [primary],
+      suggestedRoi: const Rect.fromLTRB(0.30, 0.15, 0.70, 0.55),
+      roiSource: 'manual',
     );
   }
 }
@@ -368,6 +478,280 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('分析范围页旋转按钮常驻顶栏：自动识别篮筐或忙时置灰并给清晰 Tooltip', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    // 1) 刚导入正在识别篮筐（roiDetecting=true, busy=true）：按钮仍常驻视频上方顶栏、置灰且有明确提示
+    final detectingNotifier = _RotationImportNotifier(
+      initialStep: 1,
+      initialUserRotation: 0,
+      withRoi: false,
+      initialBusy: true,
+      initialRoiDetecting: true,
+    );
+    final detectingContainer = ProviderContainer(
+      overrides: [projectProvider.overrideWith(() => detectingNotifier)],
+    );
+    addTearDown(detectingContainer.dispose);
+
+    await tester.pumpWidget(
+      _wrapApp(
+        container: detectingContainer,
+        child: const ImportVideoScreen(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    expect(find.byKey(const Key('analysis-range-toolbar')), findsOneWidget);
+    final btnFinder = find.byKey(const Key('import-rotate-video-button'));
+    expect(btnFinder, findsOneWidget);
+    final btnTop = tester.getTopLeft(btnFinder).dy;
+    final videoTop = tester
+        .getTopLeft(find.byKey(const Key('analysis-range-video-frame')))
+        .dy;
+    expect(btnTop, lessThan(videoTop), reason: '旋转按钮必须在分析范围页视频上方工具栏');
+    final btnWidget = tester.widget<TextButton>(btnFinder);
+    expect(btnWidget.onPressed, isNull, reason: '自动识别篮筐期间应置灰禁用');
+    final tooltipWidget = tester.widget<Tooltip>(
+      find.byKey(const Key('import-rotate-video-tooltip')),
+    );
+    expect(tooltipWidget.message, '正在识别篮筐，完成后可旋转');
+
+    // 2) 非识别篮筐但项目忙（busy=true, roiDetecting=false）：同样可见置灰并提示忙
+    final busyNotifier = _RotationImportNotifier(
+      initialStep: 1,
+      initialUserRotation: 0,
+      withRoi: true,
+      initialBusy: true,
+      initialRoiDetecting: false,
+    );
+    final busyContainer = ProviderContainer(
+      overrides: [projectProvider.overrideWith(() => busyNotifier)],
+    );
+    addTearDown(busyContainer.dispose);
+
+    await tester.pumpWidget(
+      _wrapApp(container: busyContainer, child: const ImportVideoScreen()),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    expect(find.byKey(const Key('import-rotate-video-button')), findsOneWidget);
+    expect(
+      tester.widget<TextButton>(find.byKey(const Key('import-rotate-video-button'))).onPressed,
+      isNull,
+    );
+    expect(
+      tester.widget<Tooltip>(find.byKey(const Key('import-rotate-video-tooltip'))).message,
+      '当前有任务进行中，完成后可旋转',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('分析范围页连续点击 90°→180°→270° 即时转正比例且不阻塞，点下一步进入篮筐区域才自动识别一次', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final notifier = _RotationImportNotifier(
+      initialStep: 1,
+      initialUserRotation: 0,
+      withRoi: true,
+    );
+    final container = ProviderContainer(
+      overrides: [projectProvider.overrideWith(() => notifier)],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      _wrapApp(container: container, child: const ImportVideoScreen()),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    // 初始 1080x1920（竖屏）
+    final frameFinder = find.byKey(const Key('analysis-range-video-frame'));
+    expect(frameFinder, findsOneWidget);
+    expect(tester.getSize(frameFinder).aspectRatio, closeTo(1080 / 1920, 0.02));
+
+    // 连续点击 90° → 180° → 270°，每次立刻切换画布比例且不触发 28 秒自动找篮筐
+    final expectedAnglesAndRatios = <(int, double)>[
+      (90, 1920 / 1080),
+      (180, 1080 / 1920),
+      (270, 1920 / 1080),
+    ];
+    for (final (angle, ratio) in expectedAnglesAndRatios) {
+      await tester.tap(find.byKey(const Key('import-rotate-video-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('$angle°'), findsOneWidget);
+      expect(tester.getSize(frameFinder).aspectRatio, closeTo(ratio, 0.02));
+      expect(
+        notifier.suggestRoiCalls,
+        isEmpty,
+        reason: '分析范围页连续旋转时不得触发阻塞的 suggestRoi',
+      );
+    }
+
+    // 点「下一步」进入篮筐区域：按最终 270° 自动触发一次 suggestRoi
+    await tester.tap(find.textContaining('篮筐区域').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(notifier.suggestRoiCalls.length, 1);
+    expect(notifier.suggestRoiCalls.single.userRotation, 270);
+    expect(find.byKey(const Key('roi-canvas-frame')), findsOneWidget);
+
+    // 返回分析范围再进篮筐区域（未再旋转）：不再重复跑 suggestRoi
+    await tester.tap(find.byKey(const ValueKey('import-step-1')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const ValueKey('import-step-2')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(notifier.suggestRoiCalls.length, 1);
+
+    // 在篮筐区域再点旋转：清空旧框且不阻塞，显示「自动识别篮筐」入口，点击后手动触发一次
+    await tester.tap(find.byKey(const Key('import-rotate-video-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(notifier.suggestRoiCalls.length, 1);
+    final redetectBtn = find.byKey(const Key('import-redetect-roi-button'));
+    expect(redetectBtn, findsOneWidget);
+    await tester.tap(redetectBtn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(notifier.suggestRoiCalls.length, 2);
+    expect(notifier.suggestRoiCalls.last.userRotation, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('旋转后 saveWorkflowDraft 前两次 PROJECT_BUSY 第三次成功，无错误提示且先写草稿后刷新预览', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 840);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final commands = <String>[];
+    var draftAttempts = 0;
+    final transport = _BusyDraftTransport(
+      onRequest: (command, payload) async {
+        commands.add(command);
+        switch (command) {
+          case 'create_project':
+            return {
+              'project': {'id': 'p1', 'root_path': '/tmp/p1'},
+            };
+          case 'link_video':
+            return {
+              'video': {
+                'id': 'v1',
+                'source_path': '/nonexistent/live_game.mp4',
+                'source_exists': true,
+                'duration_ms': 120000,
+                'width': 1080,
+                'height': 1920,
+                'rotation': 0,
+                'user_rotation': 0,
+              },
+            };
+          case 'get_workflow_draft':
+            return {
+              'draft': {
+                'version': 4,
+                'video_id': 'v1',
+                'step': 1,
+                'analysis_range': {'start_ms': 0, 'end_ms': 120000},
+              },
+            };
+          case 'set_video_user_rotation':
+            return {
+              'video': {
+                'id': 'v1',
+                'source_path': '/nonexistent/live_game.mp4',
+                'source_exists': true,
+                'duration_ms': 120000,
+                'width': 1920,
+                'height': 1080,
+                'rotation': 0,
+                'user_rotation': payload['user_rotation'],
+              },
+              'roi_cleared': true,
+              'candidates_cleared': 0,
+            };
+          case 'save_workflow_draft':
+            draftAttempts++;
+            if (draftAttempts < 3) {
+              throw const EngineException('PROJECT_BUSY', '项目正在读取，请稍后重试');
+            }
+            return {'ok': true, 'draft': payload['draft']};
+          case 'extract_preview':
+            return {'path': '/tmp/preview_90.jpg'};
+          default:
+            return {'ok': true};
+        }
+      },
+    );
+
+    final session = _FastRetryProjectSession(EngineSession(transport));
+    await session.createProject(name: 'rot', rootPath: '/tmp/p1');
+    await session.linkVideo('/nonexistent/live_game.mp4');
+
+    final container = ProviderContainer(
+      overrides: [
+        projectSessionProvider.overrideWithValue(session),
+        projectProvider.overrideWith(
+          () => _RealSessionRotationNotifier(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      _wrapApp(container: container, child: const ImportVideoScreen()),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+
+    // 点击旋转 90°
+    await tester.tap(find.byKey(const Key('import-rotate-video-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // 草稿保存前两次 PROJECT_BUSY、第三次成功
+    expect(draftAttempts, 3);
+    expect(
+      commands.where((c) => c == 'save_workflow_draft').length,
+      3,
+    );
+    // 在 500ms 去抖窗口内，save_workflow_draft 已经全部完成，extract_preview 尚未抢锁
+    final lastDraftIdx = commands.lastIndexOf('save_workflow_draft');
+    expect(commands.indexOf('extract_preview'), -1);
+
+    // 500ms 后后台静帧预览刷新才触发
+    await tester.pump(const Duration(milliseconds: 550));
+    final firstPreviewIdx = commands.indexOf('extract_preview');
+    expect(firstPreviewIdx, greaterThan(lastDraftIdx));
+
+    // 断言无任何错误提示（尤其是无「配置保存失败」）
+    final notices = container.read(noticeProvider);
+    expect(
+      notices.where((n) => n.severity == NoticeSeverity.error),
+      isEmpty,
+      reason: '不应出现配置保存失败 / PROJECT_BUSY 错误提示',
+    );
+    expect(find.text('90°'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('UI 截图验收：导入页未旋转/已旋转 90°/确认弹窗/项目详情（中英日深浅色）', (
     tester,
   ) async {
@@ -393,6 +777,76 @@ void main() {
     }
 
     for (final (tag, locale, mode) in matrix) {
+      // 0) 分析范围页（Step 1）顶栏未旋转 / 已旋转 90°（三语浅色 + 中文深色）
+      if (mode == ThemeMode.light || locale == BheLocale.zh) {
+        final a0 = _RotationImportNotifier(
+          initialStep: 1,
+          initialUserRotation: 0,
+          withRoi: true,
+        );
+        final ca0 = ProviderContainer(
+          overrides: [projectProvider.overrideWith(() => a0)],
+        );
+        await tester.pumpWidget(
+          _wrapApp(
+            container: ca0,
+            locale: locale,
+            themeMode: mode,
+            child: const ImportVideoScreen(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        await _saveScreenshot(tester, 'analysis_step_unrotated_$tag');
+        await unmountAndDispose(ca0);
+
+        final a90 = _RotationImportNotifier(
+          initialStep: 1,
+          initialUserRotation: 90,
+          withRoi: true,
+        );
+        final ca90 = ProviderContainer(
+          overrides: [projectProvider.overrideWith(() => a90)],
+        );
+        await tester.pumpWidget(
+          _wrapApp(
+            container: ca90,
+            locale: locale,
+            themeMode: mode,
+            child: const ImportVideoScreen(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        await _saveScreenshot(tester, 'analysis_step_rotated_90_$tag');
+        await unmountAndDispose(ca90);
+      }
+
+      // 0b) 分析范围页正在识别篮筐（按钮常驻可见置灰）
+      if (locale == BheLocale.zh && mode == ThemeMode.light) {
+        final ad = _RotationImportNotifier(
+          initialStep: 1,
+          initialUserRotation: 0,
+          withRoi: false,
+          initialBusy: true,
+          initialRoiDetecting: true,
+        );
+        final cad = ProviderContainer(
+          overrides: [projectProvider.overrideWith(() => ad)],
+        );
+        await tester.pumpWidget(
+          _wrapApp(
+            container: cad,
+            locale: locale,
+            themeMode: mode,
+            child: const ImportVideoScreen(),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+        await _saveScreenshot(tester, 'analysis_step_detecting_roi_$tag');
+        await unmountAndDispose(cad);
+      }
       // 1) 未旋转状态（中浅/中深）
       if (locale == BheLocale.zh) {
         final n0 = _RotationImportNotifier(initialUserRotation: 0, withRoi: true);
@@ -464,7 +918,7 @@ void main() {
             'videos': [
               {
                 'id': 'v1',
-                'source_path': '/Users/demo/live_stream.mp4',
+                'source_path': '/fixtures/live_stream.mp4',
                 'exists': true,
                 'source_size_bytes': 524288000,
                 'duration_ms': 600000,

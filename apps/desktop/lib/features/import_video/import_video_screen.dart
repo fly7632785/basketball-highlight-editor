@@ -74,7 +74,9 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
   bool _draftLoaded = false;
   bool _applying = false;
   bool _rotating = false;
+  bool _needsAutoRoiOnEnterDetection = false;
   bool _showExistingDraft = false;
+  Timer? _rotatePreviewTimer;
   Rect? _roi;
   Rect? _netRoi;
   Rect? _hoopBbox;
@@ -759,6 +761,8 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
   @override
   void dispose() {
     _previewPlaybackTimer?.cancel();
+    _rotatePreviewTimer?.cancel();
+    _rotatePreviewTimer = null;
     retainPendingDraftWrite(_draftChain);
     unregisterDraftFlush(_flushDraftForShutdown);
     _draftDebounceTimer?.cancel();
@@ -940,6 +944,9 @@ class _ImportVideoScreenState extends ConsumerState<ImportVideoScreen> {
           previous!.videos.any((video) => video['id'] == nextVideoId);
       if (!sameProjectSegments) _roster = null;
       _stopPreviewPlayback();
+      _rotatePreviewTimer?.cancel();
+      _rotatePreviewTimer = null;
+      _needsAutoRoiOnEnterDetection = false;
       if (next.video == null) {
         setState(() {
           _draftLoaded = false;
@@ -1500,7 +1507,68 @@ KeyedSubtree(
           (_analysisEndMs > _analysisStartMs && preview > _analysisEndMs)) {
         ref.read(projectProvider.notifier).setPreviewTimeOnly(_analysisStartMs);
       }
+      if (_needsAutoRoiOnEnterDetection &&
+          _roi == null &&
+          !state.roiDetecting &&
+          state.video != null) {
+        _needsAutoRoiOnEnterDetection = false;
+        unawaited(_runAutoDetectRoi());
+      }
     }
+  }
+
+  Future<void> _runAutoDetectRoi() async {
+    final state = ref.read(projectProvider);
+    final video = state.video;
+    final videoId = video?['id']?.toString();
+    if (!mounted ||
+        video == null ||
+        videoId == null ||
+        videoId.isEmpty ||
+        state.roiDetecting) {
+      return;
+    }
+    _rotatePreviewTimer?.cancel();
+    _rotatePreviewTimer = null;
+    final expectedRotation = videoUserRotation(video);
+    final found = await ref
+        .read(projectProvider.notifier)
+        .suggestRoiForCurrentVideo(startMs: _analysisStartMs);
+    if (!mounted) return;
+    final after = ref.read(projectProvider);
+    if (after.video?['id']?.toString() != videoId ||
+        videoUserRotation(after.video) != expectedRotation) {
+      return;
+    }
+    if (found && after.suggestedRoi != null && _roi == null) {
+      final autoRoi = after.suggestedRoi!;
+      final autoHoop = after.hoopBbox;
+      final autoNet = recommendedNetRoi(autoRoi, autoHoop);
+      setState(() {
+        _autoRoi = autoRoi;
+        _autoHoopBbox = autoHoop;
+        _autoNetRoi = autoNet;
+        _roi = autoRoi;
+        _hoopBbox = autoHoop;
+        _netRoi = autoNet;
+        _netUserEdited = false;
+      });
+      await _saveDraftNow();
+    }
+  }
+
+  String? _rotateDisabledTooltip(
+    BheLocalizations? l10n,
+    ProjectState state,
+    bool busy,
+  ) {
+    if (state.roiDetecting) {
+      return l10n?.videoRotateDisabledDetectingRoi ?? '正在识别篮筐，完成后可旋转';
+    }
+    if (busy || _rotating) {
+      return l10n?.videoRotateDisabledBusy ?? '当前有任务进行中，完成后可旋转';
+    }
+    return null;
   }
 
   Future<bool> _confirmRotateClearAnalysis() async {
@@ -1561,6 +1629,7 @@ KeyedSubtree(
         _rotating ||
         _applying ||
         state.busy ||
+        state.roiDetecting ||
         state.analysisRunning ||
         state.exportRunning) {
       return;
@@ -1572,11 +1641,24 @@ KeyedSubtree(
     }
     final hadRoi =
         _roi != null || _netRoi != null || state.suggestedRoi != null;
+    _rotatePreviewTimer?.cancel();
+    _rotatePreviewTimer = null;
     setState(() => _rotating = true);
     try {
+      // 取消尚未发出的旧草稿定时写入并等在途保存结束，避免与旋转/新草稿交叉。
+      _draftDebounceTimer?.cancel();
+      _draftDebounceTimer = null;
+      _draftDirty = false;
+      _draftPendingStep = null;
+      _clearDraftIdentity();
+      await _draftChain;
+      if (!mounted) return;
       final result = await ref
           .read(projectProvider.notifier)
-          .rotateCurrentVideo(clearAnalysis: hasAnalysis);
+          .rotateCurrentVideo(
+            clearAnalysis: hasAnalysis,
+            refreshPreview: false,
+          );
       if (!mounted || result == null) return;
       setState(() {
         _roi = null;
@@ -1587,8 +1669,10 @@ KeyedSubtree(
         _autoHoopBbox = null;
         _netUserEdited = false;
         _editingNet = false;
+        // 在分析范围页旋转时只记标记，等用户点「下一步」进入篮筐区域再按最终方向自动识别一次，
+        // 避免连点 90°→180°→270° 被 28 秒自动找篮筐锁死。
+        _needsAutoRoiOnEnterDetection = _step == 1;
       });
-      _scheduleDraftSave();
       final l10n = Localizations.of<BheLocalizations>(
         context,
         BheLocalizations,
@@ -1612,6 +1696,21 @@ KeyedSubtree(
               title: message,
             ),
           );
+      // 先同步落盘新草稿，再延迟触发后台静帧预览刷新，不主动制造 PROJECT_BUSY 锁冲突。
+      await _saveDraftNow();
+      if (!mounted) return;
+      _rotatePreviewTimer?.cancel();
+      _rotatePreviewTimer = Timer(const Duration(milliseconds: 500), () {
+        _rotatePreviewTimer = null;
+        if (!mounted) return;
+        final active = ref.read(projectProvider);
+        if (active.video?['id']?.toString() != videoId || active.roiDetecting) {
+          return;
+        }
+        ref
+            .read(projectProvider.notifier)
+            .refreshPreviewInBackground(videoId: videoId);
+      });
     } finally {
       if (mounted) setState(() => _rotating = false);
     }
@@ -1647,6 +1746,10 @@ KeyedSubtree(
           onAddVideos: busy ? null : _addVideos,
         );
       case 1:
+        final l10n = Localizations.of<BheLocalizations>(
+          context,
+          BheLocalizations,
+        );
         final duration = (state.video?['duration_ms'] as num?)?.toInt() ?? 0;
         final videoWidth = (state.video?['width'] as num?)?.toDouble() ?? 16;
         final videoHeight = (state.video?['height'] as num?)?.toDouble() ?? 9;
@@ -1666,12 +1769,14 @@ KeyedSubtree(
               !state.exportRunning,
           onRotate:
               !busy &&
+                  !state.roiDetecting &&
                   !_rotating &&
                   !state.analysisRunning &&
                   !state.exportRunning &&
                   state.video != null
               ? () => unawaited(_rotateCurrentVideo())
               : null,
+          rotateDisabledTooltip: _rotateDisabledTooltip(l10n, state, busy),
           onChanged: (start, end) {
             setState(() {
               _analysisStartMs = start;
@@ -1688,6 +1793,10 @@ KeyedSubtree(
           },
         );
       case 2:
+        final l10n = Localizations.of<BheLocalizations>(
+          context,
+          BheLocalizations,
+        );
         final sourceWidth = (state.video?['width'] as num?)?.toDouble() ?? 16;
         final sourceHeight = (state.video?['height'] as num?)?.toDouble() ?? 9;
         final hoopBbox = _hoopBbox;
@@ -1704,10 +1813,22 @@ KeyedSubtree(
           onRotate:
               state.video != null &&
                   !busy &&
+                  !state.roiDetecting &&
                   !_rotating &&
                   !state.analysisRunning &&
                   !state.exportRunning
               ? () => unawaited(_rotateCurrentVideo())
+              : null,
+          rotateDisabledTooltip: _rotateDisabledTooltip(l10n, state, busy),
+          showAutoDetectRoi: _autoRoi == null && !_editingNet,
+          onAutoDetectRoi:
+              state.video != null &&
+                  !busy &&
+                  !state.roiDetecting &&
+                  !_rotating &&
+                  !state.analysisRunning &&
+                  !state.exportRunning
+              ? () => unawaited(_runAutoDetectRoi())
               : null,
           onEditNetChanged: (value) => setState(() => _editingNet = value),
           onPreviewTimeChanged: (timeMs) {
@@ -1721,6 +1842,7 @@ KeyedSubtree(
           previewPlaying: _previewPlaying,
           onChanged: (value) {
             setState(() {
+              _needsAutoRoiOnEnterDetection = false;
               if (_editingNet) {
                 _netRoi = value;
                 _netUserEdited = true;
@@ -2278,18 +2400,26 @@ class _RotateVideoButton extends StatelessWidget {
   const _RotateVideoButton({
     required this.userRotation,
     required this.onPressed,
+    this.disabledTooltip,
   });
 
   final int userRotation;
   final VoidCallback? onPressed;
+  final String? disabledTooltip;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final l10n = Localizations.of<BheLocalizations>(context, BheLocalizations);
     final label = l10n?.videoRotate90 ?? '旋转 90°';
-    final tooltip = l10n?.videoRotateTooltip ?? '顺时针旋转 90°（不修改原视频文件）';
+    final tooltip =
+        onPressed == null &&
+            disabledTooltip != null &&
+            disabledTooltip!.isNotEmpty
+        ? disabledTooltip!
+        : (l10n?.videoRotateTooltip ?? '顺时针旋转 90°（不修改原视频文件）');
     return Tooltip(
+      key: const Key('import-rotate-video-tooltip'),
       message: tooltip,
       child: TextButton.icon(
         key: const Key('import-rotate-video-button'),
@@ -2344,6 +2474,7 @@ class _AnalysisStep extends StatelessWidget {
     this.rotation = 0,
     this.userRotation = 0,
     this.onRotate,
+    this.rotateDisabledTooltip,
   });
   final String? videoPath;
   final int durationMs;
@@ -2355,6 +2486,7 @@ class _AnalysisStep extends StatelessWidget {
   final int rotation;
   final int userRotation;
   final VoidCallback? onRotate;
+  final String? rotateDisabledTooltip;
 
   @override
   Widget build(BuildContext context) {
@@ -2371,6 +2503,7 @@ class _AnalysisStep extends StatelessWidget {
         rotation: rotation,
         userRotation: userRotation,
         onRotate: onRotate,
+        rotateDisabledTooltip: rotateDisabledTooltip,
         startMs: startMs,
         endMs: endMs,
         enabled: enabled,
@@ -2528,6 +2661,9 @@ class _DetectionStep extends ConsumerStatefulWidget {
     this.rotation = 0,
     this.userRotation = 0,
     this.onRotate,
+    this.rotateDisabledTooltip,
+    this.showAutoDetectRoi = false,
+    this.onAutoDetectRoi,
   });
   final ProjectState state;
   final Rect? hoopBbox;
@@ -2539,6 +2675,9 @@ class _DetectionStep extends ConsumerStatefulWidget {
   final int rotation;
   final int userRotation;
   final VoidCallback? onRotate;
+  final String? rotateDisabledTooltip;
+  final bool showAutoDetectRoi;
+  final VoidCallback? onAutoDetectRoi;
   final ValueChanged<bool> onEditNetChanged;
   final ValueChanged<int> onPreviewTimeChanged;
   final VoidCallback onPreviewPlaybackToggled;
@@ -2828,6 +2967,7 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
                     _RotateVideoButton(
                       userRotation: widget.userRotation,
                       onPressed: widget.onRotate,
+                      disabledTooltip: widget.rotateDisabledTooltip,
                     ),
                     TextButton.icon(
                       key: const Key('hoop-example-open'),
@@ -2836,16 +2976,33 @@ class _DetectionStepState extends ConsumerState<_DetectionStep> {
                       icon: const Icon(Icons.image_outlined, size: 15),
                       label: Text(context.bheText('看示例')),
                     ),
-                    TextButton.icon(
-                      onPressed: widget.enabled ? widget.onResetCurrent : null,
-                      style: _compactTextButtonStyle(context),
-                      icon: const Icon(Icons.restart_alt_rounded, size: 15),
-                      label: Text(
-                        context.bheText(
-                          widget.editingNet ? '恢复篮网区' : '恢复投篮区',
+                    if (widget.showAutoDetectRoi)
+                      TextButton.icon(
+                        key: const Key('import-redetect-roi-button'),
+                        onPressed: widget.onAutoDetectRoi,
+                        style: _compactTextButtonStyle(context),
+                        icon: const Icon(LucideIcons.scanSearch, size: 15),
+                        label: Text(
+                          Localizations.of<BheLocalizations>(
+                                context,
+                                BheLocalizations,
+                              )?.videoRotateRedetectRoi ??
+                              '自动识别篮筐',
+                        ),
+                      )
+                    else
+                      TextButton.icon(
+                        onPressed: widget.enabled
+                            ? widget.onResetCurrent
+                            : null,
+                        style: _compactTextButtonStyle(context),
+                        icon: const Icon(Icons.restart_alt_rounded, size: 15),
+                        label: Text(
+                          context.bheText(
+                            widget.editingNet ? '恢复篮网区' : '恢复投篮区',
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -3842,6 +3999,7 @@ class _AnalysisRangeEditor extends ConsumerStatefulWidget {
     this.rotation = 0,
     this.userRotation = 0,
     this.onRotate,
+    this.rotateDisabledTooltip,
   });
 
   final String? videoPath;
@@ -3850,6 +4008,7 @@ class _AnalysisRangeEditor extends ConsumerStatefulWidget {
   final int rotation;
   final int userRotation;
   final VoidCallback? onRotate;
+  final String? rotateDisabledTooltip;
   final int startMs;
   final int endMs;
   final bool enabled;
@@ -4083,20 +4242,34 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
     return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            fullRange
-                ? context.bheText(
-                    '默认扫描完整视频。播放视频后设定起点和终点，可排除热身或结束部分。',
-                  )
-                : context.bheText(
-                    '仅扫描 ${_formatDuration(start)} - ${_formatDuration(end)}。',
+          Row(
+            key: const Key('analysis-range-toolbar'),
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Text(
+                  fullRange
+                      ? context.bheText(
+                          '默认扫描完整视频。播放视频后设定起点和终点，可排除热身或结束部分。',
+                        )
+                      : context.bheText(
+                          '仅扫描 ${_formatDuration(start)} - ${_formatDuration(end)}。',
+                        ),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: c.textSecondary,
+                    height: 1.45,
                   ),
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontSize: 12,
-              fontWeight: FontWeight.w400,
-              color: c.textSecondary,
-              height: 1.45,
-            ),
+                ),
+              ),
+              const SizedBox(width: Spacing.sm),
+              _RotateVideoButton(
+                userRotation: widget.userRotation,
+                onPressed: widget.onRotate,
+                disabledTooltip: widget.rotateDisabledTooltip,
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           ConstrainedBox(
@@ -4235,11 +4408,6 @@ class _AnalysisRangeEditorState extends ConsumerState<_AnalysisRangeEditor> {
                   ),
                 ),
               ),
-              if (widget.onRotate != null || widget.userRotation != 0)
-                _RotateVideoButton(
-                  userRotation: widget.userRotation,
-                  onPressed: widget.onRotate,
-                ),
             ],
           ),
           _AnalysisTimeline(

@@ -819,6 +819,9 @@ void main() {
     List<String> collect(BheLocalizations l) => [
       l.videoRotate90,
       l.videoRotateTooltip,
+      l.videoRotateDisabledDetectingRoi,
+      l.videoRotateDisabledBusy,
+      l.videoRotateRedetectRoi,
       l.videoRotateConfirmTitle,
       l.videoRotateConfirmBody,
       l.videoRotateConfirmAction,

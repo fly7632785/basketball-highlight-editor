@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:desktop/core/app_diagnostics.dart';
 import 'package:desktop/core/app_log.dart';
 import 'package:desktop/core/video_orientation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
@@ -10,9 +11,29 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'review_advance_playback_test.dart' show MemoryPlayback;
 
 class _FakeVideoController extends Fake implements VideoController {
-  _FakeVideoController({required this.hardware});
+  _FakeVideoController({required this.hardware, Player? player})
+    : _fakePlayer = player;
 
   final bool hardware;
+  final Player? _fakePlayer;
+
+  @override
+  Player get player => _fakePlayer ?? (throw StateError('No player provided'));
+
+  @override
+  final ValueNotifier<int?> id = ValueNotifier<int?>(1);
+
+  @override
+  final ValueNotifier<Rect?> rect = ValueNotifier<Rect?>(
+    const Rect.fromLTWH(0, 0, 1920, 1080),
+  );
+
+  @override
+  final ValueNotifier<PlatformVideoController?> notifier =
+      ValueNotifier<PlatformVideoController?>(null);
+
+  @override
+  Future<void> get waitUntilFirstFrameRendered => Future<void>.value();
 }
 
 void main() {
@@ -447,6 +468,46 @@ void main() {
         ),
         0,
       );
+    });
+
+    testWidgets('OrientedVideo 随 userRotation 变化实时更新 RotatedBox.quarterTurns', (
+      tester,
+    ) async {
+      final player = Player(platformPlayer: MemoryPlayback());
+      addTearDown(player.dispose);
+      final controller = _FakeVideoController(hardware: true, player: player);
+      addTearDown(() {
+        controller.id.dispose();
+        controller.rect.dispose();
+      });
+      for (final (userRot, expectedTurns) in const [
+        (0, 0),
+        (90, 1),
+        (180, 2),
+        (270, 3),
+        (0, 0),
+      ]) {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: SizedBox(
+              width: 320,
+              height: 180,
+              child: OrientedVideo(
+                controller: controller,
+                rotation: orientedVideoRotationFor(
+                  rotation: 0,
+                  userRotation: userRot,
+                  useSoftware: false,
+                ),
+                fit: BoxFit.cover,
+              ),
+            ),
+          ),
+        );
+        final rotated = tester.widget<RotatedBox>(find.byType(RotatedBox));
+        expect(rotated.quarterTurns, expectedTurns);
+      }
     });
   });
 }

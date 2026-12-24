@@ -5760,6 +5760,24 @@ abstract class BheLocalizations {
   /// **'顺时针旋转 90°（不修改原视频文件）'**
   String get videoRotateTooltip;
 
+  /// No description provided for @videoRotateDisabledDetectingRoi.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在识别篮筐，完成后可旋转'**
+  String get videoRotateDisabledDetectingRoi;
+
+  /// No description provided for @videoRotateDisabledBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前有任务进行中，完成后可旋转'**
+  String get videoRotateDisabledBusy;
+
+  /// No description provided for @videoRotateRedetectRoi.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动识别篮筐'**
+  String get videoRotateRedetectRoi;
+
   /// No description provided for @videoRotateConfirmTitle.
   ///
   /// In zh, this message translates to:

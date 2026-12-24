@@ -80,23 +80,20 @@ class OrientedVideo extends StatelessWidget {
     }
     final turns = rotationQuarterTurns(rotation);
     final child = Video(controller: c, fit: fit, controls: NoVideoControls);
-    if (turns == 0) return child;
-    if (turns % 2 == 0) {
-      return RotatedBox(quarterTurns: turns, child: child);
-    }
+    // 统一子树结构，避免 0°→90°→180°→270° 实时切换时卸载重建 Video 纹理。
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
-          return RotatedBox(quarterTurns: turns, child: child);
-        }
-        return RotatedBox(
-          quarterTurns: turns,
-          child: SizedBox(
-            width: constraints.maxHeight,
-            height: constraints.maxWidth,
-            child: child,
-          ),
-        );
+        final hasBounds =
+            constraints.hasBoundedWidth && constraints.hasBoundedHeight;
+        final swapped = turns.isOdd;
+        final sized = hasBounds
+            ? SizedBox(
+                width: swapped ? constraints.maxHeight : constraints.maxWidth,
+                height: swapped ? constraints.maxWidth : constraints.maxHeight,
+                child: child,
+              )
+            : child;
+        return RotatedBox(quarterTurns: turns, child: sized);
       },
     );
   }

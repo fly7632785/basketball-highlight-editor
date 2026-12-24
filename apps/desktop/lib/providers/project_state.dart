@@ -2206,6 +2206,155 @@ class ProjectNotifier extends Notifier<ProjectState> {
     return saved;
   }
 
+  /// 在后台静默刷新静帧预览（不影响实时播放器，不主动制造写锁冲突）。
+  void refreshPreviewInBackground({String? videoId, int? timeMs}) {
+    final targetVideoId = videoId ?? state.video?['id']?.toString();
+    if (_disposed || targetVideoId == null || targetVideoId.isEmpty) return;
+    final generation = _projectLoadGeneration;
+    final session = ref.read(projectSessionProvider);
+    final targetTimeMs = timeMs ?? state.previewTimeMs;
+    unawaited(
+      session
+          .extractPreview(videoId: targetVideoId, timeMs: targetTimeMs)
+          .then((preview) {
+            if (_disposed ||
+                generation != _projectLoadGeneration ||
+                state.video?['id']?.toString() != targetVideoId) {
+              return;
+            }
+            final path = preview['path']?.toString();
+            if (path != null && path.isNotEmpty) {
+              state = state.copyWith(previewPath: path);
+            }
+          })
+          .catchError((Object error) {
+            appLog('warn', 'import', '旋转后刷新静帧预览失败: $error');
+          }),
+    );
+  }
+
+  /// 按当前视频方向执行一次自动识别篮筐（不占用全局 busy，仅置 roiDetecting）。
+  Future<bool> suggestRoiForCurrentVideo({int? startMs}) async {
+    final video = state.video;
+    final videoId = video?['id']?.toString();
+    if (_disposed ||
+        video == null ||
+        videoId == null ||
+        videoId.isEmpty ||
+        state.roiDetecting ||
+        state.busy ||
+        state.analysisRunning ||
+        state.exportRunning) {
+      return false;
+    }
+    final generation = _projectLoadGeneration;
+    final expectedRotation = videoUserRotation(video);
+    final duration = (video['duration_ms'] as num?)?.toInt() ?? 1001;
+    final effectiveStartMs =
+        startMs ?? (video['analysis_start_ms'] as num?)?.toInt() ?? 0;
+    state = state.copyWith(
+      roiDetecting: true,
+      roiSuggestionError: null,
+      busyMessage: '正在识别篮筐区域…',
+    );
+    final roiWatch = Stopwatch()..start();
+    appLog(
+      'info',
+      'import',
+      '自动识别篮筐 开始 video=$videoId user_rotation=$expectedRotation',
+    );
+    Rect? suggestedRoi;
+    Rect? hoopBbox;
+    String? roiSource;
+    var previewTimeMs = state.previewTimeMs;
+    String? roiSuggestionError;
+    double? roiConfidence;
+    try {
+      final session = ref.read(projectSessionProvider);
+      final suggestion = await retryWhileProjectBusy(
+        'suggest_roi',
+        () => session.suggestRoi(
+          videoId: videoId,
+          startMs: effectiveStartMs,
+          duration: 20,
+          sampleFps: 1,
+          maxSamples: 12,
+          confidence: 0.05,
+        ),
+        delays: workflowDraftBusyRetryDelays,
+        isCancelled: () =>
+            _disposed ||
+            generation != _projectLoadGeneration ||
+            state.video?['id']?.toString() != videoId ||
+            videoUserRotation(state.video) != expectedRotation,
+      );
+      if (_disposed ||
+          generation != _projectLoadGeneration ||
+          state.video?['id']?.toString() != videoId ||
+          videoUserRotation(state.video) != expectedRotation) {
+        return false;
+      }
+      final latestVideo = state.video ?? video;
+      final roi = (suggestion['roi'] as Map?)?.cast<String, dynamic>();
+      if (roi != null) {
+        suggestedRoi = _normalizeRoi(roi, latestVideo);
+        final calibration = (suggestion['calibration'] as Map?)
+            ?.cast<String, dynamic>();
+        final rawHoopBbox = calibration?['hoop_bbox'];
+        if (rawHoopBbox is List) {
+          hoopBbox = _normalizeBbox(rawHoopBbox, latestVideo);
+        }
+        roiSource = 'auto';
+        roiConfidence = (calibration?['confidence'] as num?)?.toDouble();
+        previewTimeMs =
+            ((suggestion['preview_time_ms'] as num?)?.toInt() ?? previewTimeMs)
+                .clamp(0, duration > 0 ? duration : 0)
+                .toInt();
+      }
+    } catch (error) {
+      roiSuggestionError = error.toString();
+    } finally {
+      if (!_disposed &&
+          generation == _projectLoadGeneration &&
+          state.video?['id']?.toString() == videoId) {
+        state = state.copyWith(
+          roiDetecting: false,
+          busyMessage: state.busy ? state.busyMessage : null,
+        );
+      }
+    }
+    if (_disposed ||
+        generation != _projectLoadGeneration ||
+        state.video?['id']?.toString() != videoId ||
+        videoUserRotation(state.video) != expectedRotation) {
+      return false;
+    }
+    if (suggestedRoi != null) {
+      state = state.copyWith(
+        previewTimeMs: previewTimeMs,
+        suggestedRoi: suggestedRoi,
+        netRoi: null,
+        hoopBbox: hoopBbox,
+        roiSource: roiSource,
+        roiConfidence: roiConfidence,
+        roiSuggestionError: null,
+      );
+      refreshPreviewInBackground(videoId: videoId, timeMs: previewTimeMs);
+    } else if (roiSuggestionError != null) {
+      state = state.copyWith(roiSuggestionError: roiSuggestionError);
+    }
+    appLog(
+      roiSuggestionError == null ? 'info' : 'warn',
+      'import',
+      '自动识别篮筐 结果=${suggestedRoi == null ? '未识别' : '成功'} '
+          '来源=${roiSource ?? 'manual'} '
+          '置信度=${roiConfidence == null ? '-' : roiConfidence.toStringAsFixed(3)} '
+          '用时=${roiWatch.elapsedMilliseconds}ms'
+          '${roiSuggestionError == null ? '' : ' 错误=$roiSuggestionError'}',
+    );
+    return suggestedRoi != null;
+  }
+
   /// 顺时针旋转当前选中视频 90°（0°/90°/180°/270° 循环，不修改原视频文件）。
   Future<
     ({
@@ -2215,7 +2364,10 @@ class ProjectNotifier extends Notifier<ProjectState> {
       int candidatesCleared,
     })?
   >
-  rotateCurrentVideo({bool clearAnalysis = false}) async {
+  rotateCurrentVideo({
+    bool clearAnalysis = false,
+    bool refreshPreview = true,
+  }) async {
     final current = state.video;
     final videoId = current?['id']?.toString();
     if (current == null || videoId == null || videoId.isEmpty) return null;
@@ -2286,26 +2438,9 @@ class ProjectNotifier extends Notifier<ProjectState> {
         roiCleared: roiCleared,
         candidatesCleared: candidatesCleared,
       );
-      // 后台刷新新方向静帧预览（不影响实时播放器即刻转正）。
-      final timeMs = state.previewTimeMs;
-      unawaited(
-        session
-            .extractPreview(videoId: videoId, timeMs: timeMs)
-            .then((preview) {
-              if (_disposed ||
-                  generation != _projectLoadGeneration ||
-                  state.video?['id']?.toString() != videoId) {
-                return;
-              }
-              final path = preview['path']?.toString();
-              if (path != null && path.isNotEmpty) {
-                state = state.copyWith(previewPath: path);
-              }
-            })
-            .catchError((Object error) {
-              appLog('warn', 'import', '旋转后刷新静帧预览失败: $error');
-            }),
-      );
+      if (refreshPreview) {
+        refreshPreviewInBackground(videoId: videoId, timeMs: state.previewTimeMs);
+      }
     });
     return outcome;
   }

@@ -162,4 +162,58 @@ void main() {
 
     expect(transport.commands.where((c) => c == 'start_review').length, 2);
   });
+
+  test('workflowDraftBusyRetryDelays 符合 6–8 次、200–500ms 短退避策略', () {
+    expect(workflowDraftBusyRetryDelays.length, inInclusiveRange(6, 8));
+    for (final delay in workflowDraftBusyRetryDelays) {
+      expect(delay.inMilliseconds, inInclusiveRange(200, 500));
+    }
+  });
+
+  test('ProjectSession.saveWorkflowDraft 前两次 PROJECT_BUSY 第三次成功', () async {
+    final transport = _ScriptedTransport([
+      {'project': {'id': 'p1'}},
+      {'video': {'id': 'v1'}},
+      _busyError(),
+      _busyError(),
+      {'ok': true, 'draft': {'step': 1}},
+    ]);
+    final session = ProjectSession(EngineSession(transport));
+    await session.createProject(name: 't', rootPath: '/tmp/p1');
+    await session.linkVideo('/tmp/game.mp4');
+
+    final result = await session.saveWorkflowDraft(
+      {'step': 1},
+      retryDelays: _fast,
+    );
+
+    expect(result['ok'], isTrue);
+    expect(
+      transport.commands.where((c) => c == 'save_workflow_draft').length,
+      3,
+    );
+  });
+
+  test('ProjectSession.setVideoUserRotation 遇到临时 PROJECT_BUSY 自动退避重试', () async {
+    final transport = _ScriptedTransport([
+      {'project': {'id': 'p1'}},
+      {'video': {'id': 'v1'}},
+      _busyError(),
+      {'video': {'id': 'v1', 'user_rotation': 90}},
+    ]);
+    final session = ProjectSession(EngineSession(transport));
+    await session.createProject(name: 't', rootPath: '/tmp/p1');
+    await session.linkVideo('/tmp/game.mp4');
+
+    final result = await session.setVideoUserRotation(
+      userRotation: 90,
+      retryDelays: _fast,
+    );
+
+    expect((result['video'] as Map)['user_rotation'], 90);
+    expect(
+      transport.commands.where((c) => c == 'set_video_user_rotation').length,
+      2,
+    );
+  });
 }

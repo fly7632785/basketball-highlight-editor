@@ -3333,6 +3333,15 @@ class BheLocalizationsJa extends BheLocalizations {
   String get videoRotateTooltip => '時計回りに 90° 回転（元動画ファイルは変更されません）';
 
   @override
+  String get videoRotateDisabledDetectingRoi => 'リングを認識中です。完了後に回転できます';
+
+  @override
+  String get videoRotateDisabledBusy => '処理を実行中です。完了後に回転できます';
+
+  @override
+  String get videoRotateRedetectRoi => 'リングを自動認識';
+
+  @override
   String get videoRotateConfirmTitle => '動画を回転して解析結果をクリアしますか？';
 
   @override

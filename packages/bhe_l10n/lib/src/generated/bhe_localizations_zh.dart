@@ -3302,6 +3302,15 @@ class BheLocalizationsZh extends BheLocalizations {
   String get videoRotateTooltip => '顺时针旋转 90°（不修改原视频文件）';
 
   @override
+  String get videoRotateDisabledDetectingRoi => '正在识别篮筐，完成后可旋转';
+
+  @override
+  String get videoRotateDisabledBusy => '当前有任务进行中，完成后可旋转';
+
+  @override
+  String get videoRotateRedetectRoi => '自动识别篮筐';
+
+  @override
   String get videoRotateConfirmTitle => '旋转画面并清空当前分析结果？';
 
   @override
@@ -6629,6 +6638,15 @@ class BheLocalizationsZhHant extends BheLocalizationsZh {
 
   @override
   String get videoRotateTooltip => '順時針旋轉 90°（不修改原影片檔案）';
+
+  @override
+  String get videoRotateDisabledDetectingRoi => '正在辨識籃框，完成後可旋轉';
+
+  @override
+  String get videoRotateDisabledBusy => '目前有任務進行中，完成後可旋轉';
+
+  @override
+  String get videoRotateRedetectRoi => '自動辨識籃框';
 
   @override
   String get videoRotateConfirmTitle => '旋轉畫面並清空目前分析結果？';

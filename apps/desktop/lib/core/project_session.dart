@@ -214,6 +214,18 @@ const projectBusyRetryDelays = <Duration>[
   Duration(milliseconds: 5500),
 ];
 
+/// 草稿保存、旋转设置等轻量写操作遇到临时 `PROJECT_BUSY` 时的短退避重试
+/// （最多 7 次重试、单次 200–500ms、总窗口约 2.7 秒，足够跨过后台抽帧/读取锁）。
+const workflowDraftBusyRetryDelays = <Duration>[
+  Duration(milliseconds: 200),
+  Duration(milliseconds: 300),
+  Duration(milliseconds: 350),
+  Duration(milliseconds: 400),
+  Duration(milliseconds: 450),
+  Duration(milliseconds: 500),
+  Duration(milliseconds: 500),
+];
+
 Future<T> retryWhileProjectBusy<T>(
   String command,
   Future<T> Function() request, {
@@ -440,12 +452,21 @@ class ProjectSession {
     String? videoId,
     required int userRotation,
     bool clearAnalysis = false,
+    List<Duration> retryDelays = workflowDraftBusyRetryDelays,
   }) {
-    return engine.setVideoUserRotation(
-      projectRoot: _requireProjectRoot(),
-      videoId: videoId ?? _requireVideoId(),
-      userRotation: userRotation,
-      clearAnalysis: clearAnalysis,
+    final root = _requireProjectRoot();
+    final targetVideoId = videoId ?? _requireVideoId();
+    final revision = _sessionRevision;
+    return retryWhileProjectBusy(
+      'set_video_user_rotation',
+      () => engine.setVideoUserRotation(
+        projectRoot: root,
+        videoId: targetVideoId,
+        userRotation: userRotation,
+        clearAnalysis: clearAnalysis,
+      ),
+      delays: retryDelays,
+      isCancelled: () => _sessionRevision != revision,
     );
   }
 
@@ -483,10 +504,20 @@ class ProjectSession {
     return engine.getWorkflowDraft(projectRoot: _requireProjectRoot());
   }
 
-  Future<JsonMap> saveWorkflowDraft(JsonMap draft) {
-    return engine.saveWorkflowDraft(
-      projectRoot: _requireProjectRoot(),
-      draft: draft,
+  Future<JsonMap> saveWorkflowDraft(
+    JsonMap draft, {
+    List<Duration> retryDelays = workflowDraftBusyRetryDelays,
+  }) {
+    final root = _requireProjectRoot();
+    final revision = _sessionRevision;
+    return retryWhileProjectBusy(
+      'save_workflow_draft',
+      () => engine.saveWorkflowDraft(
+        projectRoot: root,
+        draft: draft,
+      ),
+      delays: retryDelays,
+      isCancelled: () => _sessionRevision != revision,
     );
   }
 

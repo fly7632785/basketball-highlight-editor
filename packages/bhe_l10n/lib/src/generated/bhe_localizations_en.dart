@@ -3657,6 +3657,17 @@ class BheLocalizationsEn extends BheLocalizations {
       'Rotate 90° clockwise (original video is not modified)';
 
   @override
+  String get videoRotateDisabledDetectingRoi =>
+      'Detecting hoop area; rotation will be available once finished';
+
+  @override
+  String get videoRotateDisabledBusy =>
+      'Another task is running; rotation will be available once finished';
+
+  @override
+  String get videoRotateRedetectRoi => 'Auto-detect hoop';
+
+  @override
   String get videoRotateConfirmTitle =>
       'Rotate video and clear analysis results?';
 
