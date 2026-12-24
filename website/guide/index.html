@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>使用教程｜篮球集锦剪辑器 BHE（v0.1.19）</title>
-<meta name="description" content="篮球集锦剪辑器 BHE 完整中文使用教程：拍前机位与橙/白框规范、5 分钟桌面端标准流程、投篮人分组与横竖屏旋转、4 种分层审片打法与快捷键速查、常见故障排查 FAQ。">
+<title>使用教程｜两小时的球，几分钟剪完 · BHE 篮球集锦剪辑器</title>
+<meta name="description" content="打完球怎么最快剪出集锦：手机怎么架、篮筐怎么框、片段怎么刷最快、怎么给球友分个人集锦。篮球集锦剪辑器 BHE 中文教程。">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#0E1116">
 <link rel="canonical" href="https://bhe.jafir.top/guide/">
@@ -13,1044 +13,390 @@
 <link rel="stylesheet" href="guide.css">
 </head>
 <body id="top">
-
 <header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="../" aria-label="返回 BHE 官网首页">
-      <span class="brand-dot" aria-hidden="true"></span>
-      <span>BHE</span>
-      <span class="brand-sub">篮球集锦剪辑器</span>
-    </a>
-    <span class="topbar-badge">使用教程</span>
-    <div class="topbar-actions">
-      <a class="btn btn-ghost" href="../">返回官网</a>
-      <a class="btn btn-primary" href="../#download">下载软件</a>
-    </div>
+  <div class="wrap topbar-inner">
+    <a class="brand" href="https://bhe.jafir.top/"><span class="brand-dot" aria-hidden="true"></span>BHE<span class="brand-sub">使用教程</span></a>
+    <a class="btn btn-primary" href="https://bhe.jafir.top/#download">下载软件</a>
   </div>
+  <nav class="tabs" aria-label="本页目录">
+    <div class="wrap tabs-inner">
+<a class="toc-link big" href="#filming" data-label="拍对">拍对</a>
+<a class="toc-link" href="#quickstart" data-label="剪第一场">剪第一场</a>
+<a class="toc-link big" href="#review" data-label="刷得快">刷得快</a>
+<a class="toc-link big" href="#shooters" data-label="分给球友">分给球友</a>
+<a class="toc-link" href="#more" data-label="其他设置">其他设置</a>
+<a class="toc-link" href="#faq" data-label="出问题了">出问题了</a>
+    </div>
+  </nav>
 </header>
 
-<nav class="mobile-toc" id="mobile-toc" aria-label="教程章节目录">
-  <button class="mobile-toc-btn" id="mobile-toc-btn" type="button" aria-expanded="false" aria-controls="mobile-toc-panel">
-    <span class="mobile-toc-label">
-      <span class="mobile-toc-tag">目录</span>
-      <span class="mobile-toc-current" id="mobile-toc-current">开篇导读</span>
-    </span>
-    <svg class="mobile-toc-chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-      <path d="M5 7.5L10 12.5L15 7.5" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-  </button>
-  <div class="mobile-toc-panel" id="mobile-toc-panel">
-    <ul>
-      <li><a class="toc-link" href="#intro" data-label="开篇导读：10 秒看懂 BHE">开篇导读：10 秒看懂 BHE</a></li>
-      <li><a class="toc-link" href="#filming" data-label="第一章：拍前准备与机位实战">第一章：拍前准备与机位实战</a></li>
-      <li><a class="toc-link" href="#quickstart" data-label="第二章：5 分钟上手标准流程">第二章：5 分钟上手标准流程</a></li>
-      <li><a class="toc-link" href="#scenarios" data-label="第三章：典型使用场景专题">第三章：典型使用场景专题</a></li>
-      <li><a class="toc-link sub" href="#shooters" data-label="3.1 投篮人分组与个人集锦">3.1 投篮人分组与个人集锦</a></li>
-      <li><a class="toc-link sub" href="#orientation-hdr" data-label="3.2 画面旋转与 HDR 过曝">3.2 画面旋转与 HDR 过曝</a></li>
-      <li><a class="toc-link sub" href="#maintenance" data-label="3.3 原视频重定位与清理缓存">3.3 原视频重定位与清理缓存</a></li>
-      <li><a class="toc-link sub" href="#desktop-mobile" data-label="3.4 电脑版与手机版分工">3.4 电脑版与手机版分工</a></li>
-      <li><a class="toc-link" href="#review-pro" data-label="第四章：审片进阶与提效技巧">第四章：审片进阶与提效技巧</a></li>
-      <li><a class="toc-link sub" href="#review-strategies" data-label="4.1 按目标选 4 种审片打法">4.1 按目标选 4 种审片打法</a></li>
-      <li><a class="toc-link sub" href="#trim-tips" data-label="4.2 批量统一时长 vs 单段微调">4.2 批量统一时长 vs 单段微调</a></li>
-      <li><a class="toc-link sub" href="#review-workflow" data-label="4.3 倍速、预览切换与导出前复核">4.3 倍速、预览切换与导出前复核</a></li>
-      <li><a class="toc-link sub" href="#shortcuts" data-label="4.4 桌面端快捷键速查表">4.4 桌面端快捷键速查表</a></li>
-      <li><a class="toc-link" href="#faq" data-label="第五章：常见误区与排查 FAQ">第五章：常见误区与排查 FAQ</a></li>
+<main>
+<header class="hero wrap" id="intro">
+  <h1>打了两小时球，<br><em>几分钟</em>挑出进球。</h1>
+  <p class="hero-sub">手机架好拍完，丢给 BHE。它把像投篮的地方一段段找出来排好队，你过一遍、点导出，集锦就有了。</p>
+  <ul class="promises">
+    <li>原视频一根毛都不动</li>
+    <li>视频不上传，不用注册</li>
+    <li>认错了随时改回来</li>
+  </ul>
+
+  <p class="ask">你现在想干嘛？</p>
+  <nav class="entries" aria-label="按需求直达">
+    <a href="#filming"><strong>第一次拍</strong><span>手机架哪儿、框怎么画</span></a>
+    <a href="#quickstart"><strong>拍好了，赶紧剪</strong><span>4 步出第一条集锦</span></a>
+    <a href="#shooters"><strong>给球友分个人集锦</strong><span>认人、起名、按人导出</span></a>
+    <a href="#faq"><strong>出问题了</strong><span>没识别到、漏球、报错</span></a>
+  </nav>
+  <p class="hero-note">按电脑版 v0.1.19（Mac / Windows）写的。它不是全自动：机器先挑，最后拍板的还是你。</p>
+</header>
+<section class="main-course" id="filming">
+<div class="wrap">
+  <p class="eyebrow">最该先看</p>
+  <h2>拍对了，后面省一半事</h2>
+  <p class="lead">老觉得「认不准」？多半不是软件的事，是机位、光线或者球的颜色。花两分钟架好三脚架，回家少刷一半废片段。</p>
+
+  <h3>半场：站边线外，斜 45° 对着篮筐</h3>
+  <div class="pics two">
+    <figure class="pic ok">
+  <img src="../assets/guide/guide-halfcourt-45.webp" alt="三脚架在边线外斜 45 度对着篮筐" width="960" height="540" loading="lazy">
+  <figcaption><b class="yes">这样对</b>斜 30°～45°，手机架得比肩膀高。篮网晃没晃、谁投的，都看得清。</figcaption>
+</figure>
+    <figure class="pic bad">
+  <img src="../assets/guide/guide-halfcourt-bad.webp" alt="篮板背面、逆光、手持晃动的错误机位" width="960" height="540" loading="lazy">
+  <figcaption><b class="no">别这样</b>躲在篮板后面、正对太阳或大灯、拿手里跟着拍。</figcaption>
+</figure>
+  </div>
+  <ul class="points">
+    <li><strong>用 1× 镜头</strong>，三分线到篮筐都装进去就行，别退太远。</li>
+    <li><strong>稍微偏向自己这半场</strong>，别把隔壁场的筐和球拍进来。</li>
+    <li><strong>场上尽量只有一个球</strong>，三脚架前别让人来回走。</li>
+    <li><strong>别用手持、第一视角、剪过的视频</strong>，这几种认不了。</li>
+  </ul>
+  <details class="fold">
+    <summary>还有一张机位参考图</summary>
+    <div class="fold-body">
+      <figure class="pic ok">
+  <img src="../assets/guide/guide-halfcourt-good.webp" alt="固定三脚架覆盖三分线到篮筐" width="960" height="540" loading="lazy">
+  <figcaption><b class="yes">这样对</b>弧顶正中也可以，重点是固定住、篮筐看得清。</figcaption>
+</figure>
+    </div>
+  </details>
+
+  <h3>全场：两个筐，两台手机</h3>
+  <div class="pics split">
+    <figure class="pic ">
+  <img src="../assets/guide/guide-fullcourt-dual.webp" alt="左右半场各架一台手机分别拍一个篮筐" width="960" height="540" loading="lazy">
+  <figcaption>一台管一头。</figcaption>
+</figure>
+    <ul class="points">
+      <li><strong>一台手机站中场拍两个筐？不行</strong>，一个画面只认一个筐。</li>
+      <li>两台不用同时按开始，拍完一起拖进同一个项目。</li>
+      <li>两边筐在画面里位置不一样，导入时各看一眼框对不对。</li>
+      <li>相机自动切成好几段也没事。三脚架没动过，接着拖进去就行。</li>
     </ul>
   </div>
-</nav>
 
-<div class="layout">
-  <aside class="sidebar" aria-label="本页目录">
-    <p class="sidebar-title">本页目录</p>
-    <ul class="toc-list">
-      <li><a class="toc-link" href="#intro">开篇导读：10 秒看懂 BHE</a></li>
-      <li><a class="toc-link" href="#filming">第一章：拍前准备与机位实战</a></li>
-      <li><a class="toc-link" href="#quickstart">第二章：5 分钟上手标准流程</a></li>
-      <li><a class="toc-link" href="#scenarios">第三章：典型使用场景专题</a></li>
-      <li><a class="toc-link sub" href="#shooters">3.1 投篮人分组实战</a></li>
-      <li><a class="toc-link sub" href="#orientation-hdr">3.2 旋转 90° 与 HDR</a></li>
-      <li><a class="toc-link sub" href="#maintenance">3.3 重定位与清理缓存</a></li>
-      <li><a class="toc-link sub" href="#desktop-mobile">3.4 电脑与手机分工</a></li>
-      <li><a class="toc-link" href="#review-pro">第四章：审片进阶与提效</a></li>
-      <li><a class="toc-link sub" href="#review-strategies">4.1 4 种按需审片打法</a></li>
-      <li><a class="toc-link sub" href="#trim-tips">4.2 批量与单段调时长</a></li>
-      <li><a class="toc-link sub" href="#review-workflow">4.3 倍速与高效组合流</a></li>
-      <li><a class="toc-link sub" href="#shortcuts">4.4 快捷键速查表</a></li>
-      <li><a class="toc-link" href="#faq">第五章：常见误区与排查 FAQ</a></li>
+  <h3>球和光线</h3>
+  <div class="pics split">
+    <figure class="pic ">
+  <img src="../assets/guide/guide-ball-light.webp" alt="亮橙色球加顺光清楚，黑球加逆光糊成一片" width="960" height="540" loading="lazy">
+  <figcaption>左边好认，右边机器和人都费劲。</figcaption>
+</figure>
+    <ul class="points">
+      <li><strong>亮橙色的球最好认</strong>，黑球、暗花球在暗处容易跟背景混一起。</li>
+      <li><strong>平时横着拍 1080p、30 帧以上</strong>就够了。</li>
+      <li><strong>想发竖屏短视频，用 4K（最好 4K60）横着拍</strong>。竖屏是从横画面里裁出来再放大的，原片越清楚越好。</li>
+      <li>苹果手机的杜比视界 / HDR 能用；想省事省空间，关掉 HDR 拍就行。</li>
     </ul>
-    <div class="sidebar-foot">
-      <a href="#shortcuts">直达快捷键速查表</a>
-      <a href="#faq">直达故障排查 FAQ</a>
-      <a href="#top">↑ 返回页面顶部</a>
-    </div>
-  </aside>
-
-  <main class="content">
-    <header class="page-head">
-      <p class="kicker">BHE 使用教程 · 简体中文</p>
-      <h1>从架机位到出集锦，完整使用教程</h1>
-      <p class="page-meta">
-        <strong>适用版本：v0.1.19 桌面端（macOS / Windows）与 Android。</strong>
-        视频全程留在本机，不上传服务器、不用登录。页面内按钮名称与快捷键均对照桌面端真实界面核实。
-      </p>
-      <nav class="quick-nav" aria-label="快速跳转章节">
-        <a href="#intro">开篇导读</a>
-        <a href="#filming">一、拍前与机位</a>
-        <a href="#quickstart">二、5 分钟上手</a>
-        <a href="#scenarios">三、场景专题</a>
-        <a href="#review-pro">四、审片进阶与快捷键</a>
-        <a href="#faq">五、常见排查 FAQ</a>
-      </nav>
-    </header>
-
-    <!-- ================= 开篇导读 ================= -->
-    <section class="chapter" id="intro">
-      <span class="chapter-tag">00 / OVERVIEW</span>
-      <h2>开篇导读：先花 10 秒看懂 BHE 在帮你干什么</h2>
-      <p class="chapter-lead">
-        整场球打完动辄一两小时，真正在篮筐周围发生的有效回合往往只有十几分钟。BHE 做的不是「零误判全自动直出」，而是 <strong>AI 初筛 + 排队</strong>——先把疑似出手的片段全挑出来排好队，你花几分钟按键盘刷掉误判、按需归人，直接出片。
-      </p>
-
-      <ol class="flow-strip" aria-label="五步全局流程">
-        <li class="flow-step">
-          <span class="step-idx">STEP 01</span>
-          <strong>固定机位拍完</strong>
-          <span>三脚架固定拍清篮筐，不用来回跟拍</span>
-        </li>
-        <li class="flow-step">
-          <span class="step-idx">STEP 02</span>
-          <strong>拖入同一项目</strong>
-          <span>一场多段或双机位一次拖入，自动排序</span>
-        </li>
-        <li class="flow-step">
-          <span class="step-idx">STEP 03</span>
-          <strong>核对篮筐分析</strong>
-          <span>默认橙/白框没偏就直接点开始分析</span>
-        </li>
-        <li class="flow-step">
-          <span class="step-idx">STEP 04</span>
-          <strong>审片刷掉误判</strong>
-          <span>倍速 + 快捷键过一遍，按需打标与归人</span>
-        </li>
-        <li class="flow-step">
-          <span class="step-idx">STEP 05</span>
-          <strong>导出横/竖成片</strong>
-          <span>默认只导进球档，支持按人/按标签与 9:16</span>
-        </li>
-      </ol>
-
-      <div class="callout callout-ok">
-        <p><strong>放心操作，绝不伤原片：</strong>分析、审核、导出全程在本地电脑或手机完成，不上传视频、不要账号。在审片页把片段标成「未进」或「非投篮」随时可以恢复，<strong>绝不会修改或删除你的原视频文件</strong>。</p>
-      </div>
-
-      <div class="subsec">
-        <h3><span class="num">0.1</span> 我该下哪个版本，之后怎么更新？</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>设备 / 平台</th>
-                <th>去哪里下载</th>
-                <th>适用定位与更新方式</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>macOS（Apple 芯片 / Intel）</strong></td>
-                <td><a href="../#download">官网下载区</a> 直下 <code>.dmg</code></td>
-                <td>主力长片剪辑与投篮人整理；桌面端右上角 <span class="ui">更多</span> → <span class="ui">检查更新</span> 可直接升版，不用再到处找链接。</td>
-              </tr>
-              <tr>
-                <td><strong>Windows 10 / 11</strong></td>
-                <td><a href="../#download">官网下载区</a> 直下 <code>.zip</code></td>
-                <td>解压即用，同样内置软件内 <span class="ui">检查更新</span>（免去在 GitHub Assets 页面迷路）。</td>
-              </tr>
-              <tr>
-                <td><strong>Android</strong></td>
-                <td><a href="../#download">官网下载区</a> 侧载包</td>
-                <td>适合 10 分钟左右短片赛后现场快剪、看数据发群。</td>
-              </tr>
-              <tr>
-                <td><strong>iPhone / Mac 商店版</strong></td>
-                <td>App Store 搜索下载</td>
-                <td>与官网开源版分开更新，功能与系统要求以 App Store 页面说明为准。</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= 第一章 ================= -->
-    <section class="chapter" id="filming">
-      <span class="chapter-tag">CHAPTER 01</span>
-      <h2>拍前准备与机位实战经验</h2>
-      <p class="chapter-lead">
-        很多球友觉得「识别不准」，其实八成问题出在机位、光线或球的颜色上。先按这一章架一次三脚架，后面审片能省一半时间。
-      </p>
-
-      <div class="subsec">
-        <h3><span class="num">1.1</span> 半场怎么架手机 / 相机（最省心机位）</h3>
-        <ul class="clean-list">
-          <li><strong>推荐摆法：</strong>边线外斜着对准篮筐，大约 <strong>30°～45° 侧前方</strong>，三脚架高度尽量<strong>过肩</strong>；弧顶正中或两侧 45° 侧前方也都可以。</li>
-          <li><strong>为什么 45° 侧前方最实用：</strong>既能清楚看到篮圈和篮网有没有晃，又能拍到出手人的正面或侧面——后面做「投篮人分组」时，比底线正中容易分清是谁在投。</li>
-          <li><strong>别放太远：</strong>普通 <code>1×</code> 镜头，把半场三分线到篮筐拍进来就够；镜头稍微往自己这边偏一点，少拍进隔壁场的篮筐和飞来的球。</li>
-          <li><strong>明确避开的摆法：</strong>不支持<strong>手持晃动/边走边拍、第一视角、已剪辑混剪、或单机位远拍全场双篮筐</strong>；避开篮板正后面（篮圈被挡）、逆光对着太阳或刺眼大灯；三脚架避开观众来回穿行挡筐，场地尽量保持<strong>单球</strong>（同时出现两个以上篮球容易干扰跟球和检测）。</li>
-        </ul>
-
-        <div class="fig-grid-3">
-          <figure class="fig-card fig-good">
-            <img src="../assets/guide/guide-halfcourt-good.webp" alt="半场推荐机位：固定三脚架置于边线外斜拍篮筐与三分线区域" width="960" height="540" loading="lazy">
-            <figcaption><span class="fig-badge badge-ok">推荐</span>边线外固定三脚架，1× 镜头覆盖三分线到篮筐。</figcaption>
-          </figure>
-          <figure class="fig-card fig-good">
-            <img src="../assets/guide/guide-halfcourt-45.webp" alt="半场 45 度侧前方机位：兼顾篮网变化与出手人正面/侧面特征" width="960" height="540" loading="lazy">
-            <figcaption><span class="fig-badge badge-ok">推荐</span>30°～45° 侧前方过肩高度，同时利于认球和分投篮人。</figcaption>
-          </figure>
-          <figure class="fig-card fig-bad">
-            <img src="../assets/guide/guide-halfcourt-bad.webp" alt="半场错误机位示例：篮板背面遮挡、逆光刺眼、手持晃动或过远" width="960" height="540" loading="lazy">
-            <figcaption><span class="fig-badge badge-bad">避坑</span>篮板正后方、正对强光逆光、手持晃动或遮挡严重。</figcaption>
-          </figure>
-        </div>
-      </div>
-
-      <div class="subsec">
-        <h3><span class="num">1.2</span> 全场怎么拍（双机位方案）</h3>
-        <ul class="clean-list">
-          <li><strong>一次只认一个篮筐：</strong>目前不支持一台手机站在中场远拍全场双篮筐。</li>
-          <li><strong>正确做法：</strong>两台手机各看一头，左边线外斜拍左筐、右边线外斜拍右筐，全程固定不转镜头、不变焦。</li>
-          <li><strong>不用同一秒开录：</strong>两头录完一起拖进桌面端同一个项目就行；因为左右篮筐在画面中的位置不同，导入时分别看一眼各自的默认框。</li>
-          <li><strong>相机自动分段没关系：</strong>只要三脚架没挪动，后面的分段接着导入同一项目即可，不必每段重新画框。</li>
-        </ul>
-
-        <div class="fig-grid-2">
-          <figure class="fig-card fig-good">
-            <img src="../assets/guide/guide-fullcourt-dual.webp" alt="全场双机位方案：左右半场边线外各架一台固定三脚架分别拍对应篮筐" width="960" height="540" loading="lazy">
-            <figcaption><span class="fig-badge badge-info">全场方案</span>左右半场各架一台固定机位，拍完合并导入桌面端同一项目。</figcaption>
-          </figure>
-          <figure class="fig-card fig-good">
-            <img src="../assets/guide/guide-ball-light.webp" alt="选球与光线建议：使用亮橙色篮球并尽量顺光或侧光拍摄" width="960" height="540" loading="lazy">
-            <figcaption><span class="fig-badge badge-ok">画质要点</span>亮橙色篮球 + 顺光/均匀照明，球体与篮网轮廓最清楚。</figcaption>
-          </figure>
-        </div>
-      </div>
-
-      <div class="subsec">
-        <h3><span class="num">1.3</span> 选球、光线与录制参数</h3>
-        <ul class="clean-list">
-          <li><strong>选球：</strong>亮橙色篮球最好认；黑球或暗色花纹球在暗光、逆光场地容易和背景糊在一起。</li>
-          <li><strong>常规横屏集锦：</strong>用 <strong>横屏 1080p、30fps 及以上</strong>（手机支持可开 60fps），识别完全够用，文件体积小、分析速度快。</li>
-          <li><strong>主打 9:16 竖屏跟球成片：</strong>横转竖是从横屏原片追踪裁切放大（不是防抖修补），实测用 <strong>4K（尤其 4K60）</strong> 录制时，裁切后的竖屏清晰度明显更好，代价是文件更大、分析更久，按需取舍。</li>
-          <li><strong>iPhone 杜比视界 / HDR：</strong>导入与导出链路已做色调映射修复；不过日常球局如果追求省心和小体积，直接关掉 HDR 用普通 SDR 1080p 拍更省事。</li>
-        </ul>
-      </div>
-
-      <div class="subsec">
-        <h3><span class="num">1.4</span> 橙框与白框怎么看（默认就行，别手痒乱拉）</h3>
-        <p>导入后系统会自动识别并给出两个框：<strong>只要默认框大差不差就直接用，不用自己重画</strong>；只在明显框歪或大小差很多时再拖动微调。</p>
-        <ul class="clean-list">
-          <li><strong>橙色框（投篮分析区）：</strong>负责跟住球从飞来、进筐到落下。要比整块篮板宽一圈，上边高过篮板、下边低过网底；别把半场地板和场边人全框进来（容易误检），也别只紧贴篮圈（球飞出框容易漏）。</li>
-          <li><strong>白色虚线框（篮网检测区）：</strong>只包住篮圈下面会晃的网。上沿对齐篮圈，下沿比网底多留一点点；别把整块篮板或篮下球员框进来（人影与反光会被当成网在动），也别只框网口漏掉网兜。</li>
-        </ul>
-
-        <div class="fig-grid-3">
-          <figure class="fig-card ratio-32 fig-good">
-            <img src="../assets/guide/good.webp" alt="橙色投篮分析区正确示例：宽于篮板、高过篮板上沿、低过网底" width="840" height="560" loading="lazy">
-            <figcaption><span class="fig-badge badge-ok">橙框正确</span>比篮板宽一圈，上高过板、下低过网底。</figcaption>
-          </figure>
-          <figure class="fig-card ratio-32 fig-bad">
-            <img src="../assets/guide/too_big.webp" alt="橙色框过大示例：框进大片地板与远处球员导致误检增多" width="840" height="560" loading="lazy">
-            <figcaption><span class="fig-badge badge-bad">橙框太大</span>包进地板和大量人影，误检明显变多。</figcaption>
-          </figure>
-          <figure class="fig-card ratio-32 fig-bad">
-            <img src="../assets/guide/too_small.webp" alt="橙色框过小示例：紧贴篮圈，球体轨迹飞出框外导致漏检" width="840" height="560" loading="lazy">
-            <figcaption><span class="fig-badge badge-bad">橙框太小</span>紧贴篮圈，高抛球和下落轨迹出框易漏。</figcaption>
-          </figure>
-        </div>
-
-        <div class="fig-grid-3">
-          <figure class="fig-card ratio-32 fig-good">
-            <img src="../assets/guide/net_good.webp" alt="白色虚线篮网检测区正确示例：上沿齐篮圈，下沿略过网底" width="840" height="560" loading="lazy">
-            <figcaption><span class="fig-badge badge-ok">白框正确</span>上沿齐篮圈，下沿比网底略多留一点。</figcaption>
-          </figure>
-          <figure class="fig-card ratio-32 fig-bad">
-            <img src="../assets/guide/net_too_big.webp" alt="白色虚线框过大示例：把篮板和篮下球员框入，容易误判篮网晃动" width="840" height="560" loading="lazy">
-            <figcaption><span class="fig-badge badge-bad">白框太大</span>框进篮板与篮下球员，晃动干扰严重。</figcaption>
-          </figure>
-          <figure class="fig-card ratio-32 fig-bad">
-            <img src="../assets/guide/net_too_small.webp" alt="白色虚线框过小示例：只框住网口，漏掉下半截网兜摆动" width="840" height="560" loading="lazy">
-            <figcaption><span class="fig-badge badge-bad">白框太小</span>只框网口漏掉网兜，穿网信号变弱。</figcaption>
-          </figure>
-        </div>
-
-        <div class="callout callout-warn">
-          <p><strong>两条框选避坑：</strong>① 如果视频第一帧正好有人站在镜头前挡住篮筐，先拖进度条到篮筐清晰的画面再看框或调框；② 比赛途中如果三脚架被球砸歪过，务必检查后面那段视频的框位有没有跟着偏掉。</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= 第二章 ================= -->
-    <section class="chapter" id="quickstart">
-      <span class="chapter-tag">CHAPTER 02</span>
-      <h2>5 分钟上手标准流程（桌面端）</h2>
-      <p class="chapter-lead">
-        照着下面 5 步走完第一场球。桌面端导入向导上方固定 4 步进度条，点回已完成步骤会自动保留设置，不用怕点错重来。
-      </p>
-
-      <div class="ui-mock" role="img" aria-label="导入向导顶部 4 步进度条与工具栏位置示意">
-        <div class="ui-mock-bar">
-          <span class="ui-mock-dots"><i></i><i></i><i></i></span>
-          <span>桌面端 · 导入向导顶部步骤条与画面工具栏（位置示意）</span>
-          <span class="ui-mock-label">v0.1.19</span>
-        </div>
-        <div class="ui-mock-body">
-          <div class="wizard-steps">
-            <span class="wizard-pill">1. 视频</span>
-            <span class="wizard-arrow">→</span>
-            <span class="wizard-pill active">2. 分析范围</span>
-            <span class="wizard-arrow">→</span>
-            <span class="wizard-pill active">3. 篮筐区域</span>
-            <span class="wizard-arrow">→</span>
-            <span class="wizard-pill">4. 确认并开始分析</span>
-          </div>
-          <div class="mock-toolbar">
-            <div class="mock-btn-group">
-              <span class="mock-btn hi">旋转 90°</span>
-              <span class="mock-btn">自动识别篮筐</span>
-            </div>
-            <span class="mono" style="color:var(--text-3)">分析范围与篮筐区域工具栏均常驻「旋转 90°」，不修改原视频</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="step-cards">
-        <article class="step-card">
-          <div class="step-badge">01</div>
-          <div>
-            <h3>新建项目、拖入视频（多段一起导）</h3>
-            <p>打开首页直接拖入视频，或点 <span class="ui">选择原视频</span>（支持 MP4、MOV、M4V、AVI、MKV）。<strong>一场球如果被相机自动切成了 5～6 段，或是全场左右双机位，推荐一次全选拖进同一个项目</strong>：系统按录制时间自动排好序，后面统一排队分析（支持暂停与关软件续跑），最后一次审核并按人批量导出，省得反复建项目和重配名单。</p>
-          </div>
-        </article>
-
-        <article class="step-card">
-          <div class="step-badge">02</div>
-          <div>
-            <h3>定「分析范围」并核对画面方向</h3>
-            <p>在 <span class="ui">分析范围</span> 步骤把赛前架手机、中场休息、收工走人这些无关时段拉掉，能直接省下分析时间。如果发现画面横竖反了或倒了，直接点视频上方工具栏的 <span class="ui ui-accent">旋转 90°</span> 转正（详细防坑见 <a href="#orientation-hdr">3.2 节</a>）。</p>
-          </div>
-        </article>
-
-        <article class="step-card">
-          <div class="step-badge">03</div>
-          <div>
-            <h3>核对「篮筐区域」</h3>
-            <p>进入 <span class="ui">篮筐区域</span> 后系统会自动识别并画好橙框与白框；确认没明显偏掉直接下一步。如果到了这步才发现画面方向歪了，工具栏同样常驻 <span class="ui ui-accent">旋转 90°</span>，转正后再点 <span class="ui">自动识别篮筐</span> 重新框一次即可。</p>
-          </div>
-        </article>
-
-        <article class="step-card">
-          <div class="step-badge">04</div>
-          <div>
-            <h3>选择分析模式并开始</h3>
-            <p><span class="ui ui-accent">标准分析</span>（默认推荐）：先粗扫再回原视频逐帧放大篮筐复核，更准，绝大多数球局选它。<span class="ui">快速分析</span>：跳过原视频精筛，速度更快但可能漏球，适合赶时间粗看。分析运行中同项目会锁定导出（不能同时导出），但可以继续回看已有片段；想换模式先取消当前分析。</p>
-          </div>
-        </article>
-
-        <article class="step-card">
-          <div class="step-badge">05</div>
-          <div>
-            <h3>审片 → 导出成片</h3>
-            <p>进入审片页默认分四档（<span class="ui">进球</span> / <span class="ui">疑似</span> / <span class="ui">未进</span> / <span class="ui">非投篮</span>，另含 <span class="ui">全部</span> 汇总视图），按 <kbd>C</kbd>/<kbd>Enter</kbd>（进球）、<kbd>X</kbd>（未进）、<kbd>V</kbd>（非投篮）一路刷完。进入导出页时<strong>默认只勾选 <span class="ui">进球</span> 这一档</strong>，不怕误把未进或废片段导出来。</p>
-            <p>需要给球友分个人集锦可先去「投篮人整理」归人再选 <span class="ui">按投篮人导出</span>；发手机/短视频平台可选 <span class="ui">竖屏 9:16（跟球）</span>，并在导出前点 <span class="ui">预览并挑选片段</span> 逐段把关。如果同机球友习惯其他界面语言，右上角 <span class="ui">更多</span> → 偏好设置 → <span class="ui">语言</span> 支持 <strong>跟随系统 / 简体中文 / 繁體中文 / English / 日本語</strong> 随时切换。</p>
-          </div>
-        </article>
-      </div>
-
-      <figure class="shot-figure">
-        <img src="../assets/desktop-0118/review.webp" alt="BHE 桌面端审片工作台实机截图：左侧播放器支持单段预览与原视频切换、倍速、标注与范围调整，右侧为四档片段列表与补漏片段按钮" width="1440" height="900" loading="lazy">
-        <figcaption>
-          <span>桌面端审片工作台：上方切换「单段预览 / 原视频」，下方有倍速、球路标注与判球键，右侧顶栏时钟图标为「批量设置片段时长」，底栏为「导出」与「补漏片段」。</span>
-          <span class="shot-tag">桌面实机参考图</span>
-        </figcaption>
-      </figure>
-
-      <figure class="shot-figure">
-        <img src="../assets/desktop-0118/portrait.webp" alt="BHE 桌面端 9:16 竖屏自动跟球导出前逐段预览与挑选界面" width="1440" height="900" loading="lazy">
-        <figcaption>
-          <span>9:16 竖屏跟球导出前支持「预览并挑选片段」：可用 ↑/↓ 切段、Space 播放、C 保留、X 排除，满意再出片。</span>
-          <span class="shot-tag">竖屏预览实机图</span>
-        </figcaption>
-      </figure>
-    </section>
-
-    <!-- ================= 第三章 ================= -->
-    <section class="chapter" id="scenarios">
-      <span class="chapter-tag">CHAPTER 03</span>
-      <h2>典型使用场景专题</h2>
-      <p class="chapter-lead">
-        跑通基础流程后，日常用得最多的就是下面 4 类高频场景：给固定球友分个人集锦、处理歪掉的画面或 HDR、迁移大视频和清缓存，以及电脑和手机的分工搭配。
-      </p>
-
-      <!-- 3.1 投篮人分组 -->
-      <div class="subsec" id="shooters">
-        <h3><span class="num">3.1</span> 给常打球友出个人集锦（投篮人分组实战）</h3>
-        <div class="callout">
-          <p><strong>先对齐原理（不是传统远距离人脸识别）：</strong>自动投篮人分组靠的是出手瞬间的<strong>衣着与外形特征自动聚类 + 常用名单参考照匹配</strong>，再配合整理页快捷键人工收尾。同一位球友换了完全不同颜色球衣打新场时，先手动给他归 1～2 段，再用顶部的「边认边聚」一键归入，准确度最稳。</p>
-        </div>
-
-        <ul class="clean-list">
-          <li><strong>新项目默认不选常用名单：</strong>新建项目默认保持 <span class="ui">本场不用常用名单</span>，临时约一场陌生球局不会把路人误写进你的固定球友库。</li>
-          <li><strong>固定球局建名单：</strong>点 <span class="ui">+ 新建常用名单</span>（或本场整理完点 <span class="ui">存为常用名单</span>）。建名单时默认只导本场活跃球友，不会把没出场的人塞进来。</li>
-          <li><strong>三列大卡片与自动命名：</strong>v0.1.19 整理页为<strong>三列大卡片</strong>，预览更大更清楚；暂时没改名的匿名分组，系统会<strong>按上衣颜色自动命名</strong>（如「白衣」「黑衣」），方便快速定位。</li>
-          <li><strong>改名顺手存参考照：</strong>点改名时光标直接聚焦输入框，勾选 <span class="ui ui-accent">保存到常用名单</span> 会<strong>默认勾好前 2 张清晰出手参考照</strong>（尽量留正面/侧面清晰帧，去掉背影或严重遮挡帧）。下次这位球友穿同款上衣出场，会自动优先匹配并补齐参考照。</li>
-          <li><strong>边认边聚一键归入：</strong>当你手动归出几段后，顶部会出现「很像某人」提示，点 <span class="ui ui-accent">查看并一键归入</span>，把混进来的误判勾掉、其余一次归入，比逐张拖快很多（操作支持 <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> 撤销）。</li>
-          <li><strong>按投篮人导出：</strong>进入导出页切换 <span class="ui ui-accent">按投篮人导出</span>，可勾选全部或指定球友，每人生成一个 MP4；<strong>默认跳过未进和待辨认片段</strong>，若有未归属片段，下方会提示「另有 N 段待辨认，不会导出」并提供 <span class="ui">去整理</span> 入口，发给球友前看一眼数量即可。</li>
-        </ul>
-
-        <div class="ui-mock" role="img" aria-label="v0.1.19 投篮人整理页三列大卡片与改名保存参考照弹窗示意">
-          <div class="ui-mock-bar">
-            <span class="ui-mock-dots"><i></i><i></i><i></i></span>
-            <span>投篮人整理页 · 三列大卡片 + 改名保存参考照（v0.1.19 交互示意）</span>
-            <span class="ui-mock-label">界面示意</span>
-          </div>
-          <div class="ui-mock-body">
-            <div class="mock-split">
-              <div class="mock-box">
-                <div class="mock-box-title">
-                  <span>待辨认 · 三列大卡片预览</span>
-                  <span class="mono" style="color:var(--text-3)">未命名组按上衣颜色命名</span>
-                </div>
-                <div class="mock-banner">
-                  <span>发现 6 段很像「老张」</span>
-                  <span class="mock-btn hi">查看并一键归入</span>
-                </div>
-                <div class="mock-3col">
-                  <div class="mock-thumb">
-                    <div class="frame">03:18</div>
-                    <strong>白衣 #1</strong>
-                    <span>按 A 归属</span>
-                  </div>
-                  <div class="mock-thumb">
-                    <div class="frame">07:42</div>
-                    <strong>黑衣 #2</strong>
-                    <span>按 S 归属</span>
-                  </div>
-                  <div class="mock-thumb">
-                    <div class="frame">12:05</div>
-                    <strong>蓝衣 #3</strong>
-                    <span>按 D 归属</span>
-                  </div>
-                </div>
-              </div>
-              <div class="mock-box">
-                <div class="mock-box-title">
-                  <span>改名弹窗</span>
-                  <span class="mono" style="color:var(--accent)">自动获焦</span>
-                </div>
-                <div class="mock-input">老张｜</div>
-                <div class="mock-check-row">
-                  <span class="mock-check">✓</span>
-                  <span><strong>保存到常用名单</strong>（默认勾选前 2 张清晰参考照）</span>
-                </div>
-                <div class="mock-ref-grid">
-                  <div class="mock-ref checked">✓ 正面出手</div>
-                  <div class="mock-ref checked">✓ 侧面出手</div>
-                  <div class="mock-ref">背影（不选）</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <figure class="shot-figure">
-          <img src="../assets/desktop-0118/stats.webp" alt="BHE 比赛数据与按投篮人统计界面：总得分、命中率、本场亮点与 CSV 导出" width="1440" height="900" loading="lazy">
-          <figcaption>
-            <span>整理好投篮人并标好 1 分/3 分后，导出页「比赛数据」页签自动汇总每人得分、进球与本场亮点，并支持导出 CSV 表格。</span>
-            <span class="shot-tag">比赛数据实机图</span>
-          </figcaption>
-        </figure>
-      </div>
-
-      <!-- 3.2 旋转 90° 与 HDR -->
-      <div class="subsec" id="orientation-hdr">
-        <h3><span class="num">3.2</span> 横竖屏歪了、杜比视界 / HDR 过曝怎么处理</h3>
-        <div class="compare-2">
-          <div class="panel-card">
-            <h4>桌面端手动旋转 90°（不改原文件）</h4>
-            <p>入口在导入页 <span class="ui">分析范围</span> 与 <span class="ui">篮筐区域</span> 视频上方工具栏的 <span class="ui ui-accent">旋转 90°</span> 按钮。每点一次顺时针转 90°（<code>0° → 90° → 180° → 270° → 0°</code> 恢复原方向），分析、找篮筐、审片、横/竖屏导出全链路自动转正，<strong>不会修改硬盘里的原视频文件</strong>。</p>
-            <p>任务运行中（识别篮筐、分析或导出进行中）按钮会暂时置灰并提示稍后重试，等当前任务结束再点。</p>
-          </div>
-          <div class="panel-card">
-            <h4>杜比视界 / HDR 预览与导出过曝</h4>
-            <p>手机拍的杜比视界 / HDR 视频在旧版容易预览发灰或导出过曝，v0.1.19 已修复移动端预览与导出过曝，桌面端同步做了色调映射。</p>
-            <p>若部分安卓机导出 HDR 仍偏亮、或多设备混剪色彩不一致，先确认已升级到 v0.1.19；日常新拍视频建议直接关闭 HDR 用普通 SDR 录制，剪辑最快且兼容性最稳。</p>
-          </div>
-        </div>
-
-        <div class="ui-mock" role="img" aria-label="已分析项目点击旋转 90 度时的清空确认弹窗示意">
-          <div class="ui-mock-bar">
-            <span class="ui-mock-dots"><i></i><i></i><i></i></span>
-            <span>防坑提醒 · 已分析项目点击「旋转 90°」时的确认弹窗（位置示意）</span>
-            <span class="ui-mock-label">先转正再分析</span>
-          </div>
-          <div class="ui-mock-body">
-            <div class="mock-box">
-              <div class="mock-box-title">
-                <span>旋转画面并清空当前分析结果？</span>
-                <span class="fig-badge badge-bad">会清空旧候选</span>
-              </div>
-              <p style="font-size:0.82rem;margin-bottom:10px;">旋转视频方向后，当前视频已有的候选片段、审核记录、篮筐位置与投篮人归属会失效，需要重新确认篮筐并重新分析。原始视频文件不会被修改。</p>
-              <div class="mock-btn-group" style="justify-content:flex-end;">
-                <span class="mock-btn">取消</span>
-                <span class="mock-btn danger">旋转并清空</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3.3 原视频挪位与清缓存 -->
-      <div class="subsec" id="maintenance">
-        <h3><span class="num">3.3</span> 原视频挪位了、硬盘快满了怎么办（项目维护）</h3>
-        <ul class="clean-list">
-          <li><strong>原视频移到别的盘或改了文件夹：</strong>打开首页，在最近项目卡片点 <span class="ui">···</span> → <span class="ui">项目详情</span>。原视频已移位时，在「原视频信息」里点 <span class="ui ui-accent">重新定位</span>，重新选中挪走后的原文件即可恢复播放与导出，<strong>已有审核记录和投篮人分组不会丢</strong>。</li>
-          <li><strong>指纹校验防选错场次：</strong>重新定位时会校验视频指纹；如果误选了另一场比赛的视频，会被拦截提示，避免把 A 比赛的审核记录硬套到 B 比赛上。</li>
-          <li><strong>安全清理预览缓存省空间：</strong>同样在 <span class="ui">项目详情</span> → 存储空间区域点清理缓存（弹窗 <span class="ui">清理预览缓存？</span> → <span class="ui ui-accent">确认清理</span>）。只删可重建的代理/预览缓存，<strong>不删除原视频、审核记录、投篮人分组和已导出成品</strong>；下次需要回看时会自动重建。</li>
-        </ul>
-
-        <div class="ui-mock" role="img" aria-label="项目详情弹窗中重新定位原视频与清理预览缓存操作示意">
-          <div class="ui-mock-bar">
-            <span class="ui-mock-dots"><i></i><i></i><i></i></span>
-            <span>首页卡片「··· → 项目详情」· 重定位与清缓存（位置示意）</span>
-            <span class="ui-mock-label">项目维护</span>
-          </div>
-          <div class="ui-mock-body">
-            <div class="mock-split">
-              <div class="mock-box">
-                <div class="mock-box-title"><span>原视频信息</span></div>
-                <div class="mock-warn-strip"><strong>原视频已移位</strong>：仍可查看已有分析记录，重新定位后恢复播放与导出。</div>
-                <div class="mock-path-row">
-                  <span>.../Match_2026_CourtA.mp4</span>
-                  <span class="mock-btn hi">重新定位</span>
-                </div>
-              </div>
-              <div class="mock-box">
-                <div class="mock-box-title">
-                  <span>存储空间 · 清理预览缓存？</span>
-                  <span class="mock-btn">确认清理</span>
-                </div>
-                <p style="font-size:0.8rem;margin-bottom:6px;">仅清理可重建的本地预览/代理缓存，保留审核记录、投篮人分组与已导出成品。</p>
-                <p style="font-size:0.77rem;color:#F4C767;margin-bottom:0;">注意：若原视频已移位且尚未重定位，清理后在找回原视频前将暂时无法回看缓存片段——先重定位再清缓存更稳妥。</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3.4 电脑版与手机版分工 -->
-      <div class="subsec" id="desktop-mobile">
-        <h3><span class="num">3.4</span> 电脑版和手机版怎么搭配最省力</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>使用场景</th>
-                <th>推荐平台</th>
-                <th>原因</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>1～2 小时整场录像、全场双机位多段视频</td>
-                <td><strong>首选电脑版</strong></td>
-                <td>分析更快、大屏审片视野好、键盘刷键效率高。</td>
-              </tr>
-              <tr>
-                <td>投篮人自动分组、跨场常用名单、按人出集锦</td>
-                <td><strong>首选电脑版</strong></td>
-                <td>三列大卡片、一键归入、悬停预览更适合批量整理。</td>
-              </tr>
-              <tr>
-                <td>9:16 竖屏自动跟球导出 + 导出前逐段把关</td>
-                <td><strong>首选电脑版</strong></td>
-                <td>支持「预览并挑选片段」，逐段剔除不满意画面再出片。</td>
-              </tr>
-              <tr>
-                <td>10 分钟左右短片、赛后现场随手挑几球发群</td>
-                <td><strong>用手机版（Android）</strong></td>
-                <td>五个页签（进球/疑似/未进/非投篮/全部）轻剪即发，省得导回电脑。</td>
-              </tr>
-              <tr>
-                <td>只有 iPhone 没带电脑</td>
-                <td><strong>用 iPhone 版</strong></td>
-                <td>App Store 版与开源版分开更新，功能与系统要求以商店页为准。</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="cross-device">
-          <figure class="shot-figure" style="margin:0;">
-            <img src="../assets/desktop-0118/review.webp" alt="电脑版桌面工作台：适合长片多段分析与快捷键高速审片" width="1440" height="900" loading="lazy">
-            <figcaption><span>电脑版：长片、多段、分组与快捷键高速审片</span></figcaption>
-          </figure>
-          <figure class="phone-frame">
-            <img src="../assets/mobile-0118/review.webp" alt="Android 手机端审核界面：五个状态页签、分值与标签快速标记" width="780" height="1688" loading="lazy">
-            <figcaption>Android：五页签轻审</figcaption>
-          </figure>
-          <figure class="phone-frame">
-            <img src="../assets/mobile-0118/export.webp" alt="Android 手机端导出设置界面：选择范围、输出方式与画面比例" width="780" height="1688" loading="lazy">
-            <figcaption>Android：现场导出发群</figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================= 第四章（重点做透） ================= -->
-    <section class="chapter" id="review-pro">
-      <span class="chapter-tag">CHAPTER 04 · CORE GUIDE</span>
-      <h2>审片进阶：按目标选打法与提效技巧</h2>
-      <p class="chapter-lead">
-        审片不要一刀切。先想清楚这场球你是「5 分钟发群」「不错过好球」「剪防守盖帽混剪」还是「出准确命中率数据」，再配合倍速、预览模式切换和快捷键，60 分钟的录像通常几分钟就能过完。
-      </p>
-
-      <!-- 4.1 4 种按需分层打法 -->
-      <div class="subsec" id="review-strategies">
-        <h3><span class="num">4.1</span> 按目标选 4 种审片打法（别一刀切，按需省时间）</h3>
-        <div class="strategy-grid">
-          <article class="strategy-card">
-            <div class="strategy-head">
-              <span class="strategy-no">打法一 · 极速出片</span>
-              <span class="strategy-pill">只扫「进球」档</span>
-            </div>
-            <h4>视频很长、只求快出精彩进球</h4>
-            <p>直接切到 <span class="ui">进球</span> 档，开 <strong>1.5×～2× 倍速</strong> 快速扫一遍，按 <kbd>X</kbd> / <kbd>V</kbd> 剔掉偶发误检；需要给球友分个人集锦就顺手按字母键归投篮人。不用逐条翻「疑似」和「未进」。</p>
-            <div class="strategy-meta"><strong>导出建议：</strong>导出页默认就勾选 <span class="ui">进球</span>，扫完直接导出，最省时间。</div>
-          </article>
-
-          <article class="strategy-card recommended">
-            <div class="strategy-head">
-              <span class="strategy-no">打法二 · 多数人推荐</span>
-              <span class="strategy-pill">刷「疑似」+ 扫「进球」</span>
-            </div>
-            <h4>常规不错过好球，兼顾速度与完整</h4>
-            <p>先集中把 <span class="ui">疑似</span> 档刷完（把真进的按 <kbd>C</kbd> 放进进球档），再倍速扫一遍 <span class="ui">进球</span> 档确认没混入误判；如果担心漏球，最后展开「疑似」底部的 <span class="ui">可能没进</span> 折叠区快速查漏。</p>
-            <div class="strategy-meta"><strong>导出建议：</strong>导出默认的 <span class="ui">进球</span> 档即可，既不漏球也不拖泥带水。</div>
-          </article>
-
-          <article class="strategy-card">
-            <div class="strategy-head">
-              <span class="strategy-no">打法三 · 全量精审与混剪</span>
-              <span class="strategy-pill">「全部」+ 多标签 + 原视频补录</span>
-            </div>
-            <h4>全都要 + 盖帽 / 篮板 / 防守 / 抢断混剪</h4>
-            <p>切到 <span class="ui">全部</span> 档按时间线从头到尾过一遍；给同一段<strong>多选挂载多个标签</strong>（自建「盖帽」「篮板」「防守」「抢断」「绝杀」等，可用 <span class="ui">标签分组</span> 存模板并拖动排序对应 <kbd>1</kbd>–<kbd>9</kbd>）。对纯防守、盖帽、抢断等未自动检出的精彩回合，<strong>切到 <span class="ui">原视频</span> 模式点 <span class="ui ui-accent">补漏片段</span> 手动补录</strong>并打上标签。</p>
-            <div class="strategy-meta"><strong>导出建议：</strong>导出页按标签筛选（或选 <span class="ui">每个标签各合成一个视频</span>），轻松出「进球集锦 + 防守集锦」。</div>
-          </article>
-
-          <article class="strategy-card">
-            <div class="strategy-head">
-              <span class="strategy-no">打法四 · 比赛数据向</span>
-              <span class="strategy-pill">区分未进/非投篮 + 1/3 分 + 归人</span>
-            </div>
-            <h4>追求更准确的个人得分与命中率统计</h4>
-            <p>认真区分 <span class="ui">未进</span>（真实投丢，计入出手次数与命中率分母）与 <span class="ui">非投篮</span>（传球、捡球、路过误检，不计出手）。顺手按 <kbd>⌘/Ctrl</kbd>+<kbd>1</kbd> 标罚球、<kbd>⌘/Ctrl</kbd>+<kbd>3</kbd> 标三分（普通两分默认不用标），再归好投篮人。</p>
-            <div class="strategy-meta"><strong>导出建议：</strong>进入导出页「比赛数据」核对个人命中率、本场亮点卡并一键导出 CSV。</div>
-          </article>
-        </div>
-
-        <div class="ui-mock" role="img" aria-label="切原视频模式手动补录盖帽、篮板、防守等片段的五步流程">
-          <div class="ui-mock-bar">
-            <span class="ui-mock-dots"><i></i><i></i><i></i></span>
-            <span>实战路径 · 切「原视频」手动补录盖帽 / 篮板 / 防守 / 漏球片段</span>
-            <span class="ui-mock-label">真实按钮核实</span>
-          </div>
-          <div class="ui-mock-body">
-            <div class="mini-flow">
-              <div class="mini-flow-item">
-                <b>01 切原视频</b>
-                视频左上角点 <span class="ui">原视频</span>（从「单段预览」切到整段录像）
-              </div>
-              <div class="mini-flow-item">
-                <b>02 找精彩瞬间</b>
-                拖动或播放到漏球、盖帽、抢断、关键篮板发生位置
-              </div>
-              <div class="mini-flow-item">
-                <b>03 点补漏片段</b>
-                点右侧底栏 <span class="ui ui-accent">补漏片段</span>（以当前时刻为锚点，默认前 4s 后 5s）
-              </div>
-              <div class="mini-flow-item">
-                <b>04 定起止范围</b>
-                在弹窗用 <kbd>I</kbd> / <kbd>O</kbd> 或拖动起止滑块，点 <span class="ui">加入列表</span>
-              </div>
-              <div class="mini-flow-item">
-                <b>05 打标签归类</b>
-                按 <kbd>1</kbd>–<kbd>9</kbd> 挂「盖帽/防守/绝杀」等标签，导出时按需筛出
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4.2 时长调整技巧 -->
-      <div class="subsec" id="trim-tips">
-        <h3><span class="num">4.2</span> 片段时长调整技巧：批量统一 vs 单段微调</h3>
-        <p>很多球友以为调整每段前后时长要去导出页找设置，其实桌面端把<strong>「批量统一改」和「单段精细调」都直接放在审片页里</strong>，边看边改最顺手：</p>
-
-        <div class="compare-2">
-          <div class="panel-card">
-            <h4><span class="ui ui-accent">批量设置片段时长</span> · 统一改前后留秒</h4>
-            <p><strong>入口位置：</strong>审片页右侧片段列表顶栏的 <strong>时钟图标按钮</strong>（悬停提示「批量设置片段时长」）。</p>
-            <p><strong>怎么用：</strong>按每球的进球瞬间，统一填 <span class="ui">进球前</span>（默认 3 秒）和 <span class="ui">进球后</span>（默认 1 秒）——想多留运球前摇或庆祝画面就调大，想节奏更紧凑就调小。</p>
-            <p><strong>两个贴心细节：</strong>① <strong>只作用于当前筛选列表里的片段</strong>（随上方档位/标签筛选变化）；② 弹窗底部 <span class="ui">覆盖手动调整过的片段</span> 默认关闭，所以你完全可以先把绝杀球手动调好，再批量改其余片段，互不覆盖。</p>
-          </div>
-          <div class="panel-card">
-            <h4><span class="ui ui-accent">调整范围</span> · 单段精准掐头去尾</h4>
-            <p><strong>入口位置：</strong>审片页视频下方单段操作栏的 <span class="ui">调整范围</span> 按钮。</p>
-            <p><strong>怎么用：</strong>遇到一条龙快攻、压哨绝杀、连续补篮等需要更长前摇的回合，打开独立范围编辑窗口：直接拖动两端滑块（<strong>拖到轨道边缘会自动继续延长可视窗口</strong>），或播放到理想位置按 <kbd>I</kbd> 设为开始、<kbd>O</kbd> 设为结束、<kbd>←</kbd>/<kbd>→</kbd> 前后微调 <strong>1 秒</strong>，点 <span class="ui">应用</span> 保存。</p>
-            <p><strong>安全边界：</strong>只改这一段的截取区间，不影响其他片段，也不改动原视频。</p>
-          </div>
-        </div>
-
-        <div class="ui-mock" role="img" aria-label="批量设置片段时长弹窗与单段调整范围轨道操作示意">
-          <div class="ui-mock-bar">
-            <span class="ui-mock-dots"><i></i><i></i><i></i></span>
-            <span>时长调整双入口对照 · 审片页内一步到位</span>
-            <span class="ui-mock-label">实测核对</span>
-          </div>
-          <div class="ui-mock-body">
-            <div class="mock-split">
-              <div class="mock-box">
-                <div class="mock-box-title">
-                  <span>批量设置片段时长（列表顶栏时钟图标）</span>
-                </div>
-                <p style="font-size:0.79rem;margin-bottom:8px;">按每球的进球瞬间，统一设定前后各留几秒（作用于当前列表）：</p>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-                  <div class="mock-path-row"><span>进球前</span><strong style="color:var(--text)">3 秒</strong></div>
-                  <div class="mock-path-row"><span>进球后</span><strong style="color:var(--text)">1 秒</strong></div>
-                </div>
-                <div class="mock-check-row">
-                  <span class="mock-check off">✓</span>
-                  <span>覆盖手动调整过的片段（默认关闭，保护手调片段）</span>
-                </div>
-              </div>
-              <div class="mock-box">
-                <div class="mock-box-title">
-                  <span>单段「调整范围」窗口</span>
-                  <span class="mono" style="color:var(--accent)">I 设开始 · O 设结束</span>
-                </div>
-                <div style="height:26px;border-radius:4px;background:var(--surface-2);border:1px solid var(--border-strong);position:relative;margin:10px 0 10px;">
-                  <div style="position:absolute;left:22%;right:24%;top:3px;bottom:3px;background:var(--accent-soft);border:1.5px solid var(--accent);border-radius:3px;"></div>
-                  <div style="position:absolute;left:62%;top:0;bottom:0;width:2px;background:var(--warn);"></div>
-                </div>
-                <p style="font-size:0.78rem;margin-bottom:0;">拖动两端滑块（碰边自动延长窗口），或按 <kbd>Space</kbd> 播放、<kbd>←</kbd>/<kbd>→</kbd> 前后 1 秒、<kbd>I</kbd>/<kbd>O</kbd> 落点后点 <span class="ui">应用</span>。</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4.3 高效组合技巧 -->
-      <div class="subsec" id="review-workflow">
-        <h3><span class="num">4.3</span> 高效组合流：倍速 + 预览切换 + 左右手配合 + 导出前复核</h3>
-        <ul class="clean-list">
-          <li><strong>倍速 + 关键瞬间直达：</strong>点击播放器右下角倍速按钮选 <strong><code>1.5×</code> 或 <code>2×</code></strong>（共 <code>0.5× / 0.75× / 1× / 1.25× / 1.5× / 2×</code> 六挡；倍速为点选菜单，无单独键盘快捷键，从高倍速切回低倍速会自动对齐音画）。配合默认 <span class="ui">先看进筐前后</span> 模式直奔球过筐前后一两秒，<strong>左手 <kbd>C</kbd> / <kbd>X</kbd> / <kbd>V</kbd> / <kbd>Z</kbd> 判球、右手 <kbd>↑</kbd> / <kbd>↓</kbd> 切段</strong>，效率直接翻倍。</li>
-          <li><strong>疑难球四件套：</strong>看不清谁出手或脚有没有踩三分线，按 <kbd>Shift</kbd>+<kbd>F</kbd> 切到 <span class="ui">看完整出手</span>（切换偏好会被记住），看完按 <kbd>Shift</kbd>+<kbd>P</kbd> 切回 <span class="ui">先看进筐前后</span>；遇到擦网球或遮挡球，叠加 <kbd>Shift</kbd>+<kbd>L</kbd> 循环当前片段 + <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> <strong>逐 0.1 秒步进</strong> + <kbd>Shift</kbd>+<kbd>A</kbd> 打开球路标注看轨迹与判定点。</li>
-          <li><strong>多标签与标签分组省去重复建名：</strong>一段视频可以同时挂多个标签（如同时标「三分」「绝杀」）；按 <kbd>1</kbd>–<kbd>9</kbd> 为多选切换，<kbd>Shift</kbd>+数字为单选，<kbd>0</kbd> 清空当前片段标签。常打球局可在 <span class="ui">标签分组</span> 里保存一套固定标签并拖动调整顺序，顺序直接对应 <kbd>1</kbd>–<kbd>9</kbd>。</li>
-          <li><strong>放心盲刷、不怕手滑与跳位：</strong>判错立刻按 <kbd>⌘/Ctrl</kbd>+<kbd>Z</kbd> 撤销上一步；在「疑似」底部 <span class="ui">可能没进</span> 折叠区里判完片段，会留在下半区原位不乱跳；按 <kbd>Z</kbd> 跳过的片段刷到列表末尾时会自动折返找回来，不会漏审。</li>
-          <li><strong>导出页组合筛选 + 一键跳回审片页复核：</strong>在导出页「导出范围」卡片中，可以按 <strong>档位 + 标签</strong>（或切换 <span class="ui">按投篮人导出</span> 后按 <strong>投篮人 + 档位 + 标签</strong>，按需勾选 <span class="ui">含非投篮</span>）自由组合。想发之前再快速过一遍这批片段，直接点汇总行右侧的 <span class="ui ui-accent">去审核页看这 N 段 →</span>，会带着当前筛选条件跳回审片页逐段复核，确认无误再回来导出。</li>
-        </ul>
-      </div>
-
-      <!-- 4.4 快捷键速查表 -->
-      <div class="subsec" id="shortcuts">
-        <h3><span class="num">4.4</span> 桌面端完整快捷键速查表</h3>
-        <p>下表已逐条对照桌面端实际按键核实；软件内随时点右上角 <span class="ui">更多</span> → <span class="ui">快捷键一览</span> 也可呼出同款三页签速查弹窗。</p>
-
-        <div class="table-wrap">
-          <table class="keys-table">
-            <thead>
-              <tr>
-                <th>按键（Mac / Windows）</th>
-                <th>作用</th>
-                <th>实战小贴士</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr class="key-group-row"><td colspan="3">判球与撤销（左手高频区）</td></tr>
-              <tr>
-                <td class="key-cell"><kbd>C</kbd> / <kbd>Enter</kbd></td>
-                <td><strong>判为进球</strong></td>
-                <td>最高频动作，左手 <kbd>C</kbd> 配右手 <kbd>↑</kbd>/<kbd>↓</kbd> 切段。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>X</kbd> / <kbd>`</kbd></td>
-                <td><strong>标为未进</strong></td>
-                <td>计入出手统计，默认不导出，随时可改判。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>V</kbd> / <kbd>⌫</kbd>(<kbd>Delete</kbd>) / <kbd>Shift+X</kbd></td>
-                <td><strong>标为非投篮</strong></td>
-                <td>传球、捡球、误检用它，不污染命中率分母，不删原片。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>Z</kbd></td>
-                <td><strong>跳过（留在疑似）</strong></td>
-                <td>暂时拿不准先跳过，刷到末尾自动折返找回。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>⌘+Z</kbd> / <kbd>Ctrl+Z</kbd></td>
-                <td><strong>撤销上一步审核</strong></td>
-                <td>手滑误判立刻救回。</td>
-              </tr>
-
-              <tr class="key-group-row"><td colspan="3">播放、视角与精看</td></tr>
-              <tr>
-                <td class="key-cell"><kbd>Space</kbd></td>
-                <td><strong>播放 / 暂停</strong></td>
-                <td>—</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>↑</kbd> / <kbd>↓</kbd></td>
-                <td><strong>上一段 / 下一段</strong></td>
-                <td>右手单手快速翻页。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>←</kbd> / <kbd>→</kbd></td>
-                <td><strong>后退 / 前进 2 秒</strong></td>
-                <td>按住 <kbd>Shift</kbd> 精细前后步进 <strong>0.1 秒</strong>，看清擦网球。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>Shift+P</kbd></td>
-                <td><strong>先看进筐前后</strong></td>
-                <td>默认预览模式，直奔穿筐前后瞬间，审进球最快。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>Shift+F</kbd></td>
-                <td><strong>看完整出手</strong></td>
-                <td>看清谁投的以及踩没踩三分线；切换状态会被记住。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>Shift+L</kbd></td>
-                <td><strong>循环播放当前片段</strong></td>
-                <td>疑难球反复看清再拍板。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>Shift+A</kbd></td>
-                <td><strong>显示 / 隐藏球路标注</strong></td>
-                <td>怀疑跟错球或误触发时打开看轨迹与判定点。</td>
-              </tr>
-
-              <tr class="key-group-row"><td colspan="3">分值、多标签与投篮人归属</td></tr>
-              <tr>
-                <td class="key-cell"><kbd>⌘/Ctrl+1</kbd> · <kbd>3</kbd> · <kbd>0</kbd></td>
-                <td><strong>标 1 分（罚球） / 标 3 分 / 清除分值</strong></td>
-                <td>不标默认按 2 分计；按 <kbd>⌘/Ctrl+0</kbd> 恢复默认 2 分。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>1–9</kbd> / <kbd>0</kbd></td>
-                <td><strong>打/取消第 N 个标签 / 清除标签</strong></td>
-                <td>直接按数字为多选切换；<kbd>Shift</kbd>+数字为单选；<kbd>0</kbd> 清除全部标签。</td>
-              </tr>
-              <tr>
-                <td class="key-cell"><kbd>A S D F G</kbd> <kbd>Q W E R T</kbd><br><kbd>H J K L</kbd> <kbd>Y U I O</kbd></td>
-                <td><strong>归属投篮人 1–18</strong></td>
-                <td>前 10 位用左手主区，11–18 位用右区；按 <kbd>B</kbd> 清除投篮人归属。</td>
-              </tr>
-
-              <tr class="key-group-row"><td colspan="3">音量控制</td></tr>
-              <tr>
-                <td class="key-cell"><kbd>M</kbd> / <kbd>-</kbd> / <kbd>=</kbd></td>
-                <td><strong>静音 / 音量 -10% / +10%</strong></td>
-                <td>小键盘 <kbd>+</kbd> 同样可用；音量设置会自动记住。</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <details class="fold">
-          <summary>展开补充快捷键：调整范围窗口 / 投篮人整理页 / 竖屏导出预览</summary>
-          <div class="fold-body">
-            <p><strong>1.「调整范围」与「补漏片段」范围窗口</strong></p>
-            <div class="table-wrap">
-              <table>
-                <tbody>
-                  <tr><td class="key-cell"><kbd>Space</kbd></td><td>播放 / 暂停</td></tr>
-                  <tr><td class="key-cell"><kbd>I</kbd></td><td>把当前播放位置设为片段开始</td></tr>
-                  <tr><td class="key-cell"><kbd>O</kbd></td><td>把当前播放位置设为片段结束</td></tr>
-                  <tr><td class="key-cell"><kbd>←</kbd> / <kbd>→</kbd></td><td>前后微调 1 秒</td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            <p><strong>2.「投篮人整理页」</strong></p>
-            <div class="table-wrap">
-              <table>
-                <tbody>
-                  <tr><td class="key-cell"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>在片段卡片间移动</td></tr>
-                  <tr><td class="key-cell"><kbd>Space</kbd></td><td>播放 / 暂停当前卡片预览</td></tr>
-                  <tr><td class="key-cell"><kbd>V</kbd></td><td>查看原片段大画面</td></tr>
-                  <tr><td class="key-cell"><kbd>Enter</kbd></td><td>确认推荐人选</td></tr>
-                  <tr><td class="key-cell"><kbd>A–G</kbd> <kbd>Q–T</kbd> <kbd>H–L</kbd> <kbd>Y–O</kbd></td><td>快速归属对应编号的投篮人</td></tr>
-                  <tr><td class="key-cell"><kbd>⌫</kbd>(<kbd>Delete</kbd>) / <kbd>Shift+X</kbd></td><td>标为非投篮</td></tr>
-                  <tr><td class="key-cell"><kbd>⌘/Ctrl+A</kbd> · <kbd>⌘/Ctrl+Z</kbd> · <kbd>Esc</kbd></td><td>全选 / 撤销 / 取消勾选</td></tr>
-                </tbody>
-              </table>
-            </div>
-
-            <p><strong>3.「9:16 竖屏导出预览」</strong></p>
-            <div class="table-wrap" style="margin-bottom:0;">
-              <table>
-                <tbody>
-                  <tr><td class="key-cell"><kbd>↑</kbd> / <kbd>↓</kbd></td><td>上一段 / 下一段</td></tr>
-                  <tr><td class="key-cell"><kbd>Space</kbd></td><td>播放 / 暂停</td></tr>
-                  <tr><td class="key-cell"><kbd>C</kbd> / <kbd>X</kbd></td><td>保留并继续 / 排除并继续</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </details>
-      </div>
-    </section>
-
-    <!-- ================= 第五章 ================= -->
-    <section class="chapter" id="faq">
-      <span class="chapter-tag">CHAPTER 05 · TROUBLESHOOTING</span>
-      <h2>常见误区与排查 FAQ</h2>
-      <p class="chapter-lead">
-        按症状点开对应条目。下面内容结合了真实球友的高频反馈与桌面端排查路径。
-      </p>
-
-      <p class="faq-group-title">识别、机位与方向</p>
-
-      <details class="fold">
-        <summary>分析完一条片段都没有，是软件坏了吗？</summary>
-        <div class="fold-body">
-          <p>按顺序排查 4 件事：① <span class="ui">分析范围</span> 是不是拖得太短；② <span class="ui">篮筐区域</span> 有没有框歪到旁边或没把篮圈框进去；③ 视频是不是逆光、过暗、手持晃动或拍了篮板背面；④ 如果用了「快速分析」没找到，切换为 <span class="ui">标准分析</span> 重新跑一次。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>漏掉了几个明显进球怎么办？</summary>
-        <div class="fold-body">
-          <p>先点开「疑似」底部的 <span class="ui">可能没进</span> 折叠区看有没有被收在里面；确实漏检的，切到视频左上角 <span class="ui">原视频</span> 模式，播到对应位置点右下角 <span class="ui">补漏片段</span> 手动补进去。下次拍摄记得核对橙框（高过篮板、低过网底）与白框（包住整只网兜）。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>明明是横屏录像，导进来却躺着或倒着？</summary>
-        <div class="fold-body">
-          <p>在 <span class="ui">分析范围</span> 或 <span class="ui">篮筐区域</span> 视频上方工具栏点 <span class="ui">旋转 90°</span> 转正即可（不会修改原视频文件）。尽量在开始分析前转正——已经分析过的项目再点旋转会弹窗确认并清空旧分析结果，需要重新核对篮筐再分析。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>微信传过来的视频识别率变差，或两球同框跟错球怎么办？</summary>
-        <div class="fold-body">
-          <p>微信直接发送视频会大幅压缩画质与帧率，容易让球和篮网糊成一片；请尽量用「原图/原文件」、网盘或数据线拷贝原片。场地同时出现两个以上篮球容易干扰跟球和篮筐判定，开拍前尽量清场单球。</p>
-        </div>
-      </details>
-
-      <p class="faq-group-title">审片、投篮人分组与比赛数据</p>
-
-      <details class="fold">
-        <summary>为什么建议标「非投篮」而不是都标成「未进」？</summary>
-        <div class="fold-body">
-          <p>传球、捡球、路过镜头触发的误检，如果标成「未进」会被计入总出手次数，直接拉低本场<strong>命中率估算</strong>；标成 <span class="ui">非投篮</span> 才会单独收好、不算投篮次数，且误标后随时可以去「非投篮」页签恢复。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>比赛数据准不准？能直接拿去发榜吗？</summary>
-        <div class="fold-body">
-          <p>比赛数据是根据你当前的审核结果、1/2/3 分标记与投篮人归属汇总出来的<strong>估算值</strong>。有漏检、未审完或未归属投篮人的球都会影响结果，发群或发榜前先在审片页和投篮人整理页核对一遍更靠谱。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>老球友跨场没有自动认出来？</summary>
-        <div class="fold-body">
-          <p>常见原因是本场换了不同颜色球衣、室内外光线反差较大，或常用名单里存的参考照角度太偏/是背影。打开常用名单给该球友换存 1～2 张正面/侧面清晰出手照，本场先手动归 1～2 段，再点顶部 <span class="ui">查看并一键归入</span> 即可快速收齐。</p>
-        </div>
-      </details>
-
-      <p class="faq-group-title">导出、空间、安装与隐私</p>
-
-      <details class="fold">
-        <summary>导出或分析报错（代理视频创建失败、卡在准备输出位置、超大原片导入很慢）怎么排查？</summary>
-        <div class="fold-body">
-          <p>按 4 步自查：① 检查原视频与输出目录所在硬盘剩余空间是否充足（2 小时 4K 超大原片需要足够缓存空间）；② 避免把输出路径选到系统受保护目录或无写入权限的移动硬盘；③ 确认已更新到官网最新版（已修复旧版 Windows 卡 1% 与运行库闪退）；④ 若仍报错，点右上角 <span class="ui">更多</span> → <span class="ui">反馈</span> 一键复制诊断信息发群或提 Issue。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>原视频删了或移走后，项目打不开怎么办？</summary>
-        <div class="fold-body">
-          <p>只要项目还在，审核记录不会丢。如果只是移到了别的硬盘或文件夹，去首页最近项目卡片点 <span class="ui">···</span> → <span class="ui">项目详情</span> → <span class="ui">重新定位</span> 选回原文件就能恢复播放与导出；如果原视频已被彻底删除，则只能看已有记录，无法重新分析或导出新视频。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>横转竖（9:16）导出后觉得画面不够清晰？</summary>
-        <div class="fold-body">
-          <p>竖屏跟球是从横屏原片中追踪裁切并放大而来；如果长期打算发高清竖屏短视频，建议拍摄时优先使用 <strong>4K（最好 4K60）</strong> 横屏原片。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>视频会上传到服务器吗？断网能用吗？</summary>
-        <div class="fold-body">
-          <p>不会上传，也不用注册账号。只有下载安装包、检查更新和查看在线文档需要联网；分析、审片、投篮人整理、导出全程在你自己的电脑或手机本地完成。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>Mac 首次打开提示「无法验证开发者 / 已损坏」，或者 Windows 杀软拦截？</summary>
-        <div class="fold-body">
-          <p>开源版未走应用商店签名分发：Mac 首次打开请右键应用图标选「打开」；Android 侧载测试包需允许安装未知来源应用。所有安装包在 GitHub Releases 均附带 <code>.sha256</code> 校验文件可供核对。</p>
-        </div>
-      </details>
-
-      <details class="fold">
-        <summary>导出报错或遇到奇怪问题怎么反馈最快？</summary>
-        <div class="fold-body">
-          <p>在桌面端右上角点 <span class="ui">更多</span> → <span class="ui">反馈</span>，一键复制诊断信息（包含版本、系统信息与运行日志，<strong>不含视频，也不会自动上报</strong>），自己粘贴发到 GitHub Issues 或用户交流群即可。</p>
-        </div>
-      </details>
-
-      <div class="end-card">
-        <div>
-          <h3>准备好剪下一场球了？</h3>
-          <p>回到官网下载对应系统安装包，或把本页链接直接发给一起打球的队友。</p>
-        </div>
-        <div class="end-actions">
-          <a class="btn btn-primary" href="../#download">前往下载页</a>
-          <a class="btn btn-ghost" href="../">返回 BHE 官网</a>
-          <a class="btn btn-ghost" href="#top">返回顶部</a>
-        </div>
-      </div>
-    </section>
-  </main>
+  </div>
+
+  <h3>两个框：默认的差不多就别动</h3>
+  <p class="lead">导入后软件会自己画两个框。<strong>橙框</strong>管球怎么飞、怎么落；<strong>白色虚线框</strong>只看篮网晃不晃。明显歪了再拖。</p>
+  <p class="row-title">橙框：比篮板宽一圈，上面高过板，下面低过网</p>
+  <div class="pics three">
+    <figure class="pic ok">
+  <img src="../assets/guide/good.webp" alt="橙框比篮板宽一圈" width="840" height="560" loading="lazy">
+  <figcaption><b class="yes">这样对</b>刚刚好。</figcaption>
+</figure>
+    <figure class="pic bad">
+  <img src="../assets/guide/too_big.webp" alt="橙框包进大片地板和球员" width="840" height="560" loading="lazy">
+  <figcaption><b class="no">别这样</b>太大：地板和人都框进来，乱认。</figcaption>
+</figure>
+    <figure class="pic bad">
+  <img src="../assets/guide/too_small.webp" alt="橙框紧贴篮圈" width="840" height="560" loading="lazy">
+  <figcaption><b class="no">别这样</b>太小：高抛球飞出框，漏掉。</figcaption>
+</figure>
+  </div>
+  <p class="row-title">白框：上沿齐篮圈，下沿比网底多一点</p>
+  <div class="pics three">
+    <figure class="pic ok">
+  <img src="../assets/guide/net_good.webp" alt="白框刚好包住篮网" width="840" height="560" loading="lazy">
+  <figcaption><b class="yes">这样对</b>刚刚好，只包住会晃的网。</figcaption>
+</figure>
+    <figure class="pic bad">
+  <img src="../assets/guide/net_too_big.webp" alt="白框框进篮板和球员" width="840" height="560" loading="lazy">
+  <figcaption><b class="no">别这样</b>太大：人影反光都当成网在动。</figcaption>
+</figure>
+    <figure class="pic bad">
+  <img src="../assets/guide/net_too_small.webp" alt="白框只框住网口" width="840" height="560" loading="lazy">
+  <figcaption><b class="no">别这样</b>太小：下半截网没框上。</figcaption>
+</figure>
+  </div>
+  <p class="tip">开头有人挡着篮筐？先把进度条拖到看得清的画面再调框。中途三脚架被球砸歪过，记得看看后面的框有没有跟着偏。</p>
 </div>
+</section>
+<section class="side-dish" id="quickstart">
+<div class="wrap">
+  <h2>拍好了？4 步出第一条</h2>
+  <ol class="steps">
+    <li><strong>拖视频进去</strong><p>首页直接拖，或点 <span class="ui">选择原视频</span>。一场球切成几段、两台手机拍的，<em>一次全选拖进同一个项目</em>。</p></li>
+    <li><strong>掐头去尾，看看框</strong><p>在 <span class="ui">分析范围</span> 里把热身、休息拖掉，能快不少。到 <span class="ui">篮筐区域</span> 看一眼两个框，没歪就下一步。</p></li>
+    <li><strong>开始分析</strong><p>一般选 <span class="ui">标准分析</span>。<span class="ui">快速分析</span> 更快，但可能漏球。</p></li>
+    <li><strong>过一遍，导出</strong><p>进球按 <kbd>C</kbd>，没进按 <kbd>X</kbd>。导出页默认只勾了 <span class="ui">进球</span>，直接导就行。</p></li>
+  </ol>
+</div>
+</section>
+<section class="main-course" id="review">
+<div class="wrap">
+  <p class="eyebrow">省时间就靠它</p>
+  <h2>片段怎么刷最快</h2>
+  <p class="lead">别每场都从头看到尾。先想好这次要什么，再决定看多少。</p>
+  <p>审片页把片段分成 <span class="ui">进球</span>、<span class="ui">疑似</span>、<span class="ui">未进</span>、<span class="ui">非投篮</span> 四堆，还有个 <span class="ui">全部</span>。</p>
+
+  <h3 id="review-strategies">先挑一种打法</h3>
+  <div class="plans">
+    <article class="plan">
+  <p class="plan-tag">打法一</p>
+  <h4>只扫进球</h4>
+  <p class="plan-who">赶着发群</p>
+  <p>只看 <span class="ui">进球</span>，开 1.5× 或 2×，混进来的按 <kbd>X</kbd>（投丢了）或 <kbd>V</kbd>（压根不是投篮）。别的不看。</p>
+  <p class="plan-out">直接导出，默认就是进球。</p>
+</article>
+    <article class="plan rec">
+  <p class="plan-tag">打法二 · 大多数人用这个</p>
+  <h4>先清疑似，再扫进球</h4>
+  <p class="plan-who">好球一个不想丢</p>
+  <p>先把 <span class="ui">疑似</span> 过完，真进的按 <kbd>C</kbd>。再倍速扫一遍 <span class="ui">进球</span>。还怕漏，就点开疑似最下面的 <span class="ui">可能没进</span> 翻一翻。</p>
+  <p class="plan-out">导出进球这一堆。</p>
+</article>
+    <article class="plan">
+  <p class="plan-tag">打法三</p>
+  <h4>全过一遍，打标签</h4>
+  <p class="plan-who">想剪盖帽、篮板、抢断</p>
+  <p>切到 <span class="ui">全部</span> 按时间顺序看，一段可以挂好几个标签。没投篮的好球软件不一定挑得出来，得自己补（看下面）。</p>
+  <p class="plan-out">导出时选 <span class="ui">每个标签各合成一个视频</span>，进球归进球，防守归防守。</p>
+</article>
+    <article class="plan">
+  <p class="plan-tag">打法四</p>
+  <h4>认真记数据</h4>
+  <p class="plan-who">想算得分和命中率</p>
+  <p>投丢的标 <span class="ui">未进</span>，传球捡球标 <span class="ui">非投篮</span>，别混。罚球按 <kbd>⌘/Ctrl</kbd>+<kbd>1</kbd>，三分按 <kbd>⌘/Ctrl</kbd>+<kbd>3</kbd>，两分不用标。</p>
+  <p class="plan-out">每个球（包括投丢的）都归到人，命中率才靠谱。最后看导出页的 <span class="ui">比赛数据</span>。</p>
+</article>
+  </div>
+
+  <div class="rescue">
+    <h4>漏掉的球、盖帽、好防守，自己补进来</h4>
+    <ol>
+      <li>播放器上切到 <span class="ui">原视频</span>，拖到那个瞬间。</li>
+      <li>点 <span class="ui">补漏片段</span>，默认截这一刻的前 4 秒、后 5 秒。</li>
+      <li>不合适就按 <kbd>I</kbd> 定开头、<kbd>O</kbd> 定结尾，再点 <span class="ui">加入列表</span>。</li>
+    </ol>
+  </div>
+
+  <h3 id="keys">手上记住这 6 个键就够了</h3>
+  <div class="bigkeys">
+    <div class="go"><kbd>C</kbd><span>进了</span></div>
+    <div><kbd>X</kbd><span>没进</span></div>
+    <div><kbd>V</kbd><span>不是投篮</span></div>
+    <div><kbd>Z</kbd><span>拿不准，先跳过</span></div>
+    <div><kbd>↑ ↓</kbd><span>上一段 / 下一段</span></div>
+    <div><kbd>空格</kbd><span>播放 / 暂停</span></div>
+  </div>
+  <p>左手判球，右手翻段，手都不用挪。按错了按 <kbd>⌘+Z</kbd>（Windows 是 <kbd>Ctrl+Z</kbd>）撤回。</p>
+
+  <ul class="points">
+    <li><strong>倍速</strong>：点播放器上的倍速按钮，有 0.5、0.75、1、1.25、1.5、2 倍六挡。</li>
+    <li><strong>默认只放进筐前后那一下</strong>（<span class="ui">先看进筐前后</span>）。想看谁投的、踩没踩线，按 <kbd>Shift+F</kbd> <span class="ui">看完整出手</span>；按 <kbd>Shift+P</kbd> 切回来。</li>
+    <li><strong>擦网球、被挡住的球</strong>：<kbd>Shift+L</kbd> 循环放，<kbd>Shift+←</kbd> <kbd>Shift+→</kbd> 一次挪 0.1 秒，<kbd>Shift+A</kbd> 显示球飞的路线。</li>
+    <li><strong>发之前想再看一遍</strong>：导出页点 <span class="ui">去审核页看这 N 段 →</span>，只看马上要导的这批。</li>
+  </ul>
+
+  <figure class="shot">
+    <img src="../assets/desktop-0118/review.webp" alt="电脑版审片页：左边播放器，右边片段列表" width="1440" height="900" loading="lazy">
+    <figcaption>审片页长这样：左边看球，右边排队。（旧版本截图，细节以你装的版本为准）</figcaption>
+  </figure>
+
+  <h3 id="trim">片段太短或太长？在审片页直接改</h3>
+  <div class="duo">
+    <div>
+      <h4>一次改一批</h4>
+      <p>点片段列表上方的时钟图标 <span class="ui">批量设置片段时长</span>，填 <span class="ui">进球前</span>、<span class="ui">进球后</span> 几秒（默认 3 秒和 1 秒）。</p>
+      <p>只改当前列表里的这些。手动调过的默认不碰，所以绝杀球可以先单独调好，放心批量改。</p>
+    </div>
+    <div>
+      <h4>单独改一段</h4>
+      <p>视频下面点 <span class="ui">调整范围</span>，拖两头的滑块，拖到边上会自动往外扩。</p>
+      <p>也可以边放边按 <kbd>I</kbd> 定开头、<kbd>O</kbd> 定结尾，<kbd>←</kbd> <kbd>→</kbd> 前后挪 1 秒，再点 <span class="ui">应用</span>。快攻、连续补篮常用得上。</p>
+    </div>
+  </div>
+
+  <details class="fold" id="shortcuts">
+    <summary>全部快捷键（用到再查）</summary>
+    <div class="fold-body">
+      <p>软件里也能看：右上角 <span class="ui">更多</span> → <span class="ui">快捷键一览</span>。</p>
+      <h5>审片：判球</h5><table><tbody><tr><td class="key-cell"><kbd>C</kbd> / <kbd>Enter</kbd></td><td>进球</td></tr><tr><td class="key-cell"><kbd>X</kbd> / <kbd>`</kbd></td><td>没进</td></tr><tr><td class="key-cell"><kbd>V</kbd> / <kbd>⌫</kbd>（<kbd>Delete</kbd>）/ <kbd>Shift+X</kbd></td><td>不是投篮</td></tr><tr><td class="key-cell"><kbd>Z</kbd></td><td>跳过，留在疑似</td></tr><tr><td class="key-cell"><kbd>⌘/Ctrl+Z</kbd></td><td>撤销</td></tr></tbody></table><h5>审片：播放</h5><table><tbody><tr><td class="key-cell"><kbd>Space</kbd></td><td>播放 / 暂停</td></tr><tr><td class="key-cell"><kbd>↑</kbd> / <kbd>↓</kbd></td><td>上一段 / 下一段</td></tr><tr><td class="key-cell"><kbd>←</kbd> / <kbd>→</kbd></td><td>退 / 进 2 秒，加 Shift 是 0.1 秒</td></tr><tr><td class="key-cell"><kbd>Shift+P</kbd></td><td>先看进筐前后</td></tr><tr><td class="key-cell"><kbd>Shift+F</kbd></td><td>看完整出手</td></tr><tr><td class="key-cell"><kbd>Shift+L</kbd></td><td>循环放这一段</td></tr><tr><td class="key-cell"><kbd>Shift+A</kbd></td><td>显示 / 隐藏球路</td></tr><tr><td class="key-cell"><kbd>M</kbd> / <kbd>-</kbd> / <kbd>=</kbd></td><td>静音 / 小声点 / 大声点</td></tr></tbody></table><h5>审片：分值、标签、认人</h5><table><tbody><tr><td class="key-cell"><kbd>⌘/Ctrl+1</kbd> / <kbd>⌘/Ctrl+3</kbd> / <kbd>⌘/Ctrl+0</kbd></td><td>罚球 1 分 / 3 分 / 回到默认 2 分</td></tr><tr><td class="key-cell"><kbd>1</kbd>–<kbd>9</kbd></td><td>打上或取消第几个标签（加 Shift 只留这一个）</td></tr><tr><td class="key-cell"><kbd>0</kbd></td><td>清掉这段的标签</td></tr><tr><td class="key-cell"><kbd>A S D F G Q W E R T</kbd></td><td>归给第 1–10 位投篮人</td></tr><tr><td class="key-cell"><kbd>H J K L Y U I O</kbd></td><td>归给第 11–18 位</td></tr><tr><td class="key-cell"><kbd>B</kbd></td><td>取消归人</td></tr></tbody></table><h5>调整范围 / 补漏片段窗口</h5><table><tbody><tr><td class="key-cell"><kbd>Space</kbd></td><td>播放 / 暂停</td></tr><tr><td class="key-cell"><kbd>I</kbd> / <kbd>O</kbd></td><td>定开头 / 定结尾</td></tr><tr><td class="key-cell"><kbd>←</kbd> / <kbd>→</kbd></td><td>前后 1 秒</td></tr></tbody></table><h5>整理投篮人</h5><table><tbody><tr><td class="key-cell"><kbd>↑ ↓ ← →</kbd></td><td>在卡片间移动</td></tr><tr><td class="key-cell"><kbd>Space</kbd></td><td>播放 / 暂停</td></tr><tr><td class="key-cell"><kbd>V</kbd></td><td>看原片大画面</td></tr><tr><td class="key-cell"><kbd>Enter</kbd></td><td>确认推荐的人</td></tr><tr><td class="key-cell"><kbd>A–G</kbd> <kbd>Q–T</kbd> <kbd>H–L</kbd> <kbd>Y–O</kbd></td><td>归给对应的人</td></tr><tr><td class="key-cell"><kbd>⌫</kbd>（<kbd>Delete</kbd>）/ <kbd>Shift+X</kbd></td><td>不是投篮</td></tr><tr><td class="key-cell"><kbd>⌘/Ctrl+A</kbd> / <kbd>⌘/Ctrl+Z</kbd> / <kbd>Esc</kbd></td><td>全选 / 撤销 / 取消勾选</td></tr></tbody></table><h5>竖屏导出预览</h5><table><tbody><tr><td class="key-cell"><kbd>↑</kbd> / <kbd>↓</kbd></td><td>上一段 / 下一段</td></tr><tr><td class="key-cell"><kbd>Space</kbd></td><td>播放 / 暂停</td></tr><tr><td class="key-cell"><kbd>C</kbd> / <kbd>X</kbd></td><td>要 / 不要，然后看下一段</td></tr></tbody></table>
+    </div>
+  </details>
+</div>
+</section>
+<section class="main-course" id="shooters">
+<div class="wrap">
+  <p class="eyebrow">发群必备</p>
+  <h2>给每个球友出一条自己的集锦</h2>
+  <p class="lead">软件<strong>不认脸</strong>，它看的是衣服和身形。所以它先帮你分个大概，认错的你改两下。</p>
+
+  <ol class="story">
+    <li>
+      <h3>先让它分组，或者干脆自己按键</h3>
+      <p>分析时勾上 <span class="ui">投篮人分组</span>（会多花点时间），进球和疑似会按人分好堆。嫌慢也行，审片时直接点 <span class="ui">换人</span> 或按字母键标人。</p>
+    </li>
+    <li>
+      <h3>起名字：先叫「白衣」「黑衣」，再改成真名</h3>
+      <p>没起名的组会按上衣颜色叫「白衣 1」「黑衣 2」。点 <span class="ui">查看分组</span> 进整理页，三张大图一排，认出是谁就改名。</p>
+    </li>
+    <li>
+      <h3>常一起打的，存进常用名单</h3>
+      <p>改名时勾 <span class="ui">保存到常用名单</span>，会默认勾好 2 张参考照。挑看得清的正面或侧面，背影和被挡住的去掉。下次他穿着差不多的衣服来，更容易自动认出来。</p>
+      <p>新项目默认是 <span class="ui">本场不用常用名单</span>，临时野球局不会把路人记进你的名单。要建就点 <span class="ui">+ 新建常用名单</span>，或者整理完点 <span class="ui">存为常用名单</span>，只会带上这场打了球的人。</p>
+    </li>
+    <li>
+      <h3>认出几个，剩下的一键归过去</h3>
+      <p>顶上如果冒出「很像某某」，点 <span class="ui">查看并一键归入</span>，把认错的勾掉，其他的一次归好。比一段段拖快多了，归错了 <kbd>⌘/Ctrl+Z</kbd> 撤回。</p>
+    </li>
+    <li>
+      <h3>按人导出</h3>
+      <p>导出页选 <span class="ui">按投篮人导出</span>，一人一个视频。没进的、还没认出来的不会导。看到「另有 N 段待辨认，不会导出」，点 <span class="ui">去整理</span> 补一下再发。</p>
+    </li>
+  </ol>
+  <p class="tip">同一个人换了件颜色完全不同的衣服？先手动给他归一两段，再用一键归入收其余的。</p>
+
+  <figure class="shot">
+    <img src="../assets/desktop-0118/stats.webp" alt="比赛数据页：每个人的得分和进球" width="1440" height="900" loading="lazy">
+    <figcaption>人归好、分值标好，<span class="ui">比赛数据</span> 里就能看每个人得了几分，还能导出 CSV 表格。数字是按你标的算的，仅供球友间吹牛。（旧版本截图）</figcaption>
+  </figure>
+</div>
+</section>
+<section class="side-dish" id="more">
+<div class="wrap">
+  <h2>其他设置，用到再看</h2>
+  <details class="fold">
+  <summary>下哪个版本？怎么升级？</summary>
+  <div class="fold-body">
+    <dl>
+      <dt>Mac（苹果芯片 / Intel）</dt><dd><a href="https://bhe.jafir.top/#download">官网下载</a> .dmg。升级点右上角 <span class="ui">更多</span> → <span class="ui">检查更新</span>。</dd>
+      <dt>Windows 10 / 11</dt><dd><a href="https://bhe.jafir.top/#download">官网下载</a> .zip，解压就能用，软件里同样能 <span class="ui">检查更新</span>。</dd>
+      <dt>安卓</dt><dd><a href="https://bhe.jafir.top/#download">官网下载</a>安装包，适合十分钟左右的短片。</dd>
+      <dt>iPhone / Mac 商店版</dt><dd>App Store 搜。和官网版分开更新，功能以商店页写的为准。</dd>
+    </dl></div>
+</details>
+  <details class="fold">
+  <summary>电脑和手机怎么分工？</summary>
+  <div class="fold-body">
+    <p><strong>整场、多段、要分人、要出竖屏：用电脑。</strong>屏幕大，按键快。</p>
+    <p><strong>十分钟左右的短片，球场边就想发：用手机。</strong>只带了 iPhone 就用 App Store 版。</p>
+    <p>界面语言可选跟随系统、简体、繁体、English、日本語（电脑版在 <span class="ui">更多</span> 里改）。</p>
+    <div class="phones">
+      <figure class="pic"><img src="../assets/mobile-0118/review.webp" alt="安卓版审片界面" width="780" height="1688" loading="lazy"><figcaption>安卓：审片</figcaption></figure>
+      <figure class="pic"><img src="../assets/mobile-0118/export.webp" alt="安卓版导出界面" width="780" height="1688" loading="lazy"><figcaption>安卓：导出</figcaption></figure>
+    </div></div>
+</details>
+  <details class="fold">
+  <summary>想发竖屏短视频</summary>
+  <div class="fold-body">
+    <p>导出时选 <span class="ui">竖屏 9:16（跟球）</span>，画面跟着球走。点 <span class="ui">预览并挑选片段</span> 一段段过，<kbd>C</kbd> 要，<kbd>X</kbd> 不要。</p>
+    <figure class="pic"><img src="../assets/desktop-0118/portrait.webp" alt="竖屏导出预览挑选界面" width="1440" height="900" loading="lazy"><figcaption>旧版本截图</figcaption></figure></div>
+</details>
+  <details class="fold">
+  <summary>原视频挪地方了 / 硬盘快满了</summary>
+  <div class="fold-body">
+    <p>首页项目卡片点 <span class="ui">···</span> → <span class="ui">项目详情</span>。</p>
+    <p><strong>视频挪过位置</strong>：点 <span class="ui">重新定位</span>，选回那个文件，审片记录和分组都还在。选错成别场的视频会被拦下。</p>
+    <p><strong>腾空间</strong>：清理预览缓存，弹窗里点 <span class="ui">确认清理</span>。原视频、审片记录、分组、导好的成片都不删，缓存以后会自动重新生成。视频挪过位置的话，<strong>先重新定位再清</strong>，不然找回来之前看不了片段。</p></div>
+</details>
+</div>
+</section>
+<section class="side-dish" id="faq">
+<div class="wrap">
+<h2>出问题了</h2>
+<h3 class="faq-group">认不出、认错</h3>
+<details class="fold">
+  <summary>分析完一段都没有，是坏了吗？</summary>
+  <div class="fold-body"><p>按顺序看：① <span class="ui">分析范围</span> 是不是拖得太短；② <span class="ui">篮筐区域</span> 的框有没有歪到一边；③ 是不是逆光、太暗、手持晃，或者从篮板背面拍的；④ 用的是 <span class="ui">快速分析</span> 的话，换 <span class="ui">标准分析</span> 再跑一次。</p></div>
+</details>
+<details class="fold">
+  <summary>有几个明显的进球没找到</summary>
+  <div class="fold-body"><p>先点开疑似最下面的 <span class="ui">可能没进</span> 找找。真没有，就切到 <span class="ui">原视频</span>，拖到那个球，点 <span class="ui">补漏片段</span>。下回拍之前看看两个框。</p></div>
+</details>
+<details class="fold">
+  <summary>视频导进来是躺着或倒着的</summary>
+  <div class="fold-body"><p>v0.1.19 会按视频自带的方向信息自动摆正。要是还歪着，这个版本里没有手动旋转按钮：先用手机相册或剪辑软件转正、另存一份，再导进来。</p></div>
+</details>
+<details class="fold">
+  <summary>微信传过来的视频认得很差</summary>
+  <div class="fold-body"><p>微信直接发视频会压得很狠，球和网都糊了。用原文件：数据线、网盘，或发送时选原文件。场上两个球同框也容易跟错。</p></div>
+</details>
+<h3 class="faq-group">审片和数据</h3>
+<details class="fold">
+  <summary>没进和非投篮，有什么区别？</summary>
+  <div class="fold-body"><p><span class="ui">未进</span> 是真投了没进，算一次出手。传球、捡球、路过这种标 <span class="ui">非投篮</span>，不然命中率会被白白拉低。标错了去「非投篮」里能恢复。</p></div>
+</details>
+<details class="fold">
+  <summary>比赛数据准吗？</summary>
+  <div class="fold-body"><p>是按你的审片结果、分值和归人算出来的估计数。漏球、没看完、没归人都会影响，发榜前核一遍。</p></div>
+</details>
+<details class="fold">
+  <summary>老球友这场没自动认出来</summary>
+  <div class="fold-body"><p>多半是换了衣服颜色、光线差太多，或名单里的参考照是背影、太偏。换一两张清楚的正侧面照，本场先手动归一两段，再点 <span class="ui">查看并一键归入</span>。</p></div>
+</details>
+<h3 class="faq-group">导出、安装、隐私</h3>
+<details class="fold">
+  <summary>分析或导出报错、卡住不动</summary>
+  <div class="fold-body"><p>① 看看硬盘够不够（两小时 4K 原片很占地方）；② 输出位置别选系统文件夹或写不进去的移动硬盘；③ 升到官网最新版，旧版 Windows 卡 1%、闪退的问题已经修过；④ 还不行就看下面「怎么反馈」。</p></div>
+</details>
+<details class="fold">
+  <summary>原视频删了，项目还能用吗？</summary>
+  <div class="fold-body"><p>审片记录还在。只是挪了地方的话，<span class="ui">项目详情</span> → <span class="ui">重新定位</span> 就好；彻底删了就只能看记录，不能再分析或导出。</p></div>
+</details>
+<details class="fold">
+  <summary>竖屏导出不够清楚</summary>
+  <div class="fold-body"><p>竖屏是从横画面裁出来放大的。下次用 4K（最好 4K60）横着拍。</p></div>
+</details>
+<details class="fold">
+  <summary>视频会上传吗？断网能用吗？</summary>
+  <div class="fold-body"><p>不上传，不用账号。下载、查更新、看在线网页才要网；分析、审片、认人、导出都在你自己设备上跑。</p></div>
+</details>
+<details class="fold">
+  <summary>Mac 打开时说「无法验证开发者」或「已损坏」</summary>
+  <div class="fold-body"><p>开源版没走应用商店签名。第一次打开时右键图标选「打开」。安卓安装包要允许「安装未知来源应用」。每个安装包在 GitHub Releases 都带 .sha256 校验文件。</p></div>
+</details>
+<details class="fold">
+  <summary>怎么反馈问题最快？</summary>
+  <div class="fold-body"><p>右上角 <span class="ui">更多</span> → <span class="ui">反馈</span>，一键复制诊断信息（版本、系统、运行日志，<strong>不含视频，也不会自动上传</strong>），贴到 GitHub Issues 或交流群。</p></div>
+</details>
+
+<div class="end">
+  <p><strong>行了，去剪吧。</strong>也可以把这页链接甩给一起打球的人。</p>
+  <a class="btn btn-primary" href="https://bhe.jafir.top/#download">下载软件</a>
+</div>
+</div>
+</section>
+</main>
 
 <footer class="site-footer">
-  <div class="site-footer-inner">
-    <span class="mono">BHE / basketball-highlight-editor</span>
-    <span>
-      开源免费 · 视频只在本地处理 ·
-      <a href="../">官网首页</a> ·
-      <a href="../privacy.html">隐私政策</a> ·
-      <a href="https://github.com/fly7632785/basketball-highlight-editor" target="_blank" rel="noopener">GitHub</a>
-    </span>
-  </div>
+  <div class="wrap">开源免费 · 视频只在本地处理 · <a href="https://bhe.jafir.top/">官网首页</a> · <a href="https://bhe.jafir.top/privacy.html">隐私政策</a> · <a href="https://github.com/fly7632785/basketball-highlight-editor" target="_blank" rel="noopener">GitHub</a></div>
 </footer>
-
-<a class="back-top" id="back-top" href="#top" aria-label="返回顶部" title="返回顶部">
-  <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-    <path d="M10 15V5M5.5 9.5L10 5L14.5 9.5" stroke-linecap="round" stroke-linejoin="round"/>
-  </svg>
-</a>
-
+<a class="back-top" id="back-top" href="#top" aria-label="返回顶部">↑</a>
 <script src="guide.js"></script>
 </body>
 </html>

@@ -1,111 +1,25 @@
 (function () {
-  var mobileToc = document.getElementById('mobile-toc');
-  var mobileBtn = document.getElementById('mobile-toc-btn');
-  var mobileCurrent = document.getElementById('mobile-toc-current');
   var backTop = document.getElementById('back-top');
+  var links = Array.prototype.slice.call(document.querySelectorAll('.tabs .toc-link'));
+  var sections = links.map(function (a) { return document.getElementById(a.hash.slice(1)); });
 
-  var tocLinks = Array.prototype.slice.call(
-    document.querySelectorAll('.toc-link[href^="#"]')
-  );
-
-  var sectionMap = new Map();
-  tocLinks.forEach(function (link) {
-    var id = link.getAttribute('href').slice(1);
-    if (!id || sectionMap.has(id)) return;
-    var el = document.getElementById(id);
-    if (el) sectionMap.set(id, el);
-  });
-
-  var sections = Array.from(sectionMap.values());
-
-  function setActive(id) {
-    var label = '';
-    tocLinks.forEach(function (link) {
-      var matched = link.getAttribute('href') === '#' + id;
-      link.classList.toggle('active', matched);
-      if (matched && !label) {
-        label = (link.dataset.label || link.textContent || '').trim();
-      }
-    });
-    if (mobileCurrent && label) {
-      mobileCurrent.textContent = label;
-    }
-  }
-
-  function closeMobileToc() {
-    if (!mobileToc || !mobileBtn) return;
-    mobileToc.classList.remove('open');
-    mobileBtn.setAttribute('aria-expanded', 'false');
-  }
-
-  if (mobileBtn && mobileToc) {
-    mobileBtn.addEventListener('click', function () {
-      var willOpen = !mobileToc.classList.contains('open');
-      mobileToc.classList.toggle('open', willOpen);
-      mobileBtn.setAttribute('aria-expanded', String(willOpen));
-    });
-
-    mobileToc.addEventListener('click', function (event) {
-      if (event.target.closest('a[href^="#"]')) {
-        closeMobileToc();
-      }
-    });
-
-    document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape') closeMobileToc();
-    });
-  }
-
-  var ticking = false;
-  function updateOnScroll() {
-    ticking = false;
-    var y = window.scrollY || window.pageYOffset || 0;
-
-    if (backTop) {
-      backTop.classList.toggle('visible', y > 480);
-    }
-
-    if (!sections.length) return;
-    var offset = window.innerWidth <= 1040 ? 128 : 96;
-    var currentId = sections[0].id;
+  function onScroll() {
+    backTop.classList.toggle('visible', window.scrollY > 600);
+    var current = -1;
     for (var i = 0; i < sections.length; i++) {
-      var rect = sections[i].getBoundingClientRect();
-      if (rect.top <= offset) {
-        currentId = sections[i].id;
-      } else {
-        break;
-      }
+      if (sections[i].getBoundingClientRect().top <= 140) current = i;
     }
-    if (
-      window.innerHeight + y >= document.documentElement.scrollHeight - 24 &&
-      sections.length
-    ) {
-      currentId = sections[sections.length - 1].id;
-    }
-    setActive(currentId);
+    links.forEach(function (a, i) { a.classList.toggle('active', i === current); });
   }
 
-  window.addEventListener(
-    'scroll',
-    function () {
-      if (!ticking) {
-        ticking = true;
-        window.requestAnimationFrame(updateOnScroll);
-      }
-    },
-    { passive: true }
-  );
-
-  window.addEventListener('hashchange', function () {
-    var id = window.location.hash.slice(1);
-    if (id && sectionMap.has(id)) setActive(id);
-  });
-
-  if (window.location.hash) {
-    var initial = window.location.hash.slice(1);
-    if (sectionMap.has(initial)) setActive(initial);
-  } else if (sections.length) {
-    setActive(sections[0].id);
+  // 直接打开 #shortcuts 这类折叠块链接时，把它展开
+  function openTarget() {
+    var el = document.getElementById(location.hash.slice(1));
+    if (el && el.tagName === 'DETAILS') el.open = true;
   }
-  updateOnScroll();
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+  onScroll();
 })();
