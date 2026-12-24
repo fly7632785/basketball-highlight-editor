@@ -657,6 +657,7 @@ class EngineSession {
     String root, {
     String mode = 'merge_by_player',
     List<String>? playerIds,
+    Map<String, String>? playerDisplayNames,
     List<String>? tiers,
     List<String>? tags,
     bool? includeNonShot,
@@ -665,6 +666,8 @@ class EngineSession {
     'mode': mode,
     'player_scope': 'shooter',
     ...?_optionalEntry('player_ids', playerIds),
+    if (playerDisplayNames != null && playerDisplayNames.isNotEmpty)
+      'player_display_names': playerDisplayNames,
     ...?_optionalEntry('tiers', tiers),
     ...?_optionalEntry('tags', tags),
     ...?_optionalEntry('include_non_shot', includeNonShot),
@@ -679,6 +682,7 @@ class EngineSession {
     String? tempDir,
     String? playerScope,
     List<String>? playerIds,
+    Map<String, String>? playerDisplayNames,
     List<String>? tiers,
     List<String>? tags,
     List<String>? excludeCandidateIds,
@@ -703,6 +707,8 @@ class EngineSession {
       ...?_optionalEntry('temp_dir', tempDir),
       ...?_optionalEntry('player_scope', playerScope),
       ...?_optionalEntry('player_ids', playerIds),
+      if (playerDisplayNames != null && playerDisplayNames.isNotEmpty)
+        'player_display_names': playerDisplayNames,
       ...?_optionalEntry('include_unassigned', includeUnassigned),
       ...?_optionalEntry('include_non_shot', includeNonShot),
       if (effect != 'none') 'effect': effect,

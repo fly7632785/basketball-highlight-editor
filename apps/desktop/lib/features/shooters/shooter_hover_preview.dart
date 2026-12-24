@@ -26,10 +26,23 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Timer? _delay;
   Process? _encoder;
   List<Uint8List>? _loop;
+  String? _loadedCacheKey;
   Timer? _zoomDelay;
   bool _zoomed = false;
   bool _paused = false;
   int _generation = 0;
+
+  String? _cacheKeyFor(_WorkspaceClip clip) {
+    final source = clip.sourcePath;
+    if (source == null || source.isEmpty) return null;
+    return shooterLoopCacheKey(
+      clipId: clip.id,
+      sourcePath: source,
+      eventMs: clip.eventMs,
+      durationMs: clip.durationMs,
+      userRotation: clip.userRotation,
+    );
+  }
 
   bool _keyboardPreview = false;
   bool get active =>
@@ -54,6 +67,7 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
       unawaited(MemoryImage(frame).evict());
     }
     _loop = null;
+    _loadedCacheKey = null;
   }
 
   void _stop() {
@@ -76,9 +90,7 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
       _paused = false;
     }
     if (!active ||
-        oldWidget.clip.sourcePath != widget.clip.sourcePath ||
-        oldWidget.clip.eventMs != widget.clip.eventMs ||
-        oldWidget.clip.durationMs != widget.clip.durationMs ||
+        _cacheKeyFor(oldWidget.clip) != _cacheKeyFor(widget.clip) ||
         oldWidget.clip.hasSource != widget.clip.hasSource) {
       _reset();
       _paused = false;
@@ -87,8 +99,10 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   }
 
   void _schedule() {
+    final expectedKey = _cacheKeyFor(widget.clip);
     if (!widget.clip.hasSource ||
-        _loop != null ||
+        expectedKey == null ||
+        (_loop != null && _loadedCacheKey == expectedKey) ||
         _encoder != null ||
         _delay != null) {
       return;
@@ -100,6 +114,7 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
   Future<void> _load(int generation) async {
     final clip = widget.clip;
     final source = clip.sourcePath!;
+    final cacheKey = _cacheKeyFor(clip);
     if (_generation != generation) return;
     final env = Platform.environment;
     final root = findRuntimeRoot(
@@ -120,6 +135,7 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
           clip.eventMs,
           clip.durationMs,
           hardwareDecode: Platform.isMacOS,
+          userRotation: clip.userRotation,
         ),
       );
       if (_generation != generation) {
@@ -137,7 +153,12 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
       final code = await process.exitCode;
       if (generation == _generation && code == 0 && bytes.isNotEmpty) {
         final frames = _readJpegFrames(bytes.takeBytes());
-        if (frames.isNotEmpty) setState(() => _loop = frames);
+        if (frames.isNotEmpty) {
+          setState(() {
+            _loop = frames;
+            _loadedCacheKey = cacheKey;
+          });
+        }
       }
     } on ProcessException catch (error) {
       appLog('warn', 'player', 'Shooter hover preview: ${error.message}');
@@ -197,7 +218,9 @@ class _ShooterHoverPreviewState extends State<_ShooterHoverPreview> {
                       frames: _loop!,
                       playing: !_paused,
                       frameTime: _frameTime,
-                      key: ValueKey('shooter-loop-${widget.clip.id}'),
+                      key: ValueKey(
+                        'shooter-loop-${widget.clip.id}-${widget.clip.userRotation}',
+                      ),
                     ),
                 ],
               ),

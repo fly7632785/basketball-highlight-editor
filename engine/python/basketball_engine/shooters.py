@@ -261,7 +261,15 @@ def identities(db):
     return values
 
 
-def export_candidates(store, video_id, tiers, player_ids, tags=None, include_non_shot=False):
+def export_candidates(
+    store,
+    video_id,
+    tiers,
+    player_ids,
+    tags=None,
+    include_non_shot=False,
+    display_names=None,
+):
     with session(store) as db:
         people = identities(db)
         owners = {row["candidate_id"]: row["shooter_id"] for row in effective_rows(db)}
@@ -288,7 +296,16 @@ def export_candidates(store, video_id, tiers, player_ids, tags=None, include_non
                 continue
             sid = owners[candidate["id"]]
             if sid in people and (selected is None or sid in selected):
-                name = people[sid]["name"]
+                override = (
+                    display_names.get(sid)
+                    if isinstance(display_names, dict)
+                    else None
+                )
+                name = (
+                    override.strip()
+                    if isinstance(override, str) and override.strip()
+                    else people[sid]["name"]
+                )
                 rows.append(
                     {
                         **candidate,
@@ -897,6 +914,7 @@ def rename_roster(db, payload):
         ).fetchone()
         is None,
         "已有同名名单，请换一个名称",
+        "ROSTER_NAME_CONFLICT",
     )
     db.execute("UPDATE lib.rosters SET name=? WHERE id=?", (name, rid))
     return {"roster_id": rid}
@@ -998,6 +1016,7 @@ def create_roster(store, db, payload):
     require(
         db.execute("SELECT 1 FROM lib.rosters WHERE name=?", (name,)).fetchone() is None,
         "已有同名名单，请换一个名称",
+        "ROSTER_NAME_CONFLICT",
     )
     rid = new_id("roster")
     db.execute("INSERT INTO lib.rosters VALUES(?,?)", (rid, name))

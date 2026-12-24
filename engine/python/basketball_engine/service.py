@@ -1970,7 +1970,18 @@ class EngineService:
             retry_payload["output_dir"] = checkpoint["output_dir"]
         if checkpoint.get("output_path") is not None:
             retry_payload["output_path"] = checkpoint["output_path"]
-        for key in ("player_ids", "player_scope", "include_unassigned", "include_non_shot", "effect", "framing", "tiers", "tags", "tier_rule_version"):
+        for key in (
+            "player_ids",
+            "player_scope",
+            "player_display_names",
+            "include_unassigned",
+            "include_non_shot",
+            "effect",
+            "framing",
+            "tiers",
+            "tags",
+            "tier_rule_version",
+        ):
             if key in checkpoint:
                 retry_payload[key] = checkpoint[key]
         previous_temp = checkpoint.get("temp_dir") if retry_payload["mode"] != "separate" else None
@@ -3657,6 +3668,15 @@ class EngineService:
         scope = payload.get("player_scope")
         if scope not in (None, "shooter"):
             raise ProtocolError("INVALID_REQUEST", "导出范围无效")
+        player_display_names = payload.get("player_display_names")
+        if player_display_names is not None and (
+            not isinstance(player_display_names, dict)
+            or not all(
+                isinstance(key, str) and key and isinstance(value, str)
+                for key, value in player_display_names.items()
+            )
+        ):
+            raise ProtocolError("INVALID_REQUEST", "player_display_names 必须是字符串映射")
         video_ids = [video["id"] for video in store.list_videos()]
         segments = {item: index for index, item in enumerate(video_ids, 1)} if len(video_ids) > 1 else {}
         try:
@@ -3669,6 +3689,7 @@ class EngineService:
                     requested_player_ids,
                     payload.get("tags"),
                     include_non_shot=payload.get("include_non_shot") is True,
+                    display_names=player_display_names,
                 )
             else:
                 candidates = filter_candidates(store.list_candidates(video_id), payload.get("tiers"), payload.get("tags"))
@@ -3862,6 +3883,11 @@ class EngineService:
                 "player_ids": sorted(selected_players) if requested_player_ids is not None else None,
                 "include_unassigned": include_unassigned,
                 **({"player_scope": "shooter"} if payload.get("player_scope") == "shooter" else {}),
+                **(
+                    {"player_display_names": payload["player_display_names"]}
+                    if payload.get("player_display_names")
+                    else {}
+                ),
                 **({"include_non_shot": True} if payload.get("include_non_shot") is True else {}),
                 "effect": payload.get("effect", "none"),
                 **({"tiers":payload["tiers"]} if "tiers" in payload else {}),

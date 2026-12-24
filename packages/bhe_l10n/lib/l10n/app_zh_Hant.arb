@@ -958,5 +958,7 @@
   "relinkDifferentVideoConfirmTitle": "所選影片與原影片不一致，確認替換並清空？",
   "relinkDifferentVideoConfirmBody": "所選檔案不是此專案原來的影片。繼續替換會清空目前影片的候選片段、審核結果、籃框位置、投籃人歸屬與本場儲存的參考照，且無法復原。如需保留已有記錄，請取消並重新選擇原影片檔案。",
   "relinkDifferentVideoConfirmAction": "替換並清空",
-  "importAutoDetectRoiNotFound": "未自動識別到籃框，請在畫面上直接拖框選出籃框區域"
+  "importAutoDetectRoiNotFound": "未自動識別到籃框，請在畫面上直接拖框選出籃框區域",
+  "shooterRosterNameDuplicate": "已有同名名單，請換一個名稱。",
+  "shooterRosterNameEmpty": "名稱不能為空，請輸入名單名稱。"
 }

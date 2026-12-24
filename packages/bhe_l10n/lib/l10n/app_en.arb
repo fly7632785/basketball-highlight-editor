@@ -1729,5 +1729,7 @@
   "relinkDifferentVideoConfirmTitle": "Selected video differs from original — replace and clear?",
   "relinkDifferentVideoConfirmBody": "The selected file is not the original video for this project. Replacing it will permanently clear existing clips, review results, hoop region, shooter assignments, and reference photos saved from this game. Cancel and select the original video file if you want to keep your work.",
   "relinkDifferentVideoConfirmAction": "Replace and clear",
-  "importAutoDetectRoiNotFound": "No hoop detected automatically. Drag directly on the frame to select the hoop area."
+  "importAutoDetectRoiNotFound": "No hoop detected automatically. Drag directly on the frame to select the hoop area.",
+  "shooterRosterNameDuplicate": "A roster with that name already exists. Please choose another name.",
+  "shooterRosterNameEmpty": "Roster name cannot be empty."
 }

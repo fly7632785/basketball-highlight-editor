@@ -99,6 +99,9 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
     await widget.model.edit(payload, allowWhileRunning: true);
     if (!mounted) return;
     final err = widget.model.error;
+    if (err != null && !widget.model.needsReload) {
+      widget.model.clearError();
+    }
     setState(() {
       _mutating = false;
       _syncFromModel();
@@ -108,7 +111,7 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
             duplicateMessage != null &&
                 (msg.contains('ROSTER_NAME_CONFLICT') || msg.contains('同名'))
             ? duplicateMessage
-            : widget.strings.shooterRosterCreateError;
+            : _friendlyRosterError(widget.strings, err);
       } else {
         onSuccess?.call();
       }
@@ -141,28 +144,38 @@ class _RosterPickerDialogState extends State<_RosterPickerDialog> {
     final controller = TextEditingController(text: '${roster['name']}');
     final nextName = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(widget.strings.shooterRosterRename),
-        content: TextField(
-          key: const Key('shooter-roster-rename-input'),
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: widget.strings.shooterNewRosterName,
-          ),
-          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(widget.strings.shooterCancel),
-          ),
-          FilledButton(
-            key: const Key('shooter-roster-rename-confirm'),
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(widget.strings.save),
-          ),
-        ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final canSave = controller.text.trim().isNotEmpty;
+          return AlertDialog(
+            title: Text(widget.strings.shooterRosterRename),
+            content: TextField(
+              key: const Key('shooter-roster-rename-input'),
+              controller: controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: widget.strings.shooterNewRosterName,
+              ),
+              onChanged: (_) => setDialogState(() {}),
+              onSubmitted: (v) {
+                if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());
+              },
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(widget.strings.shooterCancel),
+              ),
+              FilledButton(
+                key: const Key('shooter-roster-rename-confirm'),
+                onPressed: canSave
+                    ? () => Navigator.pop(ctx, controller.text.trim())
+                    : null,
+                child: Text(widget.strings.save),
+              ),
+            ],
+          );
+        },
       ),
     );
     controller.dispose();

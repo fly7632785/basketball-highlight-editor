@@ -950,5 +950,42 @@ void main() {
     expect(ja.reviewFilterGuide, isNot(contains('ゴールと要確認')));
     expect(zhHant.reviewFilterGuide, contains('預設只匯出進球'));
     expect(zhHant.reviewFilterGuide, isNot(contains('進球和疑似')));
+
+    // N3: roster duplicate / empty error copy localized across all 4 locales
+    final n3Zh = [
+      zh.shooterRosterNameDuplicate,
+      zh.shooterRosterNameEmpty,
+      zh.text('已有同名名单，请换一个名称'),
+    ];
+    final n3En = [
+      en.shooterRosterNameDuplicate,
+      en.shooterRosterNameEmpty,
+      en.text('已有同名名单，请换一个名称'),
+    ];
+    final n3Ja = [
+      ja.shooterRosterNameDuplicate,
+      ja.shooterRosterNameEmpty,
+      ja.text('已有同名名单，请换一个名称'),
+    ];
+    final n3Hant = [
+      zhHant.shooterRosterNameDuplicate,
+      zhHant.shooterRosterNameEmpty,
+      zhHant.text('已有同名名单，请换一个名称'),
+    ];
+    for (var i = 0; i < n3Zh.length; i++) {
+      expect(n3Zh[i], isNotEmpty);
+      expect(n3En[i], isNotEmpty);
+      expect(n3En[i], isNot(matches(cjk)));
+      expect(n3Hant[i], isNotEmpty);
+      expect(n3Hant[i], isNot(matches(simplifiedOnlyZhHant)));
+      expect(n3Ja[i], isNotEmpty);
+      expect(n3Ja[i], isNot(equals(n3En[i])));
+      expect(n3Ja[i], isNot(equals(n3Zh[i])));
+      expect(n3Ja[i], isNot(matches(simplifiedOnlyJa)));
+      for (final s in [n3Zh[i], n3En[i], n3Ja[i], n3Hant[i]]) {
+        expect(s, isNot(contains('INVALID_REQUEST')));
+        expect(s, isNot(contains('ROSTER_NAME_CONFLICT')));
+      }
+    }
   });
 }

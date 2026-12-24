@@ -5885,6 +5885,18 @@ abstract class BheLocalizations {
   /// In zh, this message translates to:
   /// **'未自动识别到篮筐，请在画面上直接拖框选出篮筐区域'**
   String get importAutoDetectRoiNotFound;
+
+  /// No description provided for @shooterRosterNameDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'已有同名名单，请换一个名称。'**
+  String get shooterRosterNameDuplicate;
+
+  /// No description provided for @shooterRosterNameEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称不能为空，请输入名单名称。'**
+  String get shooterRosterNameEmpty;
 }
 
 class _BheLocalizationsDelegate

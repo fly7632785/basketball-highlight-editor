@@ -1166,6 +1166,18 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
           ref.read(projectProvider).video?['id'] != videoId) {
         return;
       }
+      final shooterModel = byShooter ? ref.read(shooterGroupingProvider) : null;
+      final playerDisplayNames = byShooter && shooterModel != null
+          ? <String, String>{
+              for (final g in shooterModel.groups)
+                if (g['id'] is String && g['anonymous'] == true)
+                  g['id'] as String: shooterName(
+                    context,
+                    g,
+                    shooterModel.groups,
+                  ),
+            }
+          : null;
       await notifier.export(
         mode,
         effect: effect,
@@ -1174,6 +1186,10 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         outputDir: merge ? null : path,
         playerScope: byShooter ? 'shooter' : null,
         playerIds: byShooter ? shooterIds?.toList() : null,
+        playerDisplayNames:
+            playerDisplayNames != null && playerDisplayNames.isNotEmpty
+            ? playerDisplayNames
+            : null,
         tiers: selection.tiers.toList(),
         tags: selection.tags?.toList(),
         includeNonShot: includeNonShot ? true : null,

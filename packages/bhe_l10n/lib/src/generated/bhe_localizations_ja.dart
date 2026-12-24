@@ -3408,4 +3408,10 @@ class BheLocalizationsJa extends BheLocalizations {
   @override
   String get importAutoDetectRoiNotFound =>
       'リングを自動検出できませんでした。画面上で直接ドラッグしてリング領域を囲んでください。';
+
+  @override
+  String get shooterRosterNameDuplicate => '同じ名前のリストが既にあります。別の名前を入力してください。';
+
+  @override
+  String get shooterRosterNameEmpty => 'リスト名を入力してください。';
 }

@@ -211,7 +211,21 @@ class ShooterGrouping extends ChangeNotifier {
   /// the engine keeps manual overrides and their pinned previews.
   bool get manualEditable => !busy && !needsReload && !_closed;
 
-  Future<void> _action(Future<void> Function() run) async {
+  static bool _isValidationError(Object error) =>
+      error is EngineException &&
+      (error.code == 'ROSTER_NAME_CONFLICT' ||
+          error.code == 'INVALID_REQUEST');
+
+  void clearError() {
+    if (error == null) return;
+    error = null;
+    _notify();
+  }
+
+  Future<void> _action(
+    Future<void> Function() run, {
+    bool Function(Object error)? shouldReloadOnError,
+  }) async {
     if (_closed || busy || root == null) return;
     busy = true;
     error = null;
@@ -220,7 +234,9 @@ class ShooterGrouping extends ChangeNotifier {
       await run();
     } catch (e) {
       error = e;
-      needsReload = true;
+      if (shouldReloadOnError?.call(e) ?? true) {
+        needsReload = true;
+      }
     } finally {
       busy = false;
       _notify();
@@ -349,6 +365,7 @@ class ShooterGrouping extends ChangeNotifier {
     if (!(allowWhileRunning ? manualEditable : editable)) return;
     await _action(
       () async => _snapshot(await engine.editShooters(root!, edit)),
+      shouldReloadOnError: (error) => !_isValidationError(error),
     );
   }
 

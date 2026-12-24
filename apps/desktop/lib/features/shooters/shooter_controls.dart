@@ -22,6 +22,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../components/cs_progress_track.dart';
 import '../../core/app_diagnostics.dart';
 import '../../core/app_log.dart';
+import '../../core/engine_client.dart' show EngineException;
 import '../../core/video_orientation.dart';
 import '../review/media_readiness.dart';
 import '../review/tier_selection.dart' show candidateExplicitShotPoints;
@@ -95,6 +96,18 @@ Future<bool> _confirmShooterRerun(
         ),
       ) ??
       false;
+}
+
+String _friendlyRosterError(BheLocalizations s, Object error) {
+  final code = error is EngineException ? error.code : null;
+  final raw = error is EngineException ? error.message : '$error';
+  if (code == 'ROSTER_NAME_CONFLICT' || raw.contains('同名')) {
+    return s.shooterRosterNameDuplicate;
+  }
+  if (raw.contains('名称不能为空')) {
+    return s.shooterRosterNameEmpty;
+  }
+  return s.shooterRosterCreateError;
 }
 
 String _friendlyShooterError(
@@ -823,9 +836,10 @@ class _NewRosterDialogState extends State<_NewRosterDialog> {
   @override
   Widget build(BuildContext context) {
     final strings = widget.strings;
+    final canSave = _controller.text.trim().isNotEmpty;
     Map<String, Object?> result() => {
       'op': 'create_roster',
-      'name': _controller.text,
+      'name': _controller.text.trim(),
       'from_current_named': _saveNamed,
     };
     return AlertDialog(
@@ -840,7 +854,12 @@ class _NewRosterDialogState extends State<_NewRosterDialog> {
             decoration: InputDecoration(
               labelText: strings.shooterNewRosterName,
             ),
-            onSubmitted: (_) => Navigator.pop(context, result()),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              if (_controller.text.trim().isNotEmpty) {
+                Navigator.pop(context, result());
+              }
+            },
           ),
           if (widget.hasNamed && !widget.fromCurrentNamed)
             CheckboxListTile(
@@ -858,7 +877,7 @@ class _NewRosterDialogState extends State<_NewRosterDialog> {
         ),
         FilledButton(
           key: const Key('shooter-roster-create-confirm'),
-          onPressed: () => Navigator.pop(context, result()),
+          onPressed: canSave ? () => Navigator.pop(context, result()) : null,
           child: Text(strings.save),
         ),
       ],
@@ -900,9 +919,11 @@ Future<void> _rosterPicker(
   if (edit != null) {
     await m.edit(edit, allowWhileRunning: true);
     if (m.error != null && context.mounted) {
+      final message = _friendlyRosterError(s, m.error!);
+      if (!m.needsReload) m.clearError();
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(s.shooterRosterCreateError)));
+        ..showSnackBar(SnackBar(content: Text(message)));
       return;
     }
     final selectedName = m.roster?['name']?.toString();

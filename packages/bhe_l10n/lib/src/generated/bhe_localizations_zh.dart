@@ -3375,6 +3375,12 @@ class BheLocalizationsZh extends BheLocalizations {
 
   @override
   String get importAutoDetectRoiNotFound => '未自动识别到篮筐，请在画面上直接拖框选出篮筐区域';
+
+  @override
+  String get shooterRosterNameDuplicate => '已有同名名单，请换一个名称。';
+
+  @override
+  String get shooterRosterNameEmpty => '名称不能为空，请输入名单名称。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6748,4 +6754,10 @@ class BheLocalizationsZhHant extends BheLocalizationsZh {
 
   @override
   String get importAutoDetectRoiNotFound => '未自動識別到籃框，請在畫面上直接拖框選出籃框區域';
+
+  @override
+  String get shooterRosterNameDuplicate => '已有同名名單，請換一個名稱。';
+
+  @override
+  String get shooterRosterNameEmpty => '名稱不能為空，請輸入名單名稱。';
 }

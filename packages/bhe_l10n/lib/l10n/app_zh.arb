@@ -2434,5 +2434,7 @@
   "relinkDifferentVideoConfirmTitle": "所选视频与原视频不一致，确认替换并清空？",
   "relinkDifferentVideoConfirmBody": "所选文件不是该项目原来的视频。继续替换会清空当前视频的候选片段、审核结果、篮筐位置、投篮人归属与本场保存的参考照，且无法撤销。如需保留已有记录，请取消并重新选择原视频文件。",
   "relinkDifferentVideoConfirmAction": "替换并清空",
-  "importAutoDetectRoiNotFound": "未自动识别到篮筐，请在画面上直接拖框选出篮筐区域"
+  "importAutoDetectRoiNotFound": "未自动识别到篮筐，请在画面上直接拖框选出篮筐区域",
+  "shooterRosterNameDuplicate": "已有同名名单，请换一个名称。",
+  "shooterRosterNameEmpty": "名称不能为空，请输入名单名称。"
 }

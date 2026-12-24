@@ -739,6 +739,7 @@ void main() {
       await t.tap(find.byKey(const Key('shooter-roster-create')));
       await t.pumpAndSettle();
       await t.enterText(find.byKey(const Key('shooter-roster-name')), 'ceshi');
+      await t.pump();
       await t.tap(find.byKey(const Key('shooter-roster-create-confirm')));
       await t.pumpAndSettle();
       final chip = find.byKey(const ValueKey('candidate-shooter-g1'));
@@ -2547,6 +2548,7 @@ void _sidebarAndFlowTests() {
       await t.pumpAndSettle();
       final name = english ? 'Monday Run' : '周一球局';
       await t.enterText(find.byKey(const Key('shooter-roster-name')), name);
+      await t.pump();
       await t.tap(find.byKey(const Key('shooter-roster-create-confirm')));
       await t.pumpAndSettle();
       final created = transport.calls.where(

@@ -3736,4 +3736,11 @@ class BheLocalizationsEn extends BheLocalizations {
   @override
   String get importAutoDetectRoiNotFound =>
       'No hoop detected automatically. Drag directly on the frame to select the hoop area.';
+
+  @override
+  String get shooterRosterNameDuplicate =>
+      'A roster with that name already exists. Please choose another name.';
+
+  @override
+  String get shooterRosterNameEmpty => 'Roster name cannot be empty.';
 }

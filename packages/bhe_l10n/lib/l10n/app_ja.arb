@@ -958,5 +958,7 @@
   "relinkDifferentVideoConfirmTitle": "選択した動画が元動画と異なります。置き換えてクリアしますか？",
   "relinkDifferentVideoConfirmBody": "選択したファイルはこのプロジェクトの元動画ではありません。置き換えると、この動画の候補クリップ、審査結果、リング領域、シューター割り当て、この試合から保存した参照写真がすべて消去され、元に戻せません。記録を残す場合はキャンセルして元動画を選び直してください。",
   "relinkDifferentVideoConfirmAction": "置き換えてクリア",
-  "importAutoDetectRoiNotFound": "リングを自動検出できませんでした。画面上で直接ドラッグしてリング領域を囲んでください。"
+  "importAutoDetectRoiNotFound": "リングを自動検出できませんでした。画面上で直接ドラッグしてリング領域を囲んでください。",
+  "shooterRosterNameDuplicate": "同じ名前のリストが既にあります。別の名前を入力してください。",
+  "shooterRosterNameEmpty": "リスト名を入力してください。"
 }

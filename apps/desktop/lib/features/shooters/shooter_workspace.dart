@@ -782,7 +782,16 @@ class _ShooterWorkspaceState extends ConsumerState<_ShooterWorkspace> {
     );
     if (create == null || !mounted) return;
     await model.edit(create, allowWhileRunning: true);
-    if (!mounted || model.error != null) return;
+    if (!mounted) return;
+    if (model.error != null) {
+      final message = _friendlyRosterError(s, model.error!);
+      if (!model.needsReload) model.clearError();
+      setState(() {
+        _notice = message;
+        _canUndoMove = false;
+      });
+      return;
+    }
     final name = model.roster?['name']?.toString() ?? '${create['name']}';
     setState(() {
       _notice = s.shooterRosterSavedNamed(name);
@@ -2851,6 +2860,7 @@ class _WorkspaceClip {
       eventMs + 1000;
   String? get sourcePath => video?['source_path'] as String?;
   int? get durationMs => (video?['duration_ms'] as num?)?.toInt();
+  int get userRotation => videoUserRotation(video);
   bool get hasSource =>
       sourcePath?.isNotEmpty == true && video?['source_exists'] != false;
   String? get crop => assignment?['preview_path'] as String?;

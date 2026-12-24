@@ -1971,6 +1971,7 @@ class _FakeProjectSession extends ProjectSession {
     String? tempDir,
     String? playerScope,
     List<String>? playerIds,
+    Map<String, String>? playerDisplayNames,
     List<String>? tiers,
     List<String>? tags,
     List<String>? excludeCandidateIds,
