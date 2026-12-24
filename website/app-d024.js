@@ -1,8 +1,8 @@
 // BHE 官网脚本：下载链接渲染 + 滚动进场。
 const DOWNLOADS = {
-  version: "桌面端 v0.1.18 · Android v0.1.18-android.1",
-  desktopVersion: "v0.1.18",
-  androidVersion: "v0.1.18-android.1",
+  version: "桌面端 v0.1.19 · Android v0.1.19",
+  desktopVersion: "v0.1.19",
+  androidVersion: "v0.1.19",
   dlBase: "https://dl.envsystem.top",
   ghBase: "https://github.com/fly7632785/basketball-highlight-editor/releases",
   files: {

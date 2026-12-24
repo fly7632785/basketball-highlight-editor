@@ -160,3 +160,7 @@ kbd{display:inline-block;font:600 .82em/1.5 ui-monospace,"SF Mono",Menlo,Consola
   .tabs-inner{padding:0 6px;gap:0;justify-content:space-between}
   .tabs a{padding:9px 6px 8px;font-size:.8rem}
 }
+.turn{margin-top:28px;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:16px 20px}
+.turn h3{font-size:1.02rem;margin-bottom:6px}
+.turn p{margin:0 0 6px}
+.turn p:last-child{margin:0}
