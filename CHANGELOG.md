@@ -9,6 +9,7 @@
 - 投篮人分组支持跨场常用名单：识别到的球员可一键存入常用名单，下场比赛自动补进，并自动补参考照；未命名的分组按上衣颜色自动命名；
 - 整理页升级为三列大卡片，按比例放大预览，支持核对面板与特写放大；
 - 审核页默认先播放进筐前后片段，可持久切换为观看完整片段；
+- 桌面端支持在导入页手动顺时针旋转视频 90°，分析、审片、投篮人预览及横竖屏导出全链路方向与坐标自动对齐；
 - 首页最近项目卡片新增菜单：项目详情、原视频重定位与安全清理缓存；
 - 新增日语与繁体中文界面，中英日繁四语支持跟随系统与手动切换。
 
@@ -21,7 +22,8 @@
 ### Fixed
 
 - 修复手机端杜比视界/HDR 视频预览与导出过曝；
-- 补充半场 45° 侧前方机位拍摄指南；重定位原视频时校验指纹，避免换错视频；
+- 补充半场 45° 侧前方机位拍摄指南；原视频挪位重定位时校验指纹并弹窗确认，避免换错视频；
+- 完成两轮桌面端交互体检收口：修复未命名分组按上衣颜色名导出的命名对齐、视频旋转后投篮人悬停循环预览方向对齐、首页最近项目进球数与项目详情口径对齐、导入/旋转后草稿保存冲突以及名单校验弹窗不再锁定整理工作台；
 - 修复导出历史卡片在英文界面混入中文、跨名单主键冲突等一批界面与引擎问题。
 
 #### English
@@ -31,6 +33,7 @@
 - Shooter grouping gains cross-game saved rosters: recognized players can be saved once and automatically joined in later games, with reference photos filled in; unnamed groups are named after their jersey color;
 - The grouping page becomes a three-column card grid with larger previews, a verification panel, and close-up zoom;
 - Review plays the moments just before and after the ball passes the rim by default, with a persistent switch to watch full clips;
+- Desktop adds manual 90° clockwise video rotation on the import page, keeping orientation and coordinates aligned across analysis, review, shooter previews, and landscape/portrait export;
 - The home screen's recent projects gain a menu with project details, source-video relocation, and safe cache cleanup;
 - Japanese and Traditional Chinese interfaces join the app, with all four languages following the system or a manual choice.
 
@@ -43,7 +46,8 @@
 ##### Fixed
 
 - Fixed over-exposed Dolby Vision/HDR preview and export on mobile;
-- Added a half-court 45° filming guide; relocating a source video now verifies its fingerprint so the wrong video cannot be linked;
+- Added a half-court 45° filming guide; relocating a moved source video now verifies its fingerprint with confirmation dialogs so the wrong video cannot be linked;
+- Completed two rounds of desktop UX audit fixes: aligned jersey-color export naming for unnamed groups, aligned rotated shooter hover-loop previews, matched home-screen recent-project goal counts with project details, resolved draft-save conflicts after rotation, and prevented roster validation dialogs from locking the grouping workspace;
 - Fixed Chinese text leaking into export history cards in the English interface, cross-roster key conflicts, and a batch of other UI and engine issues.
 
 ## [0.1.17] - 2026-11-28
