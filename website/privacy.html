@@ -53,8 +53,8 @@ footer{background:var(--ink);color:var(--t-ink-dim);padding:2rem 0;font-size:.85
   <div class="wrap">
     <p class="kicker">隐私政策</p>
     <h1>你的视频，只在你自己的设备上</h1>
-    <p class="updated">最后更新：2026-11-05</p>
-    <p class="lead">一句话版本：BHE 在你的设备上处理视频，不上传、不收集你的比赛录像。</p>
+    <p class="updated">最后更新：2026-12-25</p>
+    <p class="lead">一句话版本：BHE 在你的设备上处理视频，不上传、不收集你的比赛录像。开源免费版不收集个人数据；App Store 商业版仅按下方说明进行匿名统计、脱敏崩溃日志与 iOS 广告效果衡量。</p>
 
     <h2>视频全本地处理</h2>
     <p>分析、审核、导出全部在你的设备（电脑或手机）上完成。你的视频文件不会离开设备，也不会上传到任何服务器。</p>
@@ -75,6 +75,14 @@ footer{background:var(--ink);color:var(--t-ink-dim);padding:2rem 0;font-size:.85
     <ul>
       <li>仅访问你主动选择的视频文件和你指定的导出目录；</li>
       <li>不越权读取其它文件。</li>
+    </ul>
+
+    <h2>App Store 商业版补充说明（iOS / Mac）</h2>
+    <p>以上内容适用于开源免费版及官网直接下载版。如果你使用的是 App Store 商业版（iOS / Mac），补充说明如下：</p>
+    <ul>
+      <li><strong>本地视频隐私底线不变</strong>：无论开源版还是商店版，比赛视频、画面帧、文件名、路径和标注记录都留在你的设备本地，绝不上传。</li>
+      <li><strong>匿名使用统计与脱敏崩溃日志（Firebase Analytics / Crashlytics）</strong>：仅商店版默认开启，你可以在 App「关于」页的「匿名使用统计」开关里随时关闭（关闭后停止上报，且下次启动跳过初始化）；只上报白名单功能使用事件（如开始/完成分析、导出完成等）和脱敏后的崩溃信息。</li>
+      <li><strong>iOS 广告效果衡量与系统跟踪权限（Meta 归因 / ATT）</strong>：仅 iOS App Store 版集成了 Meta 广告归因 SDK（不接入 Facebook 登录），用于衡量广告投放效果和订阅转化（首次安装激活与新购订阅成功事件，恢复购买不上报）。设备广告标识符（IDFA）严格遵循 iOS 系统 App Tracking Transparency（ATT）权限，拒绝后不会采集 IDFA，且不影响任何功能与订阅使用；该权限由 iOS 系统「设置 → 隐私与安全性 → 跟踪」独立控制，与 App「关于」页的匿名统计开关分开生效。</li>
     </ul>
 
     <h2>儿童适用</h2>
