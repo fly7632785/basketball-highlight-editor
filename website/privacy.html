@@ -82,11 +82,11 @@ footer{background:var(--ink);color:var(--t-ink-dim);padding:2rem 0;font-size:.85
     <ul>
       <li><strong>本地视频隐私底线不变</strong>：无论开源版还是商店版，比赛视频、画面帧、文件名、路径和标注记录都留在你的设备本地，绝不上传。</li>
       <li><strong>匿名使用统计与脱敏崩溃日志（Firebase Analytics / Crashlytics）</strong>：仅商店版默认开启，你可以在 App「关于」页的「匿名使用统计」开关里随时关闭（关闭后停止上报，且下次启动跳过初始化）；只上报白名单功能使用事件（如开始/完成分析、导出完成等）和脱敏后的崩溃信息。</li>
-      <li><strong>iOS 广告效果衡量与系统跟踪权限（Meta 归因 / ATT）</strong>：仅 iOS App Store 版集成了 Meta 广告归因 SDK（不接入 Facebook 登录），用于衡量广告投放效果和订阅转化（首次安装激活与新购订阅成功事件，恢复购买不上报）。设备广告标识符（IDFA）严格遵循 iOS 系统 App Tracking Transparency（ATT）权限，拒绝后不会采集 IDFA，且不影响任何功能与订阅使用；该权限由 iOS 系统「设置 → 隐私与安全性 → 跟踪」独立控制，与 App「关于」页的匿名统计开关分开生效。</li>
+      <li><strong>iOS 广告效果衡量与系统跟踪权限（Meta 归因 / ATT）</strong>：仅 iOS App Store 版集成了 Meta 广告归因 SDK（不接入 Facebook 登录），用于衡量广告投放效果和订阅转化（首次安装激活与新购订阅成功事件，恢复购买不上报）。设备广告标识符（IDFA）严格遵循 iOS 系统 App Tracking Transparency（ATT）权限，拒绝后即停用 IDFA 与跨应用广告跟踪，不影响任何功能与订阅使用；iOS 系统「设置 → 隐私与安全性 → 跟踪」独立控制 Meta 广告归因所需的 IDFA 采集与跨应用广告跟踪，与 App「关于」页的匿名统计开关分开生效。</li>
     </ul>
 
     <h2>儿童适用</h2>
-    <p>BHE 不收集个人数据，适合所有年龄使用。</p>
+    <p>BHE 不向儿童索取或有意收集个人数据，适合所有年龄使用。</p>
 
     <h2>联系我们</h2>
     <p>可以通过应用内的「反馈」功能，或到 <a href="https://github.com/fly7632785/basketball-highlight-editor">GitHub 仓库</a> 提交问题。</p>
